@@ -7,6 +7,7 @@ including across a reload through a real `Store`.
 
 from __future__ import annotations
 
+import copy
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -366,7 +367,7 @@ async def test_bump_names_a_stored_anchor_it_cannot_read(setup_entry, ws_connect
     item = repo.create_item(
         {"name": "HVAC filter", "reminder_date": "2026-09-01", "reminder_interval": MONTHLY}
     )
-    stored = {**repo.export_state(), "schema_version": CURRENT_SCHEMA_VERSION}
+    stored = {**copy.deepcopy(repo.export_state()), "schema_version": CURRENT_SCHEMA_VERSION}
     stored["items"][str(item.id)]["reminder_date"] = "next week"
     await setup_entry(stored=stored)
     ws = await ws_connect()

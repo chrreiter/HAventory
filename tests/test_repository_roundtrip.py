@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+import copy
+
 import pytest
 from custom_components.haventory.exceptions import ConflictError
 from custom_components.haventory.item_writes import ItemCreate
@@ -49,7 +51,7 @@ def test_legacy_store_without_sort_key_is_backfilled_on_load() -> None:
     shelf = repo.create_location(name="Shelf Alpha", parent_id=garage.id)
     item = repo.create_item(ItemCreate(name="Hammer", quantity=1, location_id=str(shelf.id)))
 
-    payload = repo.export_state()
+    payload = copy.deepcopy(repo.export_state())
     # Simulate a legacy payload: strip every persisted sort_key.
     for loc in payload["locations"].values():
         loc["path"].pop("sort_key", None)
@@ -72,7 +74,7 @@ def test_a_stored_sort_key_from_another_normalization_is_replaced_on_load() -> N
     shelf = repo.create_location(name="Søren's shelf", parent_id=garage.id)
     item = repo.create_item(ItemCreate(name="Hammer", quantity=1, location_id=str(shelf.id)))
 
-    payload = repo.export_state()
+    payload = copy.deepcopy(repo.export_state())
     # What an ASCII-only normalizer wrote for these two names.
     payload["locations"][str(garage.id)]["path"]["sort_key"] = ""
     payload["locations"][str(shelf.id)]["path"]["sort_key"] = "/ sren's shelf"

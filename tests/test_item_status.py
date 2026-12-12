@@ -7,6 +7,7 @@ can extend. The WebSocket side is in `tests/integration/test_ws_statuses.py`.
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 import pytest
@@ -124,7 +125,7 @@ def test_load_state_tolerates_missing_and_unknown_status() -> None:
     repo = Repository()
     repo.create_item({"name": "Hammer"})
     repo.create_item({"name": "Drill"})
-    state = repo.export_state()
+    state = copy.deepcopy(repo.export_state())
     items = list(state["items"].values())
     # A payload written before the field existed, and a hand-edited value.
     del items[0]["status"]

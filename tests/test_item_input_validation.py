@@ -8,6 +8,7 @@ The WebSocket side is rows in `tests/integration/test_ws_items.py`.
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 import pytest
@@ -33,7 +34,7 @@ def _repo_with_legacy_item(**stored_fields: Any) -> tuple[Repository, str]:
 
     repo = Repository()
     item = repo.create_item(ItemCreate(name="Widget"))
-    state = repo.export_state()
+    state = copy.deepcopy(repo.export_state())
     state["items"][str(item.id)].update(stored_fields)
     return Repository.from_state(state), str(item.id)
 

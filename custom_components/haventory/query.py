@@ -173,17 +173,7 @@ def validate_sort(sort: object) -> None:
 def _item_matches_q(item: Item, query_words: Sequence[str]) -> bool:
     """Every query word appears somewhere in the item's searchable text."""
 
-    text = normalize_text_for_sort(
-        " ".join(
-            [
-                item.name or "",
-                item.description or "",
-                item.category or "",
-                item.location_path.display_path or "",
-                " ".join(item.tags),
-            ]
-        )
-    )
+    text = item.search_text()
     return all(word in text for word in query_words)
 
 
