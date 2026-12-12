@@ -84,19 +84,16 @@ UNSET: Final = Unset.UNSET
 
 @dataclass(frozen=True, slots=True)
 class RepositorySnapshot:
-    """The repository's fields as ``Repository.snapshot`` copied them; opaque."""
+    """The records ``Repository.snapshot`` saw; opaque.
 
-    fields: dict[str, Any]
+    Records only: every index is derived from them, so ``restore`` rebuilds the
+    indexes rather than the snapshot copying each one.
+    """
 
-
-def _copy_container(value: Any) -> Any:
-    """A copy a write cannot reach: a map or set copied, and each set inside a map."""
-
-    if isinstance(value, set):
-        return set(value)
-    if isinstance(value, dict):
-        return {key: set(v) if isinstance(v, set) else v for key, v in value.items()}
-    return value
+    items: dict[str, Item]
+    locations: dict[str, Location]
+    statuses: dict[str, StatusDefinition]
+    load_report: LoadReport
 
 
 def _parse_reminder_date(value: str, field: str) -> date:
@@ -386,9 +383,6 @@ class Repository:
                 continue
             new_area = area_id if loc_id == root_key else None
             if loc.area_id != new_area:
-                self._update_location_area_index(
-                    location_key=loc_id, old_area=loc.area_id, new_area=new_area
-                )
                 self._locations_by_id[loc_id] = replace(loc, area_id=new_area)
         self._rebucket_items_for_subtree_area_change(root_key)
 
@@ -416,24 +410,12 @@ class Repository:
         self._locations_by_id[str(loc.id)] = loc
         parent_key = str(loc.parent_id) if loc.parent_id is not None else None
         self._add_to_bucket(self._children_ids_by_parent_id, parent_key, str(loc.id))
-        if loc.area_id is not None:
-            self._add_to_bucket(self._locations_by_area_id, loc.area_id, str(loc.id))
 
     def _remove_location(self, loc: Location) -> None:
         key = str(loc.id)
         self._locations_by_id.pop(key, None)
         parent_key = str(loc.parent_id) if loc.parent_id is not None else None
         self._remove_from_bucket(self._children_ids_by_parent_id, parent_key, key)
-        if loc.area_id is not None:
-            self._remove_from_bucket(self._locations_by_area_id, loc.area_id, key)
-
-    def _update_location_area_index(
-        self, *, location_key: str, old_area: str | None, new_area: str | None
-    ) -> None:
-        if old_area is not None:
-            self._remove_from_bucket(self._locations_by_area_id, old_area, location_key)
-        if new_area is not None:
-            self._add_to_bucket(self._locations_by_area_id, new_area, location_key)
 
     def _collect_descendant_ids(self, root_id: str) -> set[str]:
         """Collect all descendant location IDs (excluding the root itself)."""
@@ -1295,8 +1277,7 @@ class Repository:
         self._checked_out_item_ids: set[str] = set()
         self._low_stock_item_ids: set[str] = set()
         self._items_by_location_id: dict[str, set[str]] = {}
-        # Area indexes
-        self._locations_by_area_id: dict[str, set[str]] = {}
+        # Area index
         self._items_by_area_id: dict[str, set[str]] = {}
         # Location tree indexes
         self._children_ids_by_parent_id: dict[str | None, set[str]] = {}
@@ -1341,22 +1322,52 @@ class Repository:
     def snapshot(self) -> RepositorySnapshot:
         """Everything ``restore`` needs to put the repository back as it is now.
 
-        Shallow by design, so a write pays for copying containers and never for
-        copying or re-validating records: the records are frozen, so every
-        write replaces an ``Item``, ``Location`` or ``StatusDefinition`` and
-        edits only the maps and index sets copied here.
+        Shallow by design, so a write pays for copying three maps of references
+        and never for copying records or indexes: the records are frozen, so a
+        write replaces an ``Item``, ``Location`` or ``StatusDefinition`` rather
+        than editing one.
         """
 
         return RepositorySnapshot(
-            {name: _copy_container(value) for name, value in vars(self).items()}
+            items=dict(self._items_by_id),
+            locations=dict(self._locations_by_id),
+            statuses=dict(self._statuses_by_slug),
+            load_report=self._last_load_report,
         )
 
-    def restore(self, snapshot: RepositorySnapshot) -> None:
-        """Put back the state ``snapshot`` captured; each snapshot is restored once."""
+    def restore(self, snapshot: RepositorySnapshot, *, if_changed: bool = False) -> None:
+        """Put back the records ``snapshot`` saw and rebuild every index from them.
 
-        state = vars(self)
-        state.clear()
-        state.update(snapshot.fields)
+        The rebuild walks the whole inventory. ``if_changed`` skips it while
+        every record is still the very one the snapshot saw, which is right
+        only after a refusal: a refusal is raised before its write touches
+        anything, while any other exception may have left an index half-edited
+        under unchanged records.
+        """
+
+        if if_changed and all(
+            current.keys() == saved.keys()
+            and all(current[key] is record for key, record in saved.items())
+            for current, saved in (
+                (self._items_by_id, snapshot.items),
+                (self._locations_by_id, snapshot.locations),
+                (self._statuses_by_slug, snapshot.statuses),
+            )
+        ):
+            return
+        self._reset_state()
+        self._statuses_by_slug = dict(snapshot.statuses)
+        self._index_records(snapshot.locations.values(), snapshot.items.values())
+        self._last_load_report = snapshot.load_report
+
+    def _index_records(self, locations: Iterable[Location], items: Iterable[Item]) -> None:
+        """Fill an emptied repository; locations first, which items resolve against."""
+
+        for loc in locations:
+            self._add_location(loc)
+        for item in items:
+            self._index_item(item)
+        self._rebuild_location_hierarchy_indexes()
 
     @staticmethod
     def from_state(data: dict[str, Any]) -> Repository:

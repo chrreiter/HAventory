@@ -38,7 +38,6 @@ class InternalIndexes(TypedDict):
     checked_out_item_ids: set[str]
     low_stock_item_ids: set[str]
     items_by_location_id: dict[str, set[str]]
-    locations_by_area_id: dict[str, set[str]]
     items_by_area_id: dict[str, set[str]]
     items_in_subtree: dict[str, set[str]]
 
@@ -55,7 +54,6 @@ def internal_indexes(repo: Repository) -> InternalIndexes:
         "checked_out_item_ids": repo._checked_out_item_ids,
         "low_stock_item_ids": repo._low_stock_item_ids,
         "items_by_location_id": repo._items_by_location_id,
-        "locations_by_area_id": repo._locations_by_area_id,
         "items_by_area_id": repo._items_by_area_id,
         "items_in_subtree": repo._items_in_subtree,
     }

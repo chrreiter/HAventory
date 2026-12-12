@@ -15,7 +15,7 @@ from typing import Any
 import custom_components.haventory as package
 import pytest
 from custom_components.haventory import media, ops
-from custom_components.haventory.exceptions import StorageError
+from custom_components.haventory.exceptions import StorageError, ValidationError
 from custom_components.haventory.models import AttachmentMeta, new_uuid4
 from custom_components.haventory.repository import Repository
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION, STORAGE_KEY
@@ -236,13 +236,24 @@ async def test_failed_save_leaves_memory_and_the_next_save_as_before(  # noqa: P
     assert saved == state_before
 
 
-@pytest.mark.parametrize("batched", [False, True], ids=["single", "bulk_row"])
-async def test_an_op_that_raises_halfway_leaves_memory_and_disk_as_before(
+@pytest.mark.parametrize(
+    ("batched", "raised", "code"),
+    [
+        (False, RuntimeError("after the change"), "unknown_error"),
+        (True, RuntimeError("after the change"), "unknown_error"),
+        # A refusal skips the rebuild only while no record moved.
+        (False, ValidationError("after the change"), "validation_error"),
+    ],
+    ids=["single", "bulk_row", "refusal_after_a_change"],
+)
+async def test_an_op_that_raises_halfway_leaves_memory_and_disk_as_before(  # noqa: PLR0913, PLR0917 - one fixture per check, and the case
     seeded,
     hass_storage: dict[str, Any],
     monkeypatch: pytest.MonkeyPatch,
     ws_connect,
     batched: bool,
+    raised: Exception,
+    code: str,
 ) -> None:
     """A bug after an op's first change reaches no save; a batch undoes every row."""
 
@@ -256,7 +267,7 @@ async def test_an_op_that_raises_halfway_leaves_memory_and_disk_as_before(
 
     def _half_applied(hass: HomeAssistant, payload: dict[str, Any]) -> ops.Written:
         real_update(hass, payload)
-        raise RuntimeError("after the change")
+        raise raised
 
     monkeypatch.setitem(ops.OPS, "item_update", _half_applied)
     change = {"item_id": seed.item_id, "name": "Changed", "tags": ["new"], "location_id": None}
@@ -275,7 +286,7 @@ async def test_an_op_that_raises_halfway_leaves_memory_and_disk_as_before(
     else:
         res = await ws.send("haventory/item/update", **change)
 
-    assert res["error"]["code"] == "unknown_error"
+    assert res["error"]["code"] == code
     assert repo.export_state() == state_before
     assert copy.deepcopy(dict(internal_indexes(repo))) == indexes_before
     assert hass_storage[STORAGE_KEY] == saved_before
