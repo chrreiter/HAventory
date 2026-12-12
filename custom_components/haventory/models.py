@@ -26,6 +26,7 @@ from typing import (
     Final,
     Literal,
     TypeIs,
+    cast,
 )
 
 from .const import (
@@ -205,7 +206,14 @@ class ReminderInterval:
     count: int
 
 
-# Not `slots`: `with_location_path` copies the instance dictionary.
+#: Where an `Item` keeps what its memo methods built. Outside the dataclass
+#: fields, so equality, `replace` and the serialized shape never see them.
+_STORED_FORM_KEY: Final = "_stored_form"
+_SEARCH_TEXT_KEY: Final = "_search_text"
+
+
+# Not `slots`: `with_location_path` copies the instance dictionary, and the memo
+# methods keep their results in it.
 @dataclass(frozen=True)
 class Item:
     """Persisted shape for an inventory item."""
@@ -248,9 +256,51 @@ class Item:
         """
 
         moved = object.__new__(Item)
-        moved.__dict__.update(self.__dict__)
-        moved.__dict__["location_path"] = path
+        state = moved.__dict__
+        state.update(self.__dict__)
+        state["location_path"] = path
+        # Both memos read the path, so the copy builds its own.
+        state.pop(_STORED_FORM_KEY, None)
+        state.pop(_SEARCH_TEXT_KEY, None)
         return moved
+
+    def stored_form(self) -> dict[str, Any]:
+        """``to_dict()``, built once per record and handed to every save after it.
+
+        A save writes every item, and building each dict again is most of what
+        saving a large inventory costs. The record is frozen and a write swaps
+        in a new one, so the dict stays true while this record is held. Shared,
+        not copied: a caller reads it and never edits it.
+        """
+
+        cached = self.__dict__.get(_STORED_FORM_KEY)
+        if cached is None:
+            cached = self.to_dict()
+            self.__dict__[_STORED_FORM_KEY] = cached
+        return cast("dict[str, Any]", cached)
+
+    def search_text(self) -> str:
+        """The folded text a ``q`` query is matched against, built once per record.
+
+        Name, description, category, location path and tags, folded the way
+        ``normalize_text_for_sort`` folds the query.
+        """
+
+        cached = self.__dict__.get(_SEARCH_TEXT_KEY)
+        if cached is None:
+            cached = normalize_text_for_sort(
+                " ".join(
+                    [
+                        self.name or "",
+                        self.description or "",
+                        self.category or "",
+                        self.location_path.display_path or "",
+                        " ".join(self.tags),
+                    ]
+                )
+            )
+            self.__dict__[_SEARCH_TEXT_KEY] = cached
+        return cast("str", cached)
 
     def to_dict(self) -> dict[str, Any]:
         """The stored and exported shape.

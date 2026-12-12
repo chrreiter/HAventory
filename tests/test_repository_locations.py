@@ -40,10 +40,16 @@ def test_move_and_rename_updates_paths_and_items() -> None:
         {"name": "Tape", "location_id": c.id, "checked_out": True, "due_date": "2024-01-02"}
     )  # type: ignore[arg-type]
     assert "A / B / C" in repo.get_item(item.id).location_path.display_path
+    # A search and a save before the rename, so neither answers from the old path.
+    assert repo.list_items(flt={"q": "b"})["total"] == 1
+    repo.export_state()
 
     repo.update_location(b.id, name="B2")
     assert repo.get_location(c.id).path.display_path == "A / B2 / C"
     assert "A / B2 / C" in repo.get_item(item.id).location_path.display_path
+    assert repo.list_items(flt={"q": "b2"})["total"] == 1
+    saved = repo.export_state()["items"][str(item.id)]
+    assert saved["location_path"]["display_path"] == "A / B2 / C"
 
     repo.update_location(c.id, new_parent_id=a.id)
     assert repo.get_location(c.id).path.display_path == "A / C"

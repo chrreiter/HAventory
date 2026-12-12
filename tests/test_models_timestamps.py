@@ -8,6 +8,8 @@ times — inputs that then compare chronologically wrong as strings.
 
 from __future__ import annotations
 
+import copy
+
 import pytest
 from custom_components.haventory import import_export as ie
 from custom_components.haventory.exceptions import ValidationError
@@ -123,7 +125,7 @@ def test_load_state_backfills_non_canonical_timestamps() -> None:
     repo = Repository()
     source = Repository()
     source.create_item(ItemCreate(name="Widget", quantity=1))
-    payload = source.export_state()
+    payload = copy.deepcopy(source.export_state())
 
     item_key = next(iter(payload["items"]))
     payload["items"][item_key]["updated_at"] = "None"  # what a stored null becomes

@@ -1221,11 +1221,15 @@ class Repository:
 
         ``async_persist_repo`` saves exactly this, so a collection omitted here
         is erased by the next save; ``test_store_write_and_reload_roundtrip`` in
-        ``tests/integration/test_persistence.py`` pins that.
+        ``tests/integration/test_persistence.py`` pins that. Each item row is the
+        record's own ``stored_form``, so a caller reads the payload and never
+        edits it.
         """
 
         return {
-            "items": {key: self._items_by_id[key].to_dict() for key in sorted(self._items_by_id)},
+            "items": {
+                key: self._items_by_id[key].stored_form() for key in sorted(self._items_by_id)
+            },
             "locations": {
                 key: self._locations_by_id[key].to_dict() for key in sorted(self._locations_by_id)
             },
