@@ -4,8 +4,7 @@ name: pr-title
 #
 # `pull_request`, not `pull_request_target`: GitHub creates no
 # `pull_request_target` run for release-please's own PR, so the required status
-# would never report and that PR could never merge. `labeler.yml` keeps
-# `pull_request_target` because labelling a fork's PR needs a write token.
+# would never report and that PR could never merge.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]

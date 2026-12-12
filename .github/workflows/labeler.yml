@@ -1,7 +1,14 @@
 name: labeler
 
+# `pull_request`, not `pull_request_target`: since 2026-12-02 GitHub blocks
+# `pull_request_target` in public repositories unless an Actions event policy
+# allows it, and a blocked run ends in `startup_failure` with no jobs.
+#
+# On `pull_request` a fork's or Dependabot's PR gets a read-only token, and the
+# label call would fail with 403, so those PRs are skipped. Dependabot labels its
+# own PRs (`dependencies` and the ecosystem label).
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -9,6 +16,9 @@ permissions:
 
 jobs:
   label:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
