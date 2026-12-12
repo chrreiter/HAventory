@@ -918,27 +918,30 @@ class Repository:
     def get_counts(self) -> dict[str, Any]:
         """Aggregate counts for ``haventory/stats``, ``haventory/health`` and events.
 
-        One ``today`` serves every date count, so a call spanning midnight
+        One day serves every date count, so a call spanning midnight
         answers about one day. None of them is indexed: each moves with the
         calendar, with no mutation to invalidate a bucket.
         """
 
-        today = today_local_date()
-        items = self._items_by_id.values()
+        day = today_local_date().isoformat()
         # A due date exists only on a checked-out item, so its counts walk those.
         checked_out = [self._items_by_id[iid] for iid in self._checked_out_item_ids]
+        # The other three share one walk over the whole inventory.
+        inspection_overdue = inspection_due = reminder_due = 0
+        for it in self._items_by_id.values():
+            inspection_overdue += item_inspection_is_overdue(it, day=day)
+            inspection_due += item_inspection_is_due(it, day=day)
+            reminder_due += item_reminder_is_due(it, day=day)
         items_with_location = sum(len(ids) for ids in self._items_by_location_id.values())
         return {
             "items_total": len(self._items_by_id),
             "low_stock_count": len(self._low_stock_item_ids),
             "checked_out_count": len(self._checked_out_item_ids),
-            "overdue_count": sum(item_is_overdue(it, today=today) for it in checked_out),
-            "checked_out_due_count": sum(item_is_due(it, today=today) for it in checked_out),
-            "inspection_overdue_count": sum(
-                item_inspection_is_overdue(it, today=today) for it in items
-            ),
-            "inspection_due_count": sum(item_inspection_is_due(it, today=today) for it in items),
-            "reminder_due_count": sum(item_reminder_is_due(it, today=today) for it in items),
+            "overdue_count": sum(item_is_overdue(it, day=day) for it in checked_out),
+            "checked_out_due_count": sum(item_is_due(it, day=day) for it in checked_out),
+            "inspection_overdue_count": inspection_overdue,
+            "inspection_due_count": inspection_due,
+            "reminder_due_count": reminder_due,
             "status_counts": {
                 slug: self.count_items_with_status(slug) for slug in self._statuses_by_slug
             },

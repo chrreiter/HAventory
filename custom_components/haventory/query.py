@@ -194,29 +194,30 @@ def _date_passed(value: str | None, day: str, *, inclusive: bool) -> bool:
     return value <= day if inclusive else value < day
 
 
-# The caller names the day: the household's own (`timestamps.today_local_date`)
-# is read once per answer, so a count or a page spanning midnight measures
-# every item against the same day.
+# The caller names the day, as `date.isoformat()` text: the household's own
+# (`timestamps.today_local_date`) is read and formatted once per answer, so a
+# count or a page spanning midnight measures every item against the same day,
+# and a count over the whole inventory formats it once rather than per item.
 
 
-def item_is_overdue(item: Item, *, today: date) -> bool:
-    return _date_passed(item.due_date, today.isoformat(), inclusive=False)
+def item_is_overdue(item: Item, *, day: str) -> bool:
+    return _date_passed(item.due_date, day, inclusive=False)
 
 
-def item_is_due(item: Item, *, today: date) -> bool:
-    return _date_passed(item.due_date, today.isoformat(), inclusive=True)
+def item_is_due(item: Item, *, day: str) -> bool:
+    return _date_passed(item.due_date, day, inclusive=True)
 
 
-def item_inspection_is_overdue(item: Item, *, today: date) -> bool:
-    return _date_passed(item.inspection_date, today.isoformat(), inclusive=False)
+def item_inspection_is_overdue(item: Item, *, day: str) -> bool:
+    return _date_passed(item.inspection_date, day, inclusive=False)
 
 
-def item_inspection_is_due(item: Item, *, today: date) -> bool:
-    return _date_passed(item.inspection_date, today.isoformat(), inclusive=True)
+def item_inspection_is_due(item: Item, *, day: str) -> bool:
+    return _date_passed(item.inspection_date, day, inclusive=True)
 
 
-def item_reminder_is_due(item: Item, *, today: date) -> bool:
-    return _date_passed(item.reminder_date, today.isoformat(), inclusive=True)
+def item_reminder_is_due(item: Item, *, day: str) -> bool:
+    return _date_passed(item.reminder_date, day, inclusive=True)
 
 
 def _parse_location_selection(location_ids: Sequence[str]) -> list[uuid.UUID]:

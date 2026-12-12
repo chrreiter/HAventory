@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime
+from enum import Enum
+from typing import Final, override
 
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.config_entries import ConfigEntry
@@ -30,6 +32,16 @@ from .models import Item
 from .runtime import find_runtime
 from .sensor import device_info
 from .timestamps import today_local_date
+
+
+class _NotWriting(Enum):
+    """The type of :data:`_NOT_WRITING`, told apart from a ``None`` event."""
+
+    NOT_WRITING = "not_writing"
+
+
+#: No state write is in progress, so ``event`` works its answer out afresh.
+_NOT_WRITING: Final = _NotWriting.NOT_WRITING
 
 # hassfest rejects an invented top-level section in `strings.json`, so the
 # summary patterns sit in `common` under `calendar_`-prefixed keys.
@@ -57,6 +69,7 @@ class HaventoryCalendar(CalendarEntity):
         self._attr_unique_id = CALENDAR_UNIQUE_ID
         self._summaries: Mapping[str, str] = SUMMARY_PATTERNS
         self._attr_device_info = device_info(entry)
+        self._event_in_write: CalendarEvent | _NotWriting | None = _NOT_WRITING
 
     async def async_added_to_hass(self) -> None:
         """Subscribe to the two things that move the reported event."""
@@ -84,6 +97,28 @@ class HaventoryCalendar(CalendarEntity):
     def event(self) -> CalendarEvent | None:
         """The occurrence happening now or next, across the whole inventory."""
 
+        if self._event_in_write is not _NOT_WRITING:
+            return self._event_in_write
+        return self._next_event()
+
+    @callback
+    @override
+    def _async_write_ha_state(self) -> None:
+        """Write the state with the next event worked out once.
+
+        Home Assistant reads ``event`` for the state, for the attributes and for
+        the alarms it sets, all inside this call, and each read would walk the
+        whole inventory again. Nothing can change the inventory during the call,
+        so the three reads share one answer, which is dropped once it returns.
+        """
+
+        self._event_in_write = self._next_event()
+        try:
+            super()._async_write_ha_state()
+        finally:
+            self._event_in_write = _NOT_WRITING
+
+    def _next_event(self) -> CalendarEvent | None:
         items = self._items()
         if items is None:
             return None
