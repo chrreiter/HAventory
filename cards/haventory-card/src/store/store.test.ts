@@ -109,17 +109,14 @@ describe('Store', () => {
     expect(store.state.value.items.length).toBe(0);
   });
 
-  it.each([
-    ['adjusts', (store: Store) => store.adjustQuantity('1', 5), 15],
-    ['sets', (store: Store) => store.setQuantity('1', 25), 25],
-  ])('%s quantity with optimistic update', async (_verb, write, expected) => {
+  it('adjusts quantity with optimistic update', async () => {
     const item = makeItem({ id: '1', quantity: 10 });
     const { store } = await mountStore({ items: [item] });
 
     // The row shows the result before the call resolves.
-    const pending = write(store);
+    const pending = store.adjustQuantity('1', 5);
     const optimistic = store.state.value.items.find((i) => i.id === '1');
-    expect(optimistic?.quantity).toBe(expected);
+    expect(optimistic?.quantity).toBe(15);
     await pending;
   });
 
@@ -139,39 +136,6 @@ describe('Store', () => {
     const checkedIn = store.state.value.items.find((i) => i.id === '1');
     expect(checkedIn?.checked_out).toBe(false);
     await checkInPromise;
-  });
-
-  it('sets low stock threshold with optimistic update', async () => {
-    const item = makeItem({ id: '1', low_stock_threshold: null });
-    const { store } = await mountStore({ items: [item] });
-
-    // Set threshold optimistically
-    const setPromise = store.setLowStockThreshold('1', 5);
-    const updated = store.state.value.items.find((i) => i.id === '1');
-    expect(updated?.low_stock_threshold).toBe(5);
-    await setPromise;
-
-    // Clear threshold optimistically
-    const clearPromise = store.setLowStockThreshold('1', null);
-    const cleared = store.state.value.items.find((i) => i.id === '1');
-    expect(cleared?.low_stock_threshold).toBe(null);
-    await clearPromise;
-  });
-
-  it('moves item to different location with optimistic update', async () => {
-    // Optimistic update: location_id changes immediately before server response
-    const item = makeItem({ id: '1', location_id: 'loc1' });
-    const { store } = await mountStore({ items: [item] });
-
-    // Start move - optimistic update should happen immediately
-    const movePromise = store.moveItem('1', 'loc2');
-    const optimistic = store.state.value.items.find((i) => i.id === '1');
-    expect(optimistic?.location_id).toBe('loc2');
-    await movePromise;
-    // After server response, item should still have new location
-    const moved = store.state.value.items.find((i) => i.id === '1');
-    expect(moved).toBeTruthy();
-    expect(moved?.location_id).toBe('loc2');
   });
 
   // Two disappearances look identical from the item list: a row that fell off

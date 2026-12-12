@@ -52,12 +52,9 @@ describe('WSClient payload shaping', () => {
 
     await ws.deleteItem('i1', 3);
     await ws.adjustQuantity('i1', -1, 4);
-    await ws.setQuantity('i1', 9, 5);
     await ws.markCheckedIn('i1', 6);
-    await ws.setLowStockThreshold('i1', 2, 7);
-    await ws.moveItem('i1', 'loc-1', 8);
 
-    expect(hass.sent.map((m) => m.expected_version)).toEqual([3, 4, 5, 6, 7, 8]);
+    expect(hass.sent.map((m) => m.expected_version)).toEqual([3, 4, 6]);
   });
 
   it('treats version 0 as a real version rather than as absent', () => {

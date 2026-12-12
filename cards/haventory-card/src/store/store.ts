@@ -409,10 +409,6 @@ export class Store {
     return this.list.adjustQuantity(itemId, delta, expectedVersion);
   }
 
-  async setQuantity(itemId: string, quantity: number, expectedVersion?: number) {
-    return this.list.setQuantity(itemId, quantity, expectedVersion);
-  }
-
   async checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number) {
     return this.list.checkOut(itemId, dueDate, expectedVersion);
   }
@@ -424,14 +420,6 @@ export class Store {
   /** Not optimistic: the next occurrence is month arithmetic from the series anchor. */
   async bumpReminder(itemId: string, expectedVersion?: number) {
     return this.list.bumpReminder(itemId, expectedVersion);
-  }
-
-  async setLowStockThreshold(itemId: string, threshold: number | null, expectedVersion?: number) {
-    return this.list.setLowStockThreshold(itemId, threshold, expectedVersion);
-  }
-
-  async moveItem(itemId: string, locationId: string | null, expectedVersion?: number) {
-    return this.list.moveItem(itemId, locationId, expectedVersion);
   }
 
   // ---------- Locations ----------
