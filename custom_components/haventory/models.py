@@ -20,13 +20,13 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
+from operator import attrgetter
 from typing import (
     Any,
     Final,
     Literal,
     TypeIs,
-    cast,
 )
 
 from .const import (
@@ -206,15 +206,11 @@ class ReminderInterval:
     count: int
 
 
-#: Where an `Item` keeps what its memo methods built. Outside the dataclass
-#: fields, so equality, `replace` and the serialized shape never see them.
-_STORED_FORM_KEY: Final = "_stored_form"
-_SEARCH_TEXT_KEY: Final = "_search_text"
-
-
-# Not `slots`: `with_location_path` copies the instance dictionary, and the memo
-# methods keep their results in it.
-@dataclass(frozen=True)
+# Slotted, with the memos declared as fields that ``__init__`` sets to ``None``:
+# a filter or sort reads a few attributes of every item, and an attribute added
+# to a plain instance after construction makes every read of that instance
+# slower, which at ten thousand items cost more than the memos saved.
+@dataclass(frozen=True, slots=True)
 class Item:
     """Persisted shape for an inventory item."""
 
@@ -245,23 +241,27 @@ class Item:
     location_path: LocationPath = EMPTY_LOCATION_PATH
     # Absent from ItemCreate / ItemUpdate: only the attachment commands write it.
     attachments: tuple[AttachmentMeta, ...] = ()
+    # What `stored_form` and `search_text` built. Outside equality, `repr` and the
+    # serialized shape; `dataclasses.replace` starts them over at `None`.
+    _stored_form: dict[str, Any] | None = field(default=None, init=False, repr=False, compare=False)
+    _search_text: str | None = field(default=None, init=False, repr=False, compare=False)
 
     def with_location_path(self, path: LocationPath) -> Item:
         """This item under a recomputed path; nothing else changes.
 
         A location rename rewrites the path of every item below it, so this
-        copies the instance dictionary rather than calling ``__init__``:
-        ``dataclasses.replace`` on a frozen record costs several times as much,
-        and a path built from the tree needs no re-check.
+        copies the fields rather than calling ``__init__``: ``dataclasses.replace``
+        on a frozen record costs several times as much, and a path built from the
+        tree needs no re-check. Both memos read the path, so the copy starts them
+        over.
         """
 
         moved = object.__new__(Item)
-        state = moved.__dict__
-        state.update(self.__dict__)
-        state["location_path"] = path
-        # Both memos read the path, so the copy builds its own.
-        state.pop(_STORED_FORM_KEY, None)
-        state.pop(_SEARCH_TEXT_KEY, None)
+        for name, value in zip(_ITEM_COPIED_FIELDS, _read_copied_fields(self), strict=True):
+            object.__setattr__(moved, name, value)
+        object.__setattr__(moved, "location_path", path)
+        object.__setattr__(moved, "_stored_form", None)
+        object.__setattr__(moved, "_search_text", None)
         return moved
 
     def stored_form(self) -> dict[str, Any]:
@@ -273,11 +273,11 @@ class Item:
         not copied: a caller reads it and never edits it.
         """
 
-        cached = self.__dict__.get(_STORED_FORM_KEY)
+        cached = self._stored_form
         if cached is None:
             cached = self.to_dict()
-            self.__dict__[_STORED_FORM_KEY] = cached
-        return cast("dict[str, Any]", cached)
+            object.__setattr__(self, "_stored_form", cached)
+        return cached
 
     def search_text(self) -> str:
         """The folded text a ``q`` query is matched against, built once per record.
@@ -286,7 +286,7 @@ class Item:
         ``normalize_text_for_sort`` folds the query.
         """
 
-        cached = self.__dict__.get(_SEARCH_TEXT_KEY)
+        cached = self._search_text
         if cached is None:
             cached = normalize_text_for_sort(
                 " ".join(
@@ -299,8 +299,8 @@ class Item:
                     ]
                 )
             )
-            self.__dict__[_SEARCH_TEXT_KEY] = cached
-        return cast("str", cached)
+            object.__setattr__(self, "_search_text", cached)
+        return cached
 
     def to_dict(self) -> dict[str, Any]:
         """The stored and exported shape.
@@ -385,6 +385,13 @@ class Item:
             location_path=LocationPath.from_dict(data.get("location_path")),
             attachments=load_attachments(data.get("attachments")),
         )
+
+
+# What `Item.with_location_path` carries over unchanged, read in one call.
+_ITEM_COPIED_FIELDS: Final = tuple(
+    f.name for f in fields(Item) if f.init and f.name != "location_path"
+)
+_read_copied_fields: Final = attrgetter(*_ITEM_COPIED_FIELDS)
 
 
 def new_uuid4() -> uuid.UUID:
