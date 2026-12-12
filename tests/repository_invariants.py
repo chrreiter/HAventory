@@ -119,6 +119,13 @@ def _collect_item_issues(item_id: str, item: Item, idx: InternalIndexes) -> list
             issues.append("low_stock_item_missing_from_index")
     elif item_id in low_stock_item_ids:
         issues.append("non_low_stock_item_present_in_index")
+
+    # `export_state` hands out this dict itself, and every save writes it again:
+    # a caller that edits it in place puts the edit in the store file from then
+    # on, while the item in memory never had it.
+    stored = item._stored_form
+    if stored is not None and stored != item.to_dict():
+        issues.append("item_saved_form_edited_after_it_was_built")
     return issues
 
 

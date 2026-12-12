@@ -113,7 +113,7 @@ def _payload_with_custom_status() -> dict:
 
     repo = Repository()
     item = repo.create_item(ItemCreate(name="Ladder"))
-    payload = repo.export_state()
+    payload = copy.deepcopy(repo.export_state())
     payload["statuses"]["lent_out"] = {
         "slug": "lent_out",
         "label": "Lent out",
@@ -226,7 +226,7 @@ def test_a_stored_attachments_field_that_is_not_a_list_loads_as_none() -> None:
 
     repo = Repository()
     item = repo.create_item(ItemCreate(name="Drill"))
-    payload = repo.export_state()
+    payload = copy.deepcopy(repo.export_state())
     payload["items"][str(item.id)]["attachments"] = "garbage"
 
     reloaded = Repository.from_state(payload)
