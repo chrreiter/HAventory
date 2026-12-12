@@ -927,8 +927,16 @@ def test_date_checks_measure_against_the_day_the_caller_names() -> None:
     )
     before, on, after = date(2030, 6, 14), date(2030, 6, 15), date(2030, 6, 16)
 
-    assert [item_is_overdue(item, today=d) for d in (before, on, after)] == [False, False, True]
-    assert [item_is_due(item, today=d) for d in (before, on, after)] == [False, True, True]
+    assert [item_is_overdue(item, day=d.isoformat()) for d in (before, on, after)] == [
+        False,
+        False,
+        True,
+    ]
+    assert [item_is_due(item, day=d.isoformat()) for d in (before, on, after)] == [
+        False,
+        True,
+        True,
+    ]
     assert filter_items([item], ItemFilter(overdue_only=True), today=on) == []
     assert filter_items([item], ItemFilter(overdue_only=True), today=after) == [item]
     assert filter_items([item], ItemFilter(inspection_due_only=True), today=on) == [item]
