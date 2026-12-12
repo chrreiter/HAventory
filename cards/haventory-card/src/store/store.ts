@@ -328,9 +328,9 @@ export class Store {
     return this.list.listAllMatching(filter);
   }
 
-  /** Load every remaining page of the current filter into the list. */
-  async loadAllPages(maxPages = 200): Promise<void> {
-    return this.list.loadAllPages(maxPages);
+  /** Load every match of the current filter into the list, in one request. */
+  async loadAll(): Promise<void> {
+    return this.list.loadAll();
   }
 
   async prefetchIfNeeded(scrollRatio: number) {

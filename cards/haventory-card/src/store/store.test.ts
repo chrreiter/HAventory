@@ -324,16 +324,19 @@ describe('Store: selection', () => {
     expect(store.state.value.selection).not.toBe(before);
   });
 
-  it('select-all covers loaded rows only, and load-all extends it', async () => {
-    const many = Array.from({ length: 60 }, (_, i) => makeItem({ id: `i${i}` }));
-    const { store } = await mountStore({ items: many });
+  it('select-all covers loaded rows only, and load-all extends it in one request', async () => {
+    const many = Array.from({ length: 160 }, (_, i) => makeItem({ id: `i${i}` }));
+    const { hass, store } = await mountStore({ items: many });
 
     store.selectAllLoaded();
     expect(store.state.value.selection.size).toBe(50);
-    expect(store.state.value.total).toBe(60);
+    expect(store.state.value.total).toBe(160);
 
+    const listsBefore = callCount(hass, 'haventory/item/list');
     await store.loadAllThenSelectAll();
-    expect(store.state.value.selection.size).toBe(60);
+    expect(store.state.value.selection.size).toBe(160);
+    expect(store.state.value.cursor).toBeNull();
+    expect(callCount(hass, 'haventory/item/list') - listsBefore).toBe(1);
   });
 
   it('drops the selection when the filter changes', async () => {
@@ -391,7 +394,7 @@ describe('Store: bulk operations', () => {
   it('chunks the work and reports determinate progress', async () => {
     const many = Array.from({ length: 60 }, (_, i) => makeItem({ id: `i${i}`, quantity: 1 }));
     const { hass, store } = await mountStore({ items: many });
-    await store.loadAllPages();
+    await store.loadAll();
 
     const progress: [number, number][] = [];
     await store.bulkExecute(
@@ -418,7 +421,7 @@ describe('Store: bulk operations', () => {
   it('stops between chunks when cancelled, keeping what already ran', async () => {
     const many = Array.from({ length: 60 }, (_, i) => makeItem({ id: `i${i}`, quantity: 1 }));
     const { store } = await mountStore({ items: many });
-    await store.loadAllPages();
+    await store.loadAll();
 
     let chunks = 0;
     const outcome = await store.bulkExecute(

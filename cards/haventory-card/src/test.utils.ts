@@ -462,11 +462,12 @@ export function makeMockHass(initial?: MockConfig): MockHass {
           return moved as unknown as T;
         }
         case 'haventory/item/list': {
-          const limit = (typeof msg.limit === 'number' ? msg.limit : 50) || 50;
           const cursor = (msg.cursor as string | undefined) || undefined;
           // Mirror the backend: filter, then sort, then paginate.
           const listed = applyMockSort(applyMockFilter(items, msg.filter), msg.sort);
           const total = listed.length;
+          // No positive `limit` is every match, as the backend answers it.
+          const limit = typeof msg.limit === 'number' && msg.limit > 0 ? msg.limit : Math.max(total, 1);
           const page1 = listed.slice(0, limit);
           if (!cursor) {
             const next_cursor = listed.length > limit ? 'cursor-2' : null;
