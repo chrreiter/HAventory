@@ -764,7 +764,7 @@ notifies only for the slices named, which is how each container below the root (
 | `init()` | Parallel cache warm-up, first list, then subscribe. |
 | `listItems(reset)` | Page size 50. Keeps `total`, the filtered match count across all pages. |
 | `countMatching(filters)` | Prices an unapplied filter with a `limit: 1` probe. Powers the mobile sheet's "Show N items". |
-| `listAllMatching(filter)` / `loadAllPages()` | Omitting `limit` returns every match; used by "Load all N to select" and by tag/category rewrites. |
+| `listAllMatching(filter)` / `loadAll()` | Omitting `limit` returns every match in one request; used by "Load all N to select" and by tag/category rewrites. |
 | `setFilters(patch)` | Clears the selection (a row that is no longer listed cannot stay selected) and only rebuilds subscriptions when the *location* scope changes. |
 | `bulkExecute(ops, opts)` | Chunks `haventory/items/bulk` (25 ops per call), reports progress, and returns `{succeeded, failed, cancelled}`. |
 | `refreshAll()` | Clears the degraded flags, reloads every cache, and re-subscribes with a fresh retry budget. The contract's prescribed recovery. |

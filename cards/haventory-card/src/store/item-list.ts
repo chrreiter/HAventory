@@ -171,15 +171,22 @@ export class ItemList {
     return res.items;
   }
 
-  /** Load every remaining page of the current filter into the list. */
-  async loadAllPages(maxPages = 200): Promise<void> {
-    let pages = 0;
-    while (this.slice.value.cursor && pages < maxPages) {
-      const before = this.slice.value.cursor;
-      await this.listItems(false);
-      pages += 1;
-      // A failed page leaves the cursor where it was.
-      if (this.slice.value.cursor === before) break;
+  /**
+   * Load every match of the current filter into the list in one request: with
+   * no `limit` the backend answers every match in order, where paging would
+   * cost a round trip, and a full sort on the backend, per page.
+   */
+  async loadAll(): Promise<void> {
+    if (!this.slice.value.cursor) return;
+    const { filters } = this.slice.value;
+    // Newest wins, as for a page: a filter changed meanwhile has its own answer.
+    const current = this.latestList.claim();
+    try {
+      const res = await this.run(() => this.ws.listItems(toWireFilter(filters), filters.sort));
+      if (!current()) return;
+      this.slice.set({ items: res.items, cursor: null, total: res.total, loading: false });
+    } catch (err) {
+      if (current()) this.pushError(err);
     }
   }
 
@@ -210,7 +217,7 @@ export class ItemList {
 
   /** Page in every remaining match, then select the lot. */
   async loadAllThenSelectAll(): Promise<void> {
-    await this.loadAllPages();
+    await this.loadAll();
     this.selectAllLoaded();
   }
 
