@@ -99,10 +99,6 @@ export class WSClient {
     return this.itemCommand('item/adjust_quantity', itemId, { delta }, expectedVersion);
   }
 
-  setQuantity(itemId: string, quantity: number, expectedVersion?: number) {
-    return this.itemCommand('item/set_quantity', itemId, { quantity }, expectedVersion);
-  }
-
   /** An explicit null due date clears it; `undefined` leaves the key off. */
   checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number) {
     const fields = dueDate !== undefined ? { due_date: dueDate } : {};
@@ -116,15 +112,6 @@ export class WSClient {
   /** The backend works out the next occurrence from the series anchor. */
   bumpReminder(itemId: string, expectedVersion?: number) {
     return this.itemCommand('reminder/bump', itemId, {}, expectedVersion);
-  }
-
-  setLowStockThreshold(itemId: string, threshold: number | null, expectedVersion?: number) {
-    const fields = { low_stock_threshold: threshold };
-    return this.itemCommand('item/set_low_stock_threshold', itemId, fields, expectedVersion);
-  }
-
-  moveItem(itemId: string, locationId: string | null, expectedVersion?: number) {
-    return this.itemCommand('item/move', itemId, { location_id: locationId }, expectedVersion);
   }
 
   /** A mixed batch keyed by `op_id`; each entry succeeds or fails on its own, with no rollback. */

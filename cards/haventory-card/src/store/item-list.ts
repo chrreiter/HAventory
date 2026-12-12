@@ -276,14 +276,6 @@ export class ItemList {
     );
   }
 
-  async setQuantity(itemId: string, quantity: number, expectedVersion?: number) {
-    await this.optimisticWrite(
-      itemId,
-      () => ({ quantity }),
-      () => this.ws.setQuantity(itemId, quantity, expectedVersion),
-    );
-  }
-
   async checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number) {
     await this.optimisticWrite(
       itemId,
@@ -304,22 +296,6 @@ export class ItemList {
   /** Not optimistic: the next occurrence is month arithmetic from the series anchor. */
   async bumpReminder(itemId: string, expectedVersion?: number) {
     await this.optimisticWrite(itemId, null, () => this.ws.bumpReminder(itemId, expectedVersion));
-  }
-
-  async setLowStockThreshold(itemId: string, threshold: number | null, expectedVersion?: number) {
-    await this.optimisticWrite(
-      itemId,
-      () => ({ low_stock_threshold: threshold }),
-      () => this.ws.setLowStockThreshold(itemId, threshold, expectedVersion),
-    );
-  }
-
-  async moveItem(itemId: string, locationId: string | null, expectedVersion?: number) {
-    await this.optimisticWrite(
-      itemId,
-      () => ({ location_id: locationId }),
-      () => this.ws.moveItem(itemId, locationId, expectedVersion),
-    );
   }
 
   /**
