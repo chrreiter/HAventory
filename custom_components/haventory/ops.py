@@ -474,9 +474,13 @@ async def commit(hass: HomeAssistant, name: str, payload: dict[str, Any]) -> Wri
         before = runtime.repository.snapshot()
         try:
             written = OPS[name](hass, payload)
+        except DOMAIN_ERRORS:
+            # A refusal is raised before its write changes anything, so the
+            # rebuild runs only if a record moved all the same.
+            runtime.repository.restore(before, if_changed=True)
+            raise
         except Exception:
-            # A refusal changed nothing and restoring it costs nothing; anything
-            # else may have left the write half-applied.
+            # Anything else may have left the write half-applied.
             runtime.repository.restore(before)
             raise
         await _save(hass, runtime.repository, name, before)
@@ -498,7 +502,7 @@ async def commit_batch(
     stops no other row. A batch with no successful row saves and announces
     nothing. Any other exception, which may have left its row half-applied,
     and a failed save both undo every row and raise: a snapshot per row would
-    undo only that one, but costs a copy of every index for each row. The
+    undo only that one, but costs a copy of every record map for each row. The
     events are each row's own with the repaint and the counts held back, then
     one of each for the batch.
     """
