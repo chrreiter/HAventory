@@ -82,6 +82,26 @@ def test_filter_sort_and_cursor_pagination() -> None:
     assert [x.name for x in out["items"]] == ["alpha"]
 
 
+def test_a_name_sort_follows_a_rename_made_after_it_ran() -> None:
+    """The folded name a sort keeps on the record goes with the old name."""
+
+    repo = Repository()
+    shelf = repo.create_location(name="Shelf")
+    apples = repo.create_item(ItemCreate(name="Äpfel", location_id=str(shelf.id)))
+    repo.create_item(ItemCreate(name="Birnen"))
+    sort = Sort(field="name", order="asc")
+    assert [x.name for x in repo.list_items(sort=sort)["items"]] == ["Äpfel", "Birnen"]
+
+    repo.update_item(apples.id, ItemUpdate(name="Zitronen"))
+    # Rewrites the renamed item's path and nothing else.
+    repo.update_location(shelf.id, name="Regal")
+
+    page1 = repo.list_items(sort=sort, limit=1)
+    assert [x.name for x in page1["items"]] == ["Birnen"]
+    page2 = repo.list_items(sort=sort, limit=1, cursor=page1["next_cursor"])
+    assert [x.name for x in page2["items"]] == ["Zitronen"]
+
+
 def test_due_date_sort_cursor_pagination_with_nulls() -> None:
     """Cursor pagination stays consistent for due_date sort, undated items last."""
 

@@ -241,10 +241,12 @@ class Item:
     location_path: LocationPath = EMPTY_LOCATION_PATH
     # Absent from ItemCreate / ItemUpdate: only the attachment commands write it.
     attachments: tuple[AttachmentMeta, ...] = ()
-    # What `stored_form` and `search_text` built. Outside equality, `repr` and the
-    # serialized shape; `dataclasses.replace` starts them over at `None`.
+    # What `stored_form`, `search_text` and `name_sort_key` built. Outside
+    # equality, `repr` and the serialized shape; `dataclasses.replace` starts
+    # them over at `None`.
     _stored_form: dict[str, Any] | None = field(default=None, init=False, repr=False, compare=False)
     _search_text: str | None = field(default=None, init=False, repr=False, compare=False)
+    _name_sort_key: str | None = field(default=None, init=False, repr=False, compare=False)
 
     def with_location_path(self, path: LocationPath) -> Item:
         """This item under a recomputed path; nothing else changes.
@@ -252,8 +254,8 @@ class Item:
         A location rename rewrites the path of every item below it, so this
         copies the fields rather than calling ``__init__``: ``dataclasses.replace``
         on a frozen record costs several times as much, and a path built from the
-        tree needs no re-check. Both memos read the path, so the copy starts them
-        over.
+        tree needs no re-check. The saved form and the search text read the
+        path, so the copy starts them over; the folded name carries across.
         """
 
         moved = object.__new__(Item)
@@ -262,6 +264,7 @@ class Item:
         object.__setattr__(moved, "location_path", path)
         object.__setattr__(moved, "_stored_form", None)
         object.__setattr__(moved, "_search_text", None)
+        object.__setattr__(moved, "_name_sort_key", self._name_sort_key)
         return moved
 
     def stored_form(self) -> dict[str, Any]:
@@ -301,6 +304,19 @@ class Item:
                 )
             )
             object.__setattr__(self, "_search_text", cached)
+        return cached
+
+    def name_sort_key(self) -> str:
+        """The name folded as a name sort orders it, built once per record.
+
+        Folding an accented name is most of what sorting by name costs, and
+        the sort and the cursor scan both read it for every item.
+        """
+
+        cached = self._name_sort_key
+        if cached is None:
+            cached = normalize_text_for_sort(self.name)
+            object.__setattr__(self, "_name_sort_key", cached)
         return cached
 
     def to_dict(self) -> dict[str, Any]:
