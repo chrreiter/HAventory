@@ -88,9 +88,11 @@ HACS offers new releases like any other integration. Install the update, restart
 Assistant, and reload open browser tabs once. HAventory upgrades its stored data by itself
 on the first start.
 
-Take a backup before updating if you might want to roll back. When a release changes the
-storage format, an older release refuses the data the newer one wrote (see
-[Troubleshooting](#troubleshooting)).
+Take a Home Assistant backup before updating if you might want to roll back. When a
+release changes the storage format, the first start rewrites the stored file in the new
+format, and from then on an older release refuses it (see
+[Troubleshooting](#troubleshooting)). Going back then means restoring the backup taken
+before the update, which also undoes every change made since.
 
 **Leftovers from early versions.** A `<config>/www/haventory/` folder is no longer used and
 can be deleted. A `resources:` entry you added by hand in YAML mode must point at
@@ -168,9 +170,13 @@ stored file is left untouched:
 - **"HAventory could not read N item(s) / location(s)"**: some entries are damaged.
   HAventory stops rather than loading the rest, because it saves on every change and the
   first edit would make the loss permanent. The message names the first few affected ids.
+  An item whose location no longer exists is named with that location's id, as
+  `item <id> (location_id <id> names no location)`. The stored file is left as it was, so
+  that item's row is there to read, and where it belongs is yours to decide.
   In **Repairs**, **Fix** copies the file to `.storage/haventory_store_corrupt_backup` and
-  starts with everything it could read. Take that only if you would rather have the
-  readable remainder than repair the file. The pictures and manuals of the entries it
+  starts with everything it could read, with each item whose location is gone loaded
+  without a location. Take that only if you would rather have the readable remainder than
+  repair the file. The pictures and manuals of the entries it
   leaves out are kept for as long as that backup file exists, so restoring it over
   `.storage/haventory_store` brings them back too. Delete the backup once you no longer
   need it, and the next restart removes those files.

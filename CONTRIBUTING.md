@@ -100,10 +100,11 @@ carries its reason on the same line.
   dev Home Assistant's config, and the current milestone's implementation plan. Neither is a
   tracker; work lives in GitHub issues. A plan document is deleted in the pull request that
   ships the work it describes, because a plan left behind reads as pending work.
-- **Preserve the core invariants:** case-insensitive search, denormalized `location_path`
-  on items, and optimistic concurrency via the item `version`. `location_path` is derived:
-  no client writes it, and rewriting it leaves `version` and `updated_at` alone, because a
-  location rename is not an item edit.
+- **Preserve the core invariants:** case-insensitive search, `location_path` derived from
+  the location tree, carried on items and the API and never saved, and optimistic
+  concurrency via the item `version`. No client writes the path, and a location rename or
+  move that changes it leaves `version` and `updated_at` alone, because it is not an item
+  edit.
 - **The card renders no `ha-*` element.** Home Assistant's frontend components (`ha-form`,
   `ha-dialog`, `ha-selector`, `ha-data-table`) are registered lazily inside HA's own bundle,
   are not published for card authors, and are not versioned. A card that renders one breaks

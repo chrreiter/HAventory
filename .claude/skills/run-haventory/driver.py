@@ -280,7 +280,7 @@ async def cmd_smoke(base: str, token: str) -> int:
             item = frame["result"]
             item_id = item["id"]
             _check(
-                "item has denormalized location_path",
+                "item carries its derived location_path",
                 item["location_path"]["name_path"] == [loc_name],
                 item["location_path"],
             )

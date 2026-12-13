@@ -517,9 +517,11 @@ area_id" otherwise) or be `null`.
     is honoured like any other, so a sidebar wanting per-location counts leaves the location
     dimension out.
 
-Renaming or moving a location rewrites the derived `location_path` of every item in the
-subtree without an item event and without touching the items' `version` (see "Versioning
-and concurrency"). Clients learn about the new paths from the `locations` event.
+Renaming or moving a location changes the `location_path` every item in the subtree
+carries, without an item event and without touching the items' `version` (see "Versioning
+and concurrency"). The path is derived from the location tree and never saved with the
+item, so the items themselves do not change. Clients learn about the new paths from the
+`locations` event.
 
 ### Status definitions
 
@@ -633,7 +635,7 @@ upgrade.
 - Items carry `version: number`. Every item mutation accepts `expected_version?: number`
   and answers `conflict` on a mismatch; omitting it skips the check.
 - `version` counts *item* mutations only. `location/update` and `location/move_subtree`
-  rewrite the derived `location_path` of every item in the subtree without bumping its
+  change the derived `location_path` every item in the subtree carries without bumping its
   `version` or `updated_at`, so an `expected_version` taken before a rename is still
   accepted after it.
 - Locations carry no `version` and take no `expected_version`.
