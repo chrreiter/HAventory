@@ -328,8 +328,11 @@ export class Store {
     return this.list.listAllMatching(filter);
   }
 
-  /** Load every match of the current filter into the list, in one request. */
-  async loadAll(): Promise<void> {
+  /**
+   * Load every match of the current filter into the list, in one request. True
+   * when the list now holds them all.
+   */
+  async loadAll(): Promise<boolean> {
     return this.list.loadAll();
   }
 
