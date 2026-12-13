@@ -49,7 +49,7 @@ export class ItemList {
   private readonly latestTotal = new Latest();
   private readonly latestList = new Latest();
   /** The load-all in flight, with the check that says whether it still counts. */
-  private loadingAll: { done: Promise<void>; current: () => boolean } | null = null;
+  private loadingAll: { done: Promise<boolean>; current: () => boolean } | null = null;
 
   constructor(
     private readonly ws: WSClient,
@@ -122,7 +122,7 @@ export class ItemList {
     this.slice.set({ total });
   }
 
-  async listItems(reset = false) {
+  async listItems(reset = false): Promise<void> {
     const st = this.slice.value;
     const filter = toWireFilter(st.filters);
     const sort = st.filters.sort;
@@ -132,7 +132,10 @@ export class ItemList {
     // A next page while every match is already on its way would claim the
     // newest answer and drop the whole list; it waits for that list instead.
     // A reset is a new filter or sort, and still wins over it.
-    if (!reset && this.loadingAll?.current()) return this.loadingAll.done;
+    if (!reset && this.loadingAll?.current()) {
+      await this.loadingAll.done;
+      return;
+    }
 
     const key = JSON.stringify({ op: 'list', filter, sort, limit, cursor });
     if (this.inflight.has(key)) return this.inflight.get(key) as Promise<void>;
@@ -182,25 +185,31 @@ export class ItemList {
    * Load every match of the current filter into the list in one request: with
    * no `limit` the backend answers every match in order, where paging would
    * cost a round trip, and a full sort on the backend, per page.
+   *
+   * True when the list now holds every match of the current filter. False when
+   * the request failed, or when a filter or sort change superseded it: the rows
+   * on screen are then a page of the old view, kept until the refetch lands.
    */
-  async loadAll(): Promise<void> {
-    if (!this.slice.value.cursor) return;
+  async loadAll(): Promise<boolean> {
+    if (!this.slice.value.cursor) return !this.slice.value.loading;
     const { filters } = this.slice.value;
     // Newest wins, as for a page: a filter changed meanwhile has its own answer.
     const current = this.latestList.claim();
     const done = (async () => {
       try {
         const res = await this.run(() => this.ws.listItems(toWireFilter(filters), filters.sort));
-        if (!current()) return;
+        if (!current()) return false;
         this.slice.set({ items: res.items, cursor: null, total: res.total, loading: false });
+        return true;
       } catch (err) {
         if (current()) this.pushError(err);
+        return false;
       }
     })();
     const entry = { done, current };
     this.loadingAll = entry;
     try {
-      await done;
+      return await done;
     } finally {
       if (this.loadingAll === entry) this.loadingAll = null;
     }
@@ -231,10 +240,13 @@ export class ItemList {
     this.setSelected(this.slice.value.items.map((i) => i.id));
   }
 
-  /** Page in every remaining match, then select the lot. */
+  /**
+   * Page in every remaining match, then select the lot. Without the whole list
+   * the selection is left as the user made it: the rows on screen may belong
+   * to a view the user has already left.
+   */
   async loadAllThenSelectAll(): Promise<void> {
-    await this.loadAll();
-    this.selectAllLoaded();
+    if (await this.loadAll()) this.selectAllLoaded();
   }
 
   /**

@@ -363,6 +363,46 @@ describe('Store: selection', () => {
     expect(callCount(hass, 'haventory/item/list') - listsBefore).toBe(1);
   });
 
+  it.each([
+    ['filter', { q: 'Item 1' }],
+    ['sort', { sort: { field: 'name', order: 'desc' } }],
+  ] as const)('a %s change during load-all selects none of the old rows', async (_, patch) => {
+    const many = Array.from({ length: 160 }, (_, i) => makeItem({ id: `i${i}`, name: `Item ${i}` }));
+    const { hass, store } = await mountStore({ items: many });
+    const oldPage = new Set(store.state.value.items.map((i) => i.id));
+
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const origCallWS = hass.callWS.bind(hass);
+    hass.callWS = async <T>(msg: Record<string, unknown>): Promise<T> => {
+      if (msg.type === 'haventory/item/list' && msg.limit === undefined) await held;
+      return origCallWS<T>(msg);
+    };
+
+    store.selectAllLoaded();
+    const selecting = store.loadAllThenSelectAll();
+    store.setFilters(patch);
+    release();
+    await selecting;
+    await flush();
+
+    expect(store.state.value.selection.size).toBe(0);
+    expect(store.state.value.items.map((i) => i.id)).not.toEqual([...oldPage]);
+  });
+
+  it('a failed load-all leaves the selection as the user made it', async () => {
+    const many = Array.from({ length: 160 }, (_, i) => makeItem({ id: `i${i}` }));
+    const { hass, store } = await mountStore({ items: many });
+    store.toggleSelected('i3');
+
+    hass.__failNext(1, { code: 'validation_error', message: 'refused' });
+    await store.loadAllThenSelectAll();
+
+    expect([...store.state.value.selection]).toEqual(['i3']);
+    expect(store.state.value.cursor).not.toBeNull();
+    expect(store.state.value.errorQueue.length).toBe(1);
+  });
+
   it('drops the selection when the filter changes', async () => {
     const { store } = await mountStore({ items });
     store.selectAllLoaded();
