@@ -268,9 +268,10 @@ class Item:
         """``to_dict()``, built once per record and handed to every save after it.
 
         A save writes every item, and building each dict again is most of what
-        saving a large inventory costs. The record is frozen and a write swaps
-        in a new one, so the dict stays true while this record is held. Shared,
-        not copied: a caller reads it and never edits it.
+        saving a large inventory costs; ``serialize_item`` builds the wire body
+        from it for the same reason. The record is frozen and a write swaps in a
+        new one, so the dict stays true while this record is held. Shared, not
+        copied: a caller reads it and never edits it.
         """
 
         cached = self._stored_form

@@ -23,9 +23,15 @@ def effective_area_id_for_item(hass: HomeAssistant, item: Item) -> str | None:
 
 
 def serialize_item(hass: HomeAssistant, item: Item) -> dict[str, Any]:
-    """The stored shape plus ``effective_area_id``, which is resolved, never stored."""
+    """The stored shape plus ``effective_area_id``, which is resolved, never stored.
 
-    return {**item.to_dict(), "effective_area_id": effective_area_id_for_item(hass, item)}
+    The one place a saved form becomes a wire body. The outer dict is new, but
+    the lists and dicts inside it are the record's cached saved form, which the
+    next save writes to the store file: no caller edits them, and a surface
+    that hands the body to code outside this integration copies it first.
+    """
+
+    return {**item.stored_form(), "effective_area_id": effective_area_id_for_item(hass, item)}
 
 
 def serialize_location(loc: Location) -> dict[str, Any]:
