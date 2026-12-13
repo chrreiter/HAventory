@@ -10,10 +10,7 @@ These tests pin the invariants that must survive:
 - effective-area buckets follow the subtree to its new ancestry
 - an edit that changes neither the name nor the parent link rebuilds nothing,
   and each edit that does leaves the derived state a full rebuild would leave
-- only a move rebuilds the subtree index: creating or deleting a leaf and a
-  rename leave every item in the subtrees it was in
-- an item that moves under its own power walks both ancestor chains itself:
-  nothing rebuilds the subtree index behind an item write
+- an item that moves under its own power leaves one subtree and joins another
 """
 
 from __future__ import annotations
@@ -100,11 +97,7 @@ def test_move_rewrites_paths_without_touching_versions() -> None:
 
 
 def test_an_item_move_leaves_one_subtree_and_joins_another() -> None:
-    """A location edit rebuilds the subtree index; an item edit maintains it.
-
-    The item write path walks the chain it leaves and the chain it joins on its
-    own, so the two halves have to agree without a rebuild behind them.
-    """
+    """The subtree filter follows an item write, not only a location edit."""
 
     repo, t = _build_tree()
     hammer = t["items"][0]
@@ -197,28 +190,24 @@ def test_a_root_moved_under_another_tree_takes_that_trees_area() -> None:
     assert [i.name for i in res["items"]] == ["Hammer"]
 
 
-def test_an_area_only_edit_rebuilds_no_path_and_no_subtree_index() -> None:
-    """A path is built from the name and the parent link; the index from the link.
+def test_an_area_only_edit_rebuilds_no_path() -> None:
+    """A path is built from the name and the parent link.
 
-    An edit that moves neither leaves both as they stand, which is what saves a
-    deep tree a full walk per area reassignment. Identity is the assertion a
-    rebuild would fail: it replaces every location in the subtree and every
-    bucket of the subtree index with an equal object.
+    An edit that moves neither leaves the paths as they stand, which is what
+    saves a deep tree a full walk per area reassignment. Identity is the
+    assertion a rebuild would fail: it replaces every location in the subtree
+    with an equal object.
     """
 
     repo, t = _build_tree()
     box_before = repo.get_location(t["box"].id)
     attic_before = repo.get_location(t["attic"].id)
     paths_before = {str(loc.id): loc.path for loc in repo.iter_locations()}
-    subtrees_before = dict(internal_indexes(repo)["items_in_subtree"])
 
     repo.update_location(t["shelf"].id, area_id="area-garage")
 
     assert repo.get_location(t["box"].id) is box_before
     assert repo.get_location(t["attic"].id) is attic_before
-    subtrees_after = internal_indexes(repo)["items_in_subtree"]
-    assert subtrees_after.keys() == subtrees_before.keys()
-    assert all(subtrees_after[key] is bucket for key, bucket in subtrees_before.items())
     assert {str(loc.id): loc.path for loc in repo.iter_locations()} == paths_before
 
     # The area still lands where an area belongs — on the root of the tree.
@@ -227,38 +216,12 @@ def test_an_area_only_edit_rebuilds_no_path_and_no_subtree_index() -> None:
     assert {i.name for i in res["items"]} == {"Hammer", "Garage opener"}
 
 
-@pytest.mark.parametrize("kind", ["create", "delete", "rename"])
-def test_an_edit_that_moves_no_item_leaves_the_subtree_index_alone(kind: str) -> None:
-    """Identity is the assertion a rebuild would fail, as for an area edit.
-
-    The index's agreement with the tree after each of these is checked for
-    every repository a test builds, by the invariant fixture in `conftest.py`.
-    """
-
-    repo, t = _build_tree()
-    spare = repo.create_location(name="Spare", parent_id=t["box"].id)
-    subtrees_before = dict(internal_indexes(repo)["items_in_subtree"])
-
-    if kind == "create":
-        repo.create_location(name="Drawer", parent_id=t["box"].id)
-    elif kind == "delete":
-        repo.delete_location(spare.id)
-    else:
-        repo.update_location(t["garage"].id, name="Workshop")
-
-    subtrees_after = internal_indexes(repo)["items_in_subtree"]
-    assert subtrees_after.keys() == subtrees_before.keys()
-    assert all(subtrees_after[key] is bucket for key, bucket in subtrees_before.items())
-    assert repo.get_location_item_counts(t["garage"].id) == {"direct": 0, "subtree": 2}
-
-
 @pytest.mark.parametrize("kind", ["rename", "move", "area"])
 def test_every_edit_leaves_the_derived_state_a_full_rebuild_would_leave(kind: str) -> None:
     """Each of the three change kinds answers what building from scratch answers.
 
     The oracle for a location's path is the chain it sits in, and the oracle for
-    the subtree index is a repository loaded from the same content: a load
-    rebuilds that index unconditionally.
+    the subtree counts is a repository loaded from the same content.
     """
 
     repo, t = _build_tree()
@@ -277,6 +240,5 @@ def test_every_edit_leaves_the_derived_state_a_full_rebuild_would_leave(kind: st
         assert item.location_path == locations_by_id[str(item.location_id)].path
 
     reloaded = Repository.from_state(repo.export_state())
-    assert (
-        internal_indexes(repo)["items_in_subtree"] == internal_indexes(reloaded)["items_in_subtree"]
-    )
+    for loc_id in locations_by_id:
+        assert repo.get_location_item_counts(loc_id) == reloaded.get_location_item_counts(loc_id)
