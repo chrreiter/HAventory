@@ -280,9 +280,6 @@ class Repository:
             if eff_area_id is not None:
                 self._add_to_bucket(self._items_by_area_id, eff_area_id, item_key)
 
-        for key in self._subtree_keys(item):
-            self._add_to_bucket(self._items_in_subtree, key, item_key)
-
     def _unindex_item(self, item: Item) -> None:
         item_key = str(item.id)
         for tag in item.tags:
@@ -302,8 +299,6 @@ class Repository:
             self._remove_from_bucket(self._items_by_location_id, str(item.location_id), item_key)
             self._remove_item_from_all_area_buckets(item_key)
 
-        for key in self._subtree_keys(item):
-            self._remove_from_bucket(self._items_in_subtree, key, item_key)
         self._items_by_id.pop(item_key, None)
 
     def _remove_item_from_all_area_buckets(self, item_key: str) -> None:
@@ -430,14 +425,23 @@ class Repository:
                     queue.append(child_id)
         return result
 
-    def _get_ancestors(self, location_id: str) -> list[str]:
-        """The ancestor ids from the parent up; bounded, never raising, on a cycle."""
+    def _subtree_item_ids(self, location_key: str) -> set[str]:
+        """The items in a location or anywhere below it.
 
-        return [
-            str(loc.parent_id)
-            for loc in walk_location_chain(location_id, locations_by_id=self._locations_by_id)
-            if loc.parent_id is not None
-        ]
+        Derived on each call from the direct buckets, so a move has nothing to
+        rebuild and an item write walks no ancestors. A location the map does
+        not hold has no subtree, even while a location a lossy load kept still
+        names it as its parent.
+        """
+
+        if location_key not in self._locations_by_id:
+            return set()
+        return set().union(
+            *(
+                self._items_by_location_id.get(loc_id, ())
+                for loc_id in (location_key, *self._collect_descendant_ids(location_key))
+            )
+        )
 
     def _unrooted_location_ids(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """Split the locations that never reach a root into members and descendants.
@@ -482,29 +486,6 @@ class Repository:
             members.update(chain[closes_at:])
         return tuple(sorted(members)), tuple(sorted(unrooted - members))
 
-    def _rebuild_location_hierarchy_indexes(self) -> None:
-        """Rebuild the subtree index from scratch; empty subtrees get no entry."""
-
-        self._items_in_subtree.clear()
-        for loc_id in self._locations_by_id:
-            in_subtree: set[str] = set()
-            for sub_id in (loc_id, *self._collect_descendant_ids(loc_id)):
-                in_subtree.update(self._items_by_location_id.get(sub_id, ()))
-            if in_subtree:
-                self._items_in_subtree[loc_id] = in_subtree
-
-    def _subtree_keys(self, item: Item) -> tuple[str, ...]:
-        """The item's location and every ancestor: the subtree buckets it sits in.
-
-        Walked again on removal rather than remembered: a tree that moves in
-        between rebuilds the subtree index wholesale.
-        """
-
-        if not item.location_id:
-            return ()
-        loc_key = str(item.location_id)
-        return (loc_key, *self._get_ancestors(loc_key))
-
     def _rebuild_paths_for_subtree(self, root_id: str) -> None:
         """Recompute ``Location.path`` under ``root_id`` from the live parent links."""
 
@@ -517,8 +498,7 @@ class Repository:
 
         ``version`` and ``updated_at`` stay put: the path is derived, and bumping
         ``version`` would invalidate every optimistic-concurrency token in the
-        subtree. A caller that moved the tree rebuilds the subtree index; the
-        area buckets move here, once per location, only when the effective area
+        subtree. The area buckets move here, once per location, only when the effective area
         changed.
         """
 
@@ -830,10 +810,12 @@ class Repository:
             buckets.append(self._items_by_area_id.get(str(area_id).strip(), set()))
         location_keys = [key for key in selected_location_ids(flt) if key]
         if location_keys:
-            index = (
-                self._items_in_subtree if flt.get("include_subtree") else self._items_by_location_id
-            )
-            buckets.append(set().union(*(index.get(key, ()) for key in location_keys)))
+            if flt.get("include_subtree"):
+                buckets.append(set().union(*(self._subtree_item_ids(k) for k in location_keys)))
+            else:
+                buckets.append(
+                    set().union(*(self._items_by_location_id.get(k, ()) for k in location_keys))
+                )
         category_keys = selected_categories(flt)
         if category_keys:
             buckets.append(
@@ -950,7 +932,7 @@ class Repository:
             raise NotFoundError("location not found", key="location_not_found")
         return {
             "direct": len(self._items_by_location_id.get(key, set())),
-            "subtree": len(self._items_in_subtree.get(key, set())),
+            "subtree": len(self._subtree_item_ids(key)),
         }
 
     def _count_facets_matching(
@@ -1152,10 +1134,6 @@ class Repository:
             self._update_items_location_paths_for_locations(
                 {key, *self._collect_descendant_ids(key)}
             )
-        # A rename keeps every item in the subtrees it was in; only a move
-        # changes which ancestors count it.
-        if parent_changed:
-            self._rebuild_location_hierarchy_indexes()
 
         if area_change_requested:
             self._propagate_area_to_root(key, parsed_area)
@@ -1260,7 +1238,6 @@ class Repository:
             cyclic_location_ids=cycle_members,
             unrooted_location_ids=blocked_below,
         )
-        self._rebuild_location_hierarchy_indexes()
 
     def _reset_state(self) -> None:
         """Drop every store and index; the one place the fields are listed."""
@@ -1279,10 +1256,8 @@ class Repository:
         self._items_by_location_id: dict[str, set[str]] = {}
         # Area index
         self._items_by_area_id: dict[str, set[str]] = {}
-        # Location tree indexes
+        # Location tree index
         self._children_ids_by_parent_id: dict[str | None, set[str]] = {}
-        # loc_id -> every item id in that subtree
-        self._items_in_subtree: dict[str, set[str]] = {}
 
         self._last_load_report = LoadReport()
 
@@ -1367,7 +1342,6 @@ class Repository:
             self._add_location(loc)
         for item in items:
             self._index_item(item)
-        self._rebuild_location_hierarchy_indexes()
 
     @staticmethod
     def from_state(data: dict[str, Any]) -> Repository:

@@ -23,10 +23,13 @@ import uuid
 import pytest
 from custom_components.haventory.item_writes import ItemCreate
 from custom_components.haventory.load_report import LOAD_DROP_LOG_LIMIT, LoadReport
+from custom_components.haventory.location_paths import walk_location_chain
 from custom_components.haventory.query import ItemFilter
 from custom_components.haventory.repository import Repository
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION
 from custom_components.haventory.validation import NAME_MAX_LENGTH
+
+from repository_invariants import internal_indexes
 
 
 def _loc(loc_id: str, name: str, parent_id: str | None) -> dict[str, object]:
@@ -158,9 +161,9 @@ def test_an_acyclic_tree_keeps_its_full_ancestry() -> None:
     mid = repo.create_location(name="Garage", parent_id=str(top.id))
     leaf = repo.create_location(name="Shelf", parent_id=str(mid.id))
 
-    ancestors = repo._get_ancestors(str(leaf.id))
+    chain = walk_location_chain(leaf.id, locations_by_id=internal_indexes(repo)["locations_by_id"])
 
-    assert ancestors == [str(mid.id), str(top.id)]
+    assert [loc.id for loc in chain] == [leaf.id, mid.id, top.id]
     assert repo.last_load_report.cyclic_location_ids == ()
 
 
