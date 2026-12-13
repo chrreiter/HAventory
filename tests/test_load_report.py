@@ -23,6 +23,7 @@ import uuid
 import pytest
 from custom_components.haventory.item_writes import ItemCreate
 from custom_components.haventory.load_report import LOAD_DROP_LOG_LIMIT, LoadReport
+from custom_components.haventory.query import ItemFilter
 from custom_components.haventory.repository import Repository
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION
 from custom_components.haventory.validation import NAME_MAX_LENGTH
@@ -82,6 +83,56 @@ def test_a_cyclic_parent_chain_terminates() -> None:
 
     assert isinstance(repo, Repository)
     assert set(repo.export_state()["locations"]) == set(payload["locations"])
+
+
+def test_a_subtree_filter_on_a_tree_a_lossy_load_left_behind() -> None:
+    """A loop answers as one subtree, and a parent the load dropped has none.
+
+    The dropped parent's id is still in the stored path of the item below it,
+    so the item filter alone would match it there.
+    """
+
+    a, b, below, dropped, orphan = (str(uuid.uuid4()) for _ in range(5))
+
+    def item(name: str, location_id: str, id_path: list[str]) -> dict[str, object]:
+        return {
+            "id": str(uuid.uuid4()),
+            "name": name,
+            "location_id": location_id,
+            "location_path": {
+                "id_path": id_path,
+                "name_path": ["x"] * len(id_path),
+                "display_path": " / ".join(["x"] * len(id_path)),
+                "sort_key": "x",
+            },
+        }
+
+    rows = [
+        item("Drill", a, [a]),
+        item("Saw", below, [a, below]),
+        item("Tape", orphan, [dropped, orphan]),
+    ]
+    repo = Repository.from_state(
+        {
+            "schema_version": CURRENT_SCHEMA_VERSION,
+            "locations": {
+                a: _loc(a, "A", b),
+                b: _loc(b, "B", a),
+                below: _loc(below, "Below", a),
+                orphan: _loc(orphan, "Orphan", dropped),
+            },
+            "items": {str(row["id"]): row for row in rows},
+        }
+    )
+
+    def under(location_id: str) -> set[str]:
+        flt = ItemFilter(location_id=location_id, include_subtree=True)
+        return {it.name for it in repo.list_items(flt=flt)["items"]}
+
+    assert under(a) == {"Drill", "Saw"}
+    assert repo.get_location_item_counts(b) == {"direct": 0, "subtree": 2}
+    assert under(dropped) == set()
+    assert under(orphan) == {"Tape"}
 
 
 def test_a_self_parenting_location_terminates() -> None:
