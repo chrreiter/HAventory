@@ -949,9 +949,12 @@ Any other key in that record is ignored, so an older or newer payload never brea
   than using a virtualizer that places rows with `transform`: a transformed row becomes the
   containing block of the `position: fixed` row menu, which then opens off its button, and
   the sticky name column and header resolve against the host as before. Row heights vary,
-  so a `ResizeObserver` measures each rendered row and a row never rendered counts as the
-  average; when a spacer above the viewport changes by the difference, the browser's scroll
-  anchoring keeps the visible rows still. The window moves in steps rather than a row at a
+  so a `ResizeObserver` measures each rendered row, and a row never rendered counts as the
+  average of the first rows measured. That estimate stays put: the spacer above the viewport
+  stands for thousands of rows, and following a running average would move it by thousands
+  of pixels. When a spacer changes because a row it stood for was measured, the browser's
+  scroll anchoring keeps the visible rows still; the spacers themselves are never the anchor,
+  since right after a jump one can be all the viewport shows. The window moves in steps rather than a row at a
   time, because on a slow device each frame that changes the DOM pays a full style, layout
   and paint pass. The focused row stays rendered when it scrolls out of the window, so focus
   does not drop to the page. Paging reads how far down the *rows* the viewport reaches
