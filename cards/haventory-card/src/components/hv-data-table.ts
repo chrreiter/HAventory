@@ -22,6 +22,7 @@ import {
 import { MediaUrls, PictureFallback } from '../ui/media';
 import type { MediaBindings } from '../ui/media';
 import { getDefaultOrderFor } from '../store/sort';
+import { RowWindow } from '../ui/row-window';
 import type { AreaRef, StatusDefinition } from '../store/types';
 import type { ColumnKey } from '../store/columns';
 import {
@@ -44,7 +45,15 @@ import {
 } from '../ui/location-path';
 import type { Item, Sort, SortField } from '../store/types';
 
-/** The full view's table. Only columns the backend can sort by get a clickable header. */
+/** A row's height until the window has measured one: one line of name, with the row's padding. */
+export const ROW_ESTIMATE_PX = 52;
+
+/**
+ * The full view's table. Only columns the backend can sort by get a clickable
+ * header. Only the rows near the viewport are in the DOM (`RowWindow`), so
+ * scrolling and a selection change cost the same at ten thousand loaded rows
+ * as at fifty.
+ */
 @customElement('hv-data-table')
 export class HVDataTable extends LitElement {
   static override styles = [
@@ -74,6 +83,12 @@ export class HVDataTable extends LitElement {
       .head,
       .body {
         min-width: min-content;
+      }
+      /* A spacer is never the scroll anchor. Right after a jump it can be all
+         the viewport shows, and the rows rendered above it would then make the
+         browser scroll on past them to keep the spacer still. */
+      .gap {
+        overflow-anchor: none;
       }
       /* Its own height; the host is what scrolls. */
       .body {
@@ -373,14 +388,39 @@ export class HVDataTable extends LitElement {
   /** HA areas, to name the one each item's location resolves to. */
   @property({ attribute: false }) areas: AreaRef[] = [];
   @property({ attribute: false }) selection: Set<string> = new Set();
+  /** How many items match, loaded or not; null while unknown. Read as the table's row count. */
+  @property({ attribute: false }) total: number | null = null;
   /** Picture access; null means the rows show no thumbnails. */
   @property({ attribute: false }) media: MediaBindings | null = null;
 
   private readonly _urls = new MediaUrls(this);
   private readonly _thumbs = new PictureFallback(this, this._urls);
 
+  private readonly _window = new RowWindow(this, {
+    scroller: () => this,
+    offset: () => this.renderRoot.querySelector<HTMLElement>('.head')?.offsetHeight ?? 0,
+    rows: () => this.renderRoot.querySelectorAll('.body > .row[data-item-id]'),
+    keyAttr: 'data-item-id',
+    estimate: ROW_ESTIMATE_PX,
+  });
+  private _keys: string[] = [];
+  private _keysFor: Item[] | null = null;
+  /** The template and phone flag the measured row heights were taken at. */
+  private _layoutKey = '';
+  /** The row holding focus, kept rendered when it scrolls out of the window. */
+  private _focusKey: string | null = null;
+
   protected override willUpdate() {
     this._urls.configure(this.media?.sign ?? null);
+    if (this.items !== this._keysFor) {
+      this._keysFor = this.items;
+      this._keys = this.items.map((i) => i.id);
+    }
+    const layoutKey = `${tableTemplateFor(this._columns, { selectable: this.selectable })}|${this.narrow}`;
+    if (layoutKey !== this._layoutKey) {
+      if (this._layoutKey) this._window.invalidate();
+      this._layoutKey = layoutKey;
+    }
   }
 
   /**
@@ -391,6 +431,8 @@ export class HVDataTable extends LitElement {
    * end would throw it back to the start.
    */
   protected override updated(changed: PropertyValues<this>) {
+    // Every matching item, loaded or not, plus the header row.
+    this.setAttribute('aria-rowcount', String(Math.max(this.total ?? 0, this.items.length) + 1));
     if (changed.has('items') && !this.items.length) {
       this.scrollLeft = 0;
       this.toggleAttribute('panned', false);
@@ -405,12 +447,16 @@ export class HVDataTable extends LitElement {
     super.connectedCallback();
     if (!this.hasAttribute('role')) this.setAttribute('role', 'table');
     this.addEventListener('scroll', this._onScroll);
+    this.addEventListener('focusin', this._onFocusIn);
+    this.addEventListener('focusout', this._onFocusOut);
     // The date cells read the clock, so midnight redraws their tones.
     this._dayUnsub = onDayChange(() => this.requestUpdate());
   }
 
   override disconnectedCallback(): void {
     this.removeEventListener('scroll', this._onScroll);
+    this.removeEventListener('focusin', this._onFocusIn);
+    this.removeEventListener('focusout', this._onFocusOut);
     this._dayUnsub?.();
     this._dayUnsub = undefined;
     super.disconnectedCallback();
@@ -419,15 +465,50 @@ export class HVDataTable extends LitElement {
   private _dayUnsub?: () => void;
 
   /**
-   * Paging, off the host's own scroll, which does not bubble; and `panned`,
-   * which draws the pinned name column's edge while cells pass under it.
+   * The window, and paging, off the host's own scroll, which does not bubble;
+   * and `panned`, which draws the pinned name column's edge while cells pass
+   * under it. Paging reads how far down the rows the viewport reaches, since
+   * the scroll height is partly an estimate.
    */
   private _onScroll = () => {
     this.toggleAttribute('panned', this.scrollLeft > 0);
-    this._emit('near-end', {
-      ratio: (this.scrollTop + this.clientHeight) / Math.max(1, this.scrollHeight),
-    });
+    this._window.scrolled();
+    this._emit('near-end', { ratio: this._window.reach });
   };
+
+  private _rowKeyOf(e: FocusEvent): string | null {
+    for (const node of e.composedPath()) {
+      if (node instanceof HTMLElement && node.getAttribute('role') === 'row' && node.dataset.itemId) {
+        return node.dataset.itemId;
+      }
+    }
+    return null;
+  }
+
+  private _onFocusIn = (e: FocusEvent) => {
+    this._focusKey = this._rowKeyOf(e);
+  };
+
+  /** Focus leaving for somewhere outside its row releases the row to the window. */
+  private _onFocusOut = (e: FocusEvent) => {
+    const into = e.relatedTarget instanceof Node ? e.relatedTarget : null;
+    const row = this._focusKey
+      ? this.renderRoot.querySelector(`.row[data-item-id="${CSS.escape(this._focusKey)}"]`)
+      : null;
+    if (into && row?.contains(into)) return;
+    this._focusKey = null;
+  };
+
+  private _countFor: { items: Item[]; selection: Set<string>; count: number } | null = null;
+
+  /** How many loaded rows are selected; counted again only when the rows or the selection change. */
+  private _selectedLoaded(): number {
+    const memo = this._countFor;
+    if (memo && memo.items === this.items && memo.selection === this.selection) return memo.count;
+    const count = this.items.reduce((n, i) => (this.selection.has(i.id) ? n + 1 : n), 0);
+    this._countFor = { items: this.items, selection: this.selection, count };
+    return count;
+  }
 
   private get _columns(): ColumnKey[] {
     return normalizeColumns(this.columns);
@@ -531,13 +612,12 @@ export class HVDataTable extends LitElement {
     // With a Status column shown, the name cell's status chip stands down.
     const statusColumn = columns.includes('status');
     const template = tableTemplateFor(columns, { selectable: this.selectable });
-    const loadedIds = this.items.map((i) => i.id);
-    const selectedCount = loadedIds.filter((id) => this.selection.has(id)).length;
-    const allSelected = loadedIds.length > 0 && selectedCount === loadedIds.length;
+    const selectedCount = this._selectedLoaded();
+    const allSelected = this.items.length > 0 && selectedCount === this.items.length;
     const someSelected = selectedCount > 0 && !allSelected;
 
     return html`
-      <div class="head" role="row" style="grid-template-columns: ${template}">
+      <div class="head" role="row" aria-rowindex="1" style="grid-template-columns: ${template}">
         ${
           this.selectable
             ? html`<span class="select-cell"
@@ -571,12 +651,18 @@ export class HVDataTable extends LitElement {
         ${
           this.items.length
             ? repeat(
-                this.items,
-                (it) => it.id,
-                (item) => html`
+                this._window.layout(this._keys, this._focusKey ? [this._focusKey] : []),
+                (entry) => (entry.kind === 'row' ? this._keys[entry.index] : entry.key),
+                (entry) => {
+                  if (entry.kind === 'gap') {
+                    return html`<div class="gap" aria-hidden="true" style="height: ${entry.height}px"></div>`;
+                  }
+                  const item = this.items[entry.index]!;
+                  return html`
                 <div
                   class="row ${this.selection.has(item.id) ? 'selected' : ''}"
                   role="row"
+                  aria-rowindex=${entry.index + 2}
                   tabindex="0"
                   data-testid="table-row"
                   data-item-id=${item.id}
@@ -653,7 +739,8 @@ export class HVDataTable extends LitElement {
                     ></hv-overflow-menu>
                   </span>
                 </div>
-              `,
+              `;
+                },
               )
             : html`<div role="row">
               <!-- A cell in a row, as a table requires; the slotted empty state

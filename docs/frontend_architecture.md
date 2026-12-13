@@ -702,6 +702,7 @@ the type checker, and `set` is the only way to change it, so no write can skip t
 | `quick-filters.ts` | The quick-filter pill vocabulary (`QUICK_FILTER_KEYS`) and the rule for which pills a dashboard allows. |
 | `filter-chrome.ts` | The search box, applied-filter chips, filter panel and the head and commit rows a staged panel needs. |
 | `row-chrome.ts` | What a row of items is made of, shared by `hv-list-row` and `hv-data-table`. |
+| `row-window.ts` | `RowWindow`: which rows of a long list are in the DOM, the spacers that stand in for the rest, and how far down the rows the viewport reaches. |
 | `browse-row.ts` | The metrics of a browse row, shared by `hv-location-tree` and the full view's facet lists so a name starts at the same inset in both. |
 | `discard.ts` | `discardPrompt()`, the one question asked before typed edits are thrown away. |
 | `editor-error.ts` | What an open editor says about a save that did not land. |
@@ -940,6 +941,28 @@ Any other key in that record is ignored, so an older or newer payload never brea
   that closes on such a delete leaves a notice with the host's banners, saying the unsaved
   changes were lost only when the form held typing; a delete sent from here closes it
   silently, as it was asked for.
+- **The table renders a window of rows, not every loaded row.** Scrolling and a selection
+  change cost what the DOM holds, so at a few thousand loaded rows (a long scroll, or *Load
+  all N to select*) a full render scrolled at a few frames a second. `RowWindow`
+  (`ui/row-window`) keeps the rows near the viewport in the DOM, in normal flow, between
+  spacers as tall as the rows they replace. Normal flow is the reason for writing it rather
+  than using a virtualizer that places rows with `transform`: a transformed row becomes the
+  containing block of the `position: fixed` row menu, which then opens off its button, and
+  the sticky name column and header resolve against the host as before. Row heights vary,
+  so a `ResizeObserver` measures each rendered row, and a row never rendered counts as the
+  average of the first rows measured. That estimate stays put: the spacer above the viewport
+  stands for thousands of rows, and following a running average would move it by thousands
+  of pixels. When a spacer changes because a row it stood for was measured, the browser's
+  scroll anchoring keeps the visible rows still; the spacers themselves are never the anchor,
+  since right after a jump one can be all the viewport shows. The window moves in steps rather than a row at a
+  time, because on a slow device each frame that changes the DOM pays a full style, layout
+  and paint pass. The focused row stays rendered when it scrolls out of the window, so focus
+  does not drop to the page. Paging reads how far down the *rows* the viewport reaches
+  (`RowWindow.reach`), since the scroll height is partly an estimate. The host carries
+  `aria-rowcount` (every matching item plus the header) and each row its `aria-rowindex`.
+  jsdom lays nothing out, so there the window assumes a 1000px viewport: a test of up to a
+  screenful of rows sees every row, and a test of the window supplies `scrollTop` and
+  `clientHeight` itself.
 - **Bulk work is chunked**, so progress is determinate and cancel stops cleanly after the
   in-flight chunk. Nothing is rolled back; the endpoint is not transactional, and the UI says
   so.

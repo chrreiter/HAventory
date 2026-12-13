@@ -756,6 +756,7 @@ export class HVFullView extends LitElement {
               ?selectable=${this._selecting}
               ?narrow=${this._viewport.narrow}
               .selection=${selection}
+              .total=${st?.total ?? null}
               @sort-change=${(e: HvEvent<'hv-data-table', 'sort-change'>) => this.store?.setFilters({ sort: e.detail.sort })}
               @near-end=${(e: HvEvent<'hv-data-table', 'near-end'>) => void this.store?.prefetchIfNeeded(e.detail.ratio)}
               @increment=${(e: HvEvent<'hv-data-table', 'increment'>) => this._workspace.onRowEvent('increment', e.detail)}

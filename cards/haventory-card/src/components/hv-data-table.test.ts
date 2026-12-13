@@ -12,6 +12,7 @@ import { SELECT_COLUMN_WIDTH } from '../store/columns';
 import { MEDIA_NAME_TOKEN_PARAM, MEDIA_SIZE_PARAM, attachmentNameToken } from '../ui/media';
 import { addDays, toIsoDate } from '../ui/relative-time';
 import { rowMenuEntries } from '../ui/row-chrome';
+import { ROW_ESTIMATE_PX } from './hv-data-table';
 import type { HVDataTable } from './hv-data-table';
 import type { OverflowMenuEntry } from './hv-overflow-menu';
 import type { Item, Sort } from '../store/types';
@@ -962,6 +963,73 @@ describe('hv-data-table: table semantics', () => {
     // around it says everything twice.
     const el = await mount([]);
     expect(q(el, '[data-testid="table-empty"]')?.getAttribute('role')).not.toBe('status');
+  });
+});
+
+describe('hv-data-table: the row window', () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `i${i}`, name: `Item ${i}` }));
+  const indexOf = (row: Element) => Number((row as HTMLElement).dataset.itemId!.slice(1));
+
+  /** jsdom lays nothing out, so the test supplies the scroll position and the viewport. */
+  async function scrollTo(el: HVDataTable, top: number, height = 600) {
+    Object.defineProperty(el, 'scrollTop', { configurable: true, get: () => top });
+    Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => height });
+    el.dispatchEvent(new Event('scroll'));
+    await el.updateComplete;
+  }
+
+  // Every loaded row in the DOM made scrolling ten thousand rows run at a few
+  // frames a second, and one checkbox click take half a second.
+  it('renders only the rows near the viewport of a long list', async () => {
+    const el = await mount(many(10_000), { total: 12_000 });
+    const rows = all(el, '[data-testid="table-row"]');
+    expect(rows.length).toBeGreaterThan(10);
+    expect(rows.length).toBeLessThan(100);
+    // The header row plus every matching item, loaded or not.
+    expect(el.getAttribute('aria-rowcount')).toBe('12001');
+  });
+
+  it('numbers each rendered row by its place in the whole list', async () => {
+    const el = await mount(many(10_000));
+    await scrollTo(el, 5_000 * ROW_ESTIMATE_PX);
+    const rows = all(el, '[data-testid="table-row"]');
+    expect(rows.length).toBeLessThan(100);
+    expect(rows.map(indexOf)).toContain(5_000);
+    for (const row of rows) expect(row.getAttribute('aria-rowindex')).toBe(String(indexOf(row) + 2));
+    // The spacer above holds the rows that are not rendered, so the scroll height stays the list's.
+    const gap = q(el, '.body > .gap') as HTMLElement;
+    expect(gap.style.height).toBe(`${indexOf(rows[0]!) * ROW_ESTIMATE_PX}px`);
+  });
+
+  it('reports how far down the rows the viewport reaches, so the host pages in more', async () => {
+    const el = await mount(many(200));
+    const ratios: number[] = [];
+    el.addEventListener('near-end', (e) => ratios.push((e as CustomEvent).detail.ratio));
+    await scrollTo(el, 0);
+    await scrollTo(el, 200 * ROW_ESTIMATE_PX - 600);
+    expect(ratios[0]).toBeLessThan(0.7);
+    expect(ratios[1]).toBe(1);
+  });
+
+  // A spacer can be all the viewport shows right after a jump. As the scroll
+  // anchor it made the browser scroll on past the rows rendered above it.
+  it('keeps the spacers out of scroll anchoring', () => {
+    expect(componentCss('hv-data-table')).toMatch(/\.gap \{[^}]*overflow-anchor: none/);
+  });
+
+  // Dropping it would move focus to the page, and the next Tab would start over at the top.
+  it('keeps the focused row rendered after it scrolls out of the window', async () => {
+    const el = await mount(many(10_000));
+    const row = q(el, '[data-item-id="i3"]') as HTMLElement;
+    row.focus();
+    await scrollTo(el, 5_000 * ROW_ESTIMATE_PX);
+    expect(q(el, '[data-item-id="i3"]')).toBe(row);
+    expect(el.shadowRoot?.activeElement).toBe(row);
+    expect(row.getAttribute('aria-rowindex')).toBe('5');
+
+    row.blur();
+    await scrollTo(el, 6_000 * ROW_ESTIMATE_PX);
+    expect(q(el, '[data-item-id="i3"]')).toBe(null);
   });
 });
 
