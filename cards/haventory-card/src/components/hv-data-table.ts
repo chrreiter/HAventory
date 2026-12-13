@@ -84,6 +84,12 @@ export class HVDataTable extends LitElement {
       .body {
         min-width: min-content;
       }
+      /* A spacer is never the scroll anchor. Right after a jump it can be all
+         the viewport shows, and the rows rendered above it would then make the
+         browser scroll on past them to keep the spacer still. */
+      .gap {
+        overflow-anchor: none;
+      }
       /* Its own height; the host is what scrolls. */
       .body {
         flex: none;

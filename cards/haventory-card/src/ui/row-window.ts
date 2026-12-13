@@ -68,9 +68,13 @@ class Fenwick {
  *
  * Rows vary in height, because names and paths wrap. A `ResizeObserver`
  * measures each rendered row and keeps the height by key; a row never
- * rendered counts as the average measured height. When a spacer above the
- * viewport changes by the difference, the browser's scroll anchoring keeps the
- * visible rows in place. Nothing here walks the whole list except a change of
+ * rendered counts as the average of the first rows measured. That estimate
+ * stays put afterwards: a spacer above the viewport stands for thousands of
+ * rows, so letting it follow a running average would move the spacer by
+ * thousands of pixels in the same render that swaps the rows the browser's
+ * scroll anchoring would hold on to. A spacer then changes only when a row it
+ * stood for is measured, beside rows that stay in the DOM, and scroll
+ * anchoring keeps the visible rows in place. Nothing here walks the whole list except a change of
  * the list itself, so a scroll costs the same at ten thousand rows as at fifty.
  *
  * A pinned key, such as the focused row's, stays rendered wherever it
@@ -86,6 +90,8 @@ export class RowWindow implements ReactiveController {
   private _measured = new Float64Array(0);
   private _measuredCount = new Fenwick(new Float64Array(0));
   private _measuredSum = new Fenwick(new Float64Array(0));
+  /** The height an unmeasured row counts as: null until the first rows are measured. */
+  private _estimate: number | null = null;
   private _start = 0;
   private _end = 0;
   private _lastVisible = -1;
@@ -140,6 +146,7 @@ export class RowWindow implements ReactiveController {
   /** Forget every measured height: a column or a width change rewraps rows that are not on screen. */
   invalidate(): void {
     this._heights.clear();
+    this._estimate = null;
     this._reindex();
   }
 
@@ -154,11 +161,14 @@ export class RowWindow implements ReactiveController {
     }
     this._range();
     const n = keys.length;
-    const indices: number[] = [];
+    // A key can be pinned twice over (an open editor that also holds focus), and
+    // a key repeated in a keyed list would render a second copy of its row.
+    const outside = new Set<number>();
     for (const key of pinned) {
       const i = this._index.get(key);
-      if (i !== undefined && (i < this._start || i >= this._end)) indices.push(i);
+      if (i !== undefined && (i < this._start || i >= this._end)) outside.add(i);
     }
+    const indices = [...outside];
     for (let i = this._start; i < this._end; i++) indices.push(i);
     indices.sort((a, b) => a - b);
 
@@ -212,15 +222,10 @@ export class RowWindow implements ReactiveController {
     this._measuredSum = new Fenwick(this._measured);
   }
 
-  private _estimate(): number {
-    const count = this._heights.size;
-    return count ? this._measuredSum.sum(this._keys.length) / count : this.opts.estimate;
-  }
-
   /** The top edge of row `i`, from the measured rows before it and the estimate for the rest. */
   private _top(i: number): number {
     const measured = this._measuredCount.sum(i);
-    return (i - measured) * this._estimate() + this._measuredSum.sum(i);
+    return (i - measured) * (this._estimate ?? this.opts.estimate) + this._measuredSum.sum(i);
   }
 
   /** The first row whose bottom edge is below `y`, clamped to the list. */
@@ -281,6 +286,9 @@ export class RowWindow implements ReactiveController {
       this._measured[i] = height;
       this._heights.set(key, height);
       changed = true;
+    }
+    if (this._estimate === null && this._heights.size) {
+      this._estimate = this._measuredSum.sum(this._keys.length) / this._heights.size;
     }
     // The spacers catch up on the next render; a measurement alone renders only
     // when it moves the edge of the range, or a fast scroll would pay twice a frame.

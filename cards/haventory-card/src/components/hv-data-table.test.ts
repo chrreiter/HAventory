@@ -1011,6 +1011,12 @@ describe('hv-data-table: the row window', () => {
     expect(ratios[1]).toBe(1);
   });
 
+  // A spacer can be all the viewport shows right after a jump. As the scroll
+  // anchor it made the browser scroll on past the rows rendered above it.
+  it('keeps the spacers out of scroll anchoring', () => {
+    expect(componentCss('hv-data-table')).toMatch(/\.gap \{[^}]*overflow-anchor: none/);
+  });
+
   // Dropping it would move focus to the page, and the next Tab would start over at the top.
   it('keeps the focused row rendered after it scrolls out of the window', async () => {
     const el = await mount(many(10_000));
