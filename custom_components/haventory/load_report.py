@@ -1,7 +1,8 @@
 """What a load could not read, and the per-row reader that collects it.
 
 ``Repository.load_state`` reads each stored row through ``load_rows``, which
-drops and logs a row that raises, and fills a ``LoadReport``. Setup refuses on a
+drops and logs a row that raises, and fills a ``LoadReport``. It also reports the
+items whose location is gone, which lose their place. Setup refuses on a
 non-empty report: every write saves the whole store, so the first save after a
 partial load would erase the dropped rows. The ids are carried so the Repairs
 issue can quote them.
@@ -25,12 +26,12 @@ LOAD_DROP_LOG_LIMIT = 10
 
 @dataclass(frozen=True)
 class LoadReport:
-    """What ``load_state`` had to drop or found cyclic.
+    """What ``load_state`` had to drop, found cyclic, or could not place.
 
     ``load_state`` coerces what it can, so an entry here is structurally broken.
     Setup refuses on a non-empty report, because the first save afterwards
-    would write the store without the dropped rows. The ids are carried so the
-    repair can quote them.
+    would write the store without the dropped rows or the lost locations. The
+    ids are carried so the repair can quote them.
     """
 
     dropped_item_ids: tuple[str, ...] = ()
@@ -39,6 +40,10 @@ class LoadReport:
     cyclic_location_ids: tuple[str, ...] = ()
     #: Locations left unreachable *because* of those, needing no edit of their own.
     unrooted_location_ids: tuple[str, ...] = ()
+    #: ``(item id, location id)`` for each item whose ``location_id`` names no
+    #: loaded location. The store keeps no path to show instead, so the item is
+    #: loaded unplaced, and what the location was is the user's to decide.
+    items_missing_location: tuple[tuple[str, str], ...] = ()
 
     @property
     def has_corruption(self) -> bool:
@@ -47,6 +52,7 @@ class LoadReport:
             or self.dropped_location_ids
             or self.cyclic_location_ids
             or self.unrooted_location_ids
+            or self.items_missing_location
         )
 
 

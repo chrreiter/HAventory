@@ -1224,16 +1224,25 @@ class Repository:
         )
         self._derive_location_paths()
         known_statuses = self.status_slugs()
+        missing_location: list[tuple[str, str]] = []
+
+        def load_item(key: str, row: Any) -> None:
+            item = Item.from_dict(
+                row,
+                known_statuses=known_statuses,
+                fallback_id=key,
+                locations_by_id=self._locations_by_id,
+            )
+            if item.location_id is not None and str(item.location_id) not in self._locations_by_id:
+                # The store holds no path for it to fall back on. Unplaced, it
+                # can be edited and moved again once a lossy load lets it in.
+                missing_location.append((str(item.id), str(item.location_id)))
+                item = replace(item, location_id=None)
+            self._index_item(item)
+
         dropped_item_ids = load_rows(
             data.get("items") or {},
-            lambda key, row: self._index_item(
-                Item.from_dict(
-                    row,
-                    known_statuses=known_statuses,
-                    fallback_id=key,
-                    locations_by_id=self._locations_by_id,
-                )
-            ),
+            load_item,
             op="load_state_items",
             id_field="item_id",
             what="item",
@@ -1244,6 +1253,7 @@ class Repository:
             dropped_location_ids=tuple(dropped_location_ids),
             cyclic_location_ids=cycle_members,
             unrooted_location_ids=blocked_below,
+            items_missing_location=tuple(missing_location),
         )
 
     def _derive_location_paths(self) -> None:

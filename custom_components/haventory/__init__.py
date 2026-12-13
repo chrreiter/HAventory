@@ -207,6 +207,7 @@ async def _async_load_repository(
                 "dropped_locations": len(load_report.dropped_location_ids),
                 "cyclic_locations": len(load_report.cyclic_location_ids),
                 "unrooted_locations": len(load_report.unrooted_location_ids),
+                "items_missing_location": len(load_report.items_missing_location),
             },
         )
         if not allowed:
@@ -229,8 +230,9 @@ async def _async_settle_load(
     """Write the store back the way it was just read, when the file says otherwise.
 
     After a lossy load, the unreadable rows would otherwise stay on disk and the
-    refusal return on the next restart. The rows this overwrites are in the
-    copy `repairs.py` took before it set the lossy-load option.
+    refusal return on the next restart; the same holds for an item whose
+    location is gone, which the load unplaced. The rows this overwrites are in
+    the copy `repairs.py` took before it set the lossy-load option.
 
     After a migration, the file still carries the older stamp and whatever that
     schema saved, such as schema 1's item paths. Rewriting once here, after the
@@ -254,6 +256,7 @@ async def _async_settle_load(
             "op": "settle_lossy_load",
             "dropped_items": len(repository.last_load_report.dropped_item_ids),
             "dropped_locations": len(repository.last_load_report.dropped_location_ids),
+            "unplaced_items": len(repository.last_load_report.items_missing_location),
             "backup_key": CORRUPT_BACKUP_STORAGE_KEY,
         },
     )
