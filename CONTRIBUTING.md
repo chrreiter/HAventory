@@ -307,6 +307,8 @@ cuts the next `0.9.x` patch.
 To release a specific version instead of the computed one, put a `Release-As: 1.2.3`
 footer in a commit on `main`. Do **not** use the config's `release-as` key: release-please
 deprecates it, and it is sticky, so every later release would repeat the same version.
+The footer must sit on a commit that changes a file: a rebase merge drops an empty commit
+and its footer with it.
 
 ### The version files
 
