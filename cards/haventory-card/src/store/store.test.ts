@@ -339,6 +339,30 @@ describe('Store: selection', () => {
     expect(callCount(hass, 'haventory/item/list') - listsBefore).toBe(1);
   });
 
+  it('a scroll prefetch during load-all waits for the whole list instead of dropping it', async () => {
+    const many = Array.from({ length: 160 }, (_, i) => makeItem({ id: `i${i}` }));
+    const { hass, store } = await mountStore({ items: many });
+
+    // Hold the whole-list answer until the prefetch has been asked for.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const origCallWS = hass.callWS.bind(hass);
+    hass.callWS = async <T>(msg: Record<string, unknown>): Promise<T> => {
+      if (msg.type === 'haventory/item/list' && msg.limit === undefined) await held;
+      return origCallWS<T>(msg);
+    };
+
+    const listsBefore = callCount(hass, 'haventory/item/list');
+    const selecting = store.loadAllThenSelectAll();
+    const prefetch = store.prefetchIfNeeded(0.9);
+    release();
+    await Promise.all([selecting, prefetch]);
+
+    expect(store.state.value.selection.size).toBe(160);
+    expect(store.state.value.cursor).toBeNull();
+    expect(callCount(hass, 'haventory/item/list') - listsBefore).toBe(1);
+  });
+
   it('drops the selection when the filter changes', async () => {
     const { store } = await mountStore({ items });
     store.selectAllLoaded();
