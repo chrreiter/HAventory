@@ -284,6 +284,15 @@ async def test_services_answer_when_the_caller_asks_for_a_response(
     assert moved["item"]["location_path"]["display_path"] == "Shed"
     assert moved["item"]["version"] == created["item"]["version"] + 1
 
+    # A Python caller may edit what it got back; the next save must not write the edit.
+    moved["item"]["tags"].append("edited")
+    moved["item"]["custom_fields"]["sku"] = "edited"
+    moved["item"]["location_path"]["display_path"] = "edited"
+    saved = repo.export_state()["items"][item_id]
+    assert saved["tags"] == ["blue"]
+    assert saved["custom_fields"]["sku"] == "A-1"
+    assert saved["location_path"]["display_path"] == "Shed"
+
 
 async def test_a_caller_that_ignores_the_response_still_mutates(
     hass: HomeAssistant, setup_entry

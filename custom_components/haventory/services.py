@@ -10,6 +10,7 @@ service answers the ``{"item": …}`` / ``{"location": …}`` a
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable, Coroutine
 from typing import Any
 
@@ -213,7 +214,10 @@ def _handler(
         try:
             written = await ops.commit(hass, name, _op_payload(name, data))
             # The whole entity: the next call in an automation needs its `version`.
-            return {written.noun: written.entity}
+            # Copied, because the response goes to Python outside this integration
+            # (a python_script, another integration) that may edit it, and an
+            # item's nested lists and dicts are the ones the next save writes.
+            return {written.noun: copy.deepcopy(written.entity)}
         except DOMAIN_ERRORS as exc:
             code = error_code(exc)
             LOGGER.log(
