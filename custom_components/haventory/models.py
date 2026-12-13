@@ -7,7 +7,9 @@ inside are tuples, except ``Item.custom_fields``: a ``dict`` typed ``Mapping``,
 so the checker refuses an edit while a record stays deep-copyable, which a
 read-only mapping proxy is not.
 
-Each shape's ``to_dict`` is the stored and exported form. ``from_dict``, or the
+Each shape's ``to_dict`` is the stored and exported form. An item is the
+exception: the store saves its ``stored_form()``, which leaves ``location_path``
+out, because a load derives the path from the location tree. ``from_dict``, or the
 ``load_*`` / ``validate_*`` function beside a nested shape, reads it back and
 refuses a row no write path could have written, so a load drops and reports the
 row rather than guessing. An absent field reads as its default, so an older store
@@ -69,7 +71,10 @@ ATTACHMENT_KINDS: Final[tuple[AttachmentKind, ...]] = ("picture", "manual")
 
 @dataclass(frozen=True)
 class LocationPath:
-    """Denormalized path data for a location or item.
+    """A location's path from the root, carried by the location and by its items.
+
+    Built from the tree, never read from an item row: the repository hands the
+    location's own object to every item in it.
 
     Attributes:
         id_path: The location ids from root to leaf.
@@ -82,6 +87,22 @@ class LocationPath:
     name_path: tuple[str, ...]
     display_path: str
     sort_key: str
+    # What `wire_form` built. Outside equality and `repr`.
+    _wire_form: dict[str, Any] | None = field(default=None, init=False, repr=False, compare=False)
+
+    def wire_form(self) -> dict[str, Any]:
+        """``to_dict()``, built once per path and shared by every item body that carries it.
+
+        Every item in a location holds that location's path object, so a page
+        of items costs one dict per location rather than one per item. Shared,
+        not copied: a caller reads it and never edits it.
+        """
+
+        cached = self._wire_form
+        if cached is None:
+            cached = self.to_dict()
+            object.__setattr__(self, "_wire_form", cached)
+        return cached
 
     def to_dict(self) -> dict[str, Any]:
         """The serialized shape, with lists a caller may edit."""
@@ -254,32 +275,37 @@ class Item:
         A location rename rewrites the path of every item below it, so this
         copies the fields rather than calling ``__init__``: ``dataclasses.replace``
         on a frozen record costs several times as much, and a path built from the
-        tree needs no re-check. The saved form and the search text read the
-        path, so the copy starts them over; the folded name carries across.
+        tree needs no re-check. The search text reads the path, so the copy
+        starts it over; the saved form leaves the path out and the folded name
+        never read it, so both carry across, and a rename's save writes the
+        rows below it without building them again.
         """
 
         moved = object.__new__(Item)
         for name, value in zip(_ITEM_COPIED_FIELDS, _read_copied_fields(self), strict=True):
             object.__setattr__(moved, name, value)
         object.__setattr__(moved, "location_path", path)
-        object.__setattr__(moved, "_stored_form", None)
+        object.__setattr__(moved, "_stored_form", self._stored_form)
         object.__setattr__(moved, "_search_text", None)
         object.__setattr__(moved, "_name_sort_key", self._name_sort_key)
         return moved
 
     def stored_form(self) -> dict[str, Any]:
-        """``to_dict()``, built once per record and handed to every save after it.
+        """The saved row: ``to_dict()`` without ``location_path``, built once per record.
 
-        A save writes every item, and building each dict again is most of what
-        saving a large inventory costs; ``serialize_item`` builds the wire body
-        from it for the same reason. The record is frozen and a write swaps in a
-        new one, so the dict stays true while this record is held. Shared, not
-        copied: a caller reads it and never edits it.
+        The path is left out because the store derives it from the location
+        tree on load; the row's ``location_id`` and the location rows carry
+        everything it is built from. A save writes every item, and building
+        each dict again is most of what saving a large inventory costs;
+        ``serialize_item`` builds the wire body from it for the same reason.
+        The record is frozen and a write swaps in a new one, so the dict stays
+        true while this record is held. Shared, not copied: a caller reads it
+        and never edits it.
         """
 
         cached = self._stored_form
         if cached is None:
-            cached = self.to_dict()
+            cached = self._row()
             object.__setattr__(self, "_stored_form", cached)
         return cached
 
@@ -320,11 +346,22 @@ class Item:
         return cached
 
     def to_dict(self) -> dict[str, Any]:
-        """The stored and exported shape.
+        """The exported shape: the saved row plus ``location_path``.
 
-        The wire adds ``effective_area_id`` in ``serialization.serialize_item``,
-        because it is resolved from the location tree and never stored.
+        An export stays readable on its own, so it carries the path the store
+        leaves out. The wire adds ``effective_area_id`` as well, in
+        ``serialization.serialize_item``.
         """
+
+        row = self._row()
+        # The exported order puts the path before the attachments.
+        attachments = row.pop("attachments")
+        row["location_path"] = self.location_path.to_dict()
+        row["attachments"] = attachments
+        return row
+
+    def _row(self) -> dict[str, Any]:
+        """Every field but the derived ``location_path``, in new lists a caller may edit."""
 
         return {
             "id": str(self.id),
@@ -346,7 +383,6 @@ class Item:
             "created_at": self.created_at,
             "updated_at": self.updated_at,
             "version": int(self.version),
-            "location_path": self.location_path.to_dict(),
             "attachments": [serialize_attachment_meta(meta) for meta in self.attachments],
         }
 
@@ -357,6 +393,7 @@ class Item:
         *,
         known_statuses: Collection[str] = ITEM_STATUSES,
         fallback_id: str | None = None,
+        locations_by_id: Mapping[str, Location] | None = None,
     ) -> Item:
         """Read back what ``to_dict`` wrote, refusing a row no write path wrote.
 
@@ -366,10 +403,22 @@ class Item:
 
         An absent field reads as its default, so an older store loads without a
         migration. A malformed name, id or attachment entry raises, so a load
-        drops and reports the row.
+        drops and reports the row. A saved ``location_path`` is not read: the
+        item carries its location's own path object out of ``locations_by_id``,
+        and the empty path when that does not hold its location.
         """
 
-        location_id = data.get("location_id")
+        raw_location_id = data.get("location_id")
+        location_id = (
+            parse_uuid4(str(raw_location_id), field_name="item.location_id")
+            if raw_location_id is not None
+            else None
+        )
+        location = (
+            locations_by_id.get(str(location_id))
+            if locations_by_id is not None and location_id is not None
+            else None
+        )
         created_at = _coerce_canonical_ts(data.get("created_at"))
         return cls(
             id=parse_uuid4(str(data.get("id", fallback_id)), field_name="item.id"),
@@ -387,11 +436,7 @@ class Item:
                 data.get("reminder_anchor"), reminder_date=data.get("reminder_date")
             ),
             reminder_interval=load_reminder_interval(data.get("reminder_interval")),
-            location_id=(
-                parse_uuid4(str(location_id), field_name="item.location_id")
-                if location_id is not None
-                else None
-            ),
+            location_id=location_id,
             tags=tuple(data.get("tags", ()) or ()),
             category=data.get("category"),
             low_stock_threshold=data.get("low_stock_threshold"),
@@ -399,7 +444,7 @@ class Item:
             created_at=created_at,
             updated_at=_coerce_canonical_ts(data.get("updated_at"), fallback=created_at),
             version=int(data.get("version", 1)),
-            location_path=LocationPath.from_dict(data.get("location_path")),
+            location_path=location.path if location is not None else EMPTY_LOCATION_PATH,
             attachments=load_attachments(data.get("attachments")),
         )
 

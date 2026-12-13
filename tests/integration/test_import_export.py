@@ -69,8 +69,11 @@ async def test_export_then_import_into_emptied_instance(
     exported = await client.receive_json()
     assert exported["success"] is True, exported
     document = exported["result"]
+    assert document["schema_version"] == CURRENT_SCHEMA_VERSION
     assert len(document["items"]) == 1
     assert len(document["locations"]) == 1
+    # The store leaves the path out, and an export still carries it.
+    assert document["items"][0]["location_path"]["display_path"] == "Garage"
 
     # Empty the instance: delete the item, then its (now empty) location.
     await client.send_json({"id": 4, "type": "haventory/item/delete", "item_id": item_id})

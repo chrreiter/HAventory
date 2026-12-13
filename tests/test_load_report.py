@@ -32,19 +32,23 @@ from custom_components.haventory.validation import NAME_MAX_LENGTH
 from repository_invariants import internal_indexes
 
 
-def _loc(loc_id: str, name: str, parent_id: str | None) -> dict[str, object]:
-    """A location row as the store holds it, parent link included."""
+def _loc(
+    loc_id: str, name: str, parent_id: str | None, id_path: list[str] | None = None
+) -> dict[str, object]:
+    """A location row as the store holds it, parent link and saved path included."""
 
+    id_path = id_path or [loc_id]
+    names = ["x"] * (len(id_path) - 1) + [name]
     return {
         "id": loc_id,
         "name": name,
         "parent_id": parent_id,
         "area_id": None,
         "path": {
-            "id_path": [loc_id],
-            "name_path": [name],
-            "display_path": name,
-            "sort_key": name.casefold(),
+            "id_path": id_path,
+            "name_path": names,
+            "display_path": " / ".join(names),
+            "sort_key": " / ".join(names).casefold(),
         },
     }
 
@@ -91,38 +95,26 @@ def test_a_cyclic_parent_chain_terminates() -> None:
 def test_a_subtree_filter_on_a_tree_a_lossy_load_left_behind() -> None:
     """A loop answers as one subtree, and a parent the load dropped has none.
 
-    The dropped parent's id is still in the stored path of the item below it,
-    so the item filter alone would match it there.
+    The dropped parent's id is still in the saved path of the location below
+    it, which its item carries, so the item filter alone would match it there.
     """
 
     a, b, below, dropped, orphan = (str(uuid.uuid4()) for _ in range(5))
 
-    def item(name: str, location_id: str, id_path: list[str]) -> dict[str, object]:
-        return {
-            "id": str(uuid.uuid4()),
-            "name": name,
-            "location_id": location_id,
-            "location_path": {
-                "id_path": id_path,
-                "name_path": ["x"] * len(id_path),
-                "display_path": " / ".join(["x"] * len(id_path)),
-                "sort_key": "x",
-            },
-        }
+    def item(name: str, location_id: str) -> dict[str, object]:
+        return {"id": str(uuid.uuid4()), "name": name, "location_id": location_id}
 
-    rows = [
-        item("Drill", a, [a]),
-        item("Saw", below, [a, below]),
-        item("Tape", orphan, [dropped, orphan]),
-    ]
+    rows = [item("Drill", a), item("Saw", below), item("Tape", orphan)]
     repo = Repository.from_state(
         {
             "schema_version": CURRENT_SCHEMA_VERSION,
+            # No path can be built for a chain that never reaches a root, so
+            # these keep the paths they were saved with, and so do their items.
             "locations": {
                 a: _loc(a, "A", b),
                 b: _loc(b, "B", a),
-                below: _loc(below, "Below", a),
-                orphan: _loc(orphan, "Orphan", dropped),
+                below: _loc(below, "Below", a, [a, below]),
+                orphan: _loc(orphan, "Orphan", dropped, [dropped, orphan]),
             },
             "items": {str(row["id"]): row for row in rows},
         }

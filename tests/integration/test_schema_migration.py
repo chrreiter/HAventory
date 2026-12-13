@@ -19,7 +19,6 @@ from custom_components.haventory.const import (
     ISSUE_CORRUPT_SCHEMA_VERSION,
     ISSUE_SCHEMA_DOWNGRADE,
 )
-from custom_components.haventory.migrations import PRE_COLLAPSE_SCHEMA_VERSIONS
 from custom_components.haventory.runtime import find_runtime
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION, STORAGE_KEY
 from homeassistant.config_entries import ConfigEntryState
@@ -32,13 +31,11 @@ FLAGGED_ITEM_ID = str(uuid.uuid4())
 
 HUGE_STAMP = "x" * 5000
 
-#: One above every stamp this project used before the collapse: a store only a
-#: genuinely newer build could have written.
-FROM_A_NEWER_BUILD = max(PRE_COLLAPSE_SCHEMA_VERSIONS) + 1
+FROM_A_NEWER_BUILD = CURRENT_SCHEMA_VERSION + 1
 
 
 def _store_data(schema_version: int) -> dict:
-    """A store as a build before the collapse wrote it: no status, no statuses."""
+    """A store with no statuses collection and one item on a built-in status."""
 
     return {
         "schema_version": schema_version,
@@ -71,8 +68,17 @@ async def _setup_expecting_failure(hass: HomeAssistant) -> MockConfigEntry:
     return entry
 
 
-@pytest.mark.parametrize("stored_version", sorted(PRE_COLLAPSE_SCHEMA_VERSIONS))
-async def test_a_store_from_before_the_collapse_stops_setup_and_is_left_alone(
+@pytest.mark.parametrize(
+    "stored_version",
+    [
+        pytest.param(FROM_A_NEWER_BUILD, id="next_schema"),
+        # The last stamp a 0.8.x build wrote before the schema was collapsed to 1.
+        # Only a schema-1 build could tell it from a newer one, so it now gets the
+        # same refusal as any other stamp above this build's.
+        pytest.param(9, id="former_pre_collapse_stamp"),
+    ],
+)
+async def test_a_store_from_a_newer_build_stops_setup_and_is_left_alone(
     hass: HomeAssistant, hass_storage: dict, stored_version: int
 ) -> None:
     stored = _store_data(stored_version)
@@ -83,32 +89,12 @@ async def test_a_store_from_before_the_collapse_stops_setup_and_is_left_alone(
     assert not await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    # The entry's error state is where a user reads it, and what it names is the
-    # build that can still open this file rather than one that never will.
-    assert entry.state is ConfigEntryState.SETUP_ERROR
-    assert str(stored_version) in entry.reason
-    assert "0.8" in entry.reason
-    assert "Upgrade HAventory" not in entry.reason
-
-    assert hass_storage[STORAGE_KEY]["data"] == stored
-
-
-async def test_a_store_from_a_newer_build_stops_setup_and_is_left_alone(
-    hass: HomeAssistant, hass_storage: dict
-) -> None:
-    stored = _store_data(FROM_A_NEWER_BUILD)
-    hass_storage[STORAGE_KEY] = {"version": 1, "key": STORAGE_KEY, "data": deepcopy(stored)}
-
-    entry = MockConfigEntry(domain=DOMAIN, data={}, title="HAventory")
-    entry.add_to_hass(hass)
-    assert not await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-
     # ConfigEntryError, so HA stops instead of retrying forever, and the message
     # names both numbers in the entry's error state.
     assert entry.state is ConfigEntryState.SETUP_ERROR
-    assert str(FROM_A_NEWER_BUILD) in entry.reason
+    assert str(stored_version) in entry.reason
     assert f"({CURRENT_SCHEMA_VERSION})" in entry.reason
+    assert "Upgrade HAventory" in entry.reason
     assert find_runtime(hass) is None
 
     # Refusing means refusing to write: the file is what it was.
@@ -155,9 +141,80 @@ async def test_a_store_at_or_below_the_current_stamp_loads(
         assert hass_storage[STORAGE_KEY] is not seeded
         data = hass_storage[STORAGE_KEY]["data"]
         assert data["schema_version"] == CURRENT_SCHEMA_VERSION
-        assert data["items"] == rows
+        # Written by the repository, so every field is spelled out.
+        saved = data["items"][ITEM_ID]
+        assert {key: saved[key] for key in rows[ITEM_ID]} == rows[ITEM_ID]
     else:
         assert hass_storage[STORAGE_KEY] is seeded
+
+
+async def test_a_schema_1_store_drops_its_saved_item_paths_and_reads_them_off_the_tree(
+    hass: HomeAssistant, hass_storage: dict, setup_entry, ws_connect
+) -> None:
+    """Schema 1 saved a path on every item row; from 2 on it is derived and never saved.
+
+    The saved copies here are stale, as a bug or a hand edit could leave them,
+    so a path read back from the row and one built from the tree answer apart.
+    """
+
+    root_id, shelf_id, placed_id, unplaced_id = (str(uuid.uuid4()) for _ in range(4))
+    stale = {
+        "id_path": [root_id, shelf_id],
+        "name_path": ["Keller", "Altes Regal"],
+        "display_path": "Keller / Altes Regal",
+        "sort_key": "keller / altes regal",
+    }
+    rows = {
+        placed_id: {"id": placed_id, "name": "Bohrer", "location_id": shelf_id},
+        unplaced_id: {"id": unplaced_id, "name": "Zange", "location_id": None},
+    }
+    hass_storage[STORAGE_KEY] = {
+        "version": 1,
+        "key": STORAGE_KEY,
+        "data": {
+            "schema_version": 1,
+            "items": {
+                placed_id: {**rows[placed_id], "location_path": stale},
+                unplaced_id: {**rows[unplaced_id], "location_path": stale},
+            },
+            "locations": {
+                root_id: {"id": root_id, "name": "Keller", "parent_id": None},
+                shelf_id: {"id": shelf_id, "name": "Regal", "parent_id": root_id, "path": stale},
+            },
+        },
+    }
+
+    entry = await setup_entry()
+
+    async def listed_paths() -> dict[str, str]:
+        ws = await ws_connect()
+        listed = await ws.send("haventory/item/list")
+        return {
+            item["name"]: item["location_path"]["display_path"]
+            for item in listed["result"]["items"]
+        }
+
+    async def location_path(location_id: str) -> str:
+        ws = await ws_connect()
+        answer = await ws.send("haventory/location/get", location_id=location_id)
+        return answer["result"]["path"]["display_path"]
+
+    assert await listed_paths() == {"Bohrer": "Keller / Regal", "Zange": ""}
+    assert await location_path(shelf_id) == "Keller / Regal"
+
+    data = deepcopy(hass_storage[STORAGE_KEY]["data"])
+    assert data["schema_version"] == CURRENT_SCHEMA_VERSION
+    for item_id, row in rows.items():
+        saved = data["items"][item_id]
+        assert "location_path" not in saved
+        assert {key: saved[key] for key in row} == row
+
+    # A second start reads the restamped file as it is; the unload before it
+    # flushes, and what it writes is the same file.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass_storage[STORAGE_KEY]["data"] == data
+    assert await listed_paths() == {"Bohrer": "Keller / Regal", "Zange": ""}
 
 
 async def test_a_store_written_before_the_status_field_reads_every_item_as_ok(
@@ -228,11 +285,6 @@ async def test_an_unreadable_schema_version_stops_the_entry_with_its_own_message
     ("stamp", "logged_as"),
     [
         pytest.param(FROM_A_NEWER_BUILD, str(FROM_A_NEWER_BUILD), id="newer_build"),
-        pytest.param(
-            max(PRE_COLLAPSE_SCHEMA_VERSIONS),
-            str(max(PRE_COLLAPSE_SCHEMA_VERSIONS)),
-            id="pre_collapse",
-        ),
         pytest.param("4", "'4'", id="unreadable"),
     ],
 )

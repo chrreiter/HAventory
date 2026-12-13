@@ -43,29 +43,6 @@ def test_sort_key_survives_persistence_round_trip() -> None:
     )
 
 
-def test_legacy_store_without_sort_key_is_backfilled_on_load() -> None:
-    """A payload carrying no sort_key gets one derived on load."""
-
-    repo = Repository()
-    garage = repo.create_location(name="Garage")
-    shelf = repo.create_location(name="Shelf Alpha", parent_id=garage.id)
-    item = repo.create_item(ItemCreate(name="Hammer", quantity=1, location_id=str(shelf.id)))
-
-    payload = copy.deepcopy(repo.export_state())
-    # Simulate a legacy payload: strip every persisted sort_key.
-    for loc in payload["locations"].values():
-        loc["path"].pop("sort_key", None)
-    for it in payload["items"].values():
-        it["location_path"].pop("sort_key", None)
-
-    reloaded = Repository.from_state(payload)
-
-    expected = repo.get_location(shelf.id).path.sort_key
-    assert expected
-    assert reloaded.get_location(shelf.id).path.sort_key == expected
-    assert reloaded.get_item(item.id).location_path.sort_key == expected
-
-
 def test_a_stored_sort_key_from_another_normalization_is_replaced_on_load() -> None:
     """The stored key is not trusted: an empty or mangled one does not survive."""
 
@@ -78,7 +55,6 @@ def test_a_stored_sort_key_from_another_normalization_is_replaced_on_load() -> N
     # What an ASCII-only normalizer wrote for these two names.
     payload["locations"][str(garage.id)]["path"]["sort_key"] = ""
     payload["locations"][str(shelf.id)]["path"]["sort_key"] = "/ sren's shelf"
-    payload["items"][str(item.id)]["location_path"]["sort_key"] = "/ sren's shelf"
 
     reloaded = Repository.from_state(payload)
 

@@ -20,7 +20,6 @@ from custom_components.haventory.const import (
     ISSUE_SCHEMA_DOWNGRADE,
     REPAIR_ISSUE_IDS,
 )
-from custom_components.haventory.migrations import PRE_COLLAPSE_SCHEMA_VERSIONS
 from custom_components.haventory.runtime import find_runtime
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION, STORAGE_KEY
 from homeassistant.components.repairs import repairs_flow_manager
@@ -33,11 +32,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 READABLE_ITEM_ID = str(uuid.uuid4())
 NAMELESS_ITEM_ID = str(uuid.uuid4())
-REFUSED_ITEM_ID = str(uuid.uuid4())
 
-#: One above every stamp this project used before the collapse: a store only a
-#: genuinely newer build could have written.
-FROM_A_NEWER_BUILD = max(PRE_COLLAPSE_SCHEMA_VERSIONS) + 1
+FROM_A_NEWER_BUILD = CURRENT_SCHEMA_VERSION + 1
 
 
 def _stored(data: dict) -> dict:
@@ -85,38 +81,6 @@ async def test_a_newer_store_leaves_a_non_fixable_issue(
     # user through it.
     assert f"({CURRENT_SCHEMA_VERSION})" in issue.translation_placeholders["error"]
     assert issue.translation_placeholders["storage_key"] == STORAGE_KEY
-    assert hass_storage[STORAGE_KEY]["data"] == before
-
-
-async def test_a_pre_collapse_store_cards_the_route_through_0_8(
-    hass: HomeAssistant, hass_storage: dict
-) -> None:
-    """The card is where this refusal is read, so the sentence in it has to be the true one.
-
-    Both stamps reach the same card. The one a user restoring an old backup
-    actually hits is this one, and telling them to upgrade would leave them
-    looking for a release that never existed.
-    """
-
-    stored = _stored(
-        {
-            "schema_version": max(PRE_COLLAPSE_SCHEMA_VERSIONS),
-            "items": {REFUSED_ITEM_ID: {"id": REFUSED_ITEM_ID, "name": "Hammer", "quantity": 2}},
-            "locations": {},
-        }
-    )
-    hass_storage[STORAGE_KEY] = stored
-    before = dict(stored["data"])
-
-    entry = await _added_entry(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id) is False
-    await hass.async_block_till_done()
-
-    assert entry.state is ConfigEntryState.SETUP_ERROR
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SCHEMA_DOWNGRADE)
-    assert issue is not None
-    assert "0.8" in issue.translation_placeholders["error"]
-    assert "Upgrade HAventory" not in issue.translation_placeholders["error"]
     assert hass_storage[STORAGE_KEY]["data"] == before
 
 

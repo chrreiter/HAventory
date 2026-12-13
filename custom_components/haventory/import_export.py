@@ -40,7 +40,6 @@ from typing import Any, Literal
 from .const import INTEGRATION_VERSION
 from .exceptions import ValidationError, translation_fields
 from .location_paths import build_location_path_from_map
-from .migrations import PRE_COLLAPSE_SCHEMA_VERSIONS
 from .models import (
     DEFAULT_ITEM_STATUS,
     EMPTY_LOCATION_PATH,
@@ -231,16 +230,6 @@ def _parse_envelope(
         errors.append(_err("schema_version", "missing schema_version"))
     elif not isinstance(sv, int) or isinstance(sv, bool):
         errors.append(_err("schema_version", "schema_version must be an integer"))
-    # A pre-collapse stamp is read only by a 0.8.x build, not by an upgrade.
-    elif current_schema_version == 1 and sv in PRE_COLLAPSE_SCHEMA_VERSIONS:
-        errors.append(
-            _err(
-                "schema_version",
-                f"document schema version {sv} predates the collapse to "
-                f"{current_schema_version} and no newer build reads it; open it on "
-                "HAventory 0.8.x and export again",
-            )
-        )
     elif current_schema_version is not None and sv > current_schema_version:
         errors.append(
             _err(
@@ -501,7 +490,7 @@ def _recompute_paths(
     locations: dict[str, dict[str, Any]],
     errors: list[dict[str, Any]],
 ) -> dict[str, Any] | None:
-    """Recompute every denormalized path into a storage-shaped payload.
+    """Recompute every path from the tree into a payload `Repository.load_state` reads.
 
     Returns ``None``, with ``errors`` populated, when a parent or location
     reference does not resolve. A document's own paths are never read.

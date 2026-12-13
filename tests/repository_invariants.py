@@ -93,6 +93,10 @@ def _collect_item_issues(item_id: str, item: Item, idx: InternalIndexes) -> list
     loc_key = str(loc_id) if loc_id is not None else None
     if loc_key is not None and loc_key not in locations_by_id:
         issues.append("item_references_missing_location")
+    elif loc_key is not None and item.location_path != locations_by_id[loc_key].path:
+        # The store saves no item path: a load rebuilds it from the location,
+        # so one that drifted in memory would come back different after a restart.
+        issues.append("item_path_differs_from_its_location_path")
 
     if loc_key is not None:
         bucket_ids = items_by_location_id.get(loc_key, set())
@@ -131,8 +135,12 @@ def _collect_item_memo_issues(item: Item) -> list[str]:
     # a caller that edits it in place puts the edit in the store file from then
     # on, while the item in memory never had it.
     stored = item._stored_form
-    if stored is not None and stored != item.to_dict():
+    if stored is not None and stored != item._row():
         issues.append("item_saved_form_edited_after_it_was_built")
+    # Shared by every item body in the location the same way.
+    wire_path = item.location_path._wire_form
+    if wire_path is not None and wire_path != item.location_path.to_dict():
+        issues.append("item_path_wire_form_edited_after_it_was_built")
     # A name sort and its cursors read this rather than folding the name.
     name_key = item._name_sort_key
     if name_key is not None and name_key != normalize_text_for_sort(item.name):

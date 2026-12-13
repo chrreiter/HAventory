@@ -105,7 +105,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HAventoryConfigEntry) ->
         quick_filters=_resolve_quick_filters(entry),
     )
 
-    await _async_settle_lossy_load(hass, repository)
+    await _async_settle_load(hass, repository, store)
 
     # Whatever the previous boot left in Repairs no longer describes this store.
     delete_refusal_issues(hass)
@@ -223,15 +223,28 @@ async def _async_load_repository(
     return repository
 
 
-async def _async_settle_lossy_load(hass: HomeAssistant, repository: Repository) -> None:
-    """Write the store back the way it was just read, when rows had to be dropped.
+async def _async_settle_load(
+    hass: HomeAssistant, repository: Repository, store: DomainStore
+) -> None:
+    """Write the store back the way it was just read, when the file says otherwise.
 
-    Otherwise the unreadable rows stay on disk and the refusal returns on the next
-    restart. The rows this overwrites are in the copy `repairs.py` took before it
-    set the lossy-load option.
+    After a lossy load, the unreadable rows would otherwise stay on disk and the
+    refusal return on the next restart. The rows this overwrites are in the
+    copy `repairs.py` took before it set the lossy-load option.
+
+    After a migration, the file still carries the older stamp and whatever that
+    schema saved, such as schema 1's item paths. Rewriting once here, after the
+    load report has been checked, shrinks the file on the first start, and a
+    store setup refused is never reached.
     """
 
     if not repository.last_load_report.has_corruption:
+        if store.loaded_older_schema:
+            await async_persist_immediate(hass)
+            LOGGER.info(
+                "Rewrote the HAventory store in the current schema",
+                extra={"op": "settle_migration", "schema_version": store.schema_version},
+            )
         return
 
     await async_persist_immediate(hass)

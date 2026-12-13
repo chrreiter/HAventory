@@ -41,6 +41,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 WIRE_SHAPES = FIXTURES / "wire_shapes.json"
 GOLDEN = FIXTURES / "stored_payload.json"
+GOLDEN_SCHEMA_1 = FIXTURES / "stored_payload_schema1.json"
 REGENERATE_ENV = "HAVENTORY_WRITE_WIRE_SHAPES"
 REGENERATE_COMMAND = f"{REGENERATE_ENV}=1 scripts/test.sh tests/integration/test_wire_shapes.py"
 
@@ -260,12 +261,20 @@ async def test_the_pinned_wire_shapes_are_what_the_backend_sends(
     assert pinned == live
 
 
-async def test_a_wire_item_is_the_stored_item_plus_the_derived_area(
+async def test_a_wire_item_is_the_stored_item_plus_what_the_tree_derives(
     setup_entry, ws_connect
 ) -> None:
-    """`effective_area_id` is the one field the wire adds; it is null for an item with no tree."""
+    """The wire adds `location_path` and `effective_area_id`, both derived from the tree.
+
+    The path is the one schema 1 saved on the row, and both are empty for an
+    item with no location.
+    """
 
     golden = json.loads(GOLDEN.read_text())
+    saved_paths = {
+        row["id"]: row["location_path"]
+        for row in json.loads(GOLDEN_SCHEMA_1.read_text())["items"].values()
+    }
     await setup_entry(stored=Repository.from_state(golden))
     ws = await ws_connect()
     by_name = {row["name"]: row for row in golden["items"].values()}
@@ -274,7 +283,8 @@ async def test_a_wire_item_is_the_stored_item_plus_the_derived_area(
 
     for stored, area in ((drill, "garage_area"), (orphan, None)):
         sent = (await ws.send("haventory/item/get", item_id=stored["id"]))["result"]
-        assert set(sent) - set(stored) == {"effective_area_id"}
+        assert set(sent) - set(stored) == {"effective_area_id", "location_path"}
         assert {key: sent[key] for key in stored} == stored
+        assert sent["location_path"] == saved_paths[stored["id"]]
         assert sent["effective_area_id"] == area
-    assert orphan["location_path"]["id_path"] == []
+    assert saved_paths[orphan["id"]]["id_path"] == []
