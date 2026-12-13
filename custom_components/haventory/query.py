@@ -400,7 +400,7 @@ def sort_value(item: Item, sort: Sort) -> str | int:
 
     field, order = sort.get("field"), sort.get("order")
     if field == "name":
-        return normalize_text_for_sort(item.name)
+        return item.name_sort_key()
     if field == "quantity":
         return int(item.quantity)
     read_date = _DATE_SORT_FIELDS.get(field)
