@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import json
+import uuid
 from typing import Any, TypedDict
 
 from .exceptions import ValidationError
@@ -44,7 +45,36 @@ def _decode_cursor(cursor: str) -> dict[str, Any] | None:
     return obj if isinstance(obj, dict) else None
 
 
-def _tuple_cmp(a: tuple[int, str | int, str], b: tuple[int, str | int, str], order: str) -> int:
+#: One more than the highest UUID integer.
+_ID_SPACE = 1 << 128
+
+
+def _id_threshold(last_id: str) -> int:
+    """The highest id integer whose text sorts at or below ``last_id``, or -1.
+
+    Ids order by their integer exactly as by their text, so an id comes after
+    the cursor's exactly when its integer exceeds this. A minted cursor names
+    a real id and gets that id's integer. A forged one naming no UUID is still
+    compared as the text it is, by finding where it falls between two ids.
+    """
+
+    try:
+        parsed = uuid.UUID(last_id)
+    except ValueError:
+        parsed = None
+    if parsed is not None and str(parsed) == last_id:
+        return parsed.int
+    below, above = -1, _ID_SPACE
+    while above - below > 1:
+        mid = (below + above) // 2
+        if str(uuid.UUID(int=mid)) <= last_id:
+            below = mid
+        else:
+            above = mid
+    return below
+
+
+def _tuple_cmp(a: tuple[int, str | int, int], b: tuple[int, str | int, int], order: str) -> int:
     asc = order == "asc"
     # The low_stock_first group compares ascending whatever the order.
     if a[0] != b[0]:
@@ -110,11 +140,11 @@ def paginate(
         if isinstance(last_group, bool) or last_group not in (0, 1):
             raise ValidationError("cursor is not a valid pagination cursor")
         # The first item strictly after the cursor; none left is an empty page.
-        needle: tuple[int, str | int, str] = (last_group, last_key, last_id)
+        needle: tuple[int, str | int, int] = (last_group, last_key, _id_threshold(last_id))
         start_index = len(items_sorted)
         for idx, it in enumerate(items_sorted):
             group = _low_stock_group(it) if low_stock_first else 0
-            tup = (group, sort_value(it, sort), str(it.id))
+            tup = (group, sort_value(it, sort), it.id.int)
             if _tuple_cmp(tup, needle, order) > 0:
                 start_index = idx
                 break
