@@ -264,6 +264,7 @@ export class HVList extends LitElement {
   private _rowsFor: { items: Item[]; pinned: Item | null; rows: Item[]; pinnedId: string | null } | null = null;
   /** The row or form holding focus, kept rendered when it scrolls out of the window. */
   private _focusKey: string | null = null;
+  private _measureFrame?: number;
 
   /** Paging reads how far down the rows the viewport reaches, since the scroll height is partly an estimate. */
   private _onScroll = () => {
@@ -303,8 +304,18 @@ export class HVList extends LitElement {
     this.toggleAttribute('more-below', el !== null && el.scrollTop + el.clientHeight < el.scrollHeight - 1);
   }
 
+  /**
+   * A frame later rather than here: the rows are elements that render after
+   * the list does, so a layout read now sees them empty, and the browser clamps
+   * scrollTop to the shorter content. A jump to the end then lands a screenful
+   * short of it.
+   */
   protected override updated() {
-    this._measure();
+    if (this._measureFrame !== undefined) return;
+    this._measureFrame = requestAnimationFrame(() => {
+      this._measureFrame = undefined;
+      this._measure();
+    });
   }
 
   override connectedCallback() {
@@ -314,6 +325,8 @@ export class HVList extends LitElement {
   }
 
   override disconnectedCallback() {
+    if (this._measureFrame !== undefined) cancelAnimationFrame(this._measureFrame);
+    this._measureFrame = undefined;
     this.removeEventListener('focusin', this._onFocusIn);
     this.removeEventListener('focusout', this._onFocusOut);
     super.disconnectedCallback();
