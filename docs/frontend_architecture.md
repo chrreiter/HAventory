@@ -965,7 +965,10 @@ Any other key in that record is ignored, so an older or newer payload never brea
   that carries its item's key, so the window measures it as it grows. The add-item form above
   the rows is measured too, and the rows start below it. The first row's missing divider is a
   `first` flag the list sets, not `:first-of-type`, which would match whichever row the window
-  starts at. jsdom lays nothing out, so there the window assumes a 1000px viewport: a test of up to a
+  starts at. The list's rows are elements that render after the list does, so the list reads
+  its own layout (the fades) a frame after a render: a read in the same pass sees the new rows
+  empty, and the browser clamps `scrollTop` to the shorter content, so a jump to the end
+  lands a screenful short of it. jsdom lays nothing out, so there the window assumes a 1000px viewport: a test of up to a
   screenful of rows sees every row, and a test of the window supplies `scrollTop` and
   `clientHeight` itself.
 - **Bulk work is chunked**, so progress is determinate and cancel stops cleanly after the
