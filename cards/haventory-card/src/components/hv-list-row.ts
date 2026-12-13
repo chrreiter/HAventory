@@ -59,7 +59,7 @@ export class HVListRow extends LitElement {
       :host([mobile]) .row {
         padding: 11px 14px;
       }
-      :host(:first-of-type) .row {
+      :host([first]) .row {
         border-top: none;
       }
       .row:hover:not(.touch) {
@@ -286,6 +286,12 @@ export class HVListRow extends LitElement {
 
   @property({ attribute: false }) item!: Item;
   @property({ type: Boolean, reflect: true }) mobile = false;
+  /**
+   * The list's first row, which drops the divider above it. Set by the list
+   * rather than read off `:first-of-type`, because the list renders only the
+   * rows near its viewport and the first one in the DOM is rarely the first.
+   */
+  @property({ type: Boolean, reflect: true }) first = false;
   /** HA areas, to name the one the item's location resolves to. */
   @property({ attribute: false }) areas: AreaRef[] = [];
   /** The status vocabulary from `haventory/config`; the built-ins stand in until it answers. */

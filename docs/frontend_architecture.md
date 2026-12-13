@@ -941,9 +941,9 @@ Any other key in that record is ignored, so an older or newer payload never brea
   that closes on such a delete leaves a notice with the host's banners, saying the unsaved
   changes were lost only when the form held typing; a delete sent from here closes it
   silently, as it was asked for.
-- **The table renders a window of rows, not every loaded row.** Scrolling and a selection
-  change cost what the DOM holds, so at a few thousand loaded rows (a long scroll, or *Load
-  all N to select*) a full render scrolled at a few frames a second. `RowWindow`
+- **The table and the card's list render a window of rows, not every loaded row.** Scrolling
+  and a selection change cost what the DOM holds, so at a few thousand loaded rows (a long
+  scroll, or *Load all N to select*) a full render scrolled at a few frames a second. `RowWindow`
   (`ui/row-window`) keeps the rows near the viewport in the DOM, in normal flow, between
   spacers as tall as the rows they replace. Normal flow is the reason for writing it rather
   than using a virtualizer that places rows with `transform`: a transformed row becomes the
@@ -958,9 +958,17 @@ Any other key in that record is ignored, so an older or newer payload never brea
   time, because on a slow device each frame that changes the DOM pays a full style, layout
   and paint pass. The focused row stays rendered when it scrolls out of the window, so focus
   does not drop to the page. Paging reads how far down the *rows* the viewport reaches
-  (`RowWindow.reach`), since the scroll height is partly an estimate. The host carries
-  `aria-rowcount` (every matching item plus the header) and each row its `aria-rowindex`.
-  jsdom lays nothing out, so there the window assumes a 1000px viewport: a test of up to a
+  (`RowWindow.reach`), since the scroll height is partly an estimate. The table's host
+  carries `aria-rowcount` (every matching item plus the header) and each row its
+  `aria-rowindex`; the card's list has no table role to hang them on. In `hv-list` the open inline editor is pinned the same way, inside the keyed set, so
+  scrolling away and back never rebuilds the form or loses what was typed; it sits in a slot
+  that carries its item's key, so the window measures it as it grows. The add-item form above
+  the rows is measured too, and the rows start below it. The first row's missing divider is a
+  `first` flag the list sets, not `:first-of-type`, which would match whichever row the window
+  starts at. The list's rows are elements that render after the list does, so the list reads
+  its own layout (the fades) a frame after a render: a read in the same pass sees the new rows
+  empty, and the browser clamps `scrollTop` to the shorter content, so a jump to the end
+  lands a screenful short of it. jsdom lays nothing out, so there the window assumes a 1000px viewport: a test of up to a
   screenful of rows sees every row, and a test of the window supplies `scrollTop` and
   `clientHeight` itself.
 - **Bulk work is chunked**, so progress is determinate and cancel stops cleanly after the

@@ -8,14 +8,20 @@ import { renderEmptyState } from '../ui/empty-state';
 import type { EmptyKind, EmptyOffer } from '../ui/empty-state';
 import type { AreaRef, Item, StatusDefinition } from '../store/types';
 import type { MediaBindings } from '../ui/media';
+import { RowWindow } from '../ui/row-window';
 import './hv-list-row';
 
 /** Placeholder rows while the first page is in flight: about as many as the default frame shows. */
 const SKELETON_ROWS = 5;
 
+/** A row's height until the window has measured one: a name line and a location line. */
+export const LIST_ROW_ESTIMATE_PX = 62;
+
 /**
  * The standard card's list: skeletons while loading, a named empty state, rows,
- * and the near-end signal that drives infinite scroll.
+ * and the near-end signal that drives infinite scroll. Only the rows near the
+ * viewport are in the DOM (`RowWindow`); the open editor and the focused row
+ * stay rendered wherever they scroll.
  */
 @customElement('hv-list')
 export class HVList extends LitElement {
@@ -136,6 +142,12 @@ export class HVList extends LitElement {
         }
       }
       /* The form stays open on a row that no longer matches the filter. */
+      /* A spacer is never the scroll anchor. Right after a jump it can be all
+         the viewport shows, and the rows rendered above it would then make the
+         browser scroll on past them to keep the spacer still. */
+      .gap {
+        overflow-anchor: none;
+      }
       .pinned-hint {
         margin: 0;
         padding: 6px 16px;
@@ -228,16 +240,56 @@ export class HVList extends LitElement {
   @property({ type: Boolean }) addingNew = false;
 
   private readonly _emit = emitter<'hv-list'>(this);
-  /** Re-measures when the frame resizes or an expanded editor grows. */
-  private readonly _resize =
-    typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this._measure());
-  private _observed: Element | null = null;
 
-  private _onScroll = (e: Event) => {
-    const el = e.currentTarget as HTMLElement;
-    const ratio = (el.scrollTop + el.clientHeight) / Math.max(1, el.scrollHeight);
-    this._emit('near-end', { ratio });
+  private _scroller(): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>('.scroller[role="rowgroup"]');
+  }
+
+  /**
+   * The window over the rows. What it measures is every child of the scroller
+   * but the spacers, the add-item form above the rows included, so a frame
+   * resize or a growing form also redraws the fades.
+   */
+  private readonly _window = new RowWindow(this, {
+    scroller: () => this._scroller(),
+    offset: () =>
+      this._scroller()?.querySelector<HTMLElement>(':scope > [data-item-id], :scope > .gap')?.offsetTop ?? 0,
+    rows: () => this._scroller()?.querySelectorAll(':scope > :not(.gap)') ?? [],
+    keyAttr: 'data-item-id',
+    estimate: LIST_ROW_ESTIMATE_PX,
+    onResize: () => this._measure(),
+  });
+  private _keys: string[] = [];
+  private _keysFor: Item[] | null = null;
+  private _rowsFor: { items: Item[]; pinned: Item | null; rows: Item[]; pinnedId: string | null } | null = null;
+  /** The row or form holding focus, kept rendered when it scrolls out of the window. */
+  private _focusKey: string | null = null;
+  private _measureFrame?: number;
+
+  /** Paging reads how far down the rows the viewport reaches, since the scroll height is partly an estimate. */
+  private _onScroll = () => {
+    this._window.scrolled();
+    this._emit('near-end', { ratio: this._window.reach });
     this._measure();
+  };
+
+  private _onFocusIn = (e: FocusEvent) => {
+    this._focusKey = null;
+    for (const node of e.composedPath()) {
+      if (node instanceof HTMLElement && node.parentElement?.matches('.scroller[role="rowgroup"]')) {
+        this._focusKey = node.dataset.itemId ?? null;
+        return;
+      }
+    }
+  };
+
+  /** Focus leaving for somewhere outside its row releases the row to the window. */
+  private _onFocusOut = (e: FocusEvent) => {
+    const into = e.relatedTarget instanceof Node ? e.relatedTarget : null;
+    const key = this._focusKey;
+    const slot = key ? this._scroller()?.querySelector(`:scope > [data-item-id="${CSS.escape(key)}"]`) : null;
+    if (into && slot?.contains(into)) return;
+    this._focusKey = null;
   };
 
   /**
@@ -252,29 +304,32 @@ export class HVList extends LitElement {
     this.toggleAttribute('more-below', el !== null && el.scrollTop + el.clientHeight < el.scrollHeight - 1);
   }
 
+  /**
+   * A frame later rather than here: the rows are elements that render after
+   * the list does, so a layout read now sees them empty, and the browser clamps
+   * scrollTop to the shorter content. A jump to the end then lands a screenful
+   * short of it.
+   */
   protected override updated() {
-    const el = this.renderRoot.querySelector('.scroller[role="rowgroup"]');
-    if (el !== this._observed) {
-      this._resize?.disconnect();
-      this._observed = el;
-      if (el) this._resize?.observe(el);
-    }
-    // The rows' total height moves without the scroller's box moving, as when
-    // an expanded editor grows. Observing an element twice is a no-op.
-    if (el) for (const child of el.children) this._resize?.observe(child);
-    this._measure();
+    if (this._measureFrame !== undefined) return;
+    this._measureFrame = requestAnimationFrame(() => {
+      this._measureFrame = undefined;
+      this._measure();
+    });
   }
 
   override connectedCallback() {
     super.connectedCallback();
-    // A re-attached list was disconnected from its observer; re-run updated().
-    if (this.hasUpdated) this.requestUpdate();
+    this.addEventListener('focusin', this._onFocusIn);
+    this.addEventListener('focusout', this._onFocusOut);
   }
 
   override disconnectedCallback() {
+    if (this._measureFrame !== undefined) cancelAnimationFrame(this._measureFrame);
+    this._measureFrame = undefined;
+    this.removeEventListener('focusin', this._onFocusIn);
+    this.removeEventListener('focusout', this._onFocusOut);
     super.disconnectedCallback();
-    this._resize?.disconnect();
-    this._observed = null;
   }
 
   /** The shared ui/empty-state, as the full view's table draws it. */
@@ -293,10 +348,17 @@ export class HVList extends LitElement {
   private _rows(): { rows: Item[]; pinnedId: string | null } {
     const id = this.editingItemId;
     const pinned = this.pinnedItem;
-    if (id === null || !this.editorTemplate || pinned?.id !== id || this.items.some((it) => it.id === id)) {
+    if (id === null || !this.editorTemplate || pinned?.id !== id) {
       return { rows: this.items, pinnedId: null };
     }
-    return { rows: [pinned, ...this.items], pinnedId: id };
+    // The same rows for the same inputs, so the window does not reindex every render.
+    const memo = this._rowsFor;
+    if (memo && memo.items === this.items && memo.pinned === pinned) return memo;
+    const result = this.items.some((it) => it.id === id)
+      ? { rows: this.items, pinnedId: null }
+      : { rows: [pinned, ...this.items], pinnedId: id };
+    this._rowsFor = { items: this.items, pinned, ...result };
+    return result;
   }
 
   override render() {
@@ -317,6 +379,14 @@ export class HVList extends LitElement {
     const newEditor = this.addingNew && this.editorTemplate ? this.editorTemplate(null) : null;
     const { rows, pinnedId } = this._rows();
     if (!rows.length && !newEditor) return this._renderEmpty();
+    if (rows !== this._keysFor) {
+      this._keysFor = rows;
+      this._keys = rows.map((it) => it.id);
+    }
+    const editing = this.editorTemplate ? this.editingItemId : null;
+    // The first row drawn as a row: the one under an open editor when the editor is on top.
+    const firstRow = rows[0]?.id === editing ? 1 : 0;
+    const pinnedKeys = [editing, this._focusKey].filter((k): k is string => k !== null);
 
     return html`
       ${this.loading ? html`<div class="refreshing" data-testid="list-refreshing"></div>` : null}
@@ -329,25 +399,34 @@ export class HVList extends LitElement {
       >
         ${newEditor}
         ${repeat(
-          rows,
-          (it) => it.id,
-          (it) =>
-            this.editingItemId === it.id && this.editorTemplate
+          this._window.layout(this._keys, pinnedKeys),
+          (entry) => (entry.kind === 'row' ? this._keys[entry.index] : entry.key),
+          (entry) => {
+            if (entry.kind === 'gap') {
+              return html`<div class="gap" aria-hidden="true" style="height: ${entry.height}px"></div>`;
+            }
+            const it = rows[entry.index]!;
+            return it.id === editing && this.editorTemplate
               ? // The expander's header names the item, so the row stands down.
-                html`${
-                  it.id === pinnedId
-                    ? html`<p class="pinned-hint" data-testid="pinned-editor-hint">
-                      ${t('hv.list.noLongerMatches')}
-                    </p>`
-                    : nothing
-                }${this.editorTemplate(it.id)}`
+                html`<div class="editing" data-item-id=${it.id}>
+                  ${
+                    it.id === pinnedId
+                      ? html`<p class="pinned-hint" data-testid="pinned-editor-hint">
+                        ${t('hv.list.noLongerMatches')}
+                      </p>`
+                      : nothing
+                  }${this.editorTemplate(it.id)}
+                </div>`
               : html`<hv-list-row
+                  data-item-id=${it.id}
                   .statuses=${this.statuses}
                   .item=${it}
                   .areas=${this.areas}
                   .media=${this.media}
                   ?mobile=${this.mobile}
-                ></hv-list-row>`,
+                  ?first=${entry.index === firstRow}
+                ></hv-list-row>`;
+          },
         )}
       </div>
     `;

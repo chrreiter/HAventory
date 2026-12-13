@@ -8,11 +8,17 @@ export interface RowWindowOptions {
   scroller: () => HTMLElement | null;
   /** How far below the top of the scroller's content the first row starts. */
   offset: () => number;
-  /** The rendered rows, each carrying its key in `keyAttr`. */
+  /**
+   * The elements to measure: the rendered rows, each carrying its key in
+   * `keyAttr`, and anything else in the scroller whose height moves the rows,
+   * such as a form above the first one.
+   */
   rows: () => Iterable<Element>;
   keyAttr: string;
   /** A row's height before any row has been measured. */
   estimate: number;
+  /** Called after the scroller or anything `rows` names changed size. */
+  onResize?: () => void;
 }
 
 /**
@@ -275,7 +281,10 @@ export class RowWindow implements ReactiveController {
       }
       const key = el.getAttribute(this.opts.keyAttr);
       const i = key === null ? undefined : this._index.get(key);
-      if (key === null || i === undefined) continue;
+      if (key === null || i === undefined) {
+        changed = true;
+        continue;
+      }
       const height = entry.borderBoxSize?.[0]?.blockSize ?? el.getBoundingClientRect().height;
       // A row taken out of the layout (display: none) reports zero; it keeps its last height.
       if (!height) continue;
@@ -287,11 +296,18 @@ export class RowWindow implements ReactiveController {
       this._heights.set(key, height);
       changed = true;
     }
+    // A new estimate resizes every spacer, so it renders whatever the range does:
+    // until then the scroll height still counts the default, and a jump lands
+    // short of where the rows end.
     if (this._estimate === null && this._heights.size) {
       this._estimate = this._measuredSum.sum(this._keys.length) / this._heights.size;
+      this.host.requestUpdate();
     }
-    // The spacers catch up on the next render; a measurement alone renders only
-    // when it moves the edge of the range, or a fast scroll would pay twice a frame.
-    if (changed) this.scrolled();
+    // Otherwise the spacers catch up on the next render; a measurement alone renders
+    // only when it moves the edge of the range, or a fast scroll would pay twice a frame.
+    if (changed) {
+      this.scrolled();
+      this.opts.onResize?.();
+    }
   }
 }

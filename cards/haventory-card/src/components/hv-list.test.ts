@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import './hv-list';
+import { LIST_ROW_ESTIMATE_PX } from './hv-list';
 import type { HVList } from './hv-list';
 import { makeItem, mountComponent } from '../test.utils';
 
@@ -11,6 +12,17 @@ async function mount(props: Partial<HVList> = {}) {
   return el;
 }
 
+const many = (n: number) => Array.from({ length: n }, (_, i) => makeItem({ id: `i${i}`, name: `Item ${i}` }));
+
+/** jsdom lays nothing out, so the test supplies the scroller's position and height. */
+async function scrollTo(el: HVList, top: number, height = 600) {
+  const scroller = el.shadowRoot?.querySelector('[data-testid="list-rows"]') as HTMLElement;
+  Object.defineProperty(scroller, 'scrollTop', { configurable: true, get: () => top });
+  Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => height });
+  scroller.dispatchEvent(new Event('scroll'));
+  await el.updateComplete;
+}
+
 afterEach(() => {
   document.body.innerHTML = '';
 });
@@ -19,22 +31,79 @@ afterEach(() => {
 // reports how far down the scroller is and the shell decides whether to fetch
 // the next page. Nothing else in the card asserts the ratio it reports.
 describe('hv-list: paging', () => {
-  it('reports how far down the scroller has moved', async () => {
-    const el = await mount();
-    const scroller = el.shadowRoot?.querySelector('[data-testid="list-rows"]') as HTMLElement;
-    expect(scroller).toBeTruthy();
+  it('reports how far down the rows the viewport reaches', async () => {
+    const el = await mount({ items: many(200) });
+    const ratios: number[] = [];
+    el.addEventListener('near-end', (e) => ratios.push((e as CustomEvent).detail.ratio));
 
-    let ratio = 0;
-    el.addEventListener('near-end', (e) => {
-      ratio = (e as CustomEvent).detail.ratio;
+    await scrollTo(el, 0);
+    await scrollTo(el, 200 * LIST_ROW_ESTIMATE_PX - 600);
+
+    expect(ratios[0]).toBeLessThan(0.7);
+    expect(ratios[1]).toBe(1);
+  });
+});
+
+// Every loaded row in the DOM made a wall tablet's card stutter after a few
+// pages of scrolling.
+describe('hv-list: the row window', () => {
+  const rowIds = (el: HVList) =>
+    [...(el.shadowRoot?.querySelectorAll('hv-list-row') ?? [])].map((r) => (r as HTMLElement).dataset.itemId);
+
+  it('renders only the rows near the viewport of a long list', async () => {
+    const el = await mount({ items: many(10_000) });
+    const ids = rowIds(el);
+    expect(ids.length).toBeGreaterThan(5);
+    expect(ids.length).toBeLessThan(100);
+
+    await scrollTo(el, 5_000 * LIST_ROW_ESTIMATE_PX);
+    expect(rowIds(el)).toContain('i5000');
+    expect(rowIds(el).length).toBeLessThan(100);
+  });
+
+  // The form holds what the user typed; rebuilding it would throw that away.
+  it('keeps an open editor, and what was typed into it, through a scroll away and back', async () => {
+    const el = await mount({
+      items: many(10_000),
+      editingItemId: 'i3',
+      editorTemplate: (id) => html`<input data-testid="stub-editor" data-for=${String(id)} />`,
     });
+    const input = el.shadowRoot?.querySelector('[data-testid="stub-editor"]') as HTMLInputElement;
+    // Focus pins the row too, so the editor is held twice over while the user types.
+    input.focus();
+    input.value = 'half-typed note';
 
-    Object.defineProperty(scroller, 'scrollTop', { value: 700, configurable: true });
-    Object.defineProperty(scroller, 'clientHeight', { value: 200, configurable: true });
-    Object.defineProperty(scroller, 'scrollHeight', { value: 1000, configurable: true });
-    scroller.dispatchEvent(new Event('scroll'));
+    await scrollTo(el, 5_000 * LIST_ROW_ESTIMATE_PX);
+    expect(rowIds(el)).toContain('i5000');
+    expect(el.shadowRoot?.querySelectorAll('[data-testid="stub-editor"]')).toHaveLength(1);
+    expect(el.shadowRoot?.querySelector('[data-testid="stub-editor"]')).toBe(input);
+    expect(el.shadowRoot?.activeElement).toBe(input);
 
-    expect(ratio).toBeCloseTo(0.9, 2);
+    await scrollTo(el, 0);
+    expect(el.shadowRoot?.activeElement).toBe(input);
+    const editors = el.shadowRoot?.querySelectorAll('[data-testid="stub-editor"]');
+    expect(editors).toHaveLength(1);
+    expect(editors?.[0]).toBe(input);
+    expect(input.value).toBe('half-typed note');
+  });
+
+  it('drops the divider above the first row of the list only, wherever the window starts', async () => {
+    const el = await mount({ items: many(10_000) });
+    const first = () =>
+      [...(el.shadowRoot?.querySelectorAll('hv-list-row[first]') ?? [])].map(
+        (r) => (r as HTMLElement).dataset.itemId,
+      );
+    expect(first()).toEqual(['i0']);
+
+    await scrollTo(el, 5_000 * LIST_ROW_ESTIMATE_PX);
+    expect(first()).toEqual([]);
+
+    // Under an editor open on the top row, the next row is the first drawn as a row.
+    await scrollTo(el, 0);
+    el.editorTemplate = () => html`<div data-testid="stub-editor"></div>`;
+    el.editingItemId = 'i0';
+    await el.updateComplete;
+    expect(first()).toEqual(['i1']);
   });
 });
 

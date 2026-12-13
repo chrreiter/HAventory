@@ -112,9 +112,13 @@ async function openTab(label) {
 const tabA = await openTab("tab A");
 const tabB = await openTab("tab B");
 
-/** How many rows the card is showing, read through the shadow root. */
+/**
+ * How many rows the card's list holds, read off the list element: it renders
+ * only the rows near its viewport, so counting `hv-list-row` elements stops
+ * at a screenful.
+ */
 async function rowCount(tab) {
-  return tab.page.locator('haventory-card hv-list-row').count();
+  return tab.page.locator("haventory-card hv-list").first().evaluate((list) => list.items.length);
 }
 
 /** Narrow both tabs to the probe name, so the oracle is a row that appears. */
