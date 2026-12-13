@@ -25,6 +25,7 @@ from typing import TypedDict
 
 from custom_components.haventory.models import DEFAULT_ITEM_STATUS, Item, Location
 from custom_components.haventory.repository import Repository
+from custom_components.haventory.text import normalize_text_for_sort
 
 
 class InternalIndexes(TypedDict):
@@ -120,12 +121,24 @@ def _collect_item_issues(item_id: str, item: Item, idx: InternalIndexes) -> list
     elif item_id in low_stock_item_ids:
         issues.append("non_low_stock_item_present_in_index")
 
+    issues.extend(_collect_item_memo_issues(item))
+    return issues
+
+
+def _collect_item_memo_issues(item: Item) -> list[str]:
+    """A memo the record built that no longer says what it would build now."""
+
+    issues: list[str] = []
     # `export_state` hands out this dict itself, and every save writes it again:
     # a caller that edits it in place puts the edit in the store file from then
     # on, while the item in memory never had it.
     stored = item._stored_form
     if stored is not None and stored != item.to_dict():
         issues.append("item_saved_form_edited_after_it_was_built")
+    # A name sort and its cursors read this rather than folding the name.
+    name_key = item._name_sort_key
+    if name_key is not None and name_key != normalize_text_for_sort(item.name):
+        issues.append("item_name_sort_key_does_not_match_its_name")
     return issues
 
 
