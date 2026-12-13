@@ -418,7 +418,9 @@ def sort_items(items: Iterable[Item], sort: Sort | None = None) -> list[Item]:
     boundary, and one reaching here sorts as updated_at.
     """
 
-    result = sorted(items, key=lambda x: str(x.id))
+    # A UUID's text is the fixed-width lowercase hex of its integer, so the
+    # integer orders ids as their text does, without building the text.
+    result = sorted(items, key=lambda x: x.id.int)
     if sort is None:
         sort = DEFAULT_SORT
     result.sort(key=lambda x: sort_value(x, sort), reverse=sort.get("order") == "desc")
