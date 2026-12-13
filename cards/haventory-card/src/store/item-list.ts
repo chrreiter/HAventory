@@ -48,6 +48,8 @@ export class ItemList {
   private readonly totalRefresh = new Coalesced();
   private readonly latestTotal = new Latest();
   private readonly latestList = new Latest();
+  /** The load-all in flight, with the check that says whether it still counts. */
+  private loadingAll: { done: Promise<void>; current: () => boolean } | null = null;
 
   constructor(
     private readonly ws: WSClient,
@@ -127,6 +129,11 @@ export class ItemList {
     const limit = PAGE_LIMIT;
     const cursor = reset ? undefined : st.cursor || undefined;
 
+    // A next page while every match is already on its way would claim the
+    // newest answer and drop the whole list; it waits for that list instead.
+    // A reset is a new filter or sort, and still wins over it.
+    if (!reset && this.loadingAll?.current()) return this.loadingAll.done;
+
     const key = JSON.stringify({ op: 'list', filter, sort, limit, cursor });
     if (this.inflight.has(key)) return this.inflight.get(key) as Promise<void>;
 
@@ -181,12 +188,21 @@ export class ItemList {
     const { filters } = this.slice.value;
     // Newest wins, as for a page: a filter changed meanwhile has its own answer.
     const current = this.latestList.claim();
+    const done = (async () => {
+      try {
+        const res = await this.run(() => this.ws.listItems(toWireFilter(filters), filters.sort));
+        if (!current()) return;
+        this.slice.set({ items: res.items, cursor: null, total: res.total, loading: false });
+      } catch (err) {
+        if (current()) this.pushError(err);
+      }
+    })();
+    const entry = { done, current };
+    this.loadingAll = entry;
     try {
-      const res = await this.run(() => this.ws.listItems(toWireFilter(filters), filters.sort));
-      if (!current()) return;
-      this.slice.set({ items: res.items, cursor: null, total: res.total, loading: false });
-    } catch (err) {
-      if (current()) this.pushError(err);
+      await done;
+    } finally {
+      if (this.loadingAll === entry) this.loadingAll = null;
     }
   }
 
