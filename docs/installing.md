@@ -178,8 +178,8 @@ stored file is left untouched:
   In **Repairs**, **Fix** copies the file to `.storage/haventory_store_corrupt_backup` and
   starts with everything it could read, with each item whose location is gone loaded
   without a location and each location whose parent is gone loaded as a top-level
-  location, which you move back from the card. Take that only if you would rather have the readable remainder than
-  repair the file. The pictures and manuals of the entries it
+  location, which you move back from the card. Take that only if you would rather have the
+  readable remainder than repair the file. The pictures and manuals of the entries it
   leaves out are kept for as long as that backup file exists, so restoring it over
   `.storage/haventory_store` brings them back too. Delete the backup once you no longer
   need it, and the next restart removes those files.

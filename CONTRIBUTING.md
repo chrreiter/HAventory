@@ -96,9 +96,9 @@ carries its reason on the same line.
 - **Keep the API docs in sync.** A WebSocket or API change updates `ws.py`,
   `docs/backend_api_contract.md` and `docs/data_shapes.md` together.
 - **Two documentation trees.** `docs/` is for what a user or contributor of the shipped
-  integration needs. `dev/` is for the development process: the release testing plan, the
-  dev Home Assistant's config, and the current milestone's implementation plan. Neither is a
-  tracker; work lives in GitHub issues. A plan document is deleted in the pull request that
+  integration needs. `dev/` is for the development process: the dev Home Assistant's config
+  and the current milestone's implementation plan. Neither is a tracker; work lives in
+  GitHub issues. A plan document is deleted in the pull request that
   ships the work it describes, because a plan left behind reads as pending work.
 - **Preserve the core invariants:** case-insensitive search, `location_path` derived from
   the location tree, carried on items and the API and never saved, and optimistic
@@ -301,9 +301,9 @@ Pre-1.0, `bump-minor-pre-major` keeps breaking changes from reaching 1.0.0 by ac
 bump the patch pre-1.0, and the first cut off `0.0.1` would be `0.0.2` rather than `0.1.0`.
 
 Until the first public release, `1.0.0`, nothing lands as `feat:`. Features are frozen while
-the owner runs `0.9.x` at home, and a user-facing change in that time is a fix to something
-the household ran into: it is filed with the bug template and committed as `fix:`, so it
-cuts the next `0.9.x` patch.
+the owner runs the `0.x` releases at home, and a user-facing change in that time is a fix to
+something the household ran into: it is filed with the bug template and committed as `fix:`,
+so it cuts the next `0.x` patch.
 
 To release a specific version instead of the computed one, put a `Release-As: 1.2.3`
 footer in a commit on `main`. Do **not** use the config's `release-as` key: release-please

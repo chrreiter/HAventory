@@ -1084,7 +1084,6 @@ answer.
 - Nothing in the card moves by pointer drag. An item cannot be dragged onto a location in
   the sidebar tree (its location changes through the item editor or the bulk bar's Move
   action), and the ordered lists reorder with buttons, per the decision above.
-- Large lists rely on paging; no row virtualization.
 - The backend cannot sort by status, category or tags, and cannot bulk-create items. The UI
   is shaped around those limits rather than hiding them. Due, inspection and reminder dates
   filter through the overdue / due-now flags; `created_*` and `updated_*` are the only date

@@ -101,8 +101,8 @@ boundary neither side can check alone. Details in `docs/frontend_architecture.md
 `docs/` is what a user or contributor of the shipped integration needs: `installing.md`,
 `automations.md`, `developing.md`, `backend_api_contract.md`, `data_shapes.md`,
 `frontend_architecture.md`, `assets/` (the social preview and the README's screenshots).
-`dev/` is the process, not the product: `release_testing_plan.md`, `ha_config_for_dev.yaml`,
-and the current milestone's implementation plan, which that milestone's last PR deletes.
+`dev/` is the process, not the product: `ha_config_for_dev.yaml`, and the current
+milestone's implementation plan, which that milestone's last PR deletes.
 Nothing in `dev/` decides what to build. The issue tracker does, and a `dev/` document that
 disagrees with an issue is stale.
 
@@ -162,15 +162,16 @@ reversed in a pull request.
 which release an issue is staged for, and there is no second tracker. The release that
 matters is the first public one (public repository, HACS custom repository, default-store
 submission), and it is **`1.0.0`** ([#278](https://github.com/chrreiter/HAventory/issues/278)),
-cut once the owner has run `0.9.x` on the household's own inventory and is satisfied with
-it. Until then the `0.9.x` patches carry what that use turns up, each filed as its own
-issue.
+cut once the owner has run the `0.x` releases on the household's own inventory and is
+satisfied with it. Until then each `0.x` patch carries what that use turns up, each finding
+filed as its own issue. What is left before the tag is the checklist in #278, and what is
+left for the store listing is the one in
+[#196](https://github.com/chrreiter/HAventory/issues/196).
 
 **Features are frozen until that release.** A user-facing change is a fix to something the
 household ran into: it is filed with the bug template and lands as `fix:`, never `feat:`.
 Feature requests are staged after `1.0.0`. There is no formal validation program either:
-`dev/release_testing_plan.md` is the short list of what must hold, and the planned
-benchmarks are deferred with their issues closed.
+the gate, everyday use and the short list of key features in #278 are what must hold.
 
 **A finding earns an issue only when it can matter in the real world.** Purely academic
 findings, and edge cases a typical install would not hit once in a hundred years, do not get

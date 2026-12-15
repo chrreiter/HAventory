@@ -19,9 +19,8 @@ import pytest
 from custom_components.haventory.item_writes import ItemCreate
 from custom_components.haventory.repository import Repository
 
-#: Items seeded before the query is timed. Well past the few thousand items the
-#: README calls comfortable, so the measurement carries headroom over any
-#: household this ships to.
+#: Items seeded before the query is timed: the ten thousand the README says
+#: still runs smoothly, which is past any household this ships to.
 BENCHMARK_ITEM_COUNT = 10_000
 
 #: What one `q` list must stay under at that size, in seconds. A search runs
