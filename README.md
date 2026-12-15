@@ -5,47 +5,88 @@
 [![HACS: Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 [![License: Apache-2.0](https://img.shields.io/github/license/chrreiter/HAventory)](LICENSE)
 
-**A household inventory that lives inside Home Assistant.** Where is the good drill, how
-much coffee is left, is the ladder back yet, when is the fire extinguisher due for its next
-check? HAventory answers those on the same screen as everything else in the house.
+**Know what you own, where it is, and when it needs you, without leaving Home Assistant.**
 
-It is a custom integration plus a Lovelace card. Everything is stored locally in Home
-Assistant and pushed live to every open screen. No account, no cloud, no external service.
-Minimum Home Assistant **2026.7.0**.
+Where is the good drill? How much coffee is left? Who borrowed the ladder? When is the fire
+extinguisher due for its check? HAventory is a household inventory built into Home
+Assistant: a sidebar page, a dashboard card, and sensors, a calendar and actions your
+automations can use.
 
 ![The HAventory full view: a location tree beside a sortable table of items](https://raw.githubusercontent.com/chrreiter/HAventory/main/docs/assets/screenshots/full-view.png)
 
-## What it is
+## Why HAventory
 
+Most inventory options for Home Assistant are one of two things: a separate app (its own
+server or add-on, its own login, its own backups) that Home Assistant talks to, or a list of
+counters that knows nothing about where a thing is. HAventory is neither.
+
+- **Nothing else to run.** It is an integration, not an add-on, so it works on every kind of
+  install: Home Assistant OS, Container or Core. No extra server, no database, no account, no
+  cloud. Your household logs in with the Home Assistant accounts it already has.
 - **Locations as deep as your house.** Home Assistant stops at floor and area. HAventory
-  files a thing in *Garage › Shelving unit › Top box*. Link the top of a tree to a Home
-  Assistant area and everything inside it belongs to that area.
-- **Search and filters.** Search ignores case and accents, in any script. Filter by
-  location, area, category, tags, status, low stock, check-outs and dates.
-- **Check-outs** with a due date, marked overdue once the date passes.
-- **Photos and PDF manuals** on the item, with a *Take photo* tile on a phone.
-- **Quantities and low stock.** Give an item a threshold and HAventory can write it onto
-  one of your to-do lists when it runs low.
+  files a thing in *Garage › Shelving unit › Top box*, and a tree linked to a Home Assistant
+  area puts everything inside it in that area.
+- **Part of Home Assistant, not beside it.** Eight count sensors, a calendar, two events,
+  `haventory.*` actions and a to-do list it keeps in step. "Tell me when the dishwasher tabs
+  run low" or "remind me two days before the ladder is due back" is an ordinary
+  automation.
+- **Live on every screen.** A change on the phone shows on the wall tablet at once, with no
+  refresh. If two people edit the same item, the second save is stopped and offers the
+  latest version, instead of silently overwriting the first.
+- **Your data stays yours.** The inventory, photos and manuals live in your Home Assistant
+  config folder and go into every Home Assistant backup. A JSON export and import are there
+  for moving or keeping a readable copy.
+- **Made for a phone as much as a desktop.** Bottom sheets, a quantity stepper on every row,
+  and a *Take photo* tile in the item editor.
+
+## What it does
+
+- **Items** with a quantity, category, tags, status, notes and your own extra fields. Only
+  the name is required.
+- **Search and filters.** Search ignores case and accents. Filter by location (with or
+  without what is inside it), area, category, tags, status, low stock, check-outs and dates.
+  One-tap pills show what is low, overdue, due for inspection or checked out.
+- **Low stock.** Give an item a threshold and HAventory can write it onto any Home
+  Assistant to-do list when it runs low, and take it off again when you restock.
+- **Check-outs.** Lend something out with a due date; it is marked overdue once the date
+  passes.
 - **Inspection dates and repeating reminders** ("change the filter every three months"),
-  shown on a calendar entity.
-- **Bulk edits and tidying up.** Move, retag, check out or delete a whole selection.
-  Rename or merge locations, categories, tags and statuses in one place. Statuses are your
-  own: *OK*, *Missing* and *Needs repair* to begin with.
-- **Sensors, events and actions** for automations, and a JSON backup you can export and
-  import.
-- **A sidebar page and any number of dashboard cards**, in English or German, following
-  your Home Assistant profile language.
+  shown on `calendar.haventory`. HAventory sends no notifications itself: your automations
+  decide who hears about what.
+- **Photos and PDF manuals** on each item.
+- **Bulk edits and tidying up.** Move, retag, check out or delete a whole selection. Rename
+  or merge locations, categories, tags and statuses in one place. Statuses are your own:
+  *OK*, *Missing* and *Needs repair* to begin with.
+- **A sidebar page and any number of dashboard cards**, in English or German, following each
+  user's Home Assistant language.
 
 ![The card with an item open for editing](https://raw.githubusercontent.com/chrreiter/HAventory/main/docs/assets/screenshots/item-editor.png)
 
 ![HAventory on a phone: the list, an item's detail sheet, and the filter sheet](https://raw.githubusercontent.com/chrreiter/HAventory/main/docs/assets/screenshots/phone.png)
 
+## Is it for you?
+
+HAventory is built for the things in a home: tools, spare parts, cleaning supplies, the
+pantry, games, documents, things you lend out. It is a good fit if you already run Home
+Assistant and want that inventory next to the rest of the house.
+
+It is probably not what you want if you need:
+
+- **barcode scanning** or product lookups from an online database,
+- **meal planning, recipes or best-before tracking** for food (a dedicated grocery app does
+  that better),
+- **per-user permissions.** Everyone logged in to Home Assistant can read and change the
+  whole inventory, the same as Home Assistant's own to-do and shopping lists
+  ([why](https://github.com/chrreiter/HAventory/issues/479)),
+- **a business stock system** with purchase orders, prices or several sites.
+
 ## Install
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=chrreiter&repository=HAventory&category=integration)
 
-HAventory is not in the HACS default store yet, so it goes in as a custom repository. The
-button above opens your own Home Assistant and does steps 1 and 2 for you.
+Minimum Home Assistant **2026.7.0**, with [HACS](https://hacs.xyz/) installed. HAventory is
+not in the HACS default store yet, so it goes in as a custom repository. The button above
+opens your own Home Assistant and does steps 1 and 2 for you.
 
 1. In Home Assistant, open **HACS → ⋮ → Custom repositories**.
 2. Add `https://github.com/chrreiter/HAventory` with category **Integration**.
@@ -54,41 +95,38 @@ button above opens your own Home Assistant and does steps 1 and 2 for you.
 
    [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=haventory)
 
-5. Reload the browser page once, so a tab that was already open picks up the card. A normal
-   reload is enough.
+5. Reload the browser page once, so a tab that was already open picks up the card.
 
-Minimum Home Assistant version: **2026.7.0**, the oldest release that runs HAventory and has
-no known unpatched high or critical security advisory. HACS installs released versions only.
-
-More on setup, the card's options, YAML-mode dashboards, updating and removing:
-[`docs/installing.md`](docs/installing.md).
+The card ships inside the integration and registers itself: there is no resource to add by
+hand, YAML-mode dashboards included. More on setup, the card's options, updating and
+removing: [`docs/installing.md`](docs/installing.md).
 
 ## First steps
 
 1. **Open HAventory from the sidebar.** Setup adds the entry unless you turned it off.
 2. **Build a few locations.** In the location tree, choose **New location…**. To tie a tree
    to a Home Assistant area, open ⋮ → **Organize…** → Locations and pick the area.
-3. **Add items** with **Add item**. Only the name is required. Add a quantity and a
-   low-stock threshold for things you use up, a due date when you lend something out.
-4. **Put a card on a dashboard** (optional): **Add card**, then search *HAventory*. The
-   sidebar page and the card show the same inventory. On the redesigned Overview, which
-   hosts no cards, use **Edit → Add shortcut → HAventory** instead.
+3. **Add items** with **Add item**. Add a quantity and a low-stock threshold for things you
+   use up, a due date when you lend something out.
+4. **Put a card on a dashboard** (optional): **Add card**, then search *HAventory*. On the
+   redesigned Overview, which hosts no cards, use **Edit → Add shortcut → HAventory**.
 5. **Tune it** under **Settings → Devices & services → HAventory → Configure**: the title,
    the sidebar entry, which quick-filter pills show, and the to-do list low stock goes to.
 
-Then have a look at [`docs/automations.md`](docs/automations.md) for what Home Assistant
-can do with it.
+Then see [`docs/automations.md`](docs/automations.md) for what Home Assistant can do with
+it, with copy-paste examples.
 
 ## Good to know
 
-- **Everyone logged in can edit.** Any Home Assistant user can read and change the whole
-  inventory, the same as Home Assistant's own to-do and shopping lists. The reasoning is in
-  [#479](https://github.com/chrreiter/HAventory/issues/479).
-- **Size.** Several thousand items is comfortable. Every change rewrites the whole store,
-  so saving gets slower as the inventory grows, and no limit is enforced.
+- **Size.** A household inventory is comfortable, and ten thousand items still loads and
+  scrolls smoothly. Every change saves the whole inventory, so a very large one saves more
+  slowly, and no limit is enforced.
 - **Backups.** A Home Assistant backup carries the inventory and its photos. HAventory's own
   JSON export carries the data but not the files:
   [backups and import](docs/installing.md#backups-export-and-import).
+- **Updating.** HACS offers new releases like any other integration. Take a Home Assistant
+  backup first if you might want to go back, because a release that changes the storage
+  format cannot be undone without it: [updating](docs/installing.md#updating).
 - **Android companion app.** The *Take photo* tile opens the file picker there, not the
   camera: [photos and manuals](docs/installing.md#photos-and-manuals).
 - **Something wrong?** See [troubleshooting](docs/installing.md#troubleshooting).
@@ -109,8 +147,8 @@ to reverse one is a discussion rather than a bug.
 - **One minimum Home Assistant version.** The release under [Install](#install) is the only
   one stated, with no lower "also runs on" number beside it. Two numbers leave you to guess
   which applies to you, and the lower one would point at releases with known security
-  problems. Older releases that also run HAventory are recorded in
-  [#235](https://github.com/chrreiter/HAventory/issues/235).
+  problems. Minimum Home Assistant version: **2026.7.0**. Older releases that also run
+  HAventory are recorded in [#235](https://github.com/chrreiter/HAventory/issues/235).
 - **Reminders are worked out, not scheduled.** A repeating reminder is a rule, and its dates
   are computed from it each time they are needed. Nothing is queued and no upcoming date is
   stored, so a restart cannot lose one, and editing the rule moves every future date at
