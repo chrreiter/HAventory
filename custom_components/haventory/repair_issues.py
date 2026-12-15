@@ -64,6 +64,7 @@ def create_corrupt_store_issue(hass: HomeAssistant, report: LoadReport, *, store
             "items": str(len(report.dropped_item_ids)),
             "locations": str(len(report.dropped_location_ids)),
             "cyclic_locations": str(len(report.cyclic_location_ids)),
+            "locations_missing_parent": str(len(report.locations_missing_parent)),
             "items_missing_location": str(len(report.items_missing_location)),
             "storage_key": store_key,
             "backup_key": CORRUPT_BACKUP_STORAGE_KEY,
@@ -107,6 +108,8 @@ def corrupt_store_message(report: LoadReport, *, store_key: str) -> str:
         if report.unrooted_location_ids:
             cycle += f" (blocking {len(report.unrooted_location_ids)} below them)"
         parts.append(cycle)
+    if report.locations_missing_parent:
+        parts.append(f"the parent of {len(report.locations_missing_parent)} location(s)")
     if report.items_missing_location:
         parts.append(f"the location of {len(report.items_missing_location)} item(s)")
 
@@ -116,6 +119,10 @@ def corrupt_store_message(report: LoadReport, *, store_key: str) -> str:
         *(f"item {i}" for i in report.dropped_item_ids[:_CORRUPT_SAMPLE_IDS]),
         *(f"location {i}" for i in report.dropped_location_ids[:_CORRUPT_SAMPLE_IDS]),
         *(f"location {i} (parent_id)" for i in report.cyclic_location_ids[:_CORRUPT_SAMPLE_IDS]),
+        *(
+            f"location {location_id} (parent_id {parent_id} names no location)"
+            for location_id, parent_id in report.locations_missing_parent[:_CORRUPT_SAMPLE_IDS]
+        ),
         *(
             f"item {item_id} (location_id {location_id} names no location)"
             for item_id, location_id in report.items_missing_location[:_CORRUPT_SAMPLE_IDS]

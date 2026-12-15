@@ -172,10 +172,13 @@ stored file is left untouched:
   first edit would make the loss permanent. The message names the first few affected ids.
   An item whose location no longer exists is named with that location's id, as
   `item <id> (location_id <id> names no location)`. The stored file is left as it was, so
-  that item's row is there to read, and where it belongs is yours to decide.
+  that item's row is there to read, and where it belongs is yours to decide. A location
+  whose parent no longer exists is named the same way, as
+  `location <id> (parent_id <id> names no location)`.
   In **Repairs**, **Fix** copies the file to `.storage/haventory_store_corrupt_backup` and
   starts with everything it could read, with each item whose location is gone loaded
-  without a location. Take that only if you would rather have the readable remainder than
+  without a location and each location whose parent is gone loaded as a top-level
+  location, which you move back from the card. Take that only if you would rather have the readable remainder than
   repair the file. The pictures and manuals of the entries it
   leaves out are kept for as long as that backup file exists, so restoring it over
   `.storage/haventory_store` brings them back too. Delete the backup once you no longer

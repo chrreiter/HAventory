@@ -207,6 +207,7 @@ async def _async_load_repository(
                 "dropped_locations": len(load_report.dropped_location_ids),
                 "cyclic_locations": len(load_report.cyclic_location_ids),
                 "unrooted_locations": len(load_report.unrooted_location_ids),
+                "locations_missing_parent": len(load_report.locations_missing_parent),
                 "items_missing_location": len(load_report.items_missing_location),
             },
         )
@@ -231,7 +232,8 @@ async def _async_settle_load(
 
     After a lossy load, the unreadable rows would otherwise stay on disk and the
     refusal return on the next restart; the same holds for an item whose
-    location is gone, which the load unplaced. The rows this overwrites are in
+    location is gone, which the load unplaced, and a location whose parent is gone,
+    which the load made a root. The rows this overwrites are in
     the copy `repairs.py` took before it set the lossy-load option.
 
     After a migration, the file still carries the older stamp and whatever that
@@ -256,6 +258,7 @@ async def _async_settle_load(
             "op": "settle_lossy_load",
             "dropped_items": len(repository.last_load_report.dropped_item_ids),
             "dropped_locations": len(repository.last_load_report.dropped_location_ids),
+            "rerooted_locations": len(repository.last_load_report.locations_missing_parent),
             "unplaced_items": len(repository.last_load_report.items_missing_location),
             "backup_key": CORRUPT_BACKUP_STORAGE_KEY,
         },

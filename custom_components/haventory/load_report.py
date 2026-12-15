@@ -2,7 +2,8 @@
 
 ``Repository.load_state`` reads each stored row through ``load_rows``, which
 drops and logs a row that raises, and fills a ``LoadReport``. It also reports the
-items whose location is gone, which lose their place. Setup refuses on a
+items whose location is gone, which lose their place, and the locations whose
+parent is gone, which become roots. Setup refuses on a
 non-empty report: every write saves the whole store, so the first save after a
 partial load would erase the dropped rows. The ids are carried so the Repairs
 issue can quote them.
@@ -40,6 +41,10 @@ class LoadReport:
     cyclic_location_ids: tuple[str, ...] = ()
     #: Locations left unreachable *because* of those, needing no edit of their own.
     unrooted_location_ids: tuple[str, ...] = ()
+    #: ``(location id, parent id)`` for each location whose own ``parent_id`` names
+    #: no loaded location, which a lossy load drops. The load makes it a root, with
+    #: its subtree and items, and the user moves it back.
+    locations_missing_parent: tuple[tuple[str, str], ...] = ()
     #: ``(item id, location id)`` for each item whose ``location_id`` names no
     #: loaded location. The store keeps no path to show instead, so the item is
     #: loaded unplaced, and what the location was is the user's to decide.
@@ -52,6 +57,7 @@ class LoadReport:
             or self.dropped_location_ids
             or self.cyclic_location_ids
             or self.unrooted_location_ids
+            or self.locations_missing_parent
             or self.items_missing_location
         )
 

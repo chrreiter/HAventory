@@ -21,6 +21,7 @@ from custom_components.haventory.const import (
     ISSUE_SCHEMA_DOWNGRADE,
     REPAIR_ISSUE_IDS,
 )
+from custom_components.haventory.item_writes import ItemUpdate
 from custom_components.haventory.runtime import find_runtime
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION, STORAGE_KEY
 from homeassistant.components.repairs import repairs_flow_manager
@@ -31,6 +32,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+EDITED_QUANTITY = 2
 READABLE_ITEM_ID = str(uuid.uuid4())
 NAMELESS_ITEM_ID = str(uuid.uuid4())
 
@@ -391,6 +393,68 @@ async def test_an_item_whose_location_is_gone_is_named_and_the_fix_unplaces_it(
     backup = hass_storage[CORRUPT_BACKUP_STORAGE_KEY]["data"]
     assert backup["items"][READABLE_ITEM_ID]["location_id"] == missing_location_id
     assert backup["items"][READABLE_ITEM_ID]["location_path"] == saved_path
+
+
+async def test_a_location_whose_parent_is_gone_is_named_and_the_fix_makes_it_a_root(
+    hass: HomeAssistant, hass_storage: dict
+) -> None:
+    """The lossy load drops Regal and keeps Fach, which the settle save writes as a root."""
+
+    assert await async_setup_component(hass, "repairs", {})
+    keller, regal, fach = (str(uuid.uuid4()) for _ in range(3))
+
+    def row(loc_id: str, name: str, parent_id: str | None) -> dict[str, object]:
+        return {"id": loc_id, "name": name, "parent_id": parent_id, "area_id": None}
+
+    hass_storage[STORAGE_KEY] = _stored(
+        {
+            "schema_version": CURRENT_SCHEMA_VERSION,
+            "items": {
+                READABLE_ITEM_ID: {
+                    "id": READABLE_ITEM_ID,
+                    "name": "Hammer",
+                    "location_id": fach,
+                },
+            },
+            "locations": {
+                keller: row(keller, "Keller", None),
+                regal: "unreadable",
+                fach: row(fach, "Fach", regal),
+            },
+        }
+    )
+    before = deepcopy(hass_storage[STORAGE_KEY]["data"])
+
+    entry = await _added_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id) is False
+    await hass.async_block_till_done()
+
+    assert f"location {fach} (parent_id {regal} names no location)" in entry.reason
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_CORRUPT_STORE)
+    assert issue is not None
+    assert issue.translation_placeholders["locations_missing_parent"] == "1"
+    assert hass_storage[STORAGE_KEY]["data"] == before
+
+    flow_manager = repairs_flow_manager(hass)
+    assert flow_manager is not None
+    result = await flow_manager.async_init(DOMAIN, data={"issue_id": ISSUE_CORRUPT_STORE})
+    result = await flow_manager.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+    repo = find_runtime(hass).repository
+    assert repo.children_of(None) == {keller, fach}
+    assert repo.update_item(READABLE_ITEM_ID, ItemUpdate(quantity=2)).quantity == EDITED_QUANTITY
+    saved = hass_storage[STORAGE_KEY]["data"]
+    assert saved["locations"][fach]["parent_id"] is None
+    assert regal not in saved["locations"]
+
+    # A reload reads it clean, with the location still a root.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    reloaded = find_runtime(hass).repository
+    assert not reloaded.last_load_report.has_corruption
+    assert reloaded.children_of(None) == {keller, fach}
 
 
 async def test_a_stored_name_over_the_cap_is_not_corruption(

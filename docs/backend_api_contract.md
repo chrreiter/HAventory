@@ -575,10 +575,8 @@ instance reproduces the data. The document, preview and summary shapes are in
 full-fidelity path: they carry the store and the attachment files.
 
 `import/preview` and `import/execute` accept a document stamped with the current schema or
-lower. A higher stamp is refused with a `schema_version` error: stamps 2 through 9 name a
-schema only HAventory 0.8.x reads, so that message says to open the document there and
-export again; anything higher was written by a newer HAventory, and the message says to
-upgrade.
+lower. A higher stamp is refused with a `schema_version` error: it was written by a newer
+HAventory, and the message says to upgrade before importing.
 
 - `haventory/export`
   - Payload: `{filter?: <ItemFilter>}` (a non-object `filter`, or one with an unknown key, is
