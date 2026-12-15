@@ -353,6 +353,11 @@ export class HVItemEditor extends LitElement {
 
   /** null means "add item" — the same expander, empty. */
   @property({ attribute: false }) item: Item | null = null;
+  /**
+   * Where a create form files the new item until the user picks another place:
+   * the location the form was opened from. Read once, when the form is built.
+   */
+  @property({ attribute: false }) newLocationId: string | null = null;
   @property({ attribute: false }) locations: Location[] | null = null;
   @property({ attribute: false }) locationTree: LocationTreeNode[] = [];
   /** HA areas, so the location picker files its roots under the right one. */
@@ -394,6 +399,8 @@ export class HVItemEditor extends LitElement {
    * may already carry another member's edit, which must stay out of the payload.
    */
   private _formItem: Item | null = null;
+  /** The location a create form started on, which is not typing to lose. */
+  private _seedLocationId: string | null = null;
 
   /** The item to save against: whatever the last upload returned, else the input. */
   private get _current(): Item | null {
@@ -427,7 +434,8 @@ export class HVItemEditor extends LitElement {
     if (this._formItemId === undefined) {
       this._formItemId = id;
       this._formItem = this.item ?? null;
-      this._model = formFromItem(this.item);
+      this._seedLocationId = this.item ? null : this.newLocationId;
+      this._model = formFromItem(this.item, this._seedLocationId);
       return;
     }
     if (id !== this._formItemId) {
@@ -437,7 +445,7 @@ export class HVItemEditor extends LitElement {
 
   /** True when the user has typed something they would lose. */
   get dirty(): boolean {
-    return isDirty(this._model, this.item);
+    return isDirty(this._model, this.item, this._seedLocationId);
   }
 
   private _patch(patch: Partial<ItemFormModel>) {

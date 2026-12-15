@@ -442,10 +442,10 @@ export class HVFullView extends LitElement {
   }
 
   /** Leave the open form for another row, the create form, or by closing the surface. */
-  private _leaveEditor(to: string | 'new' | 'close') {
+  private _leaveEditor(to: string | 'new' | 'close', newLocationId: string | null = null) {
     this._workspace.leave(() => {
       if (to === 'close') this._close();
-      else this._workspace.setEditing(to);
+      else this._workspace.setEditing(to, newLocationId);
     });
   }
 
@@ -522,7 +522,7 @@ export class HVFullView extends LitElement {
       locationName: (st?.locationsFlatCache ?? []).find((l) => l.id === soleLocationId(filters))?.name ?? null,
       onAction: (id: EmptyOffer['id']) => {
         if (id === 'clear-filters') this.store?.clearFilters();
-        else if (id === 'add-item') this._leaveEditor('new');
+        else if (id === 'add-item') this._leaveEditor('new', soleLocationId(filters));
         else if (id === 'refresh') void this.store?.refreshAll();
         else this._menuAction({ id });
       },
