@@ -905,6 +905,17 @@ Any other key in that record is ignored, so an older or newer payload never brea
   property and pass it on to the form they host. The phone sheets are part of this:
   `hv-bottom-sheet` reports a scrim tap or a swipe-down and leaves the closing to its host,
   which is what lets `hv-detail-sheet` answer for the form inside it.
+- **A phone sheet stands on the visual viewport, not only the page.** Android's Chrome
+  shrinks only the visual viewport for the on-screen keyboard, and the Home Assistant app's
+  WebView sometimes misses shrinking the page when it opens. A sheet fixed to the page's
+  bottom then hides its Save row under the keyboard. While it is open, `hv-bottom-sheet`
+  measures how much of the page's bottom the visual viewport leaves out and lifts itself by
+  that, capped to the visible height. A pinch zoom shrinks the visual viewport too, so the
+  lift applies only at a scale of 1.
+- **"Add item here" files the new item in that location.** The empty-location state passes
+  the location to `ItemWorkspace.startEdit`, the create form starts with it chosen, and the
+  chosen location alone is not typing a discard question asks about. The create form is
+  keyed by that location, so opening it for another location builds a new form.
 - **An attachment whose file is gone is a state, not an error.** Metadata outlives bytes: a
   JSON export carries the references and not the files, and a backup that took `.storage`
   without the config directory's `haventory/` tree leaves every attachment like this. Every

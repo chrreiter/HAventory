@@ -29,12 +29,14 @@ export class HVBottomSheet extends LitElement {
         position: fixed;
         left: 0;
         right: 0;
-        bottom: 0;
+        /* Lifted above an on-screen keyboard the layout viewport does not shrink for. */
+        bottom: var(--hv-keyboard-inset, 0px);
         /* Fixed to the viewport, so capped and centred on a desktop. */
         width: min(100%, var(--hv-sheet-max-width, 640px));
         margin-inline: auto;
-        /* dvh, not vh, or the sticky footer can land under a phone's URL bar. */
-        max-height: 92dvh;
+        /* dvh, not vh, or the sticky footer can land under a phone's URL bar; the
+           visible height, so a keyboard over the page cannot hide the footer. */
+        max-height: min(92dvh, calc(var(--hv-visible-height, 100dvh) * 0.92));
         display: flex;
         flex-direction: column;
         box-sizing: border-box;
@@ -46,6 +48,10 @@ export class HVBottomSheet extends LitElement {
         border-radius: var(--hv-radius-sheet) var(--hv-radius-sheet) 0 0;
         box-shadow: var(--hv-shadow-sheet);
         animation: rise var(--hv-motion-sheet) var(--hv-ease-out);
+      }
+      /* The keyboard covers the navigation bar, so there is no inset to keep clear. */
+      .sheet.over-keyboard {
+        padding-bottom: 0;
       }
       @keyframes rise {
         from {
@@ -101,6 +107,15 @@ export class HVBottomSheet extends LitElement {
   /** How far the sheet has been dragged down, in px. 0 when not dragging. */
   @state() private _dragY = 0;
 
+  /**
+   * How much of the page's bottom the visual viewport leaves out, in px, and
+   * its height: an on-screen keyboard when the browser shrinks only the visual
+   * viewport for it. Android's Chrome does that by default, and the Home
+   * Assistant app's WebView can miss resizing the page when the keyboard opens.
+   * 0 and null while the two viewports agree.
+   */
+  @state() private _keyboard: { inset: number; height: number } | null = null;
+
   /** Pointer Y where the current drag began, or null when none is in flight. */
   private _dragFrom: number | null = null;
   private _dragStartedAt = 0;
@@ -110,8 +125,45 @@ export class HVBottomSheet extends LitElement {
       if (this.open) this._zBase = nextZBase();
       this._dragFrom = null;
       this._dragY = 0;
+      this._followViewport(this.open);
     }
   }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._followViewport(false);
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.open) this._followViewport(true);
+  }
+
+  private _following: VisualViewport | null = null;
+
+  private _followViewport(on: boolean) {
+    const viewport = on ? (window.visualViewport ?? null) : null;
+    if (viewport === this._following) return;
+    this._following?.removeEventListener('resize', this._measureViewport);
+    this._following?.removeEventListener('scroll', this._measureViewport);
+    this._following = viewport;
+    viewport?.addEventListener('resize', this._measureViewport);
+    viewport?.addEventListener('scroll', this._measureViewport);
+    this._measureViewport();
+  }
+
+  private _measureViewport = () => {
+    const viewport = this._following;
+    // A pinch zoom shrinks the visual viewport too, and is no keyboard.
+    if (!viewport || Math.abs(viewport.scale - 1) > 0.01) {
+      this._keyboard = null;
+      return;
+    }
+    const inset = Math.round(window.innerHeight - viewport.height - viewport.offsetTop);
+    // A pixel or two is rounding between the two viewports, not a keyboard.
+    const next = inset > 2 ? { inset, height: Math.round(viewport.height) } : null;
+    if (next?.inset !== this._keyboard?.inset || next?.height !== this._keyboard?.height) this._keyboard = next;
+  };
 
   private readonly _emit = emitter<'hv-bottom-sheet'>(this);
 
@@ -165,15 +217,18 @@ export class HVBottomSheet extends LitElement {
     const z = this._zBase ?? 9998;
     // Only while dragging, so the opening animation's transform runs untouched.
     const drag = this._dragY > 0 ? ` transform: translateY(${this._dragY}px); transition: none;` : '';
+    const keyboard = this._keyboard
+      ? ` --hv-keyboard-inset: ${this._keyboard.inset}px; --hv-visible-height: ${this._keyboard.height}px;`
+      : '';
     return html`
       <div class="scrim" role="presentation" style="z-index: ${z};" @click=${this._cancel}></div>
       <div
-        class="sheet"
+        class=${this._keyboard ? 'sheet over-keyboard' : 'sheet'}
         role="dialog"
         aria-modal="true"
         aria-label=${this.label}
         data-testid="bottom-sheet"
-        style="z-index: ${z + 1};${drag}"
+        style="z-index: ${z + 1};${drag}${keyboard}"
         @keydown=${onEscape(() => this._cancel())}
       >
         ${
