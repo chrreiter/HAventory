@@ -463,7 +463,8 @@ export class HVCardShell extends LitElement {
     const { id } = e.detail;
     if (id === 'clear-filters') this.store?.clearFilters();
     else if (id === 'refresh') void this.store?.refreshAll();
-    else if (id === 'add-item') this._workspace.startEdit('new');
+    else if (id === 'add-item')
+      this._workspace.startEdit('new', soleLocationId(this.st?.filters ?? defaultFilters()));
     else this._runMenuAction(id);
   };
 

@@ -89,7 +89,11 @@ function valueToString(value: ScalarValue): string {
 }
 
 /** Build the editable model for an item, or a blank one for "add item". */
-export function formFromItem(item: Item | null): ItemFormModel {
+/**
+ * The form for `item`, or the blank create form. `newLocationId` files a new
+ * item where the form was opened from; an existing item keeps its own location.
+ */
+export function formFromItem(item: Item | null, newLocationId: string | null = null): ItemFormModel {
   return {
     name: item?.name ?? '',
     description: item?.description ?? '',
@@ -98,7 +102,7 @@ export function formFromItem(item: Item | null): ItemFormModel {
     lowStock: item?.low_stock_threshold ?? null,
     category: item?.category ?? '',
     tags: [...(item?.tags ?? [])],
-    locationId: item?.location_id ?? null,
+    locationId: item ? item.location_id : newLocationId,
     checkedOut: !!item?.checked_out,
     dueDate: item?.due_date ?? '',
     inspectionDate: item?.inspection_date ?? '',
@@ -320,8 +324,12 @@ export function toUpdatePayload(model: ItemFormModel, baseline: Item): ItemUpdat
 }
 
 /** True when the form differs from the item it was built from. */
-export function isDirty(model: ItemFormModel, original: Item | null): boolean {
-  const baseline = formFromItem(original);
+export function isDirty(
+  model: ItemFormModel,
+  original: Item | null,
+  newLocationId: string | null = null,
+): boolean {
+  const baseline = formFromItem(original, newLocationId);
   if (
     model.name !== baseline.name ||
     model.description !== baseline.description ||

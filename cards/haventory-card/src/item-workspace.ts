@@ -51,6 +51,8 @@ type Checkout = { itemId: string; mode: 'check-out' | 'set-due-date'; anchor: DO
 interface WorkspaceState {
   /** Row expanded into the editor, or `'new'` for the create form. */
   editing: string | 'new' | null;
+  /** The location the create form files its item in, when it was opened from one. */
+  newLocationId: string | null;
   editorBusy: boolean;
   /**
    * A refused save, shown inside the form: the store queues failures rather
@@ -111,6 +113,7 @@ export class ItemWorkspace implements ReactiveController {
     this.hooks = hooks;
     this.ui = new HostState<WorkspaceState>(host, {
       editing: null,
+      newLocationId: null,
       editorBusy: false,
       editorError: null,
       deletedElsewhere: null,
@@ -251,10 +254,13 @@ export class ItemWorkspace implements ReactiveController {
     this.noticeRaised = true;
   }
 
-  /** Open a form, closing the one that is open; only one row edits at a time. */
-  startEdit(next: string | 'new' | null): void {
-    if (this.editing === next) return;
-    this.leave(() => this.setEditing(next));
+  /**
+   * Open a form, closing the one that is open; only one row edits at a time.
+   * `newLocationId` files a new item in that location.
+   */
+  startEdit(next: string | 'new' | null, newLocationId: string | null = null): void {
+    if (this.editing === next && (next !== 'new' || this.ui.value.newLocationId === newLocationId)) return;
+    this.leave(() => this.setEditing(next, newLocationId));
   }
 
   /** Leave the open form for `go`, asking first if there is typing to lose. */
@@ -268,8 +274,13 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /** Show `next` in the form, dropping what the last save said and the last delete notice. */
-  setEditing(next: string | 'new' | null): void {
-    this.ui.set({ editing: next, editorError: null, deletedElsewhere: null });
+  setEditing(next: string | 'new' | null, newLocationId: string | null = null): void {
+    this.ui.set({
+      editing: next,
+      newLocationId: next === 'new' ? newLocationId : null,
+      editorError: null,
+      deletedElsewhere: null,
+    });
   }
 
   openDetail(itemId: string): void {
@@ -420,13 +431,15 @@ export class ItemWorkspace implements ReactiveController {
   /**
    * The edit form. `noHeader` is for the phone add sheet, which draws its own title bar.
    * Keyed by item id and `showLatest` count: a different item, a create's hop to
-   * a real id, or a "View latest" is a new form.
+   * a real id, or a "View latest" is a new form. A create form is keyed by the
+   * location it was opened for, so opening it for another location builds it anew.
    */
   renderEditor(opts: SurfaceOptions & { noHeader?: boolean }): unknown {
     const st = this.st;
     const item = this.editorItem;
+    const newLocationId = item ? null : this.ui.value.newLocationId;
     return keyed(
-      item ? `${item.id}:${this.formGeneration(item.id)}` : null,
+      item ? `${item.id}:${this.formGeneration(item.id)}` : `new:${newLocationId ?? ''}`,
       html`<hv-item-editor
       .statuses=${st?.statuses ?? null}
       data-testid=${opts.testid}
@@ -435,6 +448,7 @@ export class ItemWorkspace implements ReactiveController {
       .mediaConfig=${st?.mediaConfig ?? null}
       ?noHeader=${opts.noHeader ?? false}
       .item=${item}
+      .newLocationId=${newLocationId}
       .locations=${st?.locationsFlatCache ?? null}
       .locationTree=${st?.locationTreeCache ?? []}
       .categorySuggestions=${(st?.distinctValuesCache?.categories ?? []).map((c) => c.value)}

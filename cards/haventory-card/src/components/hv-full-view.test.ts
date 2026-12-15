@@ -13,6 +13,7 @@ import {
 import { deepActiveElement, deepFocusables } from '../ui/dialog-focus';
 import { makeBulkOp } from '../store/store';
 import type { HVFullView } from './hv-full-view';
+import type { HVItemEditor } from './hv-item-editor';
 import type { Item, Location, StatusDefinition } from '../store/types';
 
 const DELETED_ELSEWHERE = 'This item was deleted on another device.';
@@ -490,7 +491,14 @@ describe('hv-full-view: empty table', () => {
 
     (q(sr, '[data-testid="empty-action"][data-id="add-item"]') as HTMLButtonElement).click();
     await settle(el);
-    expect(q(sr, '[data-testid="full-editor"]')).toBeTruthy();
+    const editor = q(sr, '[data-testid="full-editor"]') as HVItemEditor;
+    expect(editor).toBeTruthy();
+    // "Add item here" files the new item in Garage, and that alone is not typing to lose.
+    const field = editor.shadowRoot?.querySelector('hv-editor-location') as HTMLElement & {
+      value: string | null;
+    };
+    expect(field.value).toBe('garage');
+    expect(editor.dirty).toBe(false);
   });
 
   it('names an untouched inventory rather than the filters', async () => {
