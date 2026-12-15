@@ -211,3 +211,38 @@ describe('hv-bottom-sheet: drag to dismiss', () => {
     expect(el.shadowRoot?.querySelector('[data-testid="bottom-sheet"]')).toBe(null);
   });
 });
+
+// An Android keyboard can cover the page without the page getting shorter:
+// Chrome shrinks only the visual viewport, and the Home Assistant app's WebView
+// sometimes misses the resize. A sheet pinned to the page's bottom then hides
+// its Save row under the keyboard.
+describe('hv-bottom-sheet: on-screen keyboard', () => {
+  const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
+
+  beforeEach(() => {
+    vi.stubGlobal('innerHeight', 800);
+    viewport.height = 800;
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(window, 'visualViewport');
+  });
+
+  it('rises above a keyboard the page did not shrink for, and settles once it closes', async () => {
+    const el = await mount();
+    const sheet = () => el.shadowRoot?.querySelector('[data-testid="bottom-sheet"]') as HTMLElement;
+    expect(sheet().style.getPropertyValue('--hv-keyboard-inset')).toBe('');
+
+    viewport.height = 500;
+    viewport.dispatchEvent(new Event('resize'));
+    await el.updateComplete;
+    expect(sheet().style.getPropertyValue('--hv-keyboard-inset')).toBe('300px');
+    expect(sheet().style.getPropertyValue('--hv-visible-height')).toBe('500px');
+
+    viewport.height = 800;
+    viewport.dispatchEvent(new Event('resize'));
+    await el.updateComplete;
+    expect(sheet().style.getPropertyValue('--hv-keyboard-inset')).toBe('');
+  });
+});
