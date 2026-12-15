@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.10.0](https://github.com/chrreiter/HAventory/compare/v0.9.8...v0.10.0) (2026-12-15)
+
+
+### Bug Fixes
+
+* **card:** keep select-all's whole list when the table scrolls while it loads ([328f98e](https://github.com/chrreiter/HAventory/commit/328f98e5dd7ef8dedebe35b042d62fe1b45b1029))
+* **card:** select all only once the whole list has landed ([#927](https://github.com/chrreiter/HAventory/issues/927)) ([aea4b36](https://github.com/chrreiter/HAventory/commit/aea4b36bb4ee2897f5e3d91e85c7fb8d99b62fe5)), closes [#926](https://github.com/chrreiter/HAventory/issues/926)
+* re-root a location whose parent the lossy load dropped ([#946](https://github.com/chrreiter/HAventory/issues/946)) ([3d71121](https://github.com/chrreiter/HAventory/commit/3d71121f7e29aabab6edaf1a6032dea8af5b05fd))
+
+
+### Performance Improvements
+
+* break sort ties and scan cursors on the id's integer ([#935](https://github.com/chrreiter/HAventory/issues/935)) ([650fea1](https://github.com/chrreiter/HAventory/commit/650fea175b204624caa7ad8f4e9ab55b56b7beb0)), closes [#934](https://github.com/chrreiter/HAventory/issues/934)
+* build each item's saved form and search text once per record ([331dc86](https://github.com/chrreiter/HAventory/commit/331dc86d47aee6fa8a026a599400f027374e3f59))
+* build item bodies from the cached saved form ([#939](https://github.com/chrreiter/HAventory/issues/939)) ([8b44a23](https://github.com/chrreiter/HAventory/commit/8b44a238fcf0bb9ca462a7350a3574c52887b857)), closes [#938](https://github.com/chrreiter/HAventory/issues/938)
+* **card:** load every match for select-all in one request ([654ed5e](https://github.com/chrreiter/HAventory/commit/654ed5ef1591d69c734e5f4d1e1fd3df596ae384))
+* **card:** render only the card list's rows near the viewport ([#932](https://github.com/chrreiter/HAventory/issues/932)) ([d678d27](https://github.com/chrreiter/HAventory/commit/d678d27aea4a3b4437ddafe3a00f37be2fc743db))
+* **card:** render only the table rows near the viewport ([#930](https://github.com/chrreiter/HAventory/issues/930)) ([006d081](https://github.com/chrreiter/HAventory/commit/006d081277b4c9b165471669158333d506fe3794))
+* fold each item's name once per record for the name sort ([#937](https://github.com/chrreiter/HAventory/issues/937)) ([711de8f](https://github.com/chrreiter/HAventory/commit/711de8fa618f451a686f4e40179febeb1dccb83f))
+* keep items slotted so their memos do not slow every read ([6532a3e](https://github.com/chrreiter/HAventory/commit/6532a3e0827ee7456ad8a0b04da026c0c71b866b))
+* snapshot only the record maps for a write's undo ([b0b7a85](https://github.com/chrreiter/HAventory/commit/b0b7a8577d5876d29c615cf8e6925ad5f1f99bf3))
+* **storage:** stop saving each item's location_path ([#944](https://github.com/chrreiter/HAventory/issues/944)) Every item row in the store saved its location path, though the location rows already hold everything it is built from. The store now leaves it out and a load derives it from the tree, so at 10k items the file is about a third smaller and each save, the load and a location rename are faster. The API and the export carry the path as before.  An item whose location no longer exists is now named in the Repairs issue, and the Fix flow loads it without a location.  Upgrading: after the first start on this version, older HAventory builds refuse the store. Going back means restoring the Home Assistant backup taken before the upgrade. A 0.9.x build's refusal says to install 0.8.x and start it once: do not follow it. 0.8.x takes a schema-2 store as one of its own, and loads and saves every item without its location path. ([fecf0e4](https://github.com/chrreiter/HAventory/commit/fecf0e4945693fd62a3c9ece789eb220f4a3091e))
+* walk the inventory once for the date counts and the calendar's next event ([cd86349](https://github.com/chrreiter/HAventory/commit/cd86349d7e969c2c605ec635311ddd09d91d63da))
+
+
+### Documentation
+
+* say a Release-As footer needs a commit that changes a file ([2f77ca5](https://github.com/chrreiter/HAventory/commit/2f77ca58c2c4297fce5b50918a3895560216ae16))
+
 ## [0.9.8](https://github.com/chrreiter/HAventory/compare/v0.9.7...v0.9.8) (2026-11-27)
 
 
