@@ -25,7 +25,7 @@ Closes #
 - [ ] Tests follow `CONTRIBUTING.md` → "Tests earn their place"; a deleted test is named above with its reason.
 - [ ] Docs updated where behavior changed (`README.md`, `docs/backend_api_contract.md`, `docs/data_shapes.md`).
 - [ ] WebSocket API changes keep `ws.py`, `docs/backend_api_contract.md` and `docs/data_shapes.md` in sync.
-- [ ] Core invariants preserved (case-insensitive search, denormalized `location_path`, optimistic `version`).
+- [ ] Core invariants preserved (case-insensitive search, `location_path` derived and never saved, optimistic `version`).
 
 ## Screenshots (card / UI changes)
 

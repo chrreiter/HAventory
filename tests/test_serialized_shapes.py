@@ -1,8 +1,9 @@
 """The stored and exported shape of an item and a location, and the way back off it.
 
 `tests/fixtures/stored_payload.json` is the golden document: loaded and exported
-again it must come back byte for byte. The wire's extra field is checked in
-`tests/integration/test_wire_shapes.py`.
+again it must come back byte for byte. `stored_payload_schema1.json` is the same
+inventory as schema 1 saved it, item paths included. The wire's extra fields are
+checked in `tests/integration/test_wire_shapes.py`.
 """
 
 from __future__ import annotations
@@ -20,10 +21,12 @@ from custom_components.haventory.repository import Repository
 from custom_components.haventory.serialization import serialize_location
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION
 
-GOLDEN = Path(__file__).resolve().parent / "fixtures" / "stored_payload.json"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+GOLDEN = FIXTURES / "stored_payload.json"
+GOLDEN_SCHEMA_1 = FIXTURES / "stored_payload_schema1.json"
 
-#: Exactly what an item carries in the store and in an export document, in order.
-STORED_ITEM_KEYS = (
+#: Exactly what an item carries in an export document, in order.
+EXPORTED_ITEM_KEYS = (
     "id",
     "name",
     "description",
@@ -46,6 +49,8 @@ STORED_ITEM_KEYS = (
     "location_path",
     "attachments",
 )
+#: What the store saves of an item: the path is derived from the location rows.
+STORED_ITEM_KEYS = tuple(key for key in EXPORTED_ITEM_KEYS if key != "location_path")
 STORED_LOCATION_KEYS = ("id", "name", "parent_id", "area_id", "path")
 
 
@@ -76,10 +81,25 @@ def test_the_stored_payload_is_byte_for_byte_what_it_was() -> None:
     exported = loaded_repository().export_state()
 
     assert dumped(exported) == golden_text()
+    assert [tuple(entry) for entry in exported["items"].values()] == [STORED_ITEM_KEYS] * 2
+
+
+def test_a_schema_1_store_saves_as_the_golden_document() -> None:
+    """Upgrading leaves out each item's saved path and changes nothing else.
+
+    The schema-1 golden's paths are the ones its tree builds, so the export,
+    which still carries them, gives back the schema-1 item rows exactly.
+    """
+    repo = Repository.from_state(json.loads(GOLDEN_SCHEMA_1.read_text(encoding="utf-8")))
+
+    assert dumped(repo.export_state()) == golden_text()
+    document = build_export_document(repo, schema_version=CURRENT_SCHEMA_VERSION)
+    schema_1 = json.loads(GOLDEN_SCHEMA_1.read_text(encoding="utf-8"))
+    assert {entry["id"]: entry for entry in document["items"]} == schema_1["items"]
 
 
 def test_every_stored_field_reads_back_into_the_model() -> None:
-    """``from_dict`` is the inverse of ``to_dict``, field for field.
+    """``from_dict`` is the inverse of the saved row, field for field.
 
     The load path and the import path both build their models through it, so a
     field one half of the pair learns and the other does not is a field a
@@ -90,7 +110,7 @@ def test_every_stored_field_reads_back_into_the_model() -> None:
     item = next(entry for entry in payload["items"].values() if entry["name"] == "Cordless drill")
     location = next(entry for entry in payload["locations"].values() if entry["name"] == "Bin 3")
 
-    assert Item.from_dict(item, known_statuses=known).to_dict() == item
+    assert Item.from_dict(item, known_statuses=known).stored_form() == item
     assert Location.from_dict(location).to_dict() == location
 
 
@@ -114,21 +134,23 @@ def test_a_path_of_the_wrong_shape_is_refused(broken: object) -> None:
         LocationPath.from_dict(broken)
 
 
-def test_the_export_document_carries_the_stored_item_shape() -> None:
-    """The document is a restore, so it holds what the store holds.
+def test_the_export_document_carries_the_saved_item_plus_its_path() -> None:
+    """The document is a restore that stays readable on its own.
 
-    ``docs/data_shapes.md`` describes it as every source field plus the
-    denormalized paths; that is now the same object the store gets, so nothing
-    can be added to one without the other.
+    ``docs/data_shapes.md`` describes it as every source field plus the paths,
+    so an item row is the saved row with ``location_path`` added back.
     """
     repo = loaded_repository()
 
     document = build_export_document(repo, schema_version=CURRENT_SCHEMA_VERSION)
 
-    assert [tuple(entry) for entry in document["items"]] == [STORED_ITEM_KEYS] * 2
+    assert [tuple(entry) for entry in document["items"]] == [EXPORTED_ITEM_KEYS] * 2
     assert [tuple(entry) for entry in document["locations"]] == [STORED_LOCATION_KEYS] * 4
     stored = golden_payload()
-    assert {entry["id"]: entry for entry in document["items"]} == stored["items"]
+    assert {
+        entry["id"]: {key: value for key, value in entry.items() if key != "location_path"}
+        for entry in document["items"]
+    } == stored["items"]
     assert {entry["id"]: entry for entry in document["locations"]} == stored["locations"]
 
 

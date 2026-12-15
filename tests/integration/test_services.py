@@ -23,6 +23,7 @@ from custom_components.haventory.const import DOMAIN
 from custom_components.haventory.exceptions import NotFoundError, StorageError, ValidationError
 from custom_components.haventory.repository import Repository
 from custom_components.haventory.runtime import find_runtime
+from custom_components.haventory.serialization import serialize_item
 from custom_components.haventory.storage import STORAGE_KEY
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
@@ -284,14 +285,16 @@ async def test_services_answer_when_the_caller_asks_for_a_response(
     assert moved["item"]["location_path"]["display_path"] == "Shed"
     assert moved["item"]["version"] == created["item"]["version"] + 1
 
-    # A Python caller may edit what it got back; the next save must not write the edit.
+    # A Python caller may edit what it got back; the next save and the next
+    # answer must not carry the edit.
     moved["item"]["tags"].append("edited")
     moved["item"]["custom_fields"]["sku"] = "edited"
     moved["item"]["location_path"]["display_path"] = "edited"
     saved = repo.export_state()["items"][item_id]
     assert saved["tags"] == ["blue"]
     assert saved["custom_fields"]["sku"] == "A-1"
-    assert saved["location_path"]["display_path"] == "Shed"
+    answered = serialize_item(hass, repo.get_item(item_id))
+    assert answered["location_path"]["display_path"] == "Shed"
 
 
 async def test_a_caller_that_ignores_the_response_still_mutates(

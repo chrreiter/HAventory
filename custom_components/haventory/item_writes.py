@@ -263,7 +263,7 @@ def _write_reminder(write: _ItemWrite) -> None:
 
 
 def _write_location(write: _ItemWrite) -> None:
-    """Place the item, rebuilding its denormalized path on every write."""
+    """Place the item, rebuilding its path from the tree on every write."""
 
     draft = write.draft
     locations_by_id = write.locations_by_id

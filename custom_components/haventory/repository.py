@@ -1186,7 +1186,8 @@ class Repository:
         is erased by the next save; ``test_store_write_and_reload_roundtrip`` in
         ``tests/integration/test_persistence.py`` pins that. Each item row is the
         record's own ``stored_form``, so a caller reads the payload and never
-        edits it.
+        edits it. Item rows carry no ``location_path``: ``load_state`` derives it
+        from the location rows.
         """
 
         return {
@@ -1221,12 +1222,27 @@ class Repository:
             id_field="location_id",
             what="location",
         )
+        self._derive_location_paths()
         known_statuses = self.status_slugs()
+        missing_location: list[tuple[str, str]] = []
+
+        def load_item(key: str, row: Any) -> None:
+            item = Item.from_dict(
+                row,
+                known_statuses=known_statuses,
+                fallback_id=key,
+                locations_by_id=self._locations_by_id,
+            )
+            if item.location_id is not None and str(item.location_id) not in self._locations_by_id:
+                # The store holds no path for it to fall back on. Unplaced, it
+                # can be edited and moved again once a lossy load lets it in.
+                missing_location.append((str(item.id), str(item.location_id)))
+                item = replace(item, location_id=None)
+            self._index_item(item)
+
         dropped_item_ids = load_rows(
             data.get("items") or {},
-            lambda key, row: self._index_item(
-                Item.from_dict(row, known_statuses=known_statuses, fallback_id=key)
-            ),
+            load_item,
             op="load_state_items",
             id_field="item_id",
             what="item",
@@ -1237,7 +1253,24 @@ class Repository:
             dropped_location_ids=tuple(dropped_location_ids),
             cyclic_location_ids=cycle_members,
             unrooted_location_ids=blocked_below,
+            items_missing_location=tuple(missing_location),
         )
+
+    def _derive_location_paths(self) -> None:
+        """Rebuild every location's path from the parent links just loaded.
+
+        An item's path is its location's, so a stale saved location path would
+        otherwise reach every item in it. A location whose chain never reaches
+        a root keeps the path it was saved with: the load report names it, and
+        no path can be built for it.
+        """
+
+        for key in list(self._locations_by_id):
+            try:
+                path = build_location_path_from_map(key, locations_by_id=self._locations_by_id)
+            except ValidationError:
+                continue
+            self._locations_by_id[key] = replace(self._locations_by_id[key], path=path)
 
     def _reset_state(self) -> None:
         """Drop every store and index; the one place the fields are listed."""

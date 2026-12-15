@@ -4,10 +4,8 @@ Wraps Home Assistant's Store with schema-aware load/save and migrations. The
 persisted payload is a ``schema_version`` stamp beside one id-keyed map per
 entry in ``STORE_COLLECTIONS``.
 
-A store stamped by a schema this build does not know is refused, never
-rewritten. There are two such refusals, because there are two ways out: a stamp
-from before the schema was collapsed to 1 is read by a 0.8.x build, and anything
-above that by a newer HAventory.
+A store stamped by a schema newer than this build's is refused, never
+rewritten: only a newer HAventory reads it.
 """
 
 from __future__ import annotations
@@ -34,7 +32,7 @@ from .runtime import find_runtime
 
 _LOGGER = context_logger(__name__)
 
-CURRENT_SCHEMA_VERSION: Final[int] = 1
+CURRENT_SCHEMA_VERSION: Final[int] = 2
 
 STORAGE_KEY: Final[str] = "haventory_store"
 
@@ -182,6 +180,7 @@ class DomainStore:
         self._hass = hass
         self._store: Store[dict[str, Any]] = Store(hass, self.HA_STORE_VERSION, key)
         self._schema_version = version
+        self._loaded_older_schema = False
 
     @property
     def schema_version(self) -> int:
@@ -190,6 +189,17 @@ class DomainStore:
     @property
     def key(self) -> str:
         return self._store.key
+
+    @property
+    def loaded_older_schema(self) -> bool:
+        """Whether the last ``async_load`` migrated a payload the file still holds as it was.
+
+        The file is not rewritten here. Setup writes the repository back once
+        the load has been checked, so a store setup refuses stays exactly as it
+        was on disk, saved item paths included.
+        """
+
+        return self._loaded_older_schema
 
     async def async_load(self) -> dict[str, Any]:
         """Load a copy of the persisted dataset, stamped with this build's version."""
@@ -209,10 +219,10 @@ class DomainStore:
         await self._store.async_save(_normalized(data, schema_version=self._schema_version))
 
     async def async_migrate_if_needed(self, raw: dict[str, Any]) -> dict[str, Any]:
-        """Bring ``raw`` to the current schema, or refuse it without writing.
+        """Bring ``raw`` to the current schema in memory, or refuse it, never writing.
 
-        A payload below the current version is migrated and written back; one
-        already carrying it is handed on without touching the file. Raises
+        A payload below the current version is migrated and flagged through
+        ``loaded_older_schema``; one already carrying it is handed on. Raises
         ``SchemaDowngradeError`` for a version above the current one, naming
         the way out, and ``CorruptSchemaVersionError`` for an unreadable one.
         Neither is logged here: each carries the stored stamp, and setup writes
@@ -227,22 +237,10 @@ class DomainStore:
             )
             raise StorageError("corrupted storage payload: not a dict")
 
+        self._loaded_older_schema = False
         from_version = read_schema_version(raw, missing=0)
         to_version = self._schema_version
         if from_version > to_version:
-            # The literal 1 is deliberate: these stamps name pre-collapse schemas
-            # only while the current one is 1. From schema 2 on, a store stamped
-            # 2 through 9 is indistinguishable from a newer one.
-            if to_version == 1 and from_version in migrations.PRE_COLLAPSE_SCHEMA_VERSIONS:
-                raise SchemaDowngradeError(
-                    f"stored data uses schema version {from_version}, which this build cannot "
-                    f"read: it is neither the current schema ({to_version}) nor an older one "
-                    "this build migrates forward, and no newer HAventory understands it either. "
-                    "HAventory 0.8.x does: install 0.8.x, start Home Assistant once so it reads "
-                    "and restamps the store, then upgrade again. The stored data was left "
-                    "unchanged.",
-                    stored_version=from_version,
-                )
             raise SchemaDowngradeError(
                 f"stored data uses schema version {from_version}, which is newer than this "
                 f"build supports ({to_version}); HAventory will not downgrade it. "
@@ -253,14 +251,11 @@ class DomainStore:
 
         if from_version == to_version:
             return _normalized(raw, schema_version=to_version)
-        # Written back only when the version changed: every boot reads the store,
-        # and rewriting an unchanged inventory on each of them buys nothing.
-        migrated = _normalized(
+        self._loaded_older_schema = True
+        return _normalized(
             migrations.migrate(raw, from_version=from_version, to_version=to_version),
             schema_version=to_version,
         )
-        await self._store.async_save(migrated)
-        return migrated
 
 
 async def async_persist_repo(hass: HomeAssistant) -> None:

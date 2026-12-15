@@ -45,8 +45,8 @@ Each module documents its own traps. This is the map to which file to open.
 - `query.py`: `ItemFilter` / `Sort`, their validation, and the filter and sort engines.
   `SORT_FIELDS` is read off `Sort`.
 - `text.py`: the case and accent fold search and sort share. `timestamps.py`: canonical UTC
-  timestamps and the household's local day. `location_paths.py`: the denormalized path,
-  derived from the location tree.
+  timestamps and the household's local day. `location_paths.py`: the location path,
+  derived from the location tree and never saved on an item.
 - `serialization.py`: one serializer per entity, shared by the WebSocket API and the
   services so the two surfaces cannot answer with different shapes.
 - `repository.py`: the in-memory indexed source of truth. `pagination.py` holds its
@@ -126,8 +126,8 @@ sudo) rather than running the gate through the Windows one.
   earn their place". Both gate halves green before each commit.
 - **The WebSocket contract lives in `docs/`**: an API change moves `ws.py`,
   `backend_api_contract.md` and `data_shapes.md` together.
-- **The core invariants**: case-insensitive search, the denormalized `location_path`,
-  optimistic concurrency via the item `version`. [`CONTRIBUTING.md`](CONTRIBUTING.md) →
+- **The core invariants**: case-insensitive search, `location_path` derived from the tree
+  (carried on items and the API, never saved), optimistic concurrency via the item `version`. [`CONTRIBUTING.md`](CONTRIBUTING.md) →
   "Conventions" states them, the derived path included.
 - **Persistence**: every write is awaited where it is made. WS and service handlers save
   immediately, errors propagating as `storage_error`; shutdown and unload flush immediately.

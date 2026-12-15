@@ -64,6 +64,7 @@ def create_corrupt_store_issue(hass: HomeAssistant, report: LoadReport, *, store
             "items": str(len(report.dropped_item_ids)),
             "locations": str(len(report.dropped_location_ids)),
             "cyclic_locations": str(len(report.cyclic_location_ids)),
+            "items_missing_location": str(len(report.items_missing_location)),
             "storage_key": store_key,
             "backup_key": CORRUPT_BACKUP_STORAGE_KEY,
         },
@@ -106,6 +107,8 @@ def corrupt_store_message(report: LoadReport, *, store_key: str) -> str:
         if report.unrooted_location_ids:
             cycle += f" (blocking {len(report.unrooted_location_ids)} below them)"
         parts.append(cycle)
+    if report.items_missing_location:
+        parts.append(f"the location of {len(report.items_missing_location)} item(s)")
 
     # Cycle members only. A location merely sitting below a cycle needs no edit,
     # so naming it sends the user to a row where there is nothing to change.
@@ -113,6 +116,10 @@ def corrupt_store_message(report: LoadReport, *, store_key: str) -> str:
         *(f"item {i}" for i in report.dropped_item_ids[:_CORRUPT_SAMPLE_IDS]),
         *(f"location {i}" for i in report.dropped_location_ids[:_CORRUPT_SAMPLE_IDS]),
         *(f"location {i} (parent_id)" for i in report.cyclic_location_ids[:_CORRUPT_SAMPLE_IDS]),
+        *(
+            f"item {item_id} (location_id {location_id} names no location)"
+            for item_id, location_id in report.items_missing_location[:_CORRUPT_SAMPLE_IDS]
+        ),
     ]
     detail = f" First affected ids: {'; '.join(sample)}." if sample else ""
     return (

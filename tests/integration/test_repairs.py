@@ -8,6 +8,7 @@ config-entry reload.
 from __future__ import annotations
 
 import uuid
+from copy import deepcopy
 
 import pytest
 from custom_components.haventory import repairs as repairs_module
@@ -20,7 +21,6 @@ from custom_components.haventory.const import (
     ISSUE_SCHEMA_DOWNGRADE,
     REPAIR_ISSUE_IDS,
 )
-from custom_components.haventory.migrations import PRE_COLLAPSE_SCHEMA_VERSIONS
 from custom_components.haventory.runtime import find_runtime
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION, STORAGE_KEY
 from homeassistant.components.repairs import repairs_flow_manager
@@ -33,11 +33,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 READABLE_ITEM_ID = str(uuid.uuid4())
 NAMELESS_ITEM_ID = str(uuid.uuid4())
-REFUSED_ITEM_ID = str(uuid.uuid4())
 
-#: One above every stamp this project used before the collapse: a store only a
-#: genuinely newer build could have written.
-FROM_A_NEWER_BUILD = max(PRE_COLLAPSE_SCHEMA_VERSIONS) + 1
+FROM_A_NEWER_BUILD = CURRENT_SCHEMA_VERSION + 1
 
 
 def _stored(data: dict) -> dict:
@@ -85,38 +82,6 @@ async def test_a_newer_store_leaves_a_non_fixable_issue(
     # user through it.
     assert f"({CURRENT_SCHEMA_VERSION})" in issue.translation_placeholders["error"]
     assert issue.translation_placeholders["storage_key"] == STORAGE_KEY
-    assert hass_storage[STORAGE_KEY]["data"] == before
-
-
-async def test_a_pre_collapse_store_cards_the_route_through_0_8(
-    hass: HomeAssistant, hass_storage: dict
-) -> None:
-    """The card is where this refusal is read, so the sentence in it has to be the true one.
-
-    Both stamps reach the same card. The one a user restoring an old backup
-    actually hits is this one, and telling them to upgrade would leave them
-    looking for a release that never existed.
-    """
-
-    stored = _stored(
-        {
-            "schema_version": max(PRE_COLLAPSE_SCHEMA_VERSIONS),
-            "items": {REFUSED_ITEM_ID: {"id": REFUSED_ITEM_ID, "name": "Hammer", "quantity": 2}},
-            "locations": {},
-        }
-    )
-    hass_storage[STORAGE_KEY] = stored
-    before = dict(stored["data"])
-
-    entry = await _added_entry(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id) is False
-    await hass.async_block_till_done()
-
-    assert entry.state is ConfigEntryState.SETUP_ERROR
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SCHEMA_DOWNGRADE)
-    assert issue is not None
-    assert "0.8" in issue.translation_placeholders["error"]
-    assert "Upgrade HAventory" not in issue.translation_placeholders["error"]
     assert hass_storage[STORAGE_KEY]["data"] == before
 
 
@@ -355,6 +320,77 @@ async def test_a_row_with_no_name_reaches_the_repairs_card_and_its_fix(
     # that had "repaired" it to something would be worth nothing.
     backup = hass_storage[CORRUPT_BACKUP_STORAGE_KEY]["data"]
     assert backup["items"][NAMELESS_ITEM_ID]["name"] is None
+
+
+async def test_an_item_whose_location_is_gone_is_named_and_the_fix_unplaces_it(
+    hass: HomeAssistant, hass_storage: dict
+) -> None:
+    """No item path is saved, so an item whose location is gone has nowhere to show.
+
+    The refusal names the item and the missing location id, and leaves the
+    file as it was, saved path included: that is what the user reads to decide
+    where it was. The fix loads it unplaced, and the copy keeps the old id.
+    """
+
+    assert await async_setup_component(hass, "repairs", {})
+    missing_location_id = str(uuid.uuid4())
+    saved_path = {
+        "id_path": [missing_location_id],
+        "name_path": ["Keller"],
+        "display_path": "Keller",
+        "sort_key": "keller",
+    }
+    stored = _stored(
+        {
+            "schema_version": 1,
+            "items": {
+                READABLE_ITEM_ID: {
+                    "id": READABLE_ITEM_ID,
+                    "name": "Hammer",
+                    "location_id": missing_location_id,
+                    "location_path": saved_path,
+                },
+            },
+            "locations": {},
+        }
+    )
+    hass_storage[STORAGE_KEY] = stored
+    before = deepcopy(stored["data"])
+
+    entry = await _added_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id) is False
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert (
+        f"item {READABLE_ITEM_ID} (location_id {missing_location_id} names no location)"
+        in entry.reason
+    )
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_CORRUPT_STORE)
+    assert issue is not None
+    assert issue.translation_placeholders["items_missing_location"] == "1"
+    assert hass_storage[STORAGE_KEY]["data"] == before
+
+    flow_manager = repairs_flow_manager(hass)
+    assert flow_manager is not None
+    result = await flow_manager.async_init(DOMAIN, data={"issue_id": ISSUE_CORRUPT_STORE})
+    result = await flow_manager.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.state is ConfigEntryState.LOADED
+
+    repo = find_runtime(hass).repository
+    assert repo.get_item(READABLE_ITEM_ID).location_id is None
+    assert repo.get_item(READABLE_ITEM_ID).location_path.display_path == ""
+    renamed = repo.update_item(READABLE_ITEM_ID, {"name": "Claw hammer"})
+    assert renamed.location_id is None
+    # Written back unplaced, so the next start loads it without a refusal.
+    saved = hass_storage[STORAGE_KEY]["data"]
+    assert saved["schema_version"] == CURRENT_SCHEMA_VERSION
+    assert saved["items"][READABLE_ITEM_ID]["location_id"] is None
+    backup = hass_storage[CORRUPT_BACKUP_STORAGE_KEY]["data"]
+    assert backup["items"][READABLE_ITEM_ID]["location_id"] == missing_location_id
+    assert backup["items"][READABLE_ITEM_ID]["location_path"] == saved_path
 
 
 async def test_a_stored_name_over_the_cap_is_not_corruption(

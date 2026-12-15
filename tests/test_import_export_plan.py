@@ -11,7 +11,6 @@ from typing import Any
 
 import pytest
 from custom_components.haventory import import_export as ie
-from custom_components.haventory.migrations import PRE_COLLAPSE_SCHEMA_VERSIONS
 from custom_components.haventory.models import validate_attachment_meta
 from custom_components.haventory.repository import Repository
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION
@@ -27,7 +26,7 @@ from custom_components.haventory.validation import (
 )
 
 #: One above everything the import side takes in: a document from a newer build.
-FROM_A_NEWER_BUILD = max(PRE_COLLAPSE_SCHEMA_VERSIONS) + 1
+FROM_A_NEWER_BUILD = CURRENT_SCHEMA_VERSION + 1
 NEW_ID = "44444444-4444-4444-8444-444444444444"
 
 
@@ -161,12 +160,14 @@ def test_build_export_document_filtered_includes_ancestor_locations() -> None:
     assert {loc["id"] for loc in doc["locations"]} == {ids["garage"], ids["shelf"]}
 
 
-def test_a_round_trip_into_an_empty_repository_reproduces_everything() -> None:
+# Schema 1 documents carry the same rows: only the store stopped saving item paths.
+@pytest.mark.parametrize("stamp", [CURRENT_SCHEMA_VERSION, 1])
+def test_a_round_trip_into_an_empty_repository_reproduces_everything(stamp: int) -> None:
     """Attachments, a bumped reminder series and a custom status all ride in the document."""
 
     source = Repository()
     ids = _seed(source)
-    doc = _export(source)
+    doc = _export(source) | {"schema_version": stamp}
     hammer = _by_id(doc, ids["hammer"])
     assert (hammer["reminder_date"], hammer["reminder_anchor"]) == ("2026-09-30", "2026-08-31")
 
@@ -177,6 +178,7 @@ def test_a_round_trip_into_an_empty_repository_reproduces_everything() -> None:
     target.load_state(payload)
 
     again = _export(target)
+    assert again["schema_version"] == CURRENT_SCHEMA_VERSION
     assert again["items"] == doc["items"]
     assert again["locations"] == doc["locations"]
     assert again["statuses"] == doc["statuses"]
@@ -346,10 +348,8 @@ _DOCUMENT_REFUSALS: tuple[tuple[Any, str, str], ...] = (
         for section in ("items", "locations", "statuses")
     ),
     (_doc() | {"schema_version": FROM_A_NEWER_BUILD}, "schema_version", "upgrade HAventory"),
-    *(
-        (_doc() | {"schema_version": stamp}, "schema_version", f"schema version {stamp}")
-        for stamp in sorted(PRE_COLLAPSE_SCHEMA_VERSIONS)
-    ),
+    # A 0.8.x stamp from before the collapse to 1 reads as newer, as it does in the store.
+    (_doc() | {"schema_version": 9}, "schema_version", "upgrade HAventory"),
 )
 
 
@@ -363,11 +363,6 @@ def test_a_document_refused_as_a_whole(doc: Any, path: str, fragment: str) -> No
     assert any(e["path"] == path and fragment in e["message"] for e in report["errors"]), report[
         "errors"
     ]
-    schema = doc.get("schema_version") if isinstance(doc, dict) else None
-    if schema in PRE_COLLAPSE_SCHEMA_VERSIONS:
-        message = report["errors"][0]["message"]
-        assert "0.8" in message
-        assert "upgrade HAventory" not in message
 
 
 #: Every field-level refusal an item document can earn, spelled the way the

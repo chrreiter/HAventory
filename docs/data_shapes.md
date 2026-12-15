@@ -48,10 +48,10 @@ on WebSocket results, events and service responses only.
 }
 ```
 
-- `location_path` is **derived**: the backend computes it from the location tree and no
-  client writes it. A location rename or move rewrites it across the subtree **without**
-  bumping `version` or restamping `updated_at` (see the contract's "Versioning and
-  concurrency").
+- `location_path` is **derived**: the backend computes it from the location tree, carries
+  it on every item and in every answer, and never saves it with the item. No client writes
+  it. A location rename or move changes it across the subtree **without** bumping `version`
+  or restamping `updated_at` (see the contract's "Versioning and concurrency").
 - `inspection_date` is **forward-looking**: when the item is next due for inspection. It is
   independent of `checked_out` and `due_date`. Before today it is overdue; on or before today
   it is due.
@@ -382,7 +382,7 @@ browser views and custom-field key suggestions:
 ```json
 {
   "haventory_export_version": 1,
-  "schema_version": 1,
+  "schema_version": 2,
   "exported_at": "YYYY-MM-DDTHH:MM:SSZ",
   "integration_version": "X.Y.Z",
   "items": [ <Item>, ... ],
@@ -392,10 +392,13 @@ browser views and custom-field key suggestions:
 ```
 
 - `haventory_export_version` versions the envelope; `schema_version` is the storage schema
-  of the embedded shapes.
-- `items` and `locations` are the stored shapes above (no `effective_area_id`), derived paths
-  included, so a round trip reproduces the data. Paths are recomputed on import, so a
-  hand-edited document need not keep them right.
+  of the install that wrote the document. Import takes any stamp up to its own and refuses
+  a newer one. The rows are the same at every stamp: schema 2 stopped saving each item's
+  path in the store, not in the document.
+- `items` and `locations` are the `<Item>` and `<Location>` shapes above without
+  `effective_area_id`, paths included, so a document stays readable on its own and a round
+  trip reproduces the data. Paths are recomputed on import, so a hand-edited document need
+  not keep them right.
 - `statuses` carries the slug-to-label mapping, because items store only the slug.
 - Attachments travel as **metadata only**. Importing onto an install without the files
   keeps the references, and `import/preview` counts the missing ones.
@@ -410,7 +413,7 @@ browser views and custom-field key suggestions:
   "warnings": [ <ImportWarning>, ... ],
   "policy": "merge",
   "document": {
-    "haventory_export_version": 1, "schema_version": 1,
+    "haventory_export_version": 1, "schema_version": 2,
     "exported_at": "…", "integration_version": "…"
   },
   "items":     { "add": ["uuid"], "update": [], "conflict": [], "unchanged": [] },

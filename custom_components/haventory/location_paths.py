@@ -1,4 +1,4 @@
-"""The denormalized location path, derived from the location tree.
+"""The location path, derived from the location tree and never saved on an item.
 
 Items and locations both carry a ``LocationPath`` built here from the chain of
 parents. ``walk_location_chain`` ends quietly on a missing parent or a loop,
@@ -60,7 +60,7 @@ def location_chain_to_root(
 
 
 def build_location_path(location_chain: list[Location]) -> LocationPath:
-    """Build a denormalized LocationPath from a chain ordered root->leaf."""
+    """Build a LocationPath from a chain ordered root->leaf."""
 
     name_path = tuple(loc.name for loc in location_chain)
     display = " / ".join(name_path)
