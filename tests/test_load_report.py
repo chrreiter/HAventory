@@ -21,7 +21,7 @@ import logging
 import uuid
 
 import pytest
-from custom_components.haventory.item_writes import ItemCreate
+from custom_components.haventory.item_writes import ItemCreate, ItemUpdate
 from custom_components.haventory.load_report import LOAD_DROP_LOG_LIMIT, LoadReport
 from custom_components.haventory.location_paths import walk_location_chain
 from custom_components.haventory.query import ItemFilter
@@ -30,6 +30,8 @@ from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION
 from custom_components.haventory.validation import NAME_MAX_LENGTH
 
 from repository_invariants import internal_indexes
+
+EDITED_QUANTITY = 2
 
 
 def _loc(
@@ -96,7 +98,8 @@ def test_a_subtree_filter_on_a_tree_a_lossy_load_left_behind() -> None:
     """A loop answers as one subtree, and a parent the load dropped has none.
 
     The dropped parent's id is still in the saved path of the location below
-    it, which its item carries, so the item filter alone would match it there.
+    it, so a path match alone would find that location's items under it. The
+    load makes the location a root, which no longer sits below the parent.
     """
 
     a, b, below, dropped, orphan = (str(uuid.uuid4()) for _ in range(5))
@@ -108,8 +111,8 @@ def test_a_subtree_filter_on_a_tree_a_lossy_load_left_behind() -> None:
     repo = Repository.from_state(
         {
             "schema_version": CURRENT_SCHEMA_VERSION,
-            # No path can be built for a chain that never reaches a root, so
-            # these keep the paths they were saved with, and so do their items.
+            # No path can be built for a loop, so its members keep the path they
+            # were saved with, and so do their items.
             "locations": {
                 a: _loc(a, "A", b),
                 b: _loc(b, "B", a),
@@ -128,6 +131,75 @@ def test_a_subtree_filter_on_a_tree_a_lossy_load_left_behind() -> None:
     assert repo.get_location_item_counts(b) == {"direct": 0, "subtree": 2}
     assert under(dropped) == set()
     assert under(orphan) == {"Tape"}
+    assert repo.get_location_item_counts(orphan) == {"direct": 1, "subtree": 1}
+
+
+def _orphaned_chain() -> tuple[dict[str, object], dict[str, str]]:
+    """Keller > Regal > Fach > Box, with Regal's row unreadable and an item in Fach."""
+
+    ids = {n: str(uuid.uuid4()) for n in ("keller", "regal", "fach", "box", "item")}
+    keller, regal, fach, box = (ids[n] for n in ("keller", "regal", "fach", "box"))
+    payload: dict[str, object] = {
+        "schema_version": CURRENT_SCHEMA_VERSION,
+        "locations": {
+            keller: _loc(keller, "Keller", None),
+            regal: "unreadable",
+            fach: _loc(fach, "Fach", regal, [keller, regal, fach]),
+            box: _loc(box, "Box", fach, [keller, regal, fach, box]),
+        },
+        "items": {
+            ids["item"]: {
+                "id": ids["item"],
+                "name": "Drill",
+                "location_id": fach,
+                "location_path": _loc(fach, "Fach", regal, [keller, regal, fach])["path"],
+            }
+        },
+    }
+    return payload, ids
+
+
+def test_a_location_whose_parent_was_dropped_becomes_a_root_with_its_subtree() -> None:
+    """Only the location naming the dropped row is re-rooted, and what is below follows it."""
+
+    payload, ids = _orphaned_chain()
+    repo = Repository.from_state(payload)
+
+    report = repo.last_load_report
+    assert report.dropped_location_ids == (ids["regal"],)
+    assert report.locations_missing_parent == ((ids["fach"], ids["regal"]),)
+    assert report.cyclic_location_ids == ()
+    assert report.unrooted_location_ids == ()
+    assert report.has_corruption
+
+    assert repo.children_of(None) == {ids["keller"], ids["fach"]}
+    assert repo.children_of(ids["fach"]) == {ids["box"]}
+    assert repo.get_location(ids["fach"]).parent_id is None
+    assert repo.get_location(ids["box"]).path.display_path == "Fach / Box"
+    # The saved path still named the dropped Regal.
+    drill = repo.get_item(ids["item"])
+    assert drill.location_path.display_path == "Fach"
+    assert repo.get_location_item_counts(ids["fach"]) == {"direct": 1, "subtree": 1}
+
+
+def test_a_re_rooted_location_and_its_items_can_be_edited() -> None:
+    payload, ids = _orphaned_chain()
+    repo = Repository.from_state(payload)
+
+    assert repo.update_item(ids["item"], ItemUpdate(quantity=2)).quantity == EDITED_QUANTITY
+    created = repo.create_item(ItemCreate(name="Saw", location_id=ids["fach"]))
+    assert created.location_path.display_path == "Fach"
+    assert repo.update_location(ids["fach"], name="Fach 2").name == "Fach 2"
+    assert repo.get_item(ids["item"]).location_path.display_path == "Fach 2"
+    assert repo.get_location(ids["box"]).path.display_path == "Fach 2 / Box"
+    assert repo.update_location(ids["fach"], new_parent_id=ids["keller"]).parent_id is not None
+
+
+def test_a_loop_is_reported_as_a_cycle_and_not_as_a_missing_parent() -> None:
+    repo = Repository.from_state(_cyclic_payload())
+
+    assert repo.last_load_report.cyclic_location_ids
+    assert repo.last_load_report.locations_missing_parent == ()
 
 
 def test_a_self_parenting_location_terminates() -> None:
@@ -321,6 +393,7 @@ def test_a_bounded_corruption_logs_every_row_and_no_summary(caplog) -> None:
         (LoadReport(dropped_location_ids=("l",)), True),
         (LoadReport(cyclic_location_ids=("c",)), True),
         (LoadReport(unrooted_location_ids=("u",)), True),
+        (LoadReport(locations_missing_parent=(("l", "p"),)), True),
         (LoadReport(items_missing_location=(("i", "l"),)), True),
     ],
 )

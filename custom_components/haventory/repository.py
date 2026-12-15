@@ -1222,6 +1222,7 @@ class Repository:
             id_field="location_id",
             what="location",
         )
+        missing_parent = self._reroot_locations_missing_parent()
         self._derive_location_paths()
         known_statuses = self.status_slugs()
         missing_location: list[tuple[str, str]] = []
@@ -1253,8 +1254,31 @@ class Repository:
             dropped_location_ids=tuple(dropped_location_ids),
             cyclic_location_ids=cycle_members,
             unrooted_location_ids=blocked_below,
+            locations_missing_parent=missing_parent,
             items_missing_location=tuple(missing_location),
         )
+
+    def _reroot_locations_missing_parent(self) -> tuple[tuple[str, str], ...]:
+        """Make a root of each location whose ``parent_id`` names no loaded location.
+
+        A lossy load drops an unreadable row, and its children keep naming it.
+        The tree never reaches such a location, and every item write under it
+        refuses, since each rebuilds the path from the tree. Re-rooting keeps
+        the location with its subtree and items, and runs before paths are
+        derived and items load. A loop member's parent always exists, so this
+        never takes a location the cycle report names. The area needs nothing:
+        only a root holds one, and a location that sat below another had none.
+        """
+
+        missing: list[tuple[str, str]] = []
+        for key, loc in list(self._locations_by_id.items()):
+            if loc.parent_id is None or str(loc.parent_id) in self._locations_by_id:
+                continue
+            missing.append((key, str(loc.parent_id)))
+            self._remove_from_bucket(self._children_ids_by_parent_id, str(loc.parent_id), key)
+            self._locations_by_id[key] = replace(loc, parent_id=None)
+            self._add_to_bucket(self._children_ids_by_parent_id, None, key)
+        return tuple(missing)
 
     def _derive_location_paths(self) -> None:
         """Rebuild every location's path from the parent links just loaded.
