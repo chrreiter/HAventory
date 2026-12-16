@@ -65,6 +65,16 @@ export interface LocationPath {
   sort_key: string;
 }
 
+/**
+ * Creates a location from inside an item's location picker. A nested location
+ * takes no area: the backend files one given for it on the tree's root.
+ */
+export type CreateLocation = (
+  name: string,
+  parentId: string | null,
+  areaId: string | null,
+) => Promise<Location>;
+
 export interface Location {
   id: string;
   parent_id: string | null;

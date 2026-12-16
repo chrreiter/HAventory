@@ -25,7 +25,15 @@ import {
 import type { CustomFieldRow, CustomFieldType, FieldError, ItemFormModel } from '../ui/item-form';
 import { statusLabel, statusList } from '../ui/status';
 import type { MediaBindings } from '../ui/media';
-import type { AreaRef, Item, Location, LocationTreeNode, MediaConfig, StatusDefinition } from '../store/types';
+import type {
+  AreaRef,
+  CreateLocation,
+  Item,
+  Location,
+  LocationTreeNode,
+  MediaConfig,
+  StatusDefinition,
+} from '../store/types';
 import './hv-chip-input';
 import './hv-editor-attachments';
 import type { HVEditorAttachments } from './hv-editor-attachments';
@@ -377,8 +385,8 @@ export class HVItemEditor extends LitElement {
   @property({ attribute: false }) media: MediaBindings | null = null;
   /** Caps and accepted types, so a doomed file is refused before it is sent. */
   @property({ attribute: false }) mediaConfig: MediaConfig | null = null;
-  /** Creates a location from inside the picker, for a first run; null offers no create. */
-  @property({ attribute: false }) createLocation: ((name: string) => Promise<Location>) | null = null;
+  /** Creates a location from inside the picker; null offers no create. */
+  @property({ attribute: false }) createLocation: CreateLocation | null = null;
 
   /**
    * How this form asks before its Cancel, ✕ or Escape throws typing away. The

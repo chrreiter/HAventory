@@ -755,6 +755,123 @@ describe('hv-location-tree: the first location', () => {
   });
 });
 
+// An item's location is often one that does not exist yet, and the picker is
+// open in the middle of filling the form: the new location is made where it
+// belongs, from the row it goes inside, without leaving the form.
+describe('hv-location-tree: creating a location where it belongs', () => {
+  type Created = { name: string; parentId: string | null; areaId: string | null };
+  const areaTree = [node('cellar', 'Cellar', null, [0, 0], [], 'area-keller'), ...tree];
+  const areas = [
+    { id: 'area-keller', name: 'Keller links' },
+    { id: 'area-attic', name: 'Attic' },
+  ];
+
+  async function mountCreating(props: Partial<HVLocationTree> = {}) {
+    const el = await mount({ allowCreate: true, ...props });
+    const created: Created[] = [];
+    el.addEventListener('create-location', (e) => created.push((e as CustomEvent<Created>).detail));
+    return { el, created };
+  }
+
+  async function typeAndSubmit(el: HVLocationTree, name: string) {
+    const input = q(el, '[data-testid="tree-create-name"]') as HTMLInputElement;
+    expect(el.shadowRoot?.activeElement).toBe(input);
+    input.value = name;
+    input.dispatchEvent(new Event('input'));
+    await el.updateComplete;
+    (q(el, '[data-testid="tree-create-submit"]') as HTMLButtonElement).click();
+    await el.updateComplete;
+  }
+
+  it('creates inside a location from its row, sending no area, without picking the row', async () => {
+    const { el, created } = await mountCreating();
+    const picks: unknown[] = [];
+    el.addEventListener('select', (e) => picks.push(e));
+
+    (q(el, '[data-testid="tree-add"][data-target="loc:garage"]') as HTMLButtonElement).click();
+    await el.updateComplete;
+    // The field opens under the row it belongs to, before the next root.
+    const field = q(el, '[data-testid="tree-create-name"]') as HTMLElement;
+    const kitchen = rows(el).find((r) => r.dataset.id === 'kitchen') as HTMLElement;
+    expect(field.compareDocumentPosition(kitchen) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await typeAndSubmit(el, ' Shelf C ');
+
+    expect(created).toEqual([{ name: 'Shelf C', parentId: 'garage', areaId: null }]);
+    expect(picks).toEqual([]);
+    expect(q(el, '[data-testid="tree-create-name"]')).toBe(null);
+  });
+
+  it("creates at an area's top level from the area's band", async () => {
+    const { el, created } = await mountCreating({ nodes: areaTree, areas });
+
+    (q(el, '[data-testid="tree-area-add"][data-target="area:area-keller"]') as HTMLButtonElement).click();
+    await el.updateComplete;
+    await typeAndSubmit(el, 'Regal 2');
+
+    expect(created).toEqual([{ name: 'Regal 2', parentId: null, areaId: 'area-keller' }]);
+  });
+
+  // The picker bands only areas that hold a location, so an area that holds
+  // none is reached from the top-level field.
+  it('offers the top level beside a populated tree, in any area', async () => {
+    const { el, created } = await mountCreating({ nodes: areaTree, areas });
+
+    (q(el, '[data-testid="tree-create"]') as HTMLButtonElement).click();
+    await el.updateComplete;
+    const area = q(el, '[data-testid="tree-create-area"]') as HTMLSelectElement;
+    expect([...area.options].map((o) => o.textContent)).toEqual(['No area', 'Keller links', 'Attic']);
+    area.value = 'area-attic';
+    area.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    await typeAndSubmit(el, 'Truhe');
+
+    expect(created).toEqual([{ name: 'Truhe', parentId: null, areaId: 'area-attic' }]);
+  });
+
+  it('keeps one field open at a time, and the same + closes it again', async () => {
+    const { el } = await mountCreating();
+    const add = q(el, '[data-testid="tree-add"][data-target="loc:garage"]') as HTMLButtonElement;
+    add.click();
+    await el.updateComplete;
+    (q(el, '[data-testid="tree-add"][data-target="loc:kitchen"]') as HTMLButtonElement).click();
+    await el.updateComplete;
+    expect(el.shadowRoot?.querySelectorAll('[data-testid="tree-create-name"]')).toHaveLength(1);
+    expect(add.getAttribute('aria-expanded')).toBe('false');
+
+    const kitchenAdd = q(el, '[data-testid="tree-add"][data-target="loc:kitchen"]') as HTMLButtonElement;
+    kitchenAdd.click();
+    await el.updateComplete;
+    expect(q(el, '[data-testid="tree-create-name"]')).toBe(null);
+  });
+
+  // The row answers Enter itself, and a key on the + inside it is the +'s.
+  it('leaves Enter on the + to the +, rather than picking the row', async () => {
+    const { el } = await mountCreating();
+    const picks: unknown[] = [];
+    el.addEventListener('select', (e) => picks.push(e));
+
+    const add = q(el, '[data-testid="tree-add"][data-target="loc:garage"]') as HTMLButtonElement;
+    add.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await el.updateComplete;
+
+    expect(picks).toEqual([]);
+  });
+
+  it('offers no + where creating is off, managed or filtered', async () => {
+    for (const props of [{ allowCreate: false }, { manage: true }, { filterText: 'gar' }]) {
+      const el = await mount({ allowCreate: true, ...props });
+      expect(q(el, '[data-testid="tree-add"]'), JSON.stringify(props)).toBe(null);
+      expect(q(el, '[data-testid="tree-create"]'), JSON.stringify(props)).toBe(null);
+    }
+  });
+
+  it('offers no + on a row that cannot be chosen', async () => {
+    const el = await mount({ allowCreate: true, excludeSubtreeOf: 'kitchen' });
+    expect(q(el, '[data-testid="tree-add"][data-target="loc:kitchen"]')).toBe(null);
+    expect(q(el, '[data-testid="tree-add"][data-target="loc:garage"]')).toBeTruthy();
+  });
+});
+
 // The row highlights across its full width, so the part of it that answers a
 // click is the whole of it — the way the facet rows beside it and this tree's
 // own All-items and No-location rows already work.

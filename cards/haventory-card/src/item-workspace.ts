@@ -11,7 +11,7 @@ import { icon } from './ui/icons';
 import type { ConfirmDiscard } from './ui/discard';
 import type { MediaBindings } from './ui/media';
 import type { Store } from './store/store';
-import type { ErrorEntry, Item, Location, StoreState } from './store/types';
+import type { CreateLocation, ErrorEntry, Item, StoreState } from './store/types';
 import type { HVBanner } from './components/hv-banner';
 import type { HVDetailSheet } from './components/hv-detail-sheet';
 import type { HVItemEditor } from './components/hv-item-editor';
@@ -333,11 +333,11 @@ export class ItemWorkspace implements ReactiveController {
     });
   }
 
-  /** The editor's way out of an empty location picker: a root location with no area. */
-  readonly createLocationForEditor = (name: string): Promise<Location> => {
+  /** A location made from the editor's picker, where the picker put it. */
+  readonly createLocationForEditor: CreateLocation = (name, parentId, areaId) => {
     const store = this.getStore();
     if (!store) return Promise.reject(new Error(t('hv.card.notConnected')));
-    return store.createLocation(name, null, null);
+    return store.createLocation(name, parentId, parentId === null ? areaId : null);
   };
 
   readonly onEditorSave = async (
