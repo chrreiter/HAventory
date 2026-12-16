@@ -14,10 +14,15 @@ function loc(id: string, name: string): Location {
 }
 
 /** Mounts the bulk run with every item selected, the way select-all leaves the store. */
-async function mount(opts: { items: Item[]; locations?: Location[]; mobile?: boolean }) {
+async function mount(opts: {
+  items: Item[];
+  locations?: Location[];
+  areas?: { id: string; name: string }[];
+  mobile?: boolean;
+}) {
   const mounted = await mountHost<HVFullBulk>(
     'hv-full-bulk',
-    { items: opts.items, locations: opts.locations ?? [] },
+    { items: opts.items, locations: opts.locations ?? [], areas: opts.areas ?? [] },
     opts.mobile ? { mobile: true } : {},
     { renders: 2 },
   );
@@ -55,6 +60,38 @@ describe('hv-full-bulk: running an action over the selection', () => {
     expect(store.state.value.items.every((i) => i.location_id === 'workshop')).toBe(true);
     expect(bar.shadowRoot?.querySelector('[data-testid="bulk-result-summary"]')?.textContent).toContain(
       '2 of 2 succeeded',
+    );
+  });
+
+  it('moves the selection to an area band, naming the area and no location', async () => {
+    const locations = [{ ...loc('workshop', 'Workshop'), area_id: 'area-garage' }];
+    const items = [makeItem({ id: '1', location_id: 'workshop' }), makeItem({ id: '2' })];
+    const { el, store, hass, sr } = await mount({
+      items,
+      locations,
+      areas: [{ id: 'area-garage', name: 'Garage' }],
+    });
+
+    const bar = bulkBar(sr);
+    (
+      bar.shadowRoot?.querySelector('[data-testid="bulk-action"][data-action="move"]') as HTMLButtonElement
+    ).click();
+    await settle(el);
+    const tree = bar.shadowRoot?.querySelector('hv-location-tree') as HTMLElement;
+    (tree.shadowRoot?.querySelector('[data-testid="tree-area-select"]') as HTMLButtonElement).click();
+    await settle(el);
+    await settle(el);
+
+    const bulk = hass.__messages.find((m) => m.type === 'haventory/items/bulk') as {
+      operations: { kind: string; payload: Record<string, unknown> }[];
+    };
+    expect(bulk.operations.map((o) => [o.kind, o.payload.item_id, o.payload.area_id])).toEqual([
+      ['item_move', '1', 'area-garage'],
+      ['item_move', '2', 'area-garage'],
+    ]);
+    expect(bulk.operations.every((o) => !('location_id' in o.payload))).toBe(true);
+    expect(store.state.value.items.every((i) => i.area_id === 'area-garage' && i.location_id === null)).toBe(
+      true,
     );
   });
 

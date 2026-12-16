@@ -9,7 +9,14 @@ import { serverErrorText } from '../store/server-error';
 import type { TranslationKey } from '../i18n';
 import { counted } from '../ui/plural';
 import type { IconName } from '../ui/icons';
-import type { AreaRef, BulkFailure, DistinctValues, Item, LocationTreeNode } from '../store/types';
+import type {
+  AreaItemCount,
+  AreaRef,
+  BulkFailure,
+  DistinctValues,
+  Item,
+  LocationTreeNode,
+} from '../store/types';
 import './hv-chip-input';
 import './hv-location-tree';
 
@@ -20,6 +27,8 @@ export type BulkAction =
 export interface BulkRunDetail {
   action: BulkAction;
   locationId?: string | null;
+  /** A move to an area, instead of to `locationId`. */
+  areaId?: string;
   tags?: string[];
   category?: string | null;
   delta?: number;
@@ -237,6 +246,8 @@ export class HVBulkBar extends LitElement {
   @property({ attribute: false }) locationTree: LocationTreeNode[] = [];
   /** HA areas, so the move picker files its roots under the right one. */
   @property({ attribute: false }) areas: AreaRef[] = [];
+  /** Items placed directly in each area, which the move picker bands. */
+  @property({ attribute: false }) areaItemCounts: AreaItemCount[] = [];
   @property({ attribute: false }) distinct: DistinctValues | null = null;
   @property({ attribute: false }) progress: BulkProgress | null = null;
   @property({ attribute: false }) result: BulkResultView | null = null;
@@ -283,9 +294,13 @@ export class HVBulkBar extends LitElement {
               data-testid="bulk-location-tree"
               .nodes=${this.locationTree}
               .areas=${this.areas}
+              .areaItemCounts=${this.areaItemCounts}
+              areaSelectable
               showAll
               @select=${(e: HvEvent<'hv-location-tree', 'select'>) =>
                 this._run({ action: 'move', locationId: e.detail.locationId })}
+              @select-area=${(e: HvEvent<'hv-location-tree', 'select-area'>) =>
+                this._run({ action: 'move', areaId: e.detail.areaId })}
             ></hv-location-tree>
           </div>
         </div>`;

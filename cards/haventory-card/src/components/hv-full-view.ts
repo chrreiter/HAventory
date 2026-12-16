@@ -10,7 +10,7 @@ import { t } from '../i18n';
 import { counted, showingCount } from '../ui/plural';
 import { nextZBase } from '../utils/zindex';
 import { activeFilterCount, defaultFilters, soleLocationId } from '../store/store';
-import { emptyKindFor, renderEmptyState } from '../ui/empty-state';
+import { emptyKindFor, emptyPlaceFor, renderEmptyState } from '../ui/empty-state';
 import { deepFocusables } from '../ui/dialog-focus';
 import {
   PATH_SEPARATOR,
@@ -443,10 +443,14 @@ export class HVFullView extends LitElement {
   }
 
   /** Leave the open form for another row, the create form, or by closing the surface. */
-  private _leaveEditor(to: string | 'new' | 'close', newLocationId: string | null = null) {
+  private _leaveEditor(
+    to: string | 'new' | 'close',
+    newLocationId: string | null = null,
+    newAreaId: string | null = null,
+  ) {
     this._workspace.leave(() => {
       if (to === 'close') this._close();
-      else this._workspace.setEditing(to, newLocationId);
+      else this._workspace.setEditing(to, newLocationId, newAreaId);
     });
   }
 
@@ -518,13 +522,14 @@ export class HVFullView extends LitElement {
 
   private _renderEmpty() {
     const st = this.st;
-    const filters = st?.filters ?? defaultFilters();
     return renderEmptyState(emptyKindFor(this.st), {
-      locationName: (st?.locationsFlatCache ?? []).find((l) => l.id === soleLocationId(filters))?.name ?? null,
+      locationName: emptyPlaceFor(st).name,
       onAction: (id: EmptyOffer['id']) => {
         if (id === 'clear-filters') this.store?.clearFilters();
-        else if (id === 'add-item') this._leaveEditor('new', soleLocationId(filters));
-        else if (id === 'refresh') void this.store?.refreshAll();
+        else if (id === 'add-item') {
+          const place = emptyPlaceFor(st);
+          this._leaveEditor('new', place.locationId, place.areaId);
+        } else if (id === 'refresh') void this.store?.refreshAll();
         else this._menuAction({ id });
       },
     });

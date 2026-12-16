@@ -501,6 +501,32 @@ describe('hv-full-view: empty table', () => {
     expect(editor.dirty).toBe(false);
   });
 
+  it('offers to fill an empty area band, and files the new item in the area itself', async () => {
+    const { el, store, sr } = await mount({
+      items: [],
+      locations: [{ ...loc('garage', 'Garage'), area_id: 'area-garage' }],
+      areas: [{ id: 'area-garage', name: 'Garage floor' }],
+    });
+    store.setFilters({ areaId: 'area-garage' });
+    await settle(el);
+    await settle(el);
+
+    const empty = q(sr, '[data-testid="empty-state"]') as HTMLElement;
+    expect(empty.dataset.kind).toBe('empty-location');
+    expect(empty.textContent).toContain('Nothing in Garage floor');
+
+    (q(sr, '[data-testid="empty-action"][data-id="add-item"]') as HTMLButtonElement).click();
+    await settle(el);
+    const editor = q(sr, '[data-testid="full-editor"]') as HVItemEditor;
+    const field = editor.shadowRoot?.querySelector('hv-editor-location') as HTMLElement & {
+      value: string | null;
+      areaValue: string | null;
+    };
+    expect(field.value).toBe(null);
+    expect(field.areaValue).toBe('area-garage');
+    expect(editor.dirty).toBe(false);
+  });
+
   it('names an untouched inventory rather than the filters', async () => {
     const { sr } = await mount({ items: [] });
     const empty = q(sr, '[data-testid="empty-state"]') as HTMLElement;

@@ -71,7 +71,12 @@ export class HVFullBulk extends LitElement {
       move: [
         'hv.bulk.label.move',
         (i) =>
-          makeBulkOp('item_move', { item_id: i.id, location_id: detail.locationId ?? null, ...version(i) }),
+          makeBulkOp('item_move', {
+            item_id: i.id,
+            // A move names one placement: the target area, or the target location (null: nowhere).
+            ...(detail.areaId ? { area_id: detail.areaId } : { location_id: detail.locationId ?? null }),
+            ...version(i),
+          }),
       ],
       'add-tags': ['hv.bulk.label.addTags', (i) => makeBulkOp('item_add_tags', { item_id: i.id, tags })],
       'remove-tags': [
@@ -154,6 +159,7 @@ export class HVFullBulk extends LitElement {
         .selectedCount=${size}
         .selectedItems=${this._selectedItems}
         .locationTree=${st?.locationTreeCache ?? []}
+        .areaItemCounts=${st?.areaItemCountsCache ?? []}
         .distinct=${st?.distinctValuesCache ?? null}
         .progress=${this._bulkProgress}
         .result=${this._bulkResult}

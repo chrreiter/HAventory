@@ -1,8 +1,9 @@
 import { html } from 'lit';
 import type { TemplateResult } from 'lit';
 import { t } from '../i18n';
-import { activeFilterCount, defaultFilters, soleLocationId } from '../store/store';
-import type { StoreFilters } from '../store/types';
+import { activeFilterCount, defaultFilters, soleAreaId, soleLocationId } from '../store/store';
+import { AREAS_NOT_LOADED, areaNameById } from './area';
+import type { StoreFilters, StoreState } from '../store/types';
 
 /**
  * The ways a list can have no rows, and what to say about each, shared by the
@@ -35,9 +36,33 @@ export function emptyKindFor(
   if (state?.degraded.connectionLost) return 'connection-lost';
   if (state?.loading) return 'loading';
   const filters = state?.filters ?? defaultFilters();
-  if (soleLocationId(filters) && activeFilterCount(filters) === 1) return 'empty-location';
+  if ((soleLocationId(filters) || soleAreaId(filters)) && activeFilterCount(filters) === 1) {
+    return 'empty-location';
+  }
   if (activeFilterCount(filters) > 0) return 'no-matches';
   return 'no-items';
+}
+
+/** The one place the list is narrowed to, which "Add item here" files a new item in. */
+export interface EmptyPlace {
+  locationId: string | null;
+  areaId: string | null;
+  /** The location's or the area's name; null when neither is chosen or the location is unknown. */
+  name: string | null;
+}
+
+/** A single location wins over an area, the way the list's own narrowing reads. */
+export function emptyPlaceFor(
+  st: Pick<StoreState, 'filters' | 'locationsFlatCache' | 'areasCache'> | null | undefined,
+): EmptyPlace {
+  const filters = st?.filters ?? defaultFilters();
+  const locationId = soleLocationId(filters);
+  if (locationId) {
+    const name = (st?.locationsFlatCache ?? []).find((l) => l.id === locationId)?.name ?? null;
+    return { locationId, areaId: null, name };
+  }
+  const areaId = soleAreaId(filters);
+  return { locationId: null, areaId, name: areaNameById(st?.areasCache?.areas ?? AREAS_NOT_LOADED, areaId) };
 }
 
 export interface EmptyStateCopy {

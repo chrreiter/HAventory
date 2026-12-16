@@ -7,8 +7,8 @@ import { icon } from '../ui/icons';
 import { t } from '../i18n';
 import { showingCount } from '../ui/plural';
 import { ResponsiveController } from '../ui/responsive';
-import { activeFilterCount, defaultFilters, soleLocationId } from '../store/store';
-import { emptyKindFor } from '../ui/empty-state';
+import { activeFilterCount, defaultFilters } from '../store/store';
+import { emptyKindFor, emptyPlaceFor } from '../ui/empty-state';
 import { DEFAULT_CARD_TITLE } from '../ui/card-title';
 import type { QuickFilterKey } from '../ui/quick-filters';
 import { bannerStack, renderDegradedBanners, renderErrorBanners } from '../ui/banners';
@@ -465,9 +465,10 @@ export class HVCardShell extends LitElement {
     const { id } = e.detail;
     if (id === 'clear-filters') this.store?.clearFilters();
     else if (id === 'refresh') void this.store?.refreshAll();
-    else if (id === 'add-item')
-      this._workspace.startEdit('new', soleLocationId(this.st?.filters ?? defaultFilters()));
-    else this._runMenuAction(id);
+    else if (id === 'add-item') {
+      const place = emptyPlaceFor(this.st);
+      this._workspace.startEdit('new', place.locationId, place.areaId);
+    } else this._runMenuAction(id);
   };
 
   private _renderFilterPanel(mobile: boolean) {
@@ -589,9 +590,7 @@ export class HVCardShell extends LitElement {
         .pinnedItem=${this._workspace.pinnedItem}
         .addingNew=${!mobile && this._workspace.editing === 'new'}
         .emptyKind=${emptyKindFor(this.st)}
-        .emptyLocationName=${
-          (st?.locationsFlatCache ?? []).find((l) => l.id === soleLocationId(filters))?.name ?? null
-        }
+        .emptyLocationName=${emptyPlaceFor(st).name}
         @near-end=${(e: HvEvent<'hv-list', 'near-end'>) => void this.store?.prefetchIfNeeded(e.detail.ratio)}
         @empty-action=${this._onEmptyAction}
         @increment=${(e: HvEvent<'hv-list', 'increment'>) => this._workspace.onRowEvent('increment', e.detail)}
