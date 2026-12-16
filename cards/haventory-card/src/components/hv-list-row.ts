@@ -490,7 +490,7 @@ export class HVListRow extends LitElement {
                           hasMobileSecondary ? mobileTail : t('hv.term.noLocation'),
                         )
                       : html`${renderAreaChip(areaMark)}<span class="hv-chip-line-text"
-                        >${secondary || t('hv.term.noLocation')}</span
+                        >${secondary || (areaMark ? '' : t('hv.term.noLocation'))}</span
                       >`
             }
           </span>
