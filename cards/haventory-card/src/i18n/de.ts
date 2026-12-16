@@ -746,6 +746,8 @@ export const de: CompleteDictionary = {
   'hv.organize.areaClearTree': 'Entfernt den Bereich vom ganzen Baum {root}, {size}.',
   'hv.organize.areaClearOne': 'Entfernt den Bereich von diesem Ort.',
   'hv.organize.areaInherited': 'Erbt {chip} von seinem Ortsbaum.',
+  'hv.organize.areaJoinTree': 'Verlässt {left} und übernimmt {chip} vom Baum {root}.',
+  'hv.organize.areaJoinTreeNone': 'Verlässt {left}: Der Baum {root} hat keinen Bereich.',
   'hv.organize.mergeEffect':
     'Der Inhalt ({contents}) wird nach „{target}“ verschoben. Danach wird „{source}“ gelöscht. Gegenstände in Unterorten bleiben, wo sie sind; nur ihre Pfade ändern sich.',
   'hv.organize.mergePickLocation': 'Wähle einen Ort, um fortzufahren.',

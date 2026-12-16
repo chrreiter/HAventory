@@ -818,6 +818,8 @@ export const en = {
   'hv.organize.areaClearTree': 'Removes the area from the whole {root} tree, {size}.',
   'hv.organize.areaClearOne': 'Removes the area from this location.',
   'hv.organize.areaInherited': 'Inherits {chip} from its location tree.',
+  'hv.organize.areaJoinTree': 'Leaves {left} and takes {chip} from the {root} tree.',
+  'hv.organize.areaJoinTreeNone': 'Leaves {left}: the {root} tree has no area.',
   'hv.organize.mergeEffect':
     '{contents} move to "{target}", then "{source}" is deleted. Items in sub-locations stay where they are; their paths just change.',
   'hv.organize.mergePickLocation': 'Pick a location to continue.',
