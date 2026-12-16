@@ -1,3 +1,4 @@
+import { AREAS_NOT_LOADED } from '../ui/area';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
@@ -535,7 +536,7 @@ export class HVFullView extends LitElement {
     const locations = st?.locationsFlatCache ?? [];
     // "No location" is its own answer, so the crumb has no path to mark.
     const loc = filters.orphansOnly ? undefined : locations.find((l) => l.id === soleLocationId(filters));
-    const parts = locationPathParts(loc, locations, st?.areasCache?.areas ?? [], '');
+    const parts = locationPathParts(loc, locations, st?.areasCache?.areas ?? AREAS_NOT_LOADED, '');
     const segments = parts.path ? parts.path.split(PATH_SEPARATOR) : [];
     const filterCount = activeFilterCount(filters);
 
@@ -747,7 +748,7 @@ export class HVFullView extends LitElement {
 
             <hv-data-table
               .statuses=${this.st?.statuses ?? null}
-              .areas=${st?.areasCache?.areas ?? []}
+              .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
               .media=${this._workspace.media}
               data-testid="full-table"
               .items=${st?.items ?? []}

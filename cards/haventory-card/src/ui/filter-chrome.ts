@@ -1,3 +1,4 @@
+import { AREAS_NOT_LOADED } from './area';
 import { css, html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import type { TemplateResult } from 'lit';
@@ -152,7 +153,7 @@ export function renderFilterChips(st: StoreState | null, opts: FilterActions): T
     .statuses=${st?.statuses ?? null}
     .filters=${st?.filters ?? defaultFilters()}
     .locations=${st?.locationsFlatCache ?? null}
-    .areas=${st?.areasCache?.areas ?? []}
+    .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
     @remove-filter=${(e: HvEvent<'hv-filter-chips', 'remove-filter'>) => opts.setFilters(e.detail.patch)}
     @clear-filters=${opts.clearFilters}
   ></hv-filter-chips>`;
@@ -175,9 +176,10 @@ export function renderFilterPanel(st: StoreState | null, opts: FilterPanelOption
     data-testid=${ifDefined(opts.testid)}
     .filters=${st?.filters ?? defaultFilters()}
     .distinct=${st?.distinctValuesCache ?? null}
-    .areas=${st?.areasCache?.areas ?? []}
+    .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
     .locations=${st?.locationsFlatCache ?? null}
     .locationTree=${st?.locationTreeCache ?? []}
+    .areaItemCounts=${st?.areaItemCountsCache ?? []}
     .total=${st?.total ?? null}
     .grandTotal=${st?.statsCounts?.items_total ?? null}
     .counts=${st?.statsCounts ?? null}

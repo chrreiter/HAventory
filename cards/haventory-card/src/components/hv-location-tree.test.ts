@@ -579,6 +579,62 @@ describe('hv-location-tree: area grouping', () => {
     expect(headCount(1)).toBe('4 / 9');
   });
 
+  it('counts the items standing in an area itself, matching half included', async () => {
+    const el = await mountAreas({
+      showCounts: true,
+      areaItemCounts: [{ area_id: 'area-kitchen', direct_item_count: 4 }],
+    });
+    const headCount = (i: number) =>
+      defined(heads(el)[i], 'area head').querySelector('[data-testid="tree-area-count"]')?.textContent?.trim();
+    expect(headCount(1)).toBe('13');
+
+    el.areaItemCounts = [{ area_id: 'area-kitchen', direct_item_count: 4, matching_direct_count: 1 }];
+    el.nodes = areaTree.map((n) => ({ ...n, matching_subtree_count: n.id === 'fridge' ? 4 : 1 }));
+    await el.updateComplete;
+    expect(headCount(1)).toBe('5 / 13');
+  });
+
+  it('leaves the area-only items out of the No location remainder', async () => {
+    const el = await mountAreas({
+      showCounts: true,
+      showOrphans: true,
+      matchingTotalCount: 10,
+      orphanCount: 1,
+      areaItemCounts: [{ area_id: 'area-kitchen', direct_item_count: 4, matching_direct_count: 3 }],
+      nodes: areaTree.map((n) => ({ ...n, matching_subtree_count: 2 })),
+    });
+    const orphans = q(el, '[data-testid="tree-orphans"] .count')?.textContent?.trim();
+    expect(orphans).toBe('1 / 1');
+  });
+
+  it('bands an area holding an item and no location as a band with no children', async () => {
+    const el = await mountAreas({
+      nodes: [],
+      areaItemCounts: [{ area_id: 'area-garage', direct_item_count: 2 }],
+    });
+    expect(headNames(el)).toEqual(['Area: Garage']);
+    const head = defined(heads(el)[0], 'area head');
+    expect(head.hasAttribute('aria-expanded')).toBe(false);
+    expect(ids(el)).toEqual([]);
+
+    el.areaItemCounts = [{ area_id: 'area-garage', direct_item_count: 0 }];
+    await el.updateComplete;
+    expect(heads(el)).toEqual([]);
+  });
+
+  it('keeps the area an open form is in, though nothing else is', async () => {
+    const el = await mountAreas({ nodes: [], keepAreaId: 'area-garage' });
+    expect(headNames(el)).toEqual(['Area: Garage']);
+  });
+
+  it('names an area HA no longer lists as removed, on its band', async () => {
+    const el = await mountAreas({
+      nodes: [],
+      areaItemCounts: [{ area_id: 'area-gone', direct_item_count: 1 }],
+    });
+    expect(headNames(el)).toEqual(['Area: Removed area (area-gone)']);
+  });
+
   it('keeps a header while a member still matches the filter, and drops it when none do', async () => {
     const el = await mountAreas({ filterText: 'top shelf' });
     expect(headNames(el)).toEqual(['Area: Kitchen']);

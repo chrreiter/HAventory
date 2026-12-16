@@ -26,6 +26,7 @@ import type { CustomFieldRow, CustomFieldType, FieldError, ItemFormModel } from 
 import { statusLabel, statusList } from '../ui/status';
 import type { MediaBindings } from '../ui/media';
 import type {
+  AreaItemCount,
   AreaRef,
   CreateLocation,
   Item,
@@ -370,6 +371,8 @@ export class HVItemEditor extends LitElement {
   @property({ attribute: false }) locationTree: LocationTreeNode[] = [];
   /** HA areas, so the location picker files its roots under the right one. */
   @property({ attribute: false }) areas: AreaRef[] = [];
+  /** Items placed directly in each area, which the location picker bands. */
+  @property({ attribute: false }) areaItemCounts: AreaItemCount[] = [];
   @property({ attribute: false }) categorySuggestions: string[] = [];
   @property({ attribute: false }) tagSuggestions: string[] = [];
   @property({ attribute: false }) customFieldKeys: string[] = [];
@@ -843,6 +846,8 @@ export class HVItemEditor extends LitElement {
             class="cell span2"
             ?mobile=${this.mobile}
             .value=${model.locationId}
+            .areaValue=${model.areaId}
+            .areaItemCounts=${this.areaItemCounts}
             .locations=${this.locations}
             .locationTree=${this.locationTree}
             .areas=${this.areas}

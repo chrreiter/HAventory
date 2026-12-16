@@ -1,4 +1,4 @@
-import { areaChangePreview, areaNameById, effectiveAreaIdForLocation } from './area';
+import { AREAS_NOT_LOADED, areaChangePreview, areaNameById, effectiveAreaIdForLocation } from './area';
 import type { Location } from '../store/types';
 
 function loc(id: string, parentId: string | null, areaId: string | null): Location {
@@ -27,11 +27,15 @@ describe('areaNameById', () => {
     expect(areaNameById(AREAS, '')).toBe(null);
   });
 
-  it('falls back to the raw id when the cache does not know it', () => {
-    // HA can drop an area from its registry while locations still reference it;
-    // the id says more than a blank does.
-    expect(areaNameById(AREAS, 'area-removed')).toBe('area-removed');
-    expect(areaNameById([], 'area-kitchen')).toBe('area-kitchen');
+  it('names an area the registry no longer lists as removed, id included', () => {
+    // HA can drop an area from its registry while locations and items still
+    // reference it; the id keeps them findable together.
+    expect(areaNameById(AREAS, 'area-removed')).toBe('Removed area (area-removed)');
+    expect(areaNameById([], 'area-kitchen')).toBe('Removed area (area-kitchen)');
+  });
+
+  it('shows the raw id until the registry has been read', () => {
+    expect(areaNameById(AREAS_NOT_LOADED, 'area-kitchen')).toBe('area-kitchen');
   });
 });
 

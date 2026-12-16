@@ -1,5 +1,5 @@
 import { areaNameById } from '../ui/area';
-import type { AreaRef, LocationTreeNode } from './types';
+import type { AreaItemCount, AreaRef, LocationTreeNode } from './types';
 
 /**
  * `location/tree` promises no order, so the card sorts by name with numeric
@@ -34,6 +34,17 @@ export function countLocations(nodes: readonly LocationTreeNode[], filterText = 
   );
 }
 
+/**
+ * The areas whose bands a tree shows beyond those of its locations: every one
+ * holding an item placed directly in it, and `keepAreaId` (an open item form's
+ * current area, which must not vanish from under it).
+ */
+export function itemAreaIds(counts: readonly AreaItemCount[], keepAreaId: string | null = null): string[] {
+  const ids = counts.filter((c) => c.direct_item_count > 0).map((c) => c.area_id);
+  if (keepAreaId !== null && !ids.includes(keepAreaId)) ids.push(keepAreaId);
+  return ids;
+}
+
 /** Top-level locations that share one HA area, in the order they should render. */
 export interface AreaGroup {
   id: string;
@@ -55,13 +66,15 @@ export interface GroupedRoots {
 export function groupRootsByArea(
   nodes: readonly LocationTreeNode[],
   areas: readonly AreaRef[],
-  opts: { includeEmptyAreas?: boolean } = {},
+  opts: { includeEmptyAreas?: boolean; itemAreaIds?: Iterable<string> } = {},
 ): GroupedRoots {
   const byArea = new Map<string, LocationTreeNode[]>();
   const ungrouped: LocationTreeNode[] = [];
 
   // A picker must offer areas holding nothing yet; browsing bands only those in use.
   if (opts.includeEmptyAreas) for (const area of areas) byArea.set(area.id, []);
+  // An area holding items directly is banded with or without a location, HA-known or not.
+  for (const id of opts.itemAreaIds ?? []) if (!byArea.has(id)) byArea.set(id, []);
 
   for (const node of nodes) {
     const areaId = node.area_id ?? null;

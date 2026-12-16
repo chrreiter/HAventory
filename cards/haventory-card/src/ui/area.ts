@@ -1,11 +1,20 @@
+import { t } from '../i18n';
 import type { AreaRef, Location } from '../store/types';
 
 /** Resolving the HA area behind a location, the way the backend does. */
 
-/** An area's name, or the raw id for one HA dropped: a blank would read as "no area". */
+/**
+ * What a surface holds before `haventory/areas/list` has answered. An id is not
+ * called removed while the registry is unread, so it reads as its raw id until then.
+ */
+export const AREAS_NOT_LOADED: AreaRef[] = [];
+
+/** An area's name, or "Removed area (<id>)" for one HA no longer lists: a blank would read as "no area". */
 export function areaNameById(areas: readonly AreaRef[], id: string | null | undefined): string | null {
   if (!id) return null;
-  return areas.find((a) => a.id === id)?.name ?? id;
+  const known = areas.find((a) => a.id === id)?.name;
+  if (known !== undefined) return known;
+  return areas === AREAS_NOT_LOADED ? id : t('hv.area.removed', { id });
 }
 
 /** The first non-null `area_id` from the location up through its ancestors. */

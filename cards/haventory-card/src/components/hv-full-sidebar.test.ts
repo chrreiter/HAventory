@@ -95,6 +95,57 @@ describe('hv-full-sidebar: locations', () => {
     expect(store.state.value.filters.areaId).toBe('area-garage');
   });
 
+  it('bands an area that holds an item and no location, and follows a rename and a removal', async () => {
+    const areas = [{ id: 'area-cellar', name: 'Cellar' }];
+    const { el, store, hass, sr } = await mount({
+      items: [makeItem({ id: '1', area_id: 'area-cellar', effective_area_id: 'area-cellar' })],
+      areas,
+    });
+    const bands = () =>
+      [
+        ...(q(sr, '[data-testid="sidebar-tree"]')?.shadowRoot?.querySelectorAll(
+          '[data-testid="tree-area-head"]',
+        ) ?? []),
+      ].map((h) => h.textContent?.replace(/\s+/g, ' ').trim());
+    expect(bands()).toEqual(['Area: Cellar 1']);
+    // The item is placed, so it is not listed under No location.
+    expect(
+      q(sr, '[data-testid="sidebar-tree"]')?.shadowRoot?.querySelector('[data-testid="tree-orphans"]')
+        ?.textContent,
+    ).toContain('0');
+
+    // Selecting the band filters by that area.
+    (
+      q(sr, '[data-testid="sidebar-tree"]')?.shadowRoot?.querySelector(
+        '[data-testid="tree-area-select"]',
+      ) as HTMLButtonElement
+    ).click();
+    await settle(el);
+    expect(store.state.value.filters.areaId).toBe('area-cellar');
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      hass.__setAreas([{ id: 'area-cellar', name: 'Keller' }]);
+      hass.__emitHaEvent('area_registry_updated', { action: 'update', area_id: 'area-cellar' });
+      await vi.advanceTimersByTimeAsync(300);
+    } finally {
+      vi.useRealTimers();
+    }
+    await settle(el);
+    expect(bands()).toEqual(['Area: Keller 1']);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      hass.__setAreas([]);
+      hass.__emitHaEvent('area_registry_updated', { action: 'remove', area_id: 'area-cellar' });
+      await vi.advanceTimersByTimeAsync(300);
+    } finally {
+      vi.useRealTimers();
+    }
+    await settle(el);
+    expect(bands()).toEqual(['Area: Removed area (area-cellar) 1']);
+  });
+
   it('drives the location filter from the tree', async () => {
     const { el, store, sr } = await mount({ items: [makeItem({ id: '1' })], locations });
     const tree = q(sr, '[data-testid="sidebar-tree"]') as HTMLElement;

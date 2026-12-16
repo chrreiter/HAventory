@@ -23,11 +23,12 @@ async function mount(props: Partial<HVEditorLocation> = {}) {
     locationTree: tree,
     ...props,
   });
-  const changes: { locationId: string | null }[] = [];
+  const changes: { locationId: string | null; areaId: string | null }[] = [];
   el.addEventListener('change', (e) => {
-    const detail = (e as CustomEvent<{ locationId: string | null }>).detail;
+    const detail = (e as CustomEvent<{ locationId: string | null; areaId: string | null }>).detail;
     changes.push(detail);
     el.value = detail.locationId;
+    el.areaValue = detail.areaId;
   });
   return { el, changes };
 }
@@ -48,6 +49,99 @@ async function submitCreate(el: HVEditorLocation, name: string) {
   for (let i = 0; i < 4; i += 1) await el.updateComplete;
 }
 
+describe('hv-editor-location: placing an item in an area', () => {
+  const areas = [
+    { id: 'area-garage', name: 'Garage' },
+    { id: 'area-cellar', name: 'Cellar' },
+  ];
+  const inGarage: Location = { ...garage, area_id: 'area-garage' };
+  const garageTree: LocationTreeNode[] = [{ ...tree[0]!, area_id: 'area-garage' }];
+
+  const bandOf = (el: HVEditorLocation, area: string) =>
+    treeEl(el).shadowRoot?.querySelector<HTMLButtonElement>(
+      `[data-testid="tree-area-select"][data-area="${area}"]`,
+    );
+
+  it('picking an area band places the item in the area and clears the location', async () => {
+    const { el, changes } = await mount({
+      value: 'garage',
+      locations: [inGarage],
+      locationTree: garageTree,
+      areas,
+    });
+    trigger(el).click();
+    await el.updateComplete;
+    bandOf(el, 'area-garage')?.click();
+    await el.updateComplete;
+    expect(changes).toEqual([{ locationId: null, areaId: 'area-garage' }]);
+    expect(trigger(el).textContent).toContain('Garage');
+    expect(trigger(el).textContent).not.toContain('No location');
+  });
+
+  it('picking a location row clears the area', async () => {
+    const { el, changes } = await mount({
+      areaValue: 'area-garage',
+      locations: [inGarage],
+      locationTree: garageTree,
+      areas,
+    });
+    trigger(el).click();
+    await el.updateComplete;
+    treeEl(el)
+      .shadowRoot?.querySelector<HTMLButtonElement>('[data-testid="tree-row"][data-id="garage"]')
+      ?.click();
+    await el.updateComplete;
+    expect(changes).toEqual([{ locationId: 'garage', areaId: null }]);
+  });
+
+  it('shows an area that holds an item with no location, and the area the form is in', async () => {
+    const { el } = await mount({
+      locations: [],
+      locationTree: [],
+      areas,
+      areaItemCounts: [{ area_id: 'area-cellar', direct_item_count: 1 }],
+      areaValue: 'area-garage',
+    });
+    trigger(el).click();
+    await el.updateComplete;
+    const heads = [...(treeEl(el).shadowRoot?.querySelectorAll('[data-testid="tree-area-head"]') ?? [])];
+    expect(heads.map((h) => h.getAttribute('data-area'))).toEqual(['area-cellar', 'area-garage']);
+  });
+
+  it('hides an area that holds nothing', async () => {
+    const { el } = await mount({ locations: [], locationTree: [], areas });
+    trigger(el).click();
+    await el.updateComplete;
+    expect(treeEl(el).shadowRoot?.querySelector('[data-testid="tree-area-head"]')).toBe(null);
+  });
+
+  it('places the item in an area nothing is in yet, from the new-location field', async () => {
+    const { el, changes } = await mount({
+      locations: [],
+      locationTree: [],
+      areas,
+      createLocation: async () => {
+        throw new Error('no location is created');
+      },
+    });
+    trigger(el).click();
+    await el.updateComplete;
+    const opened = treeEl(el) as HTMLElement & { updateComplete: Promise<unknown> };
+    const inTree = (id: string) => opened.shadowRoot?.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    inTree('tree-create')?.click();
+    await opened.updateComplete;
+    expect(inTree('tree-place-here')?.hasAttribute('disabled')).toBe(true);
+    const select = inTree('tree-create-area') as unknown as HTMLSelectElement;
+    select.value = 'area-cellar';
+    select.dispatchEvent(new Event('change'));
+    await opened.updateComplete;
+    inTree('tree-place-here')?.click();
+    await el.updateComplete;
+    expect(changes).toEqual([{ locationId: null, areaId: 'area-cellar' }]);
+    expect(trigger(el).textContent).toContain('Cellar');
+  });
+});
+
 describe('hv-editor-location', () => {
   it('names an empty location the way the editor reads it', async () => {
     const { el } = await mount();
@@ -65,7 +159,7 @@ describe('hv-editor-location', () => {
       ?.click();
     await el.updateComplete;
 
-    expect(changes).toEqual([{ locationId: 'garage' }]);
+    expect(changes).toEqual([{ locationId: 'garage', areaId: null }]);
     // Picked in place, and the tree closed again.
     expect(trigger(el).textContent).toContain('Garage');
     expect(treeEl(el)).toBeNull();
@@ -113,7 +207,7 @@ describe('hv-editor-location', () => {
     await el.updateComplete;
 
     expect(trigger(el).textContent).toContain('No location');
-    expect(changes).toEqual([{ locationId: null }]);
+    expect(changes).toEqual([{ locationId: null, areaId: null }]);
   });
 
   it('marks the area behind the chosen location, apart from the path itself', async () => {
@@ -253,7 +347,7 @@ describe('hv-editor-location: creating a location inside another', () => {
     for (let i = 0; i < 4; i += 1) await el.updateComplete;
 
     expect(calls).toEqual([['Shelf', 'garage', null]]);
-    expect(changes).toEqual([{ locationId: 'loc-shelf' }]);
+    expect(changes).toEqual([{ locationId: 'loc-shelf', areaId: null }]);
     expect(trigger(el).querySelector('.value')?.textContent).toBe('Garage › Shelf');
 
     // The host tree has not caught up; reopened, the shelf is a child of the
@@ -314,7 +408,7 @@ describe('hv-editor-location: creating the first location from the picker', () =
 
     expect(names).toEqual(['Shed']);
     expect(leaked, "the tree's create request stops here").toEqual([]);
-    expect(changes).toEqual([{ locationId: 'loc-new' }]);
+    expect(changes).toEqual([{ locationId: 'loc-new', areaId: null }]);
     // Picked, and the picker closed behind it — the same shape as picking an
     // existing location.
     expect(treeEl(el)).toBeNull();

@@ -8,9 +8,10 @@ import { tokens, base } from '../ui/tokens';
 import { editorFields } from '../ui/editor-fields';
 import { chip } from '../ui/chip';
 import { areaMarkName, locationPathParts, pathTitle, renderAreaChip } from '../ui/location-path';
+import { areaNameById } from '../ui/area';
 import { icon } from '../ui/icons';
 import { LocationPicker } from '../ui/location-picker';
-import type { AreaRef, CreateLocation, Location, LocationTreeNode } from '../store/types';
+import type { AreaItemCount, AreaRef, CreateLocation, Location, LocationTreeNode } from '../store/types';
 
 /** The location tree's holder, named so `aria-controls` can point at it while closed. */
 const LOCATION_TREE_ID = 'editor-location-tree-holder';
@@ -37,6 +38,10 @@ export class HVEditorLocation extends LitElement {
 
   /** The chosen location's id, as the editor's form model has it. */
   @property({ type: String }) value: string | null = null;
+  /** The area the item stands in directly, when `value` is null. */
+  @property({ type: String }) areaValue: string | null = null;
+  /** Items placed directly in each area, so an area with no location is pickable while it holds one. */
+  @property({ attribute: false }) areaItemCounts: AreaItemCount[] = [];
   @property({ attribute: false }) locations: Location[] | null = null;
   @property({ attribute: false }) locationTree: LocationTreeNode[] = [];
   /** HA areas, so the picker files its roots under the right one. */
@@ -119,7 +124,7 @@ export class HVEditorLocation extends LitElement {
     try {
       const created = await create(name, parentId, areaId);
       this._createdLocations = [...this._createdLocations, created];
-      this._emit('change', { locationId: created.id });
+      this._emit('change', { locationId: created.id, areaId: null });
       this._location.close();
     } catch (err) {
       this._locationError = serverErrorText(err, t('hv.editor.locationCreateFailed'));
@@ -129,12 +134,16 @@ export class HVEditorLocation extends LitElement {
   override render() {
     const locations = this._knownLocations;
     const loc = locations.find((l) => l.id === this.value);
-    const parts = locationPathParts(loc, locations, this.areas, t('hv.term.noLocation'));
+    // An item in an area alone has the area's name and no path.
+    const parts =
+      loc || !this.areaValue
+        ? locationPathParts(loc, locations, this.areas, t('hv.term.noLocation'))
+        : { areaName: areaNameById(this.areas, this.areaValue), path: '' };
     return html`
       <span class="hv-label">${t('hv.field.location')}</span>
       ${this._location.render(
         {
-          triggerClass: `field-button ${this.value ? '' : 'empty'}`,
+          triggerClass: `field-button ${this.value || this.areaValue ? '' : 'empty'}`,
           testid: 'editor-location',
           title: pathTitle(parts),
           holderId: LOCATION_TREE_ID,
@@ -147,13 +156,21 @@ export class HVEditorLocation extends LitElement {
           .nodes=${this._knownLocationTree}
           .areas=${this.areas}
           .selectedId=${this.value}
+          .selectedAreaId=${this.areaValue}
+          .areaItemCounts=${this.areaItemCounts}
+          .keepAreaId=${this.areaValue}
+          areaSelectable
           showAll
           allLabel=${t('hv.term.noLocation')}
           allIcon="close"
           ?allowCreate=${this.createLocation !== null}
           ?mobile=${this.mobile}
           @select=${(e: HvEvent<'hv-location-tree', 'select'>) => {
-            this._emit('change', { locationId: e.detail.locationId });
+            this._emit('change', { locationId: e.detail.locationId, areaId: null });
+            this._locationError = null;
+          }}
+          @select-area=${(e: HvEvent<'hv-location-tree', 'select-area'>) => {
+            this._emit('change', { locationId: null, areaId: e.detail.areaId });
             this._locationError = null;
           }}
           @create-location=${(e: HvEvent<'hv-location-tree', 'create-location'>) => {

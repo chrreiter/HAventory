@@ -253,6 +253,17 @@ export interface AreasListResult {
   areas: AreaRef[];
 }
 
+/**
+ * One entry of haventory/area/item_counts: an area holding items placed directly
+ * in it, whether or not Home Assistant still knows the area.
+ */
+export interface AreaItemCount {
+  area_id: string;
+  direct_item_count: number;
+  /** Present only when a filter was sent; may be 0. */
+  matching_direct_count?: number;
+}
+
 /** A distinct field value with its usage count (see haventory/distinct_values). */
 export interface DistinctValue {
   value: string;
@@ -608,6 +619,8 @@ export interface StoreState {
   errorQueue: ErrorEntry[];
   areasCache: AreasListResult | null;
   locationTreeCache: LocationTreeNode[] | null;
+  /** Items placed directly in an area, per area, read with the tree under the same filter. */
+  areaItemCountsCache: AreaItemCount[] | null;
   /** Items matching the active filter ignoring its locations; null when no filter is on. */
   locationMatchTotal: number | null;
   locationsFlatCache: Location[] | null;

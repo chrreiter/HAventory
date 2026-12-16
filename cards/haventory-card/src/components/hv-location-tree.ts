@@ -9,12 +9,12 @@ import { chip } from '../ui/chip';
 import { browseRow } from '../ui/browse-row';
 import { icon } from '../ui/icons';
 import type { IconName } from '../ui/icons';
-import { groupRootsByArea, locationMatches } from '../store/location-tree';
+import { groupRootsByArea, itemAreaIds, locationMatches } from '../store/location-tree';
 import { renderAreaChip } from '../ui/location-path';
 import { rovingTarget, syncRovingTabindex } from '../ui/roving-list';
 import { counted } from '../ui/plural';
 import type { AreaGroup } from '../store/location-tree';
-import type { AreaRef, LocationTreeNode } from '../store/types';
+import type { AreaItemCount, AreaRef, LocationTreeNode } from '../store/types';
 import { emitter } from '../events';
 
 /** The tail of ungrouped roots, keyed like a group so it collapses like one. */
@@ -292,6 +292,13 @@ export class HVLocationTree extends LitElement {
   @property({ type: Boolean }) areaSelectable = false;
   /** The area currently chosen, for the header's selected state. */
   @property({ type: String }) selectedAreaId: string | null = null;
+  /**
+   * Items placed directly in an area, so an area with no location is banded
+   * while it holds one, and each band's count includes them.
+   */
+  @property({ attribute: false }) areaItemCounts: AreaItemCount[] = [];
+  /** An area to band even when it holds nothing, such as the one an open item form is in. */
+  @property({ type: String }) keepAreaId: string | null = null;
   /** Band every HA area, empty ones included, as the parent picker needs; a filter suspends it. */
   @property({ type: Boolean }) showEmptyAreas = false;
   /** Reveal the rename/merge/delete affordances on hover. Only the organize dialog sets this. */
@@ -573,13 +580,18 @@ export class HVLocationTree extends LitElement {
     >`;
   }
 
-  /** An area band's tally, over every root it covers, filtered out or not. */
-  private _renderAreaCount(roots: LocationTreeNode[]) {
-    const total = roots.reduce((sum, r) => sum + (r.subtree_item_count ?? r.direct_item_count ?? 0), 0);
+  /** An area band's tally: every root it covers, filtered out or not, and the items standing in it directly. */
+  private _renderAreaCount(roots: LocationTreeNode[], areaId: string | null) {
+    const direct = areaId === null ? undefined : this.areaItemCounts.find((c) => c.area_id === areaId);
+    const total =
+      roots.reduce((sum, r) => sum + (r.subtree_item_count ?? r.direct_item_count ?? 0), 0) +
+      (direct?.direct_item_count ?? 0);
     const counted = roots.filter((r) => r.matching_subtree_count !== undefined);
-    const matching = counted.length
-      ? counted.reduce((sum, r) => sum + (r.matching_subtree_count ?? 0), 0)
-      : null;
+    const matching =
+      counted.length || direct?.matching_direct_count !== undefined
+        ? counted.reduce((sum, r) => sum + (r.matching_subtree_count ?? 0), 0) +
+          (direct?.matching_direct_count ?? 0)
+        : null;
     return this._pairedCount(total, matching, 'tree-area-count');
   }
 
@@ -663,7 +675,7 @@ export class HVLocationTree extends LitElement {
           </button>`
           : html`<span class="area-name" title=${name}>${label}</span>`
       }
-      ${this.showCounts ? this._renderAreaCount(roots) : null}
+      ${this.showCounts ? this._renderAreaCount(roots, group?.id ?? null) : null}
       ${
         group !== null && this._creatable(this.filterText.trim().length > 0)
           ? this._renderAddAction({ key: `area:${group.id}`, parentId: null, areaId: group.id }, name)
@@ -677,7 +689,8 @@ export class HVLocationTree extends LitElement {
     const visible = roots.filter((r) => this._visible(r));
     // An empty area is still a pick target, but heads no container.
     const empty = visible.length === 0;
-    if (empty && !(this.showEmptyAreas && group !== null && !filtering)) return null;
+    const holdsItems = group !== null && this._itemAreaIds.includes(group.id);
+    if (empty && !((this.showEmptyAreas || holdsItems) && group !== null && !filtering)) return null;
     const key = group ? `area:${group.id}` : NO_AREA_KEY;
     const open = !empty && (filtering || !this._collapsedAreas.has(key));
     return html`<div>
@@ -693,10 +706,17 @@ export class HVLocationTree extends LitElement {
     </div>`;
   }
 
-  /** Matches on items with no location: the whole-inventory matches less the roots'. */
+  /** The areas banded for holding an item directly, or for being the open form's area. */
+  private get _itemAreaIds(): string[] {
+    return itemAreaIds(this.areaItemCounts, this.keepAreaId);
+  }
+
+  /** Matches on items placed nowhere: the whole-inventory matches less the roots' and the areas'. */
   private get _matchingOrphanCount(): number | null {
     if (this.matchingTotalCount === null) return null;
-    const filed = this.nodes.reduce((sum, n) => sum + (n.matching_subtree_count ?? 0), 0);
+    const filed =
+      this.nodes.reduce((sum, n) => sum + (n.matching_subtree_count ?? 0), 0) +
+      this.areaItemCounts.reduce((sum, c) => sum + (c.matching_direct_count ?? 0), 0);
     return Math.max(0, this.matchingTotalCount - filed);
   }
 
@@ -742,7 +762,7 @@ export class HVLocationTree extends LitElement {
         </button>
       </div>`;
     }
-    return this._renderCreateField(undefined, this._renderAreaChoice(this._creating));
+    return this._renderCreateField(undefined, this._renderAreaChoice(this._creating), this._creating.areaId);
   }
 
   /**
@@ -767,7 +787,7 @@ export class HVLocationTree extends LitElement {
   }
 
   /** The name field for the open create, indented to where its location will appear. */
-  private _renderCreateField(indent?: number, area: TemplateResult | null = null) {
+  private _renderCreateField(indent?: number, area: TemplateResult | null = null, placeAreaId?: string | null) {
     const name = this._newName.trim();
     return html`<div
       class="create ${indent === undefined ? '' : 'nested'}"
@@ -804,8 +824,28 @@ export class HVLocationTree extends LitElement {
         >
           ${t('hv.action.create')}
         </button>
+        ${
+          placeAreaId !== undefined && this.areaSelectable
+            ? html`<button
+              class="hv-pill outline"
+              data-testid="tree-place-here"
+              ?disabled=${!placeAreaId}
+              @click=${() => this._placeHere(placeAreaId)}
+            >
+              ${t('hv.tree.placeItemHere')}
+            </button>`
+            : null
+        }
       </div>
     </div>`;
+  }
+
+  /** Pick the chosen area without making a location in it, so an area holding nothing can be used. */
+  private _placeHere(areaId: string | null) {
+    if (!areaId) return;
+    this._creating = null;
+    this._newName = '';
+    this._emit('select-area', { areaId });
   }
 
   private _submitCreate() {
@@ -821,6 +861,7 @@ export class HVLocationTree extends LitElement {
     const filtering = this.filterText.trim().length > 0;
     const { areaGroups, ungrouped } = groupRootsByArea(this.nodes, this.areas, {
       includeEmptyAreas: this.showEmptyAreas && !filtering,
+      itemAreaIds: filtering ? [] : this._itemAreaIds,
     });
     // With no area anywhere, a lone "No area" band would name no distinction.
     const rendered = areaGroups.length

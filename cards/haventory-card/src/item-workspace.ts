@@ -1,3 +1,4 @@
+import { AREAS_NOT_LOADED } from './ui/area';
 import { html } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { createRef, ref } from 'lit/directives/ref.js';
@@ -443,7 +444,7 @@ export class ItemWorkspace implements ReactiveController {
       html`<hv-item-editor
       .statuses=${st?.statuses ?? null}
       data-testid=${opts.testid}
-      .areas=${st?.areasCache?.areas ?? []}
+      .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
       .media=${this.media}
       .mediaConfig=${st?.mediaConfig ?? null}
       ?noHeader=${opts.noHeader ?? false}
@@ -451,6 +452,7 @@ export class ItemWorkspace implements ReactiveController {
       .newLocationId=${newLocationId}
       .locations=${st?.locationsFlatCache ?? null}
       .locationTree=${st?.locationTreeCache ?? []}
+      .areaItemCounts=${st?.areaItemCountsCache ?? []}
       .categorySuggestions=${(st?.distinctValuesCache?.categories ?? []).map((c) => c.value)}
       .tagSuggestions=${(st?.distinctValuesCache?.tags ?? []).map((tag) => tag.value)}
       .customFieldKeys=${st?.distinctValuesCache?.custom_field_keys ?? []}
@@ -527,13 +529,14 @@ export class ItemWorkspace implements ReactiveController {
       ${ref(this.sheet)}
       .statuses=${st?.statuses ?? null}
       data-testid=${opts.testid}
-      .areas=${st?.areasCache?.areas ?? []}
+      .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
       .media=${this.media}
       .mediaConfig=${st?.mediaConfig ?? null}
       ?open=${detailItemId !== null}
       .item=${detailItemId ? (this.itemById(detailItemId) ?? null) : null}
       .locations=${st?.locationsFlatCache ?? null}
       .locationTree=${st?.locationTreeCache ?? []}
+      .areaItemCounts=${st?.areaItemCountsCache ?? []}
       .categorySuggestions=${(st?.distinctValuesCache?.categories ?? []).map((c) => c.value)}
       .tagSuggestions=${(st?.distinctValuesCache?.tags ?? []).map((tag) => tag.value)}
       .customFieldKeys=${st?.distinctValuesCache?.custom_field_keys ?? []}
