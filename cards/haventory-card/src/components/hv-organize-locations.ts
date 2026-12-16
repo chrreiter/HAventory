@@ -165,7 +165,9 @@ export class HVOrganizeLocations extends LitElement {
         const node = this._findNode(this.st?.locationTreeCache ?? [], this._editingLocation);
         await this.store?.updateLocation(this._editingLocation, {
           name,
-          areaId: this._locArea,
+          // Only a changed area is sent: the backend refuses one Home Assistant no
+          // longer has, so re-sending a removed area would refuse a plain rename.
+          ...(node && (node.area_id ?? null) === this._locArea ? {} : { areaId: this._locArea }),
           // Re-parenting moves the whole subtree; sending it with the rename
           // keeps the edit to a single round trip.
           ...(node && (node.parent_id ?? null) !== this._locParent ? { newParentId: this._locParent } : {}),
@@ -364,6 +366,15 @@ export class HVOrganizeLocations extends LitElement {
                         (a) =>
                           html`<option value=${a.id} ?selected=${this._locArea === a.id}>${a.name}</option>`,
                       )}
+                      ${
+                        // An area Home Assistant no longer has is still this location's;
+                        // without its own option the select would read the first one.
+                        this._locArea && !areas.some((a) => a.id === this._locArea)
+                          ? html`<option value=${this._locArea} selected>
+                              ${areaNameById(areas, this._locArea)}
+                            </option>`
+                          : null
+                      }
                     </select>
                     ${selectChevron()}
                   </span>

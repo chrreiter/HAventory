@@ -124,6 +124,45 @@ describe('hv-organize-locations: locations', () => {
     expect(q(sr, '[data-testid="location-editor"]')).toBe(null);
   });
 
+  describe('a top-level location whose Home Assistant area was deleted', () => {
+    const orphaned = [loc('cellar', 'Cellar', null, 'area-gone'), loc('rack', 'Rack', 'cellar')];
+
+    it('names the removed area in the Area field rather than "No area"', async () => {
+      const { sr } = await editLocation('cellar', { locations: orphaned });
+      const select = q(sr, '[data-testid="location-area"]') as HTMLSelectElement;
+
+      expect(select.value).toBe('area-gone');
+      expect(select.options[select.selectedIndex]?.textContent?.trim()).toBe('Removed area (area-gone)');
+    });
+
+    it('saves a rename without re-sending the area, which the backend would refuse', async () => {
+      const { el, sr, store } = await editLocation('cellar', { locations: orphaned });
+      const calls = recordUpdates(store);
+      const name = q(sr, '[data-testid="location-name"]') as HTMLInputElement;
+      name.value = 'Old cellar';
+      name.dispatchEvent(new Event('input'));
+
+      (q(sr, '[data-testid="location-save"]') as HTMLButtonElement).click();
+      await settle(el);
+
+      expect(calls[0]?.changes).toEqual({ name: 'Old cellar' });
+    });
+
+    it('still sends an area the person picks', async () => {
+      const { el, sr, store } = await editLocation('cellar', { locations: orphaned });
+      const calls = recordUpdates(store);
+      const select = q(sr, '[data-testid="location-area"]') as HTMLSelectElement;
+      select.value = 'area-kitchen';
+      select.dispatchEvent(new Event('change'));
+      await settle(el);
+
+      (q(sr, '[data-testid="location-save"]') as HTMLButtonElement).click();
+      await settle(el);
+
+      expect(calls[0]?.changes.areaId).toBe('area-kitchen');
+    });
+  });
+
   // Categories and tags each printed "N categories" above their list; locations
   // was the one tab that stated no total at all.
   it('states how many locations there are, counting every depth', async () => {
