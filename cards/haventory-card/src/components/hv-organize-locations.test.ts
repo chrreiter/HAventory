@@ -457,6 +457,70 @@ describe('hv-organize-locations: locations', () => {
     });
   });
 
+  // Only a root holds an area, so a top-level location placed under another
+  // location gives its own up for the tree it joins. The form has to say so,
+  // and the save must not send a cleared area, which would clear that tree.
+  describe('a top-level location with an area joining another tree', () => {
+    const tree = [
+      loc('garage', 'Garage', null, 'area-garage'),
+      loc('shelf-a', 'Shelf A', 'garage'),
+      loc('box', 'Box', null, 'area-kitchen'),
+    ];
+
+    async function moveBoxInto(testid: string) {
+      const ctx = await editLocation('box', { locations: tree });
+      const calls = recordUpdates(ctx.store);
+      (q(ctx.sr, '[data-testid="location-parent"]') as HTMLButtonElement).click();
+      await settle(ctx.el);
+      const picker = q(ctx.sr, '[data-testid="location-parent-tree"]') as HTMLElement;
+      (picker.shadowRoot?.querySelector(testid) as HTMLElement).click();
+      await settle(ctx.el);
+      return { ...ctx, calls };
+    }
+
+    const save = async (el: HVOrganizeLocations, sr: ShadowRoot) => {
+      (q(sr, '[data-testid="location-save"]') as HTMLButtonElement).click();
+      await settle(el);
+    };
+
+    it('states the area it leaves and the one it takes, and sends no area', async () => {
+      const { el, sr, calls } = await moveBoxInto('[data-testid="tree-row"][data-id="garage"]');
+
+      expect((q(sr, '[data-testid="location-area"]') as HTMLSelectElement).value).toBe('');
+      const note = q(sr, '[data-testid="location-area-preview"]')?.textContent ?? '';
+      expect(note).toContain('Leaves Kitchen');
+      expect(note).toContain('Garage');
+
+      await save(el, sr);
+      expect(calls[0]?.changes).toEqual({ name: 'Box', newParentId: 'garage' });
+    });
+
+    it('still sends an area picked during the move, for the whole tree', async () => {
+      const { el, sr, calls } = await moveBoxInto('[data-testid="tree-row"][data-id="garage"]');
+      const select = q(sr, '[data-testid="location-area"]') as HTMLSelectElement;
+      select.value = 'area-kitchen';
+      select.dispatchEvent(new Event('change'));
+      await settle(el);
+      expect(q(sr, '[data-testid="location-area-preview"]')?.textContent).toContain('whole Garage tree');
+
+      await save(el, sr);
+      expect(calls[0]?.changes).toEqual({ name: 'Box', newParentId: 'garage', areaId: 'area-kitchen' });
+    });
+
+    it('gets its own area back when it is put back at the top level', async () => {
+      const { el, sr, calls } = await moveBoxInto('[data-testid="tree-row"][data-id="garage"]');
+      (q(sr, '[data-testid="location-parent"]') as HTMLButtonElement).click();
+      await settle(el);
+      const picker = q(sr, '[data-testid="location-parent-tree"]') as HTMLElement;
+      (picker.shadowRoot?.querySelector('[data-testid="tree-all"]') as HTMLElement).click();
+      await settle(el);
+
+      expect((q(sr, '[data-testid="location-area"]') as HTMLSelectElement).value).toBe('area-kitchen');
+      await save(el, sr);
+      expect(calls[0]?.changes).toEqual({ name: 'Box' });
+    });
+  });
+
   it('guards a delete with an inline explanation, never a browser confirm', async () => {
     const items = [makeItem({ id: '1', location_id: 'shelf-a' })];
     const { el, store, sr, tree } = await mountTree({ items, locations });

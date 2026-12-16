@@ -35,8 +35,12 @@ export function effectiveAreaIdForLocation(locations: readonly Location[], id: s
 
 /** What saving the location editor's area select would actually do. */
 export interface AreaChangePreview {
-  /** `none`: the selection matches the stored area. The others rewrite the whole tree. */
-  kind: 'none' | 'clear-tree' | 'assign-root';
+  /**
+   * `none`: the selection matches the area the location keeps. `join-tree`: a
+   * root that has an area is placed under another location and takes that
+   * tree's. The others rewrite the whole tree.
+   */
+  kind: 'none' | 'join-tree' | 'clear-tree' | 'assign-root';
   /** Where the area is stored afterwards; null for a tree with no resolvable root. */
   rootId: string | null;
   rootName: string | null;
@@ -46,6 +50,8 @@ export interface AreaChangePreview {
   effectiveAreaId: string | null;
   /** Whether the edited location is itself the root holding the area. */
   editsRoot: boolean;
+  /** The area a root gives up by joining another tree; null otherwise. */
+  leftAreaId: string | null;
 }
 
 /** The location the editor is about to save, as its fields stand in the dialog. */
@@ -96,8 +102,17 @@ export function areaChangePreview(
   if (edited.id !== null) parentOf.set(edited.id, edited.parentId);
 
   const storedAreaId = edited.id !== null ? (byId.get(edited.id)?.area_id ?? null) : null;
+  // Only a root holds an area, so one placed under a location gives its own up.
+  const leftAreaId = edited.parentId !== null ? storedAreaId : null;
+  const keptAreaId = leftAreaId !== null ? null : storedAreaId;
   const kind =
-    selectedAreaId === storedAreaId ? 'none' : selectedAreaId === null ? 'clear-tree' : 'assign-root';
+    selectedAreaId === keptAreaId
+      ? leftAreaId !== null
+        ? 'join-tree'
+        : 'none'
+      : selectedAreaId === null
+        ? 'clear-tree'
+        : 'assign-root';
 
   const childrenOf = new Map<string | null, string[]>();
   for (const [id, parentId] of parentOf) {
@@ -120,5 +135,6 @@ export function areaChangePreview(
     effectiveAreaId:
       kind === 'clear-tree' ? null : (selectedAreaId ?? effectiveAreaIdForLocation(locations, edited.parentId)),
     editsRoot: edited.id !== null && rootId === edited.id,
+    leftAreaId: kind === 'join-tree' ? leftAreaId : null,
   };
 }

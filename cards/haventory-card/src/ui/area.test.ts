@@ -143,18 +143,34 @@ describe('areaChangePreview', () => {
     expect(preview.editsRoot).toBe(true);
   });
 
-  it('names the true root when a nested location still stores an area of its own', () => {
-    // Re-parenting a root leaves its stored area on a node that is no longer one,
-    // so the root has to be walked to rather than assumed to be the edited node.
-    const moved = [
-      loc('house', null, null),
-      loc('garage', 'house', 'area-garage'),
-      loc('shelf', 'garage', null),
-    ];
-    const preview = areaChangePreview(moved, { id: 'garage', parentId: 'house' }, null);
-    expect(preview.kind).toBe('clear-tree');
-    expect(preview.rootId).toBe('house');
-    expect(preview.treeSize).toBe(3);
+  it('has a root placed under another location leave its area for that tree', () => {
+    const preview = areaChangePreview(TREE, { id: 'attic', parentId: 'bin' }, null);
+    // Attic holds no area, so it has none to leave: nothing to say beyond inheriting.
+    expect(preview.kind).toBe('none');
+
+    const withArea = [...TREE.slice(0, 3), loc('attic', null, 'area-attic')];
+    const joining = areaChangePreview(withArea, { id: 'attic', parentId: 'bin' }, null);
+    expect(joining.kind).toBe('join-tree');
+    expect(joining.leftAreaId).toBe('area-attic');
+    expect(joining.rootId).toBe('garage');
+    expect(joining.treeSize).toBe(4);
+    expect(joining.effectiveAreaId).toBe('area-garage');
+  });
+
+  it('assigns to the tree it joins when a joining root keeps an area picked', () => {
+    const withArea = [...TREE.slice(0, 3), loc('attic', null, 'area-attic')];
+    const preview = areaChangePreview(withArea, { id: 'attic', parentId: 'bin' }, 'area-attic');
+    expect(preview.kind).toBe('assign-root');
+    expect(preview.rootId).toBe('garage');
+    expect(preview.leftAreaId).toBe(null);
+  });
+
+  it('leaves its area for a tree that has none', () => {
+    const trees = [loc('garage', null, 'area-garage'), loc('attic', null, null), loc('rafter', 'attic', null)];
+    const preview = areaChangePreview(trees, { id: 'garage', parentId: 'rafter' }, null);
+    expect(preview.kind).toBe('join-tree');
+    expect(preview.effectiveAreaId).toBe(null);
+    expect(preview.rootName).toBe('attic');
   });
 
   it('counts the location being created into the tree it joins', () => {

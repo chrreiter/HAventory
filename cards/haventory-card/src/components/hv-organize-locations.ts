@@ -103,6 +103,10 @@ export class HVOrganizeLocations extends LitElement {
   @state() private _editingLocation: string | 'new' | null = null;
   @state() private _locName = '';
   @state() private _locArea: string | null = null;
+  /** The area the location ends up in if the area field is left alone. */
+  private _locAreaUntouched: string | null = null;
+  /** Whether the area was chosen in the field or the parent tree, not just left as it was. */
+  private _locAreaPicked = false;
   @state() private _locParent: string | null = null;
   @state() private _locError: string | null = null;
   @state() private _guard: { locationId: string; message: string } | null = null;
@@ -144,11 +148,24 @@ export class HVOrganizeLocations extends LitElement {
     this._editingLocation = id;
     this._locName = node?.name ?? '';
     this._locArea = node?.area_id ?? null;
+    this._locAreaUntouched = this._locArea;
+    this._locAreaPicked = false;
     this._locParent = node?.parent_id ?? null;
     this._parentPicker.close();
     this._locError = null;
     this._guard = null;
     this._copyFlash.reset();
+  }
+
+  /**
+   * Only a root holds an area: one that stays at the top level keeps its own,
+   * and anything placed under a location takes that tree's. An area the user
+   * chose stands.
+   */
+  private _pickParent(node: LocationTreeNode | null, parentId: string | null) {
+    this._locParent = parentId;
+    this._locAreaUntouched = parentId === null && node?.parent_id === null ? (node.area_id ?? null) : null;
+    if (!this._locAreaPicked) this._locArea = this._locAreaUntouched;
   }
 
   private async _saveLocation() {
@@ -165,9 +182,11 @@ export class HVOrganizeLocations extends LitElement {
         const node = this._findNode(this.st?.locationTreeCache ?? [], this._editingLocation);
         await this.store?.updateLocation(this._editingLocation, {
           name,
-          // Only a changed area is sent: the backend refuses one Home Assistant no
-          // longer has, so re-sending a removed area would refuse a plain rename.
-          ...(node && (node.area_id ?? null) === this._locArea ? {} : { areaId: this._locArea }),
+          // Only an area that differs from what the save leaves anyway is sent:
+          // the backend refuses one Home Assistant no longer has, which would
+          // refuse a plain rename, and a cleared area clears the whole tree the
+          // location joins.
+          ...(node && this._locAreaUntouched === this._locArea ? {} : { areaId: this._locArea }),
           // Re-parenting moves the whole subtree; sending it with the rename
           // keeps the edit to a single round trip.
           ...(node && (node.parent_id ?? null) !== this._locParent ? { newParentId: this._locParent } : {}),
@@ -298,6 +317,12 @@ export class HVOrganizeLocations extends LitElement {
             size,
           })}${preview.editsRoot ? '' : t('hv.organize.areaStoredOnRoot', { root: preview.rootName ?? '' })}`
         : around('hv.organize.areaAssignOne');
+    } else if (preview.kind === 'join-tree') {
+      const params = { left: areaNameById(areas, preview.leftAreaId) ?? '', root: preview.rootName ?? '' };
+      line =
+        preview.effectiveAreaId !== null
+          ? around('hv.organize.areaJoinTree', params)
+          : html`${t('hv.organize.areaJoinTreeNone', params)}`;
     } else if (preview.kind === 'clear-tree') {
       line = wholeTree
         ? html`${t('hv.organize.areaClearTree', { root: preview.rootName ?? '', size })}`
@@ -359,6 +384,7 @@ export class HVOrganizeLocations extends LitElement {
                       data-testid="location-area"
                       @change=${(e: Event) => {
                         this._locArea = (e.target as HTMLSelectElement).value || null;
+                        this._locAreaPicked = true;
                       }}
                     >
                       <option value="" ?selected=${!this._locArea}>${areaDefaultLabel}</option>
@@ -410,12 +436,13 @@ export class HVOrganizeLocations extends LitElement {
                 areaSelectable
                 showEmptyAreas
                 @select=${(e: HvEvent<'hv-location-tree', 'select'>) => {
-                  this._locParent = e.detail.locationId;
+                  this._pickParent(node, e.detail.locationId);
                 }}
                 @select-area=${(e: HvEvent<'hv-location-tree', 'select-area'>) => {
                   // Picking an area moves the location to the top level, in it.
-                  this._locParent = null;
+                  this._pickParent(node, null);
                   this._locArea = e.detail.areaId;
+                  this._locAreaPicked = true;
                 }}
               ></hv-location-tree>`,
             )}
