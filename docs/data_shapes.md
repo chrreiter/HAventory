@@ -226,7 +226,8 @@ rewritten in full on every mutation.
 
 A tree's area lives on its root: setting an area on a nested location stores it on the root
 and clears it below, so `area_id` is non-null only on roots. The items under a root report
-it as `effective_area_id`.
+it as `effective_area_id`. A nested location's `area_id` in a stored row or an import
+document is dropped when it is read.
 
 Location tree node, as `location/tree` returns it:
 ```json

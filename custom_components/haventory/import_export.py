@@ -458,7 +458,12 @@ def _canonical_item(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 def _canonical_location(doc: dict[str, Any]) -> dict[str, Any]:
-    return {f: doc.get(f) for f in _LOCATION_SOURCE_FIELDS}
+    out = {f: doc.get(f) for f in _LOCATION_SOURCE_FIELDS}
+    # A load drops a nested location's area, which an older backup can carry,
+    # so it is no difference an import would apply.
+    if out["parent_id"] is not None:
+        out["area_id"] = None
+    return out
 
 
 def _merge_item(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:

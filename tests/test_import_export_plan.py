@@ -200,6 +200,25 @@ def test_an_imported_item_without_a_quantity_lands_with_one() -> None:
     assert target.get_item(ids["nails"]).quantity == 1
 
 
+def test_an_area_a_backup_holds_below_a_root_is_neither_restored_nor_an_update() -> None:
+    """An older build's move could leave an area on a nested location; only a root holds one."""
+
+    source = Repository()
+    ids = _seed(source)
+    doc = _export(source)
+    next(loc for loc in doc["locations"] if loc["id"] == ids["shelf"])["area_id"] = "area-old"
+
+    report, _ = _plan(source, doc)
+    assert ids["shelf"] in report["locations"]["unchanged"]
+
+    target = Repository()
+    report, payload = _plan(target, doc)
+    assert report["valid"] is True, report["errors"]
+    assert payload is not None
+    target.load_state(payload)
+    assert target.get_location(ids["shelf"]).area_id is None
+
+
 # ---- classification per policy ------------------------------------------------------
 
 

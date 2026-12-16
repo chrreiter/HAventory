@@ -190,6 +190,26 @@ def test_a_root_moved_under_another_tree_takes_that_trees_area() -> None:
     assert [i.name for i in res["items"]] == ["Hammer"]
 
 
+def test_a_stored_area_below_the_root_is_dropped_on_load() -> None:
+    """A store an older move left an area on a nested location in files that tree by its root."""
+
+    repo = Repository()
+    attic = repo.create_location(name="Attic", area_id="area-attic")
+    garage = repo.create_location(name="Garage", parent_id=attic.id)
+    shelf = repo.create_location(name="Shelf", parent_id=garage.id)
+    repo.create_item(ItemCreate(name="Hammer", quantity=1, location_id=str(shelf.id)))
+    state = repo.export_state()
+    state["locations"][str(garage.id)]["area_id"] = "area-garage"
+
+    loaded = Repository.from_state(state)
+
+    assert loaded.get_location(garage.id).area_id is None
+    assert loaded.effective_area_id(str(shelf.id)) == "area-attic"
+    assert loaded.list_items(flt=ItemFilter(area_id="area-garage"))["items"] == []
+    res = loaded.list_items(flt=ItemFilter(area_id="area-attic"))
+    assert [i.name for i in res["items"]] == ["Hammer"]
+
+
 def test_an_area_only_edit_rebuilds_no_path() -> None:
     """A path is built from the name and the parent link.
 
