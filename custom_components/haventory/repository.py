@@ -1253,6 +1253,9 @@ class Repository:
             id_field="location_id",
             what="location",
         )
+        # Before the re-root, so a location that loses its parent comes up as a
+        # root without an area, like every other location that sat below one.
+        self._drop_areas_below_roots()
         missing_parent = self._reroot_locations_missing_parent()
         self._derive_location_paths()
         known_statuses = self.status_slugs()
@@ -1288,6 +1291,26 @@ class Repository:
             locations_missing_parent=missing_parent,
             items_missing_location=tuple(missing_location),
         )
+
+    def _drop_areas_below_roots(self) -> None:
+        """Clear the ``area_id`` of every location that has a parent.
+
+        Only a root holds a tree's area, but a stored or imported row can still
+        carry one on a nested location, left there by an older build's move.
+        ``effective_area_id`` would read it ahead of the root's and file the
+        items below it in an area the tree is not in.
+        """
+
+        dropped = 0
+        for key, loc in list(self._locations_by_id.items()):
+            if loc.parent_id is not None and loc.area_id is not None:
+                self._locations_by_id[key] = replace(loc, area_id=None)
+                dropped += 1
+        if dropped:
+            LOGGER.debug(
+                "Dropped areas held below a root",
+                extra={"op": "load_state_locations", "count": dropped},
+            )
 
     def _reroot_locations_missing_parent(self) -> tuple[tuple[str, str], ...]:
         """Make a root of each location whose ``parent_id`` names no loaded location.

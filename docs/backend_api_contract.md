@@ -606,7 +606,8 @@ lower. A higher stamp is refused with a `schema_version` error: it was written b
 HAventory, and the message says to upgrade before importing. A document written before items
 could sit in an area carries no `area_id` and imports unchanged. An item's `area_id` is
 checked as text and against the one-placement rule, but not against Home Assistant's areas,
-since a document may come from another install.
+since a document may come from another install. A nested location's `area_id` is ignored:
+only a root holds one.
 
 - `haventory/export`
   - Payload: `{filter?: <ItemFilter>}` (a non-object `filter`, or one with an unknown key, is

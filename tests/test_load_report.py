@@ -182,6 +182,21 @@ def test_a_location_whose_parent_was_dropped_becomes_a_root_with_its_subtree() -
     assert repo.get_location_item_counts(ids["fach"]) == {"direct": 1, "subtree": 1}
 
 
+def test_a_re_rooted_location_does_not_keep_an_area_it_held_below_a_root() -> None:
+    """The stale area is dropped before the re-root, which would otherwise promote it."""
+
+    payload, ids = _orphaned_chain()
+    locations = payload["locations"]
+    assert isinstance(locations, dict)
+    locations[ids["fach"]]["area_id"] = "area-old"
+
+    repo = Repository.from_state(payload)
+
+    assert repo.get_location(ids["fach"]).parent_id is None
+    assert repo.get_location(ids["fach"]).area_id is None
+    assert repo.effective_area_id(ids["fach"]) is None
+
+
 def test_a_re_rooted_location_and_its_items_can_be_edited() -> None:
     payload, ids = _orphaned_chain()
     repo = Repository.from_state(payload)
