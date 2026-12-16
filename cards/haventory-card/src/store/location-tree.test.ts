@@ -1,4 +1,10 @@
-import { countLocations, groupRootsByArea, locationMatches, sortLocationTree } from './location-tree';
+import {
+  countLocations,
+  groupRootsByArea,
+  itemAreaIds,
+  locationMatches,
+  sortLocationTree,
+} from './location-tree';
 import type { LocationTreeNode } from './types';
 import { defined } from '../test.utils';
 
@@ -145,9 +151,23 @@ describe('groupRootsByArea', () => {
     expect(grouped.ungrouped).toEqual(roots);
   });
 
-  it('groups an area the cache does not know under its raw id', () => {
+  it('groups an area the cache does not know as a removed area', () => {
     const grouped = groupRootsByArea([inArea('Fridge', 'area-gone')], AREAS);
-    expect(grouped.areaGroups.map((g) => [g.id, g.name])).toEqual([['area-gone', 'area-gone']]);
+    expect(grouped.areaGroups.map((g) => [g.id, g.name])).toEqual([['area-gone', 'Removed area (area-gone)']]);
+  });
+
+  it('bands an area that holds items directly, with no location, and only while it does', () => {
+    const held = groupRootsByArea([], AREAS, {
+      itemAreaIds: itemAreaIds([{ area_id: 'area-b', direct_item_count: 2 }]),
+    });
+    expect(held.areaGroups.map((g) => [g.id, g.roots.length])).toEqual([['area-b', 0]]);
+    const none = groupRootsByArea([], AREAS, { itemAreaIds: itemAreaIds([]) });
+    expect(none.areaGroups).toEqual([]);
+  });
+
+  it('keeps the area an open form is in, even when it holds nothing else', () => {
+    expect(itemAreaIds([], 'area-b')).toEqual(['area-b']);
+    expect(itemAreaIds([{ area_id: 'area-b', direct_item_count: 1 }], 'area-b')).toEqual(['area-b']);
   });
 
   it('breaks ties on the area id so equally-named areas keep a stable order', () => {

@@ -2,6 +2,7 @@ import { t } from '../i18n';
 import { callWS, subscribeMessage } from '../ha-contract';
 import type {
   AnyEventPayload,
+  AreaItemCount,
   AreasListResult,
   AttachmentKind,
   BulkOperation,
@@ -216,6 +217,13 @@ export class WSClient {
     const msg: Record<string, unknown> = { type: 'haventory/location/tree' };
     if (filter) msg.filter = filter;
     return callWS<LocationTreeNode[]>(this.hass, msg);
+  }
+
+  /** Items placed directly in an area, per area; with a filter each entry also carries its matching count. */
+  getAreaItemCounts(filter?: ItemFilter) {
+    const msg: Record<string, unknown> = { type: 'haventory/area/item_counts' };
+    if (filter) msg.filter = filter;
+    return callWS<AreaItemCount[]>(this.hass, msg);
   }
 
   listAreas() {

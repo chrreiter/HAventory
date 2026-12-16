@@ -14,6 +14,7 @@ import { counted } from '../ui/plural';
 import { activeFilterCount, defaultFilters } from '../store/store';
 import { DEFAULT_STATUS, statusCount, statusLabel, statusList, statusTone } from '../ui/status';
 import type {
+  AreaItemCount,
   DistinctValue,
   DistinctValues,
   Location,
@@ -329,6 +330,8 @@ export class HVFilterPanel extends LitElement {
   @property({ attribute: false }) areas: { id: string; name: string }[] = [];
   @property({ attribute: false }) locations: Location[] | null = null;
   @property({ attribute: false }) locationTree: LocationTreeNode[] = [];
+  /** Items placed directly in each area, which the location tree bands and counts. */
+  @property({ attribute: false }) areaItemCounts: AreaItemCount[] = [];
   /** Total matches for the applied filter, shown in the footer. */
   @property({ type: Number }) total: number | null = null;
   /** Global item count, for the "N of M match" footer. */
@@ -485,6 +488,7 @@ export class HVFilterPanel extends LitElement {
           () => html`<hv-location-tree
             data-testid="filter-location-tree"
             .nodes=${this.locationTree}
+            .areaItemCounts=${this.areaItemCounts}
             .areas=${this.areas}
             .selectedIds=${f.locationIds}
             showAll

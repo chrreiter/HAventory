@@ -17,7 +17,7 @@ import type { WSClient } from './ws';
 
 export type LocationsSlice = Pick<
   StoreState,
-  'areasCache' | 'locationTreeCache' | 'locationMatchTotal' | 'locationsFlatCache'
+  'areasCache' | 'locationTreeCache' | 'areaItemCountsCache' | 'locationMatchTotal' | 'locationsFlatCache'
 >;
 export type StatsSlice = Pick<StoreState, 'statsCounts'>;
 export type ConfigSlice = Pick<
@@ -33,6 +33,7 @@ export class ReferenceData {
   readonly locationsSlice = new Slice<LocationsSlice>({
     areasCache: null,
     locationTreeCache: null,
+    areaItemCountsCache: null,
     locationMatchTotal: null,
     locationsFlatCache: null,
   });
@@ -132,11 +133,16 @@ export class ReferenceData {
       orphansOnly: false,
     };
     const filtered = activeFilterCount(this.getFilters()) > 0;
-    const tree = await this.run(() => this.ws.getLocationTree(filtered ? toWireFilter(counting) : undefined));
+    const wire = filtered ? toWireFilter(counting) : undefined;
+    // Items standing directly in an area are in no location's count, so the bands read both.
+    const [tree, areaCounts] = await Promise.all([
+      this.run(() => this.ws.getLocationTree(wire)),
+      this.run(() => this.ws.getAreaItemCounts(wire)),
+    ]);
     if (!current()) return;
     // The API returns insertion order; sorted once here for every consumer.
-    this.locationsSlice.set({ locationTreeCache: sortLocationTree(tree) });
-    // The tree covers filed items only; "No location" is this total's remainder.
+    this.locationsSlice.set({ locationTreeCache: sortLocationTree(tree), areaItemCountsCache: areaCounts });
+    // The tree and the area counts cover placed items only; "No location" is this total's remainder.
     const matchTotal = filtered ? await this.countMatching(counting) : null;
     if (!current()) return;
     this.locationsSlice.set({ locationMatchTotal: matchTotal });

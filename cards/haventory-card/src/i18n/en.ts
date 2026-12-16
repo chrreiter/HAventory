@@ -154,6 +154,7 @@ export const en = {
   // Read out before the chip's name, for anyone who cannot see the glyph that
   // says the same thing. The trailing space is part of the announcement.
   'hv.area.srPrefix': 'Area: ',
+  'hv.area.removed': 'Removed area ({id})',
 
   // ui/keyboard — the save chord, on a keyboard without a Command key.
   'hv.shortcut.ctrlEnter': 'Ctrl+Enter',
@@ -377,6 +378,7 @@ export const en = {
   'hv.tree.noneYet': 'No locations yet',
   'hv.tree.newLocation': 'New location…',
   'hv.tree.newLocationIn': 'New location in {name}',
+  'hv.tree.placeItemHere': 'Place item here',
   'hv.tree.locationNamePlaceholder': 'Location name',
   'hv.tree.collapse': 'Collapse {name}',
   'hv.tree.expand': 'Expand {name}',

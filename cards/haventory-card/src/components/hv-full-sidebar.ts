@@ -1,3 +1,4 @@
+import { AREAS_NOT_LOADED } from '../ui/area';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
@@ -502,9 +503,10 @@ export class HVFullSidebar extends LitElement {
       <hv-location-tree
         data-testid="sidebar-tree"
         .nodes=${st?.locationTreeCache ?? []}
+        .areaItemCounts=${st?.areaItemCountsCache ?? []}
         .selectedIds=${filters.locationIds}
         .orphansSelected=${filters.orphansOnly}
-        .areas=${st?.areasCache?.areas ?? []}
+        .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
         .selectedAreaId=${filters.areaId}
         areaSelectable
         showAll

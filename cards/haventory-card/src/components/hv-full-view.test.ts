@@ -260,7 +260,7 @@ describe('hv-full-view: embedded', () => {
 });
 
 describe('hv-full-view: sidebar', () => {
-  it('assigns only real locations from the pickers, never an area', async () => {
+  it('offers an area band in the editor picker, so an item can be placed in the area itself', async () => {
     const areaLocations = [{ ...loc('garage', 'Garage'), area_id: 'area-garage' }];
     const { el, sr } = await mount({
       items: [makeItem({ id: '1', location_id: 'garage' })],
@@ -279,7 +279,7 @@ describe('hv-full-view: sidebar', () => {
     ) as HTMLElement;
     const head = picker.shadowRoot?.querySelector('[data-testid="tree-area-head"]');
     expect(head, 'the picker groups by area too').toBeTruthy();
-    expect(picker.shadowRoot?.querySelector('[data-testid="tree-area-select"]')).toBe(null);
+    expect(picker.shadowRoot?.querySelector('[data-testid="tree-area-select"]')).toBeTruthy();
   });
 
   // The sidebar only asks: this surface keeps which sections are open and

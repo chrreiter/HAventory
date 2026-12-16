@@ -1,3 +1,4 @@
+import { AREAS_NOT_LOADED } from '../ui/area';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
@@ -149,7 +150,7 @@ export class HVFullBulk extends LitElement {
     return html`
       <hv-bulk-bar
         data-testid="full-bulk-bar"
-        .areas=${st?.areasCache?.areas ?? []}
+        .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
         .selectedCount=${size}
         .selectedItems=${this._selectedItems}
         .locationTree=${st?.locationTreeCache ?? []}

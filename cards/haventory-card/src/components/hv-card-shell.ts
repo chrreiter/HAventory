@@ -1,3 +1,4 @@
+import { AREAS_NOT_LOADED } from '../ui/area';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
@@ -359,6 +360,7 @@ export class HVCardShell extends LitElement {
       st?.mediaConfig,
       st?.locationsFlatCache,
       st?.locationTreeCache,
+      st?.areaItemCountsCache,
       st?.distinctValuesCache,
       this._workspace.media,
       this._workspace.editorBusy,
@@ -575,7 +577,7 @@ export class HVCardShell extends LitElement {
 
       <hv-list
         .statuses=${st?.statuses ?? null}
-        .areas=${st?.areasCache?.areas ?? []}
+        .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
         .media=${this._workspace.media}
         data-testid="card-list"
         .items=${st?.items ?? []}

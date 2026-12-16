@@ -6,6 +6,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { TAG_MARK, chip } from '../ui/chip';
+import { AREAS_NOT_LOADED, areaNameById } from '../ui/area';
 import { locationPathParts, pathLabel } from '../ui/location-path';
 import { icon } from '../ui/icons';
 import { formatDate } from '../ui/relative-time';
@@ -61,7 +62,7 @@ export function chipsFor(
         locationPathParts(
           locations.find((l) => l.id === id),
           locations,
-          ctx.areas ?? [],
+          ctx.areas ?? AREAS_NOT_LOADED,
           t('hv.field.location'),
         ),
       ),
@@ -75,10 +76,9 @@ export function chipsFor(
     });
   }
   if (filters.areaId) {
-    const area = (ctx.areas ?? []).find((a) => a.id === filters.areaId);
     chips.push({
       key: 'areaId',
-      label: t('hv.area.prefix', { name: area?.name ?? filters.areaId }),
+      label: t('hv.area.prefix', { name: areaNameById(ctx.areas ?? AREAS_NOT_LOADED, filters.areaId) ?? '' }),
       tone: 'primary',
     });
   }

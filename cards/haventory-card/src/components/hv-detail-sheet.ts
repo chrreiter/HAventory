@@ -34,6 +34,7 @@ import type { ConfirmDiscard } from '../ui/discard';
 import { focusStranded } from '../ui/dialog-focus';
 import { CopyFlash } from '../ui/clipboard';
 import type {
+  AreaItemCount,
   AreaRef,
   CreateLocation,
   Item,
@@ -434,6 +435,8 @@ export class HVDetailSheet extends LitElement {
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) locations: Location[] | null = null;
   @property({ attribute: false }) locationTree: LocationTreeNode[] = [];
+  /** Items placed directly in each area, for the editor's picker. */
+  @property({ attribute: false }) areaItemCounts: AreaItemCount[] = [];
   /** HA areas, for the editor this sheet hosts. */
   @property({ attribute: false }) areas: AreaRef[] = [];
   @property({ attribute: false }) categorySuggestions: string[] = [];
@@ -666,7 +669,7 @@ export class HVDetailSheet extends LitElement {
         </button>
         <span class="crumb hv-chip-line" data-testid="sheet-path" title=${pathTitle(parts)}
           >${renderAreaChip(areaMarkName(parts.areaName, parts.path))}<span class="hv-chip-line-text"
-            >${parts.path || t('hv.term.noLocation')}</span
+            >${parts.path || (parts.areaName ? '' : t('hv.term.noLocation'))}</span
           ></span
         >
         <button class="text-action" data-testid="sheet-edit" @click=${this._edit}>
@@ -761,11 +764,13 @@ export class HVDetailSheet extends LitElement {
         <div class="fact location" data-testid="sheet-fact" data-key="location">
           <span>${t('hv.field.location')}</span>
           <span
-            class="value hv-chip-line ${parts.path ? '' : 'unset'}"
+            class="value hv-chip-line ${parts.path || parts.areaName ? '' : 'unset'}"
             data-testid="sheet-location"
             >${renderAreaChip(areaMarkName(parts.areaName, parts.path))}<span
               class="hv-chip-line-text"
-              >${parts.path ? renderPathSegments(parts.path) : t('hv.term.noLocation')}</span
+              >${
+                parts.path ? renderPathSegments(parts.path) : parts.areaName ? '' : t('hv.term.noLocation')
+              }</span
             ></span
           >
         </div>
@@ -907,6 +912,7 @@ export class HVDetailSheet extends LitElement {
         .item=${item}
         .locations=${this.locations}
         .locationTree=${this.locationTree}
+        .areaItemCounts=${this.areaItemCounts}
         .categorySuggestions=${this.categorySuggestions}
         .tagSuggestions=${this.tagSuggestions}
         .customFieldKeys=${this.customFieldKeys}

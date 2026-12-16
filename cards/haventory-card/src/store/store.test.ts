@@ -600,6 +600,33 @@ describe('Store: location tree and diagnostics data', () => {
     expect(store.state.value.locationMatchTotal).toBe(4);
   });
 
+  it('reads the items standing in an area beside the tree, under the same filter', async () => {
+    const items = [
+      makeItem({ id: '1', area_id: 'cellar', effective_area_id: 'cellar', category: 'Tools' }),
+      makeItem({ id: '2', area_id: 'cellar', effective_area_id: 'cellar', category: 'Cables' }),
+      makeItem({ id: '3', area_id: 'attic', effective_area_id: 'attic', category: 'Cables' }),
+    ];
+    const { hass, store } = await mountStore({ items, locations: [] });
+    expect(store.state.value.areaItemCountsCache).toEqual([
+      { area_id: 'attic', direct_item_count: 1 },
+      { area_id: 'cellar', direct_item_count: 2 },
+    ]);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      store.setFilters({ categories: ['Tools'] });
+      await vi.advanceTimersByTimeAsync(250);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(store.state.value.areaItemCountsCache).toEqual([
+      { area_id: 'attic', direct_item_count: 1, matching_direct_count: 0 },
+      { area_id: 'cellar', direct_item_count: 2, matching_direct_count: 1 },
+    ]);
+    const sent = hass.__messages.filter((m) => m.type === 'haventory/area/item_counts');
+    expect(sent.at(-1)?.filter).toMatchObject({ categories: ['Tools'] });
+  });
+
   it('does not re-walk the tree for a re-order, which changes no count', async () => {
     const { hass, store } = await mountStore({
       items: [makeItem({ id: '1' })],

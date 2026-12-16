@@ -12,7 +12,7 @@ import { searchBox } from '../ui/filter-chrome';
 import { LocationPicker } from '../ui/location-picker';
 import { icon } from '../ui/icons';
 import { counted } from '../ui/plural';
-import { areaChangePreview, areaNameById } from '../ui/area';
+import { AREAS_NOT_LOADED, areaChangePreview, areaNameById } from '../ui/area';
 import type { AreaChangePreview } from '../ui/area';
 import { renderAreaChip } from '../ui/location-path';
 import { countLocations } from '../store/location-tree';
@@ -278,7 +278,7 @@ export class HVOrganizeLocations extends LitElement {
    * does not show.
    */
   private _renderAreaPreview(preview: AreaChangePreview) {
-    const areas = this.st?.areasCache?.areas ?? [];
+    const areas = this.st?.areasCache?.areas ?? AREAS_NOT_LOADED;
     const chip = renderAreaChip(areaNameById(areas, preview.effectiveAreaId));
     const wholeTree = preview.treeSize > 1 && preview.rootName !== null;
     const size = counted(preview.treeSize, 'location');
@@ -321,7 +321,7 @@ export class HVOrganizeLocations extends LitElement {
     const tree = this.st?.locationTreeCache ?? [];
     const node = nodeId === 'new' ? null : this._findNode(tree, nodeId);
     const parent = this._locParent ? this._findNode(tree, this._locParent) : null;
-    const areas = this.st?.areasCache?.areas ?? [];
+    const areas = this.st?.areasCache?.areas ?? AREAS_NOT_LOADED;
     // A nested location inherits from its tree's root; a top-level one has no area.
     const areaDefaultLabel = parent ? t('hv.organize.areaInherit') : t('hv.term.noArea');
     const preview = areaChangePreview(
@@ -517,7 +517,7 @@ export class HVOrganizeLocations extends LitElement {
         () => html`<hv-location-tree
           data-testid="merge-target-tree"
           .nodes=${tree}
-          .areas=${this.st?.areasCache?.areas ?? []}
+          .areas=${this.st?.areasCache?.areas ?? AREAS_NOT_LOADED}
           .selectedId=${this._mergeTarget}
           .excludeSubtreeOf=${source.id}
           @select=${(e: HvEvent<'hv-location-tree', 'select'>) => {
@@ -588,9 +588,10 @@ export class HVOrganizeLocations extends LitElement {
           data-testid="organize-tree"
           manage
           showCounts
+          .areaItemCounts=${this.st?.areaItemCountsCache ?? []}
           ?mobile=${this.mobile}
           .nodes=${tree}
-          .areas=${this.st?.areasCache?.areas ?? []}
+          .areas=${this.st?.areasCache?.areas ?? AREAS_NOT_LOADED}
           .filterText=${this._filter}
           @select=${(e: HvEvent<'hv-location-tree', 'select'>) => this._showLocation(e.detail.locationId)}
           @edit-location=${(e: HvEvent<'hv-location-tree', 'edit-location'>) =>

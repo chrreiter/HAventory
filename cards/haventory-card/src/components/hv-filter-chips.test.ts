@@ -108,17 +108,17 @@ describe('chipsFor', () => {
     }
   });
 
-  it('names an area the registry has dropped by its id, so the chip never reads as arealess', () => {
+  it('names an area the registry has dropped as removed, so the chip never reads as arealess', () => {
     const filters = { ...defaultFilters(), locationIds: ['shelf'], includeSubtree: false };
     expect(chipsFor(filters, { locations: nested('a-gone'), areas: [] })[0]?.label).toBe(
-      'Area: a-gone · Garage › Shelf A',
+      'Area: Removed area (a-gone) · Garage › Shelf A',
     );
   });
 
-  it('resolves an area name, falling back to its id', () => {
+  it('resolves an area name, calling an unlisted one removed', () => {
     const filters = { ...defaultFilters(), areaId: 'a1' };
     expect(chipsFor(filters, { areas: [{ id: 'a1', name: 'Kitchen' }] })[0]?.label).toBe('Area: Kitchen');
-    expect(chipsFor(filters, { areas: [] })[0]?.label).toBe('Area: a1');
+    expect(chipsFor(filters, { areas: [] })[0]?.label).toBe('Area: Removed area (a1)');
   });
 
   it('says which way multiple tags combine', () => {

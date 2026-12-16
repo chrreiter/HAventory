@@ -137,6 +137,7 @@ export const de: CompleteDictionary = {
 
   'hv.area.prefix': 'Bereich: {name}',
   'hv.area.srPrefix': 'Bereich: ',
+  'hv.area.removed': 'Entfernter Bereich ({id})',
 
   'hv.shortcut.ctrlEnter': 'Strg+Enter',
 
@@ -333,6 +334,7 @@ export const de: CompleteDictionary = {
   'hv.tree.noneYet': 'Noch keine Orte',
   'hv.tree.newLocation': 'Neuer Ort …',
   'hv.tree.newLocationIn': 'Neuer Ort in {name}',
+  'hv.tree.placeItemHere': 'Gegenstand hier ablegen',
   'hv.tree.locationNamePlaceholder': 'Name des Ortes',
   'hv.tree.collapse': '{name} zuklappen',
   'hv.tree.expand': '{name} aufklappen',

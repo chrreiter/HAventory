@@ -340,6 +340,37 @@ describe('toCreatePayload', () => {
   });
 });
 
+describe('placement in an area', () => {
+  const inGarage = makeItem({ location_id: null, area_id: 'garage', effective_area_id: 'garage' });
+  const onShelf = makeItem({ location_id: 'shelf-a', area_id: null });
+
+  it('creates an item in an area naming the area, and leaves the key out otherwise', () => {
+    const placed = toCreatePayload({ ...base(), name: 'A', areaId: 'garage' });
+    expect(placed).toMatchObject({ location_id: null, area_id: 'garage' });
+    expect(toCreatePayload({ ...base(), name: 'A' })).not.toHaveProperty('area_id');
+  });
+
+  it('moves an item from a location into an area, and back', () => {
+    expect(toUpdatePayload({ ...formFromItem(onShelf), locationId: null, areaId: 'garage' }, onShelf)).toEqual({
+      location_id: null,
+      area_id: 'garage',
+    });
+    expect(
+      toUpdatePayload({ ...formFromItem(inGarage), locationId: 'shelf-a', areaId: null }, inGarage),
+    ).toEqual({
+      location_id: 'shelf-a',
+      area_id: null,
+    });
+  });
+
+  it('leaves the placement out of an edit that did not change it, so a removed area stays editable', () => {
+    const model = { ...formFromItem(inGarage), name: 'Renamed' };
+    expect(toUpdatePayload(model, inGarage)).toEqual({ name: 'Renamed' });
+    expect(isDirty(formFromItem(inGarage), inGarage)).toBe(false);
+    expect(isDirty({ ...formFromItem(inGarage), areaId: null }, inGarage)).toBe(true);
+  });
+});
+
 describe('toUpdatePayload', () => {
   // A form is filled from one copy of the item and saved against another: while
   // it was open, another member's edit reached the card and moved the version

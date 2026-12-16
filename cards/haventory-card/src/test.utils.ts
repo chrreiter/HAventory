@@ -216,7 +216,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
               statuses.map((d) => [d.slug, items.filter((i) => i.status === d.slug).length]),
             ),
             locations_total: locations.length,
-            no_location_count: items.filter((i) => i.location_id == null).length,
+            no_location_count: items.filter((i) => i.location_id == null && i.area_id == null).length,
           };
           return counts as unknown as T;
         }
@@ -387,6 +387,18 @@ export function makeMockHass(initial?: MockConfig): MockHass {
               });
           return build(null) as unknown as T;
         }
+        case 'haventory/area/item_counts': {
+          // One entry per area holding items directly, in area-id order; the
+          // matching count rides along only when a filter is sent.
+          const countFilter = (msg as any).filter as unknown;
+          const matched = countFilter ? applyMockFilter(items, countFilter) : null;
+          const areaIds = [...new Set(items.filter((i) => i.area_id).map((i) => i.area_id as string))].sort();
+          return areaIds.map((areaId) => ({
+            area_id: areaId,
+            direct_item_count: items.filter((i) => i.area_id === areaId).length,
+            ...(matched ? { matching_direct_count: matched.filter((i) => i.area_id === areaId).length } : {}),
+          })) as unknown as T;
+        }
         case 'haventory/location/list': {
           return locations as unknown as T;
         }
@@ -514,7 +526,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
             reminder_date: null,
             reminder_anchor: null,
             reminder_interval: null,
-            effective_area_id: null,
+            effective_area_id: (msg as any).area_id ?? null,
             attachments: [],
           };
           items.unshift(created);
@@ -533,6 +545,9 @@ export function makeMockHass(initial?: MockConfig): MockHass {
               Object.entries(msg).filter(([k]) => !['id', 'type', 'item_id', 'expected_version'].includes(k)),
             ),
           };
+          // One placement: naming a location or an area non-null clears the other.
+          if (typeof (msg as any).area_id === 'string') updated.location_id = null;
+          else if (typeof (msg as any).location_id === 'string') updated.area_id = null;
           updated.updated_at = new Date().toISOString();
           const idx = items.findIndex((i) => i.id === itemId);
           items[idx] = updated;
@@ -613,8 +628,10 @@ export function makeMockHass(initial?: MockConfig): MockHass {
         }
         case 'haventory/item/move': {
           const it = findItem(msg);
+          // A move sets the placement wholesale: whichever of the two is absent is null.
           const locationId = ((msg as any).location_id ?? null) as string | null;
-          return replaceItem({ ...it, location_id: locationId }) as unknown as T;
+          const areaId = ((msg as any).area_id ?? null) as string | null;
+          return replaceItem({ ...it, location_id: locationId, area_id: areaId }) as unknown as T;
         }
         case 'haventory/items/bulk': {
           // Mirror the backend: run each op independently, key results by op_id,
@@ -816,6 +833,7 @@ function applyMockFilter(list: Item[], rawFilter: unknown): Item[] {
     inspection_overdue_only?: boolean;
     inspection_due_only?: boolean;
     location_id?: string | null;
+    area_id?: string;
     location_ids?: string[];
     include_subtree?: boolean;
     category?: string;
@@ -861,7 +879,8 @@ function applyMockFilter(list: Item[], rawFilter: unknown): Item[] {
     }
     if (filter.status && (it.status ?? 'ok') !== filter.status) return false;
     if (typeof filter.checked_out === 'boolean' && it.checked_out !== filter.checked_out) return false;
-    if (filter.orphaned_only && it.location_id !== null) return false;
+    if (filter.area_id && it.effective_area_id !== filter.area_id) return false;
+    if (filter.orphaned_only && (it.location_id !== null || it.area_id !== null)) return false;
     // Low stock needs a threshold to be below: an item without one is never low,
     // which is also how the stats counts read it.
     if (

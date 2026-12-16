@@ -562,7 +562,9 @@ export class HVDataTable extends LitElement {
         const mark = areaMarkName(parts.areaName, parts.path);
         // On a phone the column is off screen: one elided line, as the card's phone rows write it.
         const lead = this.narrow ? elideMobilePath(mark, parts.path) : null;
-        const path = lead ? lead.rest || '—' : parts.path ? renderPathSegments(parts.path) : '—';
+        // An item standing in an area has the chip and no path to dash out.
+        const none = parts.areaName ? '' : '—';
+        const path = lead ? lead.rest || none : parts.path ? renderPathSegments(parts.path) : none;
         return cell(
           'path hv-chip-line',
           html`${renderAreaChip(lead ? lead.area : mark)}<span class="hv-chip-line-text">${path}</span>`,

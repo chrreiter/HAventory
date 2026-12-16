@@ -30,6 +30,8 @@ export interface ItemFormModel {
   category: string;
   tags: string[];
   locationId: string | null;
+  /** The area an item stands in directly; set only while `locationId` is null. */
+  areaId: string | null;
   checkedOut: boolean;
   dueDate: string;
   inspectionDate: string;
@@ -103,6 +105,7 @@ export function formFromItem(item: Item | null, newLocationId: string | null = n
     category: item?.category ?? '',
     tags: [...(item?.tags ?? [])],
     locationId: item ? item.location_id : newLocationId,
+    areaId: item?.area_id ?? null,
     checkedOut: !!item?.checked_out,
     dueDate: item?.due_date ?? '',
     inspectionDate: item?.inspection_date ?? '',
@@ -269,6 +272,7 @@ function commonFields(model: ItemFormModel) {
     category: model.category.trim() || null,
     tags: normalizeTags(model.tags),
     location_id: model.locationId,
+    area_id: model.areaId,
     checked_out: model.checkedOut,
     // A due date is only meaningful while an item is out; checking in clears it.
     due_date: model.checkedOut ? model.dueDate || null : null,
@@ -286,7 +290,9 @@ export function reminderIntervalFrom(model: ItemFormModel): ReminderInterval | n
 }
 
 export function toCreatePayload(model: ItemFormModel): ItemCreate {
-  return { ...commonFields(model), custom_fields: customFieldsFrom(model) };
+  const { area_id: areaId, ...fields } = commonFields(model);
+  // A new item names an area only when it is placed in one.
+  return { ...fields, ...(areaId === null ? {} : { area_id: areaId }), custom_fields: customFieldsFrom(model) };
 }
 
 /** Two field values, compared the way the wire sees them rather than by identity. */
@@ -338,6 +344,7 @@ export function isDirty(
     model.lowStock !== baseline.lowStock ||
     model.category !== baseline.category ||
     model.locationId !== baseline.locationId ||
+    model.areaId !== baseline.areaId ||
     model.checkedOut !== baseline.checkedOut ||
     model.dueDate !== baseline.dueDate ||
     model.inspectionDate !== baseline.inspectionDate ||

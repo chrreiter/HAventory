@@ -62,8 +62,17 @@ describe('itemPathParts', () => {
     expect(itemPathParts(makeItem({}), AREAS).areaName).toBe(null);
   });
 
-  it('shows an unknown area id rather than dropping it', () => {
-    expect(itemPathParts(makeItem({ effective_area_id: 'area-gone' }), AREAS).areaName).toBe('area-gone');
+  it('gives an item standing in an area the area name and no path', () => {
+    const item = makeItem({ area_id: 'area-kitchen', effective_area_id: 'area-kitchen' });
+    const parts = itemPathParts(item, AREAS);
+    expect(parts).toEqual({ areaName: AREAS.find((a) => a.id === 'area-kitchen')?.name, path: '' });
+    expect(pathLabel(parts)).toBe(`Area: ${parts.areaName}`);
+  });
+
+  it('names an area the registry dropped as removed rather than dropping it', () => {
+    expect(itemPathParts(makeItem({ effective_area_id: 'area-gone' }), AREAS).areaName).toBe(
+      'Removed area (area-gone)',
+    );
   });
 
   it('leaves the path empty for an item filed nowhere, so callers keep their own wording', () => {

@@ -128,7 +128,7 @@ export interface HvEventMap {
   /** The item editor's own fields, each sending the slice of the form it changed. */
   'hv-editor-category': { change: Partial<ItemFormModel> };
   'hv-editor-dates': { change: Partial<ItemFormModel> };
-  'hv-editor-location': { change: Partial<ItemFormModel> };
+  'hv-editor-location': { change: Pick<ItemFormModel, 'locationId' | 'areaId'> };
   'hv-filter-chips': {
     'remove-filter': { key: FilterChipKey; patch: Partial<StoreFilters> };
     'clear-filters': None;
