@@ -141,6 +141,13 @@ export class HVOrganizeDialog extends LitElement {
     this._browse();
   };
 
+  /** The locations tab asks for a new item in the location it just narrowed the list to. */
+  private _onTabAddItem = (e: Event) => {
+    e.stopPropagation();
+    this._emit('add-item');
+    this._close();
+  };
+
   /** Close, asking the host for the expanded surface to show what was picked. */
   private _browse() {
     this._emit('browse');
@@ -216,6 +223,7 @@ export class HVOrganizeDialog extends LitElement {
                         .store=${this.store}
                         .opening=${this._isOpening}
                         @browse=${this._onTabBrowse}
+                        @add-item=${this._onTabAddItem}
                       ></hv-organize-locations>`
                     : html`<hv-organize-values
                         ?mobile=${this.mobile}

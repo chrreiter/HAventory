@@ -778,6 +778,7 @@ export const en = {
   'hv.organize.draftBadge': 'new · not saved until an item uses it',
   'hv.organize.noValuesMatch': 'No {values} match',
   'hv.organize.noValuesYet': 'No {values} in use yet',
+  'hv.organize.addItemHere': 'Add item here',
   'hv.organize.showItems': 'Show {items}',
   'hv.organize.renameEllipsis': 'Rename…',
   'hv.organize.editEllipsis': 'Edit…',

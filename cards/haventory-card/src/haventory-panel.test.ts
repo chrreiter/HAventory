@@ -332,6 +332,18 @@ describe('haventory-panel: the shared dialog surfaces', () => {
     expect(dialog(sr, 'host-organize').tab).toBe('tags');
   });
 
+  // The panel is itself the view a browse opens, so the new item opens in place.
+  it('opens a new item in the view when Organize asks for one', async () => {
+    const { el, sr, view } = await mountPanel({ items: [makeItem({ id: '1' })] });
+    await settle(el);
+    expect(view().shadowRoot?.querySelector('[data-testid="full-editor"]')).toBe(null);
+
+    dialog(sr, 'host-organize').dispatchEvent(new CustomEvent('add-item', { bubbles: true, composed: true }));
+    await settle(el);
+
+    expect(view().shadowRoot?.querySelector('[data-testid="full-editor"]')).toBeTruthy();
+  });
+
   it('defaults the organize dialog to Locations when no tab is named', async () => {
     const { el, sr, view } = await mountPanel();
     raise(view(), { id: 'organize' });

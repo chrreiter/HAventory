@@ -193,8 +193,8 @@ export interface HvEventMap {
     'delete-location': LocationRowDetail;
     'create-location': { name: string; parentId: string | null; areaId: string | null };
   };
-  'hv-organize-dialog': { cancel: None; browse: None };
-  'hv-organize-locations': { browse: None };
+  'hv-organize-dialog': { cancel: None; browse: None; 'add-item': None };
+  'hv-organize-locations': { browse: None; 'add-item': None };
   'hv-organize-statuses': { browse: None };
   'hv-organize-values': { browse: None };
   'hv-overflow-menu': { select: { id: string } };

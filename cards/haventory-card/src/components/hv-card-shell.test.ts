@@ -1157,6 +1157,27 @@ describe('hv-card-shell: adding an item on a phone', () => {
     expect(addSheet(sr)?.open).toBe(false);
   });
 
+  it('files a new item in the one location the list is narrowed to', async () => {
+    const { el, store, sr } = await mountShell({
+      items: [makeItem({ id: '1', location_id: 'garage' })],
+      locations: [loc('garage', 'Garage')],
+    });
+    store.setFilters({ locationIds: ['garage'] });
+    await settle(el);
+    await settle(el);
+
+    (sr.querySelector('[data-testid="add-item"]') as HTMLButtonElement).click();
+    await settle(el);
+
+    const list = sr.querySelector('hv-list') as HTMLElement;
+    const editor = list.shadowRoot?.querySelector('hv-item-editor') as HTMLElement & { dirty: boolean };
+    const field = editor.shadowRoot?.querySelector('hv-editor-location') as HTMLElement & {
+      value: string | null;
+    };
+    expect(field.value).toBe('garage');
+    expect(editor.dirty).toBe(false);
+  });
+
   it('still expands the row inline on desktop', async () => {
     const { el, sr } = await mountShell({ items: [makeItem({ id: '1' })] });
     (sr.querySelector('[data-testid="add-item"]') as HTMLButtonElement).click();
@@ -2238,6 +2259,29 @@ describe('hv-card-shell: full view', () => {
     await settle(el);
 
     expect(fullView(sr).open).toBe(true);
+  });
+
+  it('opens the full view on a new item filed where Organize asked for one', async () => {
+    const { el, store, sr } = await mountShell({
+      items: [makeItem({ id: '1', location_id: 'garage' })],
+      locations: [loc('garage', 'Garage')],
+    });
+    const organize = sr.querySelector('[data-testid="host-organize"]') as HTMLElement & { open: boolean };
+    organize.open = true;
+    await settle(el);
+
+    // Organize narrows the list before it asks; the view files the new item by that.
+    store.setFilters({ locationIds: ['garage'] });
+    organize.dispatchEvent(new CustomEvent('add-item', { bubbles: true, composed: true }));
+    await settle(el);
+    await settle(el);
+
+    expect(fullView(sr).open).toBe(true);
+    const editor = fullView(sr).shadowRoot?.querySelector('[data-testid="full-editor"]') as HTMLElement;
+    const field = editor.shadowRoot?.querySelector('hv-editor-location') as HTMLElement & {
+      value: string | null;
+    };
+    expect(field.value).toBe('garage');
   });
 
   // The expanded sidebar's Categories and Tags headings each ask for their own

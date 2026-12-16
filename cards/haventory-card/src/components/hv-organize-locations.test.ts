@@ -602,6 +602,24 @@ describe('hv-organize-locations: locations', () => {
     expect(q(sr, '[data-testid="location-sheet"]')).toBe(null);
   });
 
+  it('offers "Add item here" in a location’s sheet, narrowing the list to it first', async () => {
+    const items = [makeItem({ id: '1', location_id: 'garage' })];
+    const { el, store, sr, tree } = await mountTree({ items, locations, mobile: true });
+    let added = 0;
+    el.addEventListener('add-item', () => {
+      added += 1;
+    });
+
+    await clickTree({ el, tree }, '[data-testid="tree-more"][data-id="garage"]');
+    const sheet = q(sr, '[data-testid="location-sheet"]') as HTMLElement;
+    (sheet.querySelector('[data-testid="location-sheet-add"]') as HTMLButtonElement).click();
+    await settle(el);
+
+    // The host files the new item by the filter, as the list's own "+" does.
+    expect(store.state.value.filters.locationIds).toEqual(['garage']);
+    expect(added).toBe(1);
+  });
+
   it('merges a location: items move, children re-parent, the husk is deleted', async () => {
     const items = [makeItem({ id: '1', location_id: 'garage' }), makeItem({ id: '2', location_id: 'garage' })];
     const { el, store, sr, tree } = await mountTree({
