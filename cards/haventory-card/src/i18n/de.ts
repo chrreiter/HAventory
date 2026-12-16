@@ -431,6 +431,8 @@ export const de: CompleteDictionary = {
     'An diesem Ort befinden sich noch Gegenstände. Verschiebe oder lösche sie zuerst.',
   'hv.serverError.area_blank':
     'Der Bereich darf nicht leer sein. Lass ihn weg oder setze ihn auf null, um ihn zu entfernen.',
+  'hv.serverError.placement_conflict':
+    'Ein Gegenstand liegt entweder an einem Ort oder direkt in einem Bereich, nicht in beiden.',
   'hv.serverError.area_not_found': 'Home Assistant kennt keinen Bereich mit dieser ID.',
   'hv.serverError.item_id_required': 'Eine Gegenstands-ID ist erforderlich.',
   'hv.serverError.invalid_uuid': '{field} ist keine gültige ID.',

@@ -24,7 +24,10 @@ def migrate(payload: dict[str, Any], *, from_version: int, to_version: int) -> d
     loading every item without its path and saving that back. A 0.9.x build
     refuses it, but its message sends the user to 0.8.x, which adopts stamps 2
     through 9 as its own and would do exactly that; the way back from schema 2
-    is the backup taken before the upgrade. Going backwards
+    is the backup taken before the upgrade. Schema 3 adds the item's ``area_id``,
+    which a row without one reads as ``None``; the stamp makes a build that knows
+    only schema 2 refuse the store instead of loading every item without its area
+    and saving that back. Going backwards
     raises ``SchemaDowngradeError``, since stamping ``to_version`` on a newer
     payload would relabel data this build cannot read.
     """

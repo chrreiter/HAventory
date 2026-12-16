@@ -51,7 +51,7 @@ def test_an_item_missing_from_the_checked_out_index_is_reported() -> None:
 
 
 def test_every_count_is_compared_against_the_collection_it_summarises() -> None:
-    """All four count checks fire when the served numbers stop matching.
+    """All five count checks fire when the served numbers stop matching.
 
     The counts come off the same collections the checks measure, so a genuine
     disagreement is unreachable from outside — which is the point of asserting
@@ -64,6 +64,7 @@ def test_every_count_is_compared_against_the_collection_it_summarises() -> None:
         "locations_total": 99,
         "checked_out_count": 99,
         "low_stock_count": 99,
+        "no_location_count": 99,
     }
 
     # Scoped to the assertion: the suite's own index check runs at teardown and
@@ -76,4 +77,5 @@ def test_every_count_is_compared_against_the_collection_it_summarises() -> None:
         "locations_total_count_mismatch",
         "checked_out_count_mismatch",
         "low_stock_count_mismatch",
+        "no_location_count_mismatch",
     }

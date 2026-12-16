@@ -36,6 +36,7 @@
     },
     "Item": {
       "required": [
+        "area_id",
         "attachments",
         "category",
         "checked_out",
@@ -188,6 +189,7 @@
   },
   "inputs": {
     "ItemCreate": [
+      "area_id",
       "category",
       "checked_out",
       "custom_fields",
@@ -229,6 +231,7 @@
       "updated_before"
     ],
     "ItemUpdate": [
+      "area_id",
       "category",
       "checked_out",
       "custom_fields_set",

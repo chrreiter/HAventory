@@ -217,6 +217,28 @@ async def test_a_schema_1_store_drops_its_saved_item_paths_and_reads_them_off_th
     assert await listed_paths() == {"Bohrer": "Keller / Regal", "Zange": ""}
 
 
+async def test_a_schema_2_store_loads_with_no_area_and_is_saved_as_schema_3(
+    hass_storage: dict, setup_entry, ws_connect
+) -> None:
+    """Schema 3 adds the item's `area_id`; the stamp is what keeps a schema-2 build out."""
+
+    assert CURRENT_SCHEMA_VERSION == 3  # noqa: PLR2004 - the stamp this feature introduced
+    hass_storage[STORAGE_KEY] = {
+        "version": 1,
+        "key": STORAGE_KEY,
+        "data": {**_store_data(2), "items": {ITEM_ID: {"id": ITEM_ID, "name": "Hammer"}}},
+    }
+
+    await setup_entry()
+    ws = await ws_connect()
+
+    listed = (await ws.send("haventory/item/list"))["result"]["items"]
+    assert [(item["name"], item["area_id"]) for item in listed] == [("Hammer", None)]
+    data = hass_storage[STORAGE_KEY]["data"]
+    assert data["schema_version"] == 3  # noqa: PLR2004
+    assert data["items"][ITEM_ID]["area_id"] is None
+
+
 async def test_a_store_written_before_the_status_field_reads_every_item_as_ok(
     setup_entry, ws_connect
 ) -> None:

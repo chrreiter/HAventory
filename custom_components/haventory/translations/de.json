@@ -138,6 +138,10 @@
           "name": "Orts-ID",
           "description": "Die ID des Orts, an den der Gegenstand kommt. Ohne Angabe wird er ohne Ort angelegt."
         },
+        "area_id": {
+          "name": "Bereichs-ID",
+          "description": "Die ID eines Home-Assistant-Bereichs, in den der Gegenstand direkt kommt, ohne Ort. Ort und Bereich zugleich anzugeben wird abgelehnt, und die Angabe des einen entfernt den anderen."
+        },
         "tags": {
           "name": "Labels",
           "description": "Eine Liste von Labels. Beim Speichern werden Leerzeichen am Rand entfernt, alles kleingeschrieben und doppelte Einträge zusammengefasst."
@@ -208,6 +212,10 @@
           "name": "Orts-ID",
           "description": "Die ID des Orts, an dem der Gegenstand liegt. Mit null hat er keinen Ort mehr."
         },
+        "area_id": {
+          "name": "Bereichs-ID",
+          "description": "Die ID eines Home-Assistant-Bereichs, in dem der Gegenstand direkt liegt, ohne Ort. Wird einer als ID angegeben, entfällt der andere; beide als ID anzugeben wird abgelehnt. Mit null wird nur der Bereich entfernt."
+        },
         "tags": {
           "name": "Labels",
           "description": "Die vollständige Liste der Labels; sie ersetzt die gespeicherten. Null löscht alle."
@@ -255,6 +263,10 @@
         "new_location_id": {
           "name": "Neue Orts-ID",
           "description": "Die ID des Orts, an den der Gegenstand kommt; in der WebSocket-API heißt dieses Feld location_id. Ohne Angabe oder mit null hat er danach keinen Ort mehr."
+        },
+        "new_area_id": {
+          "name": "Neue Bereichs-ID",
+          "description": "Die ID eines Home-Assistant-Bereichs, in den der Gegenstand direkt kommt, ohne Ort; in der WebSocket-API heißt dieses Feld area_id. Ort und Bereich zugleich anzugeben wird abgelehnt. Ohne beide Angaben ist der Gegenstand nirgends abgelegt."
         },
         "expected_version": {
           "name": "Erwartete Version",
@@ -451,6 +463,9 @@
     },
     "area_blank": {
       "message": "Der Bereich darf nicht leer sein. Lass ihn weg oder setze ihn auf null, um ihn zu entfernen."
+    },
+    "placement_conflict": {
+      "message": "Ein Gegenstand liegt entweder an einem Ort oder direkt in einem Bereich, nicht in beiden."
     },
     "area_not_found": {
       "message": "Home Assistant kennt keinen Bereich mit dieser ID."

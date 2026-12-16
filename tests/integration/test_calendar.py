@@ -274,6 +274,21 @@ async def test_a_location_rename_reaches_the_calendar_at_once(
     assert hass.states.get(ENTITY_ID).attributes["description"] == "Cellar / Workshop"
 
 
+async def test_an_item_directly_in_an_area_is_described_by_the_areas_name(
+    hass: HomeAssistant, setup_entry, add_areas
+) -> None:
+    await setup_entry()
+    cellar = add_areas("Keller links")["Keller links"]
+    await _create(
+        hass,
+        name="Extinguisher",
+        area_id=cellar,
+        inspection_date=(dt_util.now().date() + timedelta(days=7)).isoformat(),
+    )
+
+    assert hass.states.get(ENTITY_ID).attributes["description"] == "Keller links"
+
+
 async def test_a_write_repaints_the_calendar_without_sorting_the_inventory(
     hass: HomeAssistant, setup_entry, monkeypatch
 ) -> None:

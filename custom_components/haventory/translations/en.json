@@ -138,6 +138,10 @@
           "name": "Location ID",
           "description": "The id of the location to put the item in. Leave it out to create the item without a location."
         },
+        "area_id": {
+          "name": "Area ID",
+          "description": "The id of a Home Assistant area to put the item in directly, without a location. Naming both a location and an area is refused, and naming one clears the other."
+        },
         "tags": {
           "name": "Tags",
           "description": "A list of tags. Saving trims them, lower-cases them and drops repeats."
@@ -208,6 +212,10 @@
           "name": "Location ID",
           "description": "The id of the location that holds the item. Null leaves it without a location."
         },
+        "area_id": {
+          "name": "Area ID",
+          "description": "The id of a Home Assistant area that holds the item directly, without a location. Naming one as an id clears the other; naming both as ids is refused. Null clears only the area."
+        },
         "tags": {
           "name": "Tags",
           "description": "The whole list of tags, replacing the ones stored. Null clears them."
@@ -255,6 +263,10 @@
         "new_location_id": {
           "name": "New location ID",
           "description": "The id of the location to move the item into; the WebSocket API calls this field location_id. Leaving it out, or sending null, leaves the item without a location."
+        },
+        "new_area_id": {
+          "name": "New area ID",
+          "description": "The id of a Home Assistant area to move the item into directly, without a location; the WebSocket API calls this field area_id. Naming both a location and an area is refused. Leaving out both leaves the item unplaced."
         },
         "expected_version": {
           "name": "Expected version",
@@ -451,6 +463,9 @@
     },
     "area_blank": {
       "message": "The area must not be empty. Leave it out or set it to null to clear it."
+    },
+    "placement_conflict": {
+      "message": "An item is either in a location or directly in an area, not both."
     },
     "area_not_found": {
       "message": "Home Assistant has no area with this ID."

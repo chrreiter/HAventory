@@ -80,6 +80,26 @@ def parse_uuid4(value: object, *, field_name: str = "id") -> uuid.UUID:
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
+def validate_area_id(value: object) -> str | None:
+    """An item's ``area_id`` as written: trimmed text, or ``None`` for no area."""
+
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError("area_id must be a non-empty string or null", key="area_blank")
+    return value.strip()
+
+
+def require_single_placement(location_id: object, area_id: object) -> None:
+    """Refuse an item placed in a location and in an area at once."""
+
+    if location_id is not None and area_id is not None:
+        raise ValidationError(
+            "an item is either in a location or directly in an area, not both",
+            key="placement_conflict",
+        )
+
+
 def normalize_tags(tags: list[str] | None) -> list[str]:
     """Lowercase, trim, and de-duplicate a list of tags, preserving order.
 

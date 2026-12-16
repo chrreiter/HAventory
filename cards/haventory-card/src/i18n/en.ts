@@ -503,6 +503,7 @@ export const en = {
   'hv.serverError.location_has_children': 'This location still has sub-locations. Move or delete them first.',
   'hv.serverError.location_has_items': 'This location still contains items. Move or delete them first.',
   'hv.serverError.area_blank': 'The area must not be empty. Leave it out or set it to null to clear it.',
+  'hv.serverError.placement_conflict': 'An item is either in a location or directly in an area, not both.',
   'hv.serverError.area_not_found': 'Home Assistant has no area with this ID.',
   'hv.serverError.item_id_required': 'An item ID is required.',
   'hv.serverError.invalid_uuid': '{field} is not a valid ID.',

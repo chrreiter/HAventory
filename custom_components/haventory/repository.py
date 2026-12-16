@@ -279,6 +279,8 @@ class Repository:
             eff_area_id = self.effective_area_id(str(item.location_id))
             if eff_area_id is not None:
                 self._add_to_bucket(self._items_by_area_id, eff_area_id, item_key)
+        elif item.area_id is not None:
+            self._add_to_bucket(self._items_by_area_id, item.area_id, item_key)
 
     def _unindex_item(self, item: Item) -> None:
         item_key = str(item.id)
@@ -298,6 +300,8 @@ class Repository:
         if item.location_id:
             self._remove_from_bucket(self._items_by_location_id, str(item.location_id), item_key)
             self._remove_item_from_all_area_buckets(item_key)
+        elif item.area_id is not None:
+            self._remove_from_bucket(self._items_by_area_id, item.area_id, item_key)
 
         self._items_by_id.pop(item_key, None)
 
@@ -891,12 +895,12 @@ class Repository:
         # A due date exists only on a checked-out item, so its counts walk those.
         checked_out = [self._items_by_id[iid] for iid in self._checked_out_item_ids]
         # The other three share one walk over the whole inventory.
-        inspection_overdue = inspection_due = reminder_due = 0
+        inspection_overdue = inspection_due = reminder_due = not_placed = 0
         for it in self._items_by_id.values():
+            not_placed += it.location_id is None and it.area_id is None
             inspection_overdue += item_inspection_is_overdue(it, day=day)
             inspection_due += item_inspection_is_due(it, day=day)
             reminder_due += item_reminder_is_due(it, day=day)
-        items_with_location = sum(len(ids) for ids in self._items_by_location_id.values())
         return {
             "items_total": len(self._items_by_id),
             "low_stock_count": len(self._low_stock_item_ids),
@@ -910,7 +914,7 @@ class Repository:
                 slug: self.count_items_with_status(slug) for slug in self._statuses_by_slug
             },
             "locations_total": len(self._locations_by_id),
-            "no_location_count": len(self._items_by_id) - items_with_location,
+            "no_location_count": not_placed,
         }
 
     def count_matching_by_location(self, flt: ItemFilter | None = None) -> dict[str | None, int]:
@@ -924,6 +928,33 @@ class Repository:
             key = str(item.location_id) if item.location_id is not None else None
             counts[key] = counts.get(key, 0) + 1
         return counts
+
+    def count_items_placed_in_areas(
+        self, flt: ItemFilter | None = None
+    ) -> dict[str, tuple[int, int | None]]:
+        """Per area, the items placed directly in it, and how many ``flt`` keeps.
+
+        Only an item with no location counts: one in a location belongs to
+        the tree, whose area is Home Assistant's to move. An area appears while
+        it holds an item, whether or not Home Assistant still knows it. The
+        second number is ``None`` when no filter was sent.
+        """
+
+        matching: dict[str, int] | None = None
+        if flt is not None:
+            matching = {}
+            for item in self._matching_items(flt):
+                if item.location_id is None and item.area_id is not None:
+                    matching[item.area_id] = matching.get(item.area_id, 0) + 1
+        direct: dict[str, int] = {}
+        for area, ids in self._items_by_area_id.items():
+            count = sum(1 for key in ids if self._items_by_id[key].location_id is None)
+            if count:
+                direct[area] = count
+        return {
+            area: (count, None if matching is None else matching.get(area, 0))
+            for area, count in direct.items()
+        }
 
     def get_location_item_counts(self, location_id: str | uuid.UUID) -> dict[str, int]:
         """Items directly in a location, and in it or any descendant."""

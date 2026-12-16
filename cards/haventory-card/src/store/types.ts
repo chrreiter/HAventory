@@ -108,7 +108,10 @@ export interface Item {
   reminder_date: string | null;
   reminder_anchor: string | null;
   reminder_interval: ReminderInterval | null;
+  /** An item has a location or an area of its own, never both. */
   location_id: string | null;
+  /** The area an item stands in directly; null while it has a location, which carries the area. */
+  area_id: string | null;
   tags: string[];
   category: string | null;
   low_stock_threshold: number | null;
@@ -116,7 +119,7 @@ export interface Item {
   created_at: string;
   updated_at: string;
   version: number;
-  /** Resolved from the location tree's root on every read; stored nowhere. */
+  /** The location tree's area, or the item's own `area_id` when it has no location. */
   effective_area_id: string | null;
   location_path: LocationPath;
   /** Written only by the attachment commands, never by an item save. */
@@ -134,6 +137,8 @@ export interface ItemCreate {
   reminder_date?: string | null;
   reminder_interval?: ReminderInterval | null;
   location_id?: string | null;
+  /** Naming one placement field non-null clears the other; naming both is refused. */
+  area_id?: string | null;
   tags?: string[];
   category?: string | null;
   low_stock_threshold?: number | null;
@@ -152,6 +157,8 @@ export interface ItemUpdate {
   reminder_date?: string | null;
   reminder_interval?: ReminderInterval | null;
   location_id?: string | null;
+  /** Naming one placement field non-null clears the other; naming both is refused. */
+  area_id?: string | null;
   tags?: string[] | null;
   category?: string | null;
   low_stock_threshold?: number | null;

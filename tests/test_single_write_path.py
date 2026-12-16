@@ -27,7 +27,7 @@ REPO_READS = {
     "last_load_report", "status_slugs", "list_statuses",
     "count_items_with_status", "get_item", "item_ids", "iter_attachments",
     "find_attachment", "list_items", "low_stock_item_ids", "get_counts",
-    "count_matching_by_location", "get_location_item_counts",
+    "count_matching_by_location", "get_location_item_counts", "count_items_placed_in_areas",
     "get_distinct_field_values", "get_location", "iter_locations", "children_of",
     "effective_area_id", "export_state", "from_state",
 }  # fmt: skip
