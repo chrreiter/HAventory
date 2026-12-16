@@ -184,6 +184,19 @@ budget out and leaves the client to tell the user.
   - Result: `{areas: [{id: string, name: string}]}`, read from Home Assistant's area
     registry. HAventory never creates an area.
 
+- `haventory/area/item_counts`
+  - Payload: `{filter?: <ItemFilter>}` (a non-object `filter`, or one with an unknown key, is
+    `validation_error`)
+  - Result: `[{area_id: string, direct_item_count: number, matching_direct_count?: number}]`,
+    one entry per area that has at least one item placed **directly** in it, ordered by
+    `area_id`. An item inside a location is not counted: its area belongs to the location's
+    tree, and `location/tree` counts it. An area holding no item directly is omitted, and one
+    Home Assistant no longer knows is still listed while an item names it.
+  - With a `filter`, each entry also carries `matching_direct_count`, which may be 0.
+  - This is a separate command because the `location/tree` result is an array of locations,
+    which cannot name an area that holds no location. A client fetches it whenever it
+    fetches the tree, and refreshes both on the same item and location events.
+
 ### Subscriptions and events
 
 - `haventory/subscribe`
@@ -199,8 +212,9 @@ budget out and leaves the client to tell the user.
     socket keeps delivering the other locations' events.
   - `area_id` narrows the `items` topic to items whose `effective_area_id` equals it, and is
     refused on the same terms as `ItemFilter.area_id`. `null` or an omitted key means no area
-    filter. An item with no location has `effective_area_id: null` and reaches no
-    area-filtered subscription. The `locations` topic ignores `area_id`.
+    filter. An item directly in an area has that area as its `effective_area_id` and reaches
+    the subscription; an item with neither a location nor an area has `effective_area_id: null`
+    and reaches no area-filtered subscription. The `locations` topic ignores `area_id`.
   - `inspection_overdue_only` narrows the `items` topic with the `item/list` filter's rule.
   - Filters combine with AND and are applied to the event's payload as it stands **after**
     the mutation, so an item that leaves a filtered set produces no event for that
@@ -303,18 +317,31 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
 |---|---|---|
 | `haventory/item/create` | any subset of `ItemCreate`, `name` required; no `item_id` | `created` |
 | `haventory/item/get` | none; read-only | none |
-| `haventory/item/update` | any subset of `ItemUpdate` | `moved` when the payload carries `location_id`, otherwise `updated` |
+| `haventory/item/update` | any subset of `ItemUpdate` | `moved` when the payload carries `location_id` or `area_id`, otherwise `updated` |
 | `haventory/item/delete` | none | `deleted` |
 | `haventory/item/adjust_quantity` | `delta: number` | `quantity_changed` |
 | `haventory/item/set_quantity` | `quantity: number` | `quantity_changed` |
 | `haventory/item/check_out` | `due_date?: YYYY-MM-DD\|null` | `checked_out` |
 | `haventory/item/check_in` | none | `checked_in` |
-| `haventory/item/move` | `location_id: string\|null` | `moved` |
+| `haventory/item/move` | `location_id?: string\|null`, `area_id?: string\|null` | `moved` |
 | `haventory/item/add_tags` | `tags: string[]` | `updated` |
 | `haventory/item/remove_tags` | `tags: string[]` | `updated` |
 | `haventory/item/update_custom_fields` | `set?: {[k: string]: scalar}`, `unset?: string[]` | `updated` |
 | `haventory/item/set_low_stock_threshold` | `low_stock_threshold: number\|null` | `updated` |
 
+- **An item is in a location, directly in an area, or nowhere, never in two places.**
+  `item/create`, `item/update`, `item/move` and the bulk rows of the same kinds read
+  `location_id` and `area_id` as one placement:
+  - naming both as a value is `validation_error` with key `placement_conflict`;
+  - naming one as a value clears the other, and naming one as `null` leaves the other alone;
+  - `item/move` sets the whole placement, so a field it leaves out reads as `null`, and
+    naming neither leaves the item not placed;
+  - an `area_id` that differs from the stored one has to be an area Home Assistant has
+    (`area_not_found`), checked only on that change, so an item whose area was removed can
+    be edited, and re-sent with its own area, without a refusal. It must otherwise be a
+    non-empty string (`area_blank`);
+  - no item write changes a location, and no location write changes an item's `area_id`.
+  The service `haventory.item_move` names these `new_location_id` and `new_area_id`.
 - `item/delete` answers `null`. The item's attachment files are deleted after the save; a
   write that fails leaves every file where it was.
 - `item/check_out` takes an optional `due_date`: omitting it (or sending `null`) checks the
@@ -576,7 +603,10 @@ full-fidelity path: they carry the store and the attachment files.
 
 `import/preview` and `import/execute` accept a document stamped with the current schema or
 lower. A higher stamp is refused with a `schema_version` error: it was written by a newer
-HAventory, and the message says to upgrade before importing.
+HAventory, and the message says to upgrade before importing. A document written before items
+could sit in an area carries no `area_id` and imports unchanged. An item's `area_id` is
+checked as text and against the one-placement rule, but not against Home Assistant's areas,
+since a document may come from another install.
 
 - `haventory/export`
   - Payload: `{filter?: <ItemFilter>}` (a non-object `filter`, or one with an unknown key, is

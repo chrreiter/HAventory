@@ -79,7 +79,7 @@ Add `offset: "-48:0:0"` to the trigger to be told two days ahead instead.
 
 - `haventory_item_changed`, with `action` one of `created`, `updated`, `moved`,
   `quantity_changed`, `checked_out`, `checked_in`, `deleted`. The data also carries
-  `item_id`, `name`, `quantity`, `location_id`, `location_path` and `version`.
+  `item_id`, `name`, `quantity`, `location_id`, `location_path`, `effective_area_id` and `version`.
 - `haventory_low_stock`, with `action` `entered` or `cleared`, fired only when an item
   crosses its threshold. The data also carries `item_id`, `name`, `quantity` and
   `low_stock_threshold`.
@@ -135,7 +135,7 @@ the same way an edit in the card does.
 | `haventory.item_create` | `name` | Creates an item. Every other field is optional; photos and manuals are added in the card. |
 | `haventory.item_update` | `item_id` | Changes only the fields you pass. `null` empties an optional field. |
 | `haventory.item_delete` | `item_id` | Deletes an item and its photos and manuals. |
-| `haventory.item_move` | `item_id` | Moves an item to `new_location_id`, or out of every location if that is left out. |
+| `haventory.item_move` | `item_id` | Moves an item to `new_location_id` or straight into the area `new_area_id`, or out of every location and area if both are left out. |
 | `haventory.item_adjust_quantity` | `item_id`, `delta` | Adds `delta` to the quantity (negative to take away). |
 | `haventory.item_set_quantity` | `item_id`, `quantity` | Sets the quantity. |
 | `haventory.item_check_out` | `item_id`, `due_date` | Checks an item out until `due_date`. |
@@ -149,7 +149,9 @@ Dates are written `YYYY-MM-DD`. `area_id` on the two location actions sets the H
 Assistant area of the whole tree the location belongs to, because an area always sits on the
 top location of a tree. Every action on an existing item also takes an optional
 `expected_version`: if the item has changed since that version, the call fails instead of
-overwriting the other change.
+overwriting the other change. An item is in a location (`location_id`) or directly in a Home
+Assistant area (`area_id`), never both: naming one replaces the other, and naming both is
+refused. The `haventory_item_changed` event carries the item's `effective_area_id` for either.
 
 **Finding an id.** Open the item in the card: the **ID** row with a **Copy** button sits at
 the bottom of the detail sheet (on narrow screens) or of the edit form. A location's id is

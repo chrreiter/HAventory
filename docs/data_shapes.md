@@ -12,8 +12,21 @@ them is [`backend_api_contract.md`](backend_api_contract.md).
 
 Everything down to `attachments` is the **one** shape `Item.to_dict()` produces: what the
 store holds and what an export document carries. `effective_area_id` is the one field the
-API adds. It is resolved from the location tree per request and never stored, so it appears
-on WebSocket results, events and service responses only.
+API adds. It is resolved per request and never stored, so it appears on WebSocket results,
+events and service responses only: the area of the item's location tree when it has a
+location, otherwise the item's own `area_id`.
+
+An item is in exactly one of three states, and `location_id` and `area_id` are never both
+set:
+
+| state | `location_id` | `area_id` | `location_path` |
+|---|---|---|---|
+| in a location | set | `null` | the location's path |
+| directly in an area | `null` | set | empty |
+| not placed | `null` | `null` | empty |
+
+`area_id` is Home Assistant's area id, and the area's name is never stored: a client reads it
+from `haventory/areas/list`. An id Home Assistant no longer has stays on the item.
 
 ```json
 {
@@ -29,6 +42,7 @@ on WebSocket results, events and service responses only.
   "reminder_anchor": "YYYY-MM-DD|null",
   "reminder_interval": {"unit": "days|weeks|months", "count": 1},
   "location_id": "uuid-v4|null",
+  "area_id": "string|null",
   "tags": ["string", "..."],
   "category": "string|null",
   "low_stock_threshold": 0,
@@ -105,6 +119,9 @@ and the anchor equal to the date.
 - `reminder_date?: YYYY-MM-DD|null` (also sets `reminder_anchor`)
 - `reminder_interval?: {unit, count}|null` (requires `reminder_date`)
 - `location_id?: uuid-v4|null`
+- `area_id?: string|null` (one placement with `location_id`: naming either as a value clears
+  the other, naming both is `validation_error` `placement_conflict`; checked against Home
+  Assistant's areas only when it changes)
 - `tags?: string[]` (trimmed, casefolded, de-duplicated)
 - `category?: string|null`
 - `low_stock_threshold?: integer >= 0|null`
@@ -248,7 +265,7 @@ keeps.
 - `status?: <status slug>` (exact match; an undefined slug is `validation_error`)
 - `checked_out?: boolean`
 - `low_stock_only?: boolean`
-- `orphaned_only?: boolean`: items with no location
+- `orphaned_only?: boolean`: items not placed, with neither a location nor an area
 - `overdue_only?: boolean`: `due_date` strictly before today
 - `checked_out_due_only?: boolean`: `due_date` on or before today
 - `inspection_overdue_only?: boolean`: `inspection_date` strictly before today
@@ -342,7 +359,7 @@ Each count is the population of the filter of the same name:
 | `inspection_due_count` | `inspection_date` on or before today | `inspection_due_only` |
 | `reminder_due_count` | `reminder_date` on or before today | `reminder_due_only` |
 | `status_counts[slug]` | stored `status` is that slug | `status` |
-| `no_location_count` | no location | `orphaned_only` |
+| `no_location_count` | no location and no area | `orphaned_only` |
 
 `status_counts` holds one figure for **every** defined slug, `ok` included. The five date-derived counts move with the calendar; the rest change only on
 a mutation.
@@ -382,7 +399,7 @@ browser views and custom-field key suggestions:
 ```json
 {
   "haventory_export_version": 1,
-  "schema_version": 2,
+  "schema_version": 3,
   "exported_at": "YYYY-MM-DDTHH:MM:SSZ",
   "integration_version": "X.Y.Z",
   "items": [ <Item>, ... ],
@@ -394,7 +411,10 @@ browser views and custom-field key suggestions:
 - `haventory_export_version` versions the envelope; `schema_version` is the storage schema
   of the install that wrote the document. Import takes any stamp up to its own and refuses
   a newer one. The rows are the same at every stamp: schema 2 stopped saving each item's
-  path in the store, not in the document.
+  path in the store, not in the document. Schema 3 added the item's `area_id`; a row without
+  one reads as `null`, so older documents import unchanged, and there is no data step between
+  the two. The stamp exists so a build that knows only schema 2 refuses the store instead of
+  loading it, dropping every `area_id` and saving that back.
 - `items` and `locations` are the `<Item>` and `<Location>` shapes above without
   `effective_area_id`, paths included, so a document stays readable on its own and a round
   trip reproduces the data. Paths are recomputed on import, so a hand-edited document need
@@ -413,7 +433,7 @@ browser views and custom-field key suggestions:
   "warnings": [ <ImportWarning>, ... ],
   "policy": "merge",
   "document": {
-    "haventory_export_version": 1, "schema_version": 2,
+    "haventory_export_version": 1, "schema_version": 3,
     "exported_at": "…", "integration_version": "…"
   },
   "items":     { "add": ["uuid"], "update": [], "conflict": [], "unchanged": [] },
