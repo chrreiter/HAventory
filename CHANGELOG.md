@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.11.0](https://github.com/chrreiter/HAventory/compare/v0.10.0...v0.11.0) (2026-12-16)
+
+
+### Features
+
+* **card:** add an item to an area band and bulk move into an area ([#956](https://github.com/chrreiter/HAventory/issues/956)) ([fd4d29a](https://github.com/chrreiter/HAventory/commit/fd4d29a9cac230343fc873c9e7e2317e5220b6f7))
+* **card:** place an item directly in an area from the editor ([#955](https://github.com/chrreiter/HAventory/issues/955)) ([9a3c2c9](https://github.com/chrreiter/HAventory/commit/9a3c2c92b3d9ae02d87c9ae480f8c7b35e334c3f))
+* place an item directly in a Home Assistant area (backend and contract) ([#954](https://github.com/chrreiter/HAventory/issues/954)) ([2593365](https://github.com/chrreiter/HAventory/commit/2593365d237ca9361ec698c179f32684870009a1))
+
+
+### Bug Fixes
+
+* **card:** create a location from the item editor at any time ([#952](https://github.com/chrreiter/HAventory/issues/952)) ([e6a569f](https://github.com/chrreiter/HAventory/commit/e6a569fa00bb650c22d33f67fcc5031e59152d2c)), closes [#951](https://github.com/chrreiter/HAventory/issues/951)
+* **card:** drop "No location" beside an item's area on the desktop row ([#958](https://github.com/chrreiter/HAventory/issues/958)) ([7cfddf1](https://github.com/chrreiter/HAventory/commit/7cfddf1153180a43974d5924ee45255df4ef827b)), closes [#957](https://github.com/chrreiter/HAventory/issues/957)
+* **card:** file the new item in the location Add item here was pressed for ([9006036](https://github.com/chrreiter/HAventory/commit/900603615cf2226bda448b8bf9f0202a31716444)), closes [#947](https://github.com/chrreiter/HAventory/issues/947)
+* **card:** keep the phone sheets above an on-screen keyboard ([377c728](https://github.com/chrreiter/HAventory/commit/377c728328bd12d4978d7826f7656426301e36e0)), closes [#948](https://github.com/chrreiter/HAventory/issues/948)
+* **card:** save a top-level location whose Home Assistant area was deleted ([#960](https://github.com/chrreiter/HAventory/issues/960)) ([a2ad59f](https://github.com/chrreiter/HAventory/commit/a2ad59ff15527c715c5e356cc2a81687c0cf77fb)), closes [#959](https://github.com/chrreiter/HAventory/issues/959)
+* **card:** show the area a top-level location takes when it joins another tree ([#963](https://github.com/chrreiter/HAventory/issues/963)) ([#964](https://github.com/chrreiter/HAventory/issues/964)) ([739a0ea](https://github.com/chrreiter/HAventory/commit/739a0ea250f1feeae23a5870a07447e65cd6285c))
+* drop an area stored below a tree's root on load and import ([#961](https://github.com/chrreiter/HAventory/issues/961)) ([#962](https://github.com/chrreiter/HAventory/issues/962)) ([4f92e3d](https://github.com/chrreiter/HAventory/commit/4f92e3d79573f330a1906c171c7bc8cf1adf217f))
+
+
+### Documentation
+
+* rewrite the README for someone choosing an integration, and retire the release plan ([c2fd4f1](https://github.com/chrreiter/HAventory/commit/c2fd4f1686640f562a28ab76a9f47c94bb18af26))
+
 ## [0.10.0](https://github.com/chrreiter/HAventory/compare/v0.9.8...v0.10.0) (2026-12-15)
 
 
