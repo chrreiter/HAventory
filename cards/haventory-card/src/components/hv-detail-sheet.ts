@@ -35,6 +35,7 @@ import { focusStranded } from '../ui/dialog-focus';
 import { CopyFlash } from '../ui/clipboard';
 import type {
   AreaRef,
+  CreateLocation,
   Item,
   Location,
   LocationTreeNode,
@@ -438,8 +439,8 @@ export class HVDetailSheet extends LitElement {
   @property({ attribute: false }) categorySuggestions: string[] = [];
   @property({ attribute: false }) tagSuggestions: string[] = [];
   @property({ attribute: false }) customFieldKeys: string[] = [];
-  /** Passed straight to the editor: creating a first location from its picker. */
-  @property({ attribute: false }) createLocation: ((name: string) => Promise<Location>) | null = null;
+  /** Passed straight to the editor: creating a location from its picker. */
+  @property({ attribute: false }) createLocation: CreateLocation | null = null;
   /**
    * The host's discard question for this sheet and its form. It outlives a
    * confirmed dismissal, so it is the host's; null asks nothing.

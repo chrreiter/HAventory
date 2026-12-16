@@ -60,6 +60,20 @@ const nodeChildrenId = (nodeId: string) => containerId('tree-children', nodeId);
 const areaRootsId = (key: string) => containerId('tree-area-roots', key);
 
 /**
+ * Where an open create field puts the location it names. `key` says which row
+ * the field opened under (`loc:<id>`, `area:<id>`, or `top` for the foot of the
+ * tree). A nested location is sent no area: the backend files an area given for
+ * a nested location on its root, which would move the whole tree.
+ */
+interface CreateTarget {
+  key: string;
+  parentId: string | null;
+  areaId: string | null;
+}
+
+const TOP_TARGET: CreateTarget = { key: 'top', parentId: null, areaId: null };
+
+/**
  * The backend's nested location tree, rendered as served, for the full-view
  * sidebar, the filter panel, the item editor and the organize dialog.
  *
@@ -233,6 +247,20 @@ export class HVLocationTree extends LitElement {
       .create-row .hv-pill {
         flex: none;
       }
+      /* A create field opened from a row sits where its location will appear. */
+      .create.nested {
+        padding-top: 4px;
+      }
+      /* The create action stands at the row's end, past the name and count. */
+      .actions.add {
+        margin-left: auto;
+      }
+      /* A finger-sized target that overhangs the row rather than growing it. */
+      .row.touch .action.add {
+        width: var(--hv-tap-min, 44px);
+        height: var(--hv-tap-min, 44px);
+        margin-block: -12px;
+      }
       .divider {
         height: 1px;
         background: var(--hv-row-divider);
@@ -274,7 +302,10 @@ export class HVLocationTree extends LitElement {
   @property({ type: String }) excludeSubtreeOf: string | null = null;
   /** Substring filter over name and display path. */
   @property({ type: String }) filterText = '';
-  /** Offer to create a first location from the empty state, emitting `create-location`. */
+  /**
+   * Offer to create a location, emitting `create-location`: a + on every row and
+   * area band for one inside it, and a row at the foot for one at the top level.
+   */
   @property({ type: Boolean }) allowCreate = false;
   /** Resolves the area ids on the nodes to names for the group headers. */
   @property({ attribute: false }) areas: AreaRef[] = [];
@@ -282,8 +313,8 @@ export class HVLocationTree extends LitElement {
   @state() private _expanded = new Set<string>();
   /** Collapsed area groups; unlike locations, a band starts open. */
   @state() private _collapsedAreas = new Set<string>();
-  /** The first-location field is showing, and what has been typed into it. */
-  @state() private _creating = false;
+  /** Where the one open create field puts its location, and what has been typed into it. */
+  @state() private _creating: CreateTarget | null = null;
   @state() private _newName = '';
   /** Which node holds the tree's one roving tab stop (`_nodeKey`); null until `updated` resolves it. */
   @state() private _activeKey: string | null = null;
@@ -449,8 +480,10 @@ export class HVLocationTree extends LitElement {
           style="padding-left: ${12 + depth * 18}px"
           @click=${() => this._select(node, isExcluded)}
           @keydown=${(e: KeyboardEvent) => {
-            // A div inherits neither Enter nor Space from the browser.
+            // A div inherits neither Enter nor Space from the browser. A key on
+            // one of the row's own buttons is that button's.
             if (e.key !== 'Enter' && e.key !== ' ') return;
+            if (e.target !== e.currentTarget) return;
             e.preventDefault();
             this._select(node, isExcluded);
           }}
@@ -514,7 +547,13 @@ export class HVLocationTree extends LitElement {
               </span>`
               : null
           }
+          ${
+            this._creatable(filtering) && !isExcluded
+              ? this._renderAddAction({ key: `loc:${node.id}`, parentId: node.id, areaId: null }, node.name)
+              : null
+          }
         </div>
+        ${this._creating?.key === `loc:${node.id}` ? this._renderCreateField(12 + (depth + 1) * 18) : null}
         <slot name=${`after-${node.id}`}></slot>
         ${
           hasChildren
@@ -573,7 +612,9 @@ export class HVLocationTree extends LitElement {
         >`;
 
     return html`<div
-      class="row hv-browse-row area-head ${selected ? 'selected' : ''} ${pickable ? 'selectable' : ''}"
+      class="row hv-browse-row area-head ${selected ? 'selected' : ''} ${pickable ? 'selectable' : ''} ${
+        this.mobile ? 'touch' : ''
+      }"
       role="treeitem"
       aria-selected=${String(selected)}
       aria-expanded=${ifDefined(empty ? undefined : String(open))}
@@ -583,8 +624,9 @@ export class HVLocationTree extends LitElement {
       data-testid="tree-area-head"
       data-area=${group?.id ?? NO_AREA_KEY}
       @keydown=${(e: KeyboardEvent) => {
-        // A treeitem that answers the keys a button would.
+        // A treeitem that answers the keys a button would, but not for its own buttons.
         if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         if (pickable) this._emit('select-area', { areaId: group.id });
         else if (!empty) this._toggleArea(key);
@@ -622,6 +664,11 @@ export class HVLocationTree extends LitElement {
           : html`<span class="area-name" title=${name}>${label}</span>`
       }
       ${this.showCounts ? this._renderAreaCount(roots) : null}
+      ${
+        group !== null && this._creatable(this.filterText.trim().length > 0)
+          ? this._renderAddAction({ key: `area:${group.id}`, parentId: null, areaId: group.id }, name)
+          : null
+      }
     </div>`;
   }
 
@@ -635,6 +682,7 @@ export class HVLocationTree extends LitElement {
     const open = !empty && (filtering || !this._collapsedAreas.has(key));
     return html`<div>
       ${this._renderAreaHeader(group, roots, open, key, empty)}
+      ${group !== null && this._creating?.key === key ? this._renderCreateField(30) : null}
       ${
         empty
           ? null
@@ -652,24 +700,80 @@ export class HVLocationTree extends LitElement {
     return Math.max(0, this.matchingTotalCount - filed);
   }
 
-  /** The way out of an empty tree: a name, emitted for the host to create at the root. */
+  /** Whether rows offer to create here: the host can act on it, and no filter is hiding the tree. */
+  private _creatable(filtering: boolean): boolean {
+    return this.allowCreate && !filtering && !this.manage;
+  }
+
+  /** Open the create field for `target`, closing any other; the same target again closes it. */
+  private _openCreate(target: CreateTarget) {
+    this._creating = this._creating?.key === target.key ? null : target;
+    this._newName = '';
+  }
+
+  /** A row's or band's + for a location inside it; rides the row's tab stop like the manage actions. */
+  private _renderAddAction(target: CreateTarget, name: string) {
+    const label = t('hv.tree.newLocationIn', { name });
+    return html`<span class="actions add">
+      <button
+        class="action add"
+        data-testid=${target.parentId ? 'tree-add' : 'tree-area-add'}
+        data-target=${target.key}
+        tabindex="-1"
+        aria-label=${label}
+        aria-expanded=${String(this._creating?.key === target.key)}
+        title=${label}
+        @click=${(e: Event) => {
+          e.stopPropagation();
+          this._openCreate(target);
+        }}
+      >
+        ${icon('plus', 16)}
+      </button>
+    </span>`;
+  }
+
+  /** The top-level create: a button at the tree's foot that opens a field in its place. */
   private _renderCreate() {
-    if (!this._creating) {
+    if (this._creating?.key !== TOP_TARGET.key) {
       return html`<div class="create">
-        <button
-          class="create-open"
-          data-testid="tree-create"
-          @click=${() => {
-            this._creating = true;
-            this._newName = '';
-          }}
-        >
+        <button class="create-open" data-testid="tree-create" @click=${() => this._openCreate(TOP_TARGET)}>
           ${icon('plus', 15)} ${t('hv.tree.newLocation')}
         </button>
       </div>`;
     }
+    return this._renderCreateField(undefined, this._renderAreaChoice(this._creating));
+  }
+
+  /**
+   * The top-level field's area, so an area no location is filed under yet can
+   * get its first one: the picker bands only areas that hold something.
+   */
+  private _renderAreaChoice(target: CreateTarget) {
+    if (!this.areas.length) return null;
+    return html`<select
+      class="hv-input"
+      data-testid="tree-create-area"
+      aria-label=${t('hv.filter.area')}
+      @change=${(e: Event) => {
+        this._creating = { ...target, areaId: (e.target as HTMLSelectElement).value || null };
+      }}
+    >
+      <option value="" ?selected=${target.areaId === null}>${t('hv.term.noArea')}</option>
+      ${this.areas.map(
+        (a) => html`<option value=${a.id} ?selected=${target.areaId === a.id}>${a.name}</option>`,
+      )}
+    </select>`;
+  }
+
+  /** The name field for the open create, indented to where its location will appear. */
+  private _renderCreateField(indent?: number, area: TemplateResult | null = null) {
     const name = this._newName.trim();
-    return html`<div class="create">
+    return html`<div
+      class="create ${indent === undefined ? '' : 'nested'}"
+      style=${ifDefined(indent === undefined ? undefined : `padding-left: ${indent}px`)}
+    >
+      ${area}
       <div class="create-row">
         <input
           class="hv-input"
@@ -688,7 +792,7 @@ export class HVLocationTree extends LitElement {
               // Escape closes the field only, not the picker or form around it.
               e.preventDefault();
               e.stopPropagation();
-              this._creating = false;
+              this._creating = null;
             }
           }}
         />
@@ -706,10 +810,11 @@ export class HVLocationTree extends LitElement {
 
   private _submitCreate() {
     const name = this._newName.trim();
-    if (!name) return;
-    this._creating = false;
+    const target = this._creating;
+    if (!name || !target) return;
+    this._creating = null;
     this._newName = '';
-    this._emit('create-location', { name });
+    this._emit('create-location', { name, parentId: target.parentId, areaId: target.areaId });
   }
 
   override render() {
@@ -746,13 +851,11 @@ export class HVLocationTree extends LitElement {
         ${
           rendered.length
             ? rendered
-            : html`
-              <div class="empty" data-testid="tree-empty">
-                ${filtering ? t('hv.tree.noneMatch') : t('hv.tree.noneYet')}
-              </div>
-              ${this.allowCreate && !filtering ? this._renderCreate() : null}
-            `
+            : html`<div class="empty" data-testid="tree-empty">
+              ${filtering ? t('hv.tree.noneMatch') : t('hv.tree.noneYet')}
+            </div>`
         }
+        ${this._creatable(filtering) ? this._renderCreate() : null}
         ${
           this.showOrphans
             ? html`

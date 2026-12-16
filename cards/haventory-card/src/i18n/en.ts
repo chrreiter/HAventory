@@ -376,6 +376,7 @@ export const en = {
   'hv.tree.noneMatch': 'No locations match',
   'hv.tree.noneYet': 'No locations yet',
   'hv.tree.newLocation': 'New location…',
+  'hv.tree.newLocationIn': 'New location in {name}',
   'hv.tree.locationNamePlaceholder': 'Location name',
   'hv.tree.collapse': 'Collapse {name}',
   'hv.tree.expand': 'Expand {name}',

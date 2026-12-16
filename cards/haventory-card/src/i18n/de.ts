@@ -332,6 +332,7 @@ export const de: CompleteDictionary = {
   'hv.tree.noneMatch': 'Keine Orte gefunden',
   'hv.tree.noneYet': 'Noch keine Orte',
   'hv.tree.newLocation': 'Neuer Ort …',
+  'hv.tree.newLocationIn': 'Neuer Ort in {name}',
   'hv.tree.locationNamePlaceholder': 'Name des Ortes',
   'hv.tree.collapse': '{name} zuklappen',
   'hv.tree.expand': '{name} aufklappen',

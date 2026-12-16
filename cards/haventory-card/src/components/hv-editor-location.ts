@@ -10,15 +10,24 @@ import { chip } from '../ui/chip';
 import { areaMarkName, locationPathParts, pathTitle, renderAreaChip } from '../ui/location-path';
 import { icon } from '../ui/icons';
 import { LocationPicker } from '../ui/location-picker';
-import type { AreaRef, Location, LocationTreeNode } from '../store/types';
+import type { AreaRef, CreateLocation, Location, LocationTreeNode } from '../store/types';
 
 /** The location tree's holder, named so `aria-controls` can point at it while closed. */
 const LOCATION_TREE_ID = 'editor-location-tree-holder';
 
+/** `nodes` with `child` appended under `parentId`, copying only the nodes on the way down. */
+function withChild(nodes: LocationTreeNode[], parentId: string, child: LocationTreeNode): LocationTreeNode[] {
+  return nodes.map((n) => {
+    if (n.id === parentId) return { ...n, children: [...(n.children ?? []), child] };
+    const children = n.children ?? [];
+    return children.length ? { ...n, children: withChild(children, parentId, child) } : n;
+  });
+}
+
 /**
  * The item editor's location field: a trigger showing the chosen path that
  * opens the location tree inside the form, so picking one never stacks a
- * second modal. It owns the picker's open state and the first-run create; the
+ * second modal. It owns the picker's open state and the create; the
  * value is the editor's, which this element hears back as `.value` after each
  * `change`.
  */
@@ -32,11 +41,11 @@ export class HVEditorLocation extends LitElement {
   @property({ attribute: false }) locationTree: LocationTreeNode[] = [];
   /** HA areas, so the picker files its roots under the right one. */
   @property({ attribute: false }) areas: AreaRef[] = [];
-  /** Creates a location from inside the picker, for a first run; null offers no create. */
-  @property({ attribute: false }) createLocation: ((name: string) => Promise<Location>) | null = null;
+  /** Creates a location from inside the picker, where the picker put it; null offers no create. */
+  @property({ attribute: false }) createLocation: CreateLocation | null = null;
   @property({ type: Boolean, reflect: true }) mobile = false;
 
-  /** Why creating a first location from the picker failed. */
+  /** Why creating a location from the picker failed. */
   @state() private _locationError: string | null = null;
   /** Locations this field created, until the `locations` prop carries them. */
   @state() private _createdLocations: Location[] = [];
@@ -67,7 +76,10 @@ export class HVEditorLocation extends LitElement {
     return extra.length ? [...known, ...extra] : known;
   }
 
-  /** The host's tree, plus the same additions as roots, which is all the picker creates. */
+  /**
+   * The host's tree, plus the same additions under their parents, or as roots
+   * when the parent is one the tree does not hold.
+   */
   private get _knownLocationTree(): LocationTreeNode[] {
     const known = this.locationTree ?? [];
     if (!this._createdLocations.length) return known;
@@ -79,9 +91,11 @@ export class HVEditorLocation extends LitElement {
       }
     };
     mark(known);
-    const extra = this._createdLocations
-      .filter((c) => !seen.has(c.id))
-      .map((c) => ({
+    // In creation order, so a location made inside one made earlier finds its parent.
+    let tree = known;
+    for (const c of this._createdLocations) {
+      if (seen.has(c.id)) continue;
+      const node: LocationTreeNode = {
         id: c.id,
         name: c.name,
         parent_id: c.parent_id,
@@ -90,17 +104,20 @@ export class HVEditorLocation extends LitElement {
         direct_item_count: 0,
         subtree_item_count: 0,
         children: [],
-      }));
-    return extra.length ? [...known, ...extra] : known;
+      };
+      tree = c.parent_id && seen.has(c.parent_id) ? withChild(tree, c.parent_id, node) : [...tree, node];
+      seen.add(c.id);
+    }
+    return tree;
   }
 
   /** Make a location from the picker and file the item in it in one move. */
-  private async _createLocation(name: string) {
+  private async _createLocation(name: string, parentId: string | null, areaId: string | null) {
     const create = this.createLocation;
     if (!create) return;
     this._locationError = null;
     try {
-      const created = await create(name);
+      const created = await create(name, parentId, areaId);
       this._createdLocations = [...this._createdLocations, created];
       this._emit('change', { locationId: created.id });
       this._location.close();
@@ -134,13 +151,14 @@ export class HVEditorLocation extends LitElement {
           allLabel=${t('hv.term.noLocation')}
           allIcon="close"
           ?allowCreate=${this.createLocation !== null}
+          ?mobile=${this.mobile}
           @select=${(e: HvEvent<'hv-location-tree', 'select'>) => {
             this._emit('change', { locationId: e.detail.locationId });
             this._locationError = null;
           }}
           @create-location=${(e: HvEvent<'hv-location-tree', 'create-location'>) => {
             e.stopPropagation();
-            void this._createLocation(e.detail.name);
+            void this._createLocation(e.detail.name, e.detail.parentId, e.detail.areaId);
           }}
         ></hv-location-tree>`,
       )}

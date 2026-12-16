@@ -191,7 +191,7 @@ export interface HvEventMap {
     'edit-location': LocationRowDetail;
     'merge-location': LocationRowDetail;
     'delete-location': LocationRowDetail;
-    'create-location': { name: string };
+    'create-location': { name: string; parentId: string | null; areaId: string | null };
   };
   'hv-organize-dialog': { cancel: None; browse: None };
   'hv-organize-locations': { browse: None };

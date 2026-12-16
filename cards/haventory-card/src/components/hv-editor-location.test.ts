@@ -211,6 +211,64 @@ describe('hv-editor-location', () => {
   });
 });
 
+// Mid-form, the item's place is a shelf nobody has entered yet: the field
+// makes it inside the location the + was on and files the item there.
+describe('hv-editor-location: creating a location inside another', () => {
+  const shelf: Location = {
+    id: 'loc-shelf',
+    name: 'Shelf',
+    parent_id: 'garage',
+    area_id: null,
+    path: {
+      id_path: ['garage', 'loc-shelf'],
+      name_path: ['Garage', 'Shelf'],
+      display_path: 'Garage › Shelf',
+      sort_key: 'garage/shelf',
+    },
+  };
+
+  it('creates it where the picker put it, files the item in it and lists it under its parent', async () => {
+    const calls: [string, string | null, string | null][] = [];
+    const { el, changes } = await mount({
+      createLocation: async (name, parentId, areaId) => {
+        calls.push([name, parentId, areaId]);
+        return shelf;
+      },
+    });
+    trigger(el).click();
+    await el.updateComplete;
+    const opened = treeEl(el) as HTMLElement & { updateComplete: Promise<unknown> };
+    await opened.updateComplete;
+    (
+      opened.shadowRoot?.querySelector(
+        '[data-testid="tree-add"][data-target="loc:garage"]',
+      ) as HTMLButtonElement
+    ).click();
+    await opened.updateComplete;
+    const input = opened.shadowRoot?.querySelector('[data-testid="tree-create-name"]') as HTMLInputElement;
+    input.value = 'Shelf';
+    input.dispatchEvent(new Event('input'));
+    await opened.updateComplete;
+    (opened.shadowRoot?.querySelector('[data-testid="tree-create-submit"]') as HTMLButtonElement).click();
+    for (let i = 0; i < 4; i += 1) await el.updateComplete;
+
+    expect(calls).toEqual([['Shelf', 'garage', null]]);
+    expect(changes).toEqual([{ locationId: 'loc-shelf' }]);
+    expect(trigger(el).querySelector('.value')?.textContent).toBe('Garage › Shelf');
+
+    // The host tree has not caught up; reopened, the shelf is a child of the
+    // garage rather than a second root.
+    trigger(el).click();
+    await el.updateComplete;
+    const reopened = treeEl(el) as HTMLElement & { updateComplete: Promise<unknown> };
+    await reopened.updateComplete;
+    (reopened.shadowRoot?.querySelector('[data-testid="tree-twisty"]') as HTMLButtonElement).click();
+    await reopened.updateComplete;
+    const row = reopened.shadowRoot?.querySelector('[data-testid="tree-row"][data-id="loc-shelf"]');
+    expect(row?.getAttribute('aria-level')).toBe('2');
+  });
+});
+
 // The first minute of a fresh install: an item form whose most important field
 // cannot be satisfied, and no way in sight to make it satisfiable.
 describe('hv-editor-location: creating the first location from the picker', () => {
