@@ -59,6 +59,8 @@ from .timestamps import is_canonical_utc_timestamp, iso_utc_now
 from .validation import (
     normalize_tags,
     parse_uuid4,
+    require_single_placement,
+    validate_area_id,
     validate_due_date_rules,
     validate_low_stock_threshold,
     validate_optional_date,
@@ -86,6 +88,7 @@ _ITEM_SOURCE_FIELDS: tuple[str, ...] = (
     "reminder_anchor",
     "reminder_interval",
     "location_id",
+    "area_id",
     "tags",
     "category",
     "low_stock_threshold",
@@ -341,6 +344,9 @@ def _validate_item_doc(
     loc_id = doc.get("location_id")
     if loc_id is not None:
         _validate_uuid4(loc_id, f"{base}.location_id", errors)
+    # Not checked against Home Assistant's areas: an export may come from another install.
+    area_id = _collect(errors, f"{base}.area_id", validate_area_id, doc.get("area_id"))
+    _collect(errors, f"{base}.area_id", require_single_placement, loc_id, area_id)
     _validate_tags_doc(base, doc, errors)
     _validate_custom_fields_doc(base, doc, errors)
     # Sorting and range filters compare timestamps as text, so a present one must
@@ -439,6 +445,9 @@ def _canonical_item(doc: dict[str, Any]) -> dict[str, Any]:
             out[f] = dict(doc.get("custom_fields") or {})
         elif f == "reminder_anchor":
             out[f] = doc.get("reminder_anchor") or doc.get("reminder_date")
+        elif f == "area_id":
+            area = doc.get("area_id")
+            out[f] = area.strip() if isinstance(area, str) else area
         elif f == "status":
             out[f] = doc.get("status", DEFAULT_ITEM_STATUS)
         elif f == "attachments":

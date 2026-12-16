@@ -125,7 +125,25 @@ def _update(
     return _item(hass, _repo(hass).update_item(item_id, update, expected_version=expected), action)
 
 
+def _require_known_placement_area(
+    hass: HomeAssistant, payload: dict[str, Any], stored_area_id: str | None
+) -> None:
+    """Check a payload's ``area_id`` against HA's areas, only when it changes the area.
+
+    An item whose area was removed stays editable: re-sending its own area, or
+    naming none, is not checked. A payload that also names a location is left
+    for the placement rule to refuse as a conflict.
+    """
+
+    area_id = payload.get("area_id")
+    if not isinstance(area_id, str) or payload.get("location_id") is not None:
+        return
+    if area_id.strip() != stored_area_id:
+        _require_known_area(hass, area_id.strip())
+
+
 def _op_item_create(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
+    _require_known_placement_area(hass, payload, None)
     return _item(hass, _repo(hass).create_item(cast("ItemCreate", payload)), "created")
 
 
@@ -133,11 +151,11 @@ def _op_item_update(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     item_id = _payload_item_id(payload)
     exclude_keys = {"item_id", "expected_version"}
     update = cast("ItemUpdate", {k: v for k, v in payload.items() if k not in exclude_keys})
-    # A call that carried a location moved the item, whatever else it carried:
-    # a subscriber filtered by location acts on `moved` and not on `updated`.
-    return _update(
-        hass, payload, item_id, update, "moved" if "location_id" in update else "updated"
-    )
+    _require_known_placement_area(hass, payload, _repo(hass).get_item(item_id).area_id)
+    # A call that carried a location or an area moved the item, whatever else it
+    # carried: a subscriber filtered by location acts on `moved` and not on `updated`.
+    moved = "location_id" in update or "area_id" in update
+    return _update(hass, payload, item_id, update, "moved" if moved else "updated")
 
 
 def _op_item_delete(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
@@ -149,8 +167,11 @@ def _op_item_delete(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
 
 
 def _op_item_move(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
-    update = ItemUpdate(location_id=payload.get("location_id"))
-    return _update(hass, payload, _payload_item_id(payload), update, "moved")
+    # The placement is set wholesale: a field the payload leaves out is cleared.
+    item_id = _payload_item_id(payload)
+    _require_known_placement_area(hass, payload, _repo(hass).get_item(item_id).area_id)
+    update = ItemUpdate(location_id=payload.get("location_id"), area_id=payload.get("area_id"))
+    return _update(hass, payload, item_id, update, "moved")
 
 
 def _op_item_adjust_quantity(hass: HomeAssistant, payload: dict[str, Any]) -> Written:

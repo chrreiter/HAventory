@@ -43,6 +43,16 @@ MAX_REMINDER_OCCURRENCES = 500
 
 _ONE_DAY = timedelta(days=1)
 
+_NO_AREA_NAMES: Mapping[str, str] = MappingProxyType({})
+
+
+@dataclass(frozen=True, slots=True)
+class _Wording:
+    """The text an event is given: summary patterns and the names of areas."""
+
+    summaries: Mapping[str, str]
+    area_names: Mapping[str, str]
+
 
 @dataclass(frozen=True, slots=True)
 class ProjectedEvent:
@@ -80,10 +90,13 @@ def build_events(
     end: date,
     *,
     summaries: Mapping[str, str] = SUMMARY_PATTERNS,
+    area_names: Mapping[str, str] = _NO_AREA_NAMES,
 ) -> list[ProjectedEvent]:
     """Every occurrence inside the half-open `[start, end)`, ordered for display."""
 
-    return sorted(_iter_events(items, start, end, summaries=summaries), key=_order)
+    return sorted(
+        _iter_events(items, start, end, wording=_Wording(summaries, area_names)), key=_order
+    )
 
 
 def next_event(
@@ -91,6 +104,7 @@ def next_event(
     on_or_after: date,
     *,
     summaries: Mapping[str, str] = SUMMARY_PATTERNS,
+    area_names: Mapping[str, str] = _NO_AREA_NAMES,
 ) -> ProjectedEvent | None:
     """The earliest occurrence from `on_or_after` onwards, or none.
 
@@ -99,7 +113,9 @@ def next_event(
     """
 
     return min(
-        _iter_events(items, on_or_after, date.max, limit=1, summaries=summaries),
+        _iter_events(
+            items, on_or_after, date.max, limit=1, wording=_Wording(summaries, area_names)
+        ),
         key=_order,
         default=None,
     )
@@ -117,21 +133,21 @@ def _iter_events(
     end: date,
     *,
     limit: int = MAX_REMINDER_OCCURRENCES,
-    summaries: Mapping[str, str] = SUMMARY_PATTERNS,
+    wording: _Wording,
 ) -> Iterator[ProjectedEvent]:
     for item in items:
-        yield from _item_events(item, start, end, limit=limit, summaries=summaries)
+        yield from _item_events(item, start, end, limit=limit, wording=wording)
 
 
-def _summary(summaries: Mapping[str, str], kind: str, item: Item) -> str:
+def _summary(wording: _Wording, kind: str, item: Item) -> str:
     """One event's title. Substituted, not `str.format`ted: a name may hold braces."""
 
-    pattern = summaries.get(kind) or SUMMARY_PATTERNS[kind]
+    pattern = wording.summaries.get(kind) or SUMMARY_PATTERNS[kind]
     return pattern.replace("{name}", item.name)
 
 
 def _item_events(
-    item: Item, start: date, end: date, *, limit: int, summaries: Mapping[str, str]
+    item: Item, start: date, end: date, *, limit: int, wording: _Wording
 ) -> Iterator[ProjectedEvent]:
     for kind, stored in (
         (KIND_DUE, item.due_date),
@@ -142,13 +158,13 @@ def _item_events(
         day = _stored_date(item, f"{kind}_date", stored)
         if day is None or not (start <= day < end):
             continue
-        yield _event(item, kind, _summary(summaries, kind, item), day, uid=f"{item.id}:{kind}")
+        yield _event(item, kind, day, uid=f"{item.id}:{kind}", wording=wording)
 
-    yield from _reminder_events(item, start, end, limit=limit, summaries=summaries)
+    yield from _reminder_events(item, start, end, limit=limit, wording=wording)
 
 
 def _reminder_events(
-    item: Item, start: date, end: date, *, limit: int, summaries: Mapping[str, str]
+    item: Item, start: date, end: date, *, limit: int, wording: _Wording
 ) -> Iterator[ProjectedEvent]:
     """Every occurrence of the item's reminder inside `[start, end)`.
 
@@ -163,11 +179,12 @@ def _reminder_events(
     if occurrence is None:
         return
     interval = item.reminder_interval
-    summary = _summary(summaries, KIND_REMINDER, item)
 
     if interval is None:
         if start <= occurrence < end:
-            yield _event(item, KIND_REMINDER, summary, occurrence, uid=f"{item.id}:{KIND_REMINDER}")
+            yield _event(
+                item, KIND_REMINDER, occurrence, uid=f"{item.id}:{KIND_REMINDER}", wording=wording
+            )
         return
 
     anchor = _stored_date(item, "reminder_anchor", item.reminder_anchor or item.reminder_date)
@@ -182,7 +199,11 @@ def _reminder_events(
         # Each occurrence carries its own date in the uid, so every one is
         # named the same way on every read.
         yield _event(
-            item, KIND_REMINDER, summary, day, uid=f"{item.id}:{KIND_REMINDER}:{day.isoformat()}"
+            item,
+            KIND_REMINDER,
+            day,
+            uid=f"{item.id}:{KIND_REMINDER}:{day.isoformat()}",
+            wording=wording,
         )
         step += 1
 
@@ -266,13 +287,15 @@ def _add_months(day: date, months: int) -> date:
     return date(year, month, min(day.day, monthrange(year, month)[1]))
 
 
-def _event(item: Item, kind: str, summary: str, day: date, *, uid: str) -> ProjectedEvent:
+def _event(item: Item, kind: str, day: date, *, uid: str, wording: _Wording) -> ProjectedEvent:
     return ProjectedEvent(
         uid=uid,
-        summary=summary,
+        summary=_summary(wording, kind, item),
         # The path is what tells one "Fire extinguisher inspection" from the
-        # next; an item with no location contributes an empty one.
-        description=item.location_path.display_path,
+        # next. An item directly in an area gives that area's name, or its id
+        # once Home Assistant no longer knows it; an unplaced item gives none.
+        description=item.location_path.display_path
+        or (wording.area_names.get(item.area_id, item.area_id) if item.area_id else ""),
         start=day,
         end=day + _ONE_DAY,
         item_id=str(item.id),

@@ -45,6 +45,7 @@ SCHEMA_ITEM_CREATE = vol.Schema(
         vol.Optional("reminder_date"): vol.Any(str, None),
         vol.Optional("reminder_interval"): vol.Any(dict, None),
         vol.Optional("location_id"): vol.Any(str, None),
+        vol.Optional("area_id"): vol.Any(str, None),
         vol.Optional("tags", default=[]): [str],
         vol.Optional("category"): vol.Any(str, None),
         vol.Optional("low_stock_threshold"): vol.Any(int, None),
@@ -66,6 +67,7 @@ SCHEMA_ITEM_UPDATE = vol.Schema(
         vol.Optional("reminder_date"): vol.Any(str, None),
         vol.Optional("reminder_interval"): vol.Any(dict, None),
         vol.Optional("location_id"): vol.Any(str, None),
+        vol.Optional("area_id"): vol.Any(str, None),
         vol.Optional("tags"): vol.Any([str], None),
         vol.Optional("category"): vol.Any(str, None),
         vol.Optional("low_stock_threshold"): vol.Any(int, None),
@@ -82,6 +84,7 @@ SCHEMA_ITEM_MOVE = vol.Schema(
     {
         vol.Required("item_id"): str,
         vol.Optional("new_location_id"): vol.Any(str, None),
+        vol.Optional("new_area_id"): vol.Any(str, None),
         vol.Optional("expected_version"): int,
     }
 )
@@ -144,7 +147,7 @@ _CONTEXT_FIELDS: dict[str, tuple[str, ...]] = {
     "item_create": ("item_name",),
     "item_update": ("item_id",),
     "item_delete": ("item_id",),
-    "item_move": ("item_id", "new_location_id"),
+    "item_move": ("item_id", "new_location_id", "new_area_id"),
     "item_adjust_quantity": ("item_id", "delta"),
     "item_set_quantity": ("item_id", "quantity"),
     "item_check_out": ("item_id", "due_date"),
@@ -165,16 +168,22 @@ def _context(name: str, data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _op_payload(name: str, payload: dict[str, Any]) -> dict[str, Any]:
-    """Translate `item_move`'s `new_location_id` to the op's `location_id`.
+    """Translate `item_move`'s `new_*_id` fields to the op's `location_id` / `area_id`.
 
-    Automations are written against the service's field name, so it stays.
+    Automations are written against the service's field names, so they stay.
     """
 
     if name != "item_move":
         return payload
-    moved = {key: value for key, value in payload.items() if key != "new_location_id"}
-    # Always set, so a call that omits it moves the item to the top level.
+    moved = {
+        key: value
+        for key, value in payload.items()
+        if key not in {"new_location_id", "new_area_id"}
+    }
+    # Both always set: a move names the whole placement, so a call that omits
+    # both leaves the item unplaced.
     moved["location_id"] = payload.get("new_location_id")
+    moved["area_id"] = payload.get("new_area_id")
     return moved
 
 

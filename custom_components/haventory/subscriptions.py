@@ -141,8 +141,8 @@ def _payload_inspection_is_overdue(item: dict[str, Any]) -> bool:
 def _item_matches_filter(item: dict[str, Any], sub: Subscription) -> bool:
     if sub.get("inspection_overdue_only") and not _payload_inspection_is_overdue(item):
         return False
-    # Read off the payload, which `serialize_item` has already resolved; an item
-    # with no location carries `None` and matches no area filter.
+    # Read off the payload, which `serialize_item` has already resolved: the
+    # location tree's area, or the item's own when it sits directly in an area.
     area_filter = sub.get("area_id")
     if area_filter and item.get("effective_area_id") != area_filter:
         return False

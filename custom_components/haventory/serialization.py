@@ -15,9 +15,15 @@ from .runtime import find_runtime
 
 
 def effective_area_id_for_item(hass: HomeAssistant, item: Item) -> str | None:
-    """The item's area, inherited through its location; ``None`` without a runtime."""
+    """The item's area: its location tree's, else its own; ``None`` without a runtime.
 
-    if item.location_id is None or (runtime := find_runtime(hass)) is None:
+    An item in a location never carries an area of its own, so the two sources
+    never compete.
+    """
+
+    if item.location_id is None:
+        return item.area_id
+    if (runtime := find_runtime(hass)) is None:
         return None
     return runtime.repository.effective_area_id(str(item.location_id))
 

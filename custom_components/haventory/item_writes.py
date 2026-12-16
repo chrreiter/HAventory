@@ -39,7 +39,9 @@ from .validation import (
     DESCRIPTION_MAX_LENGTH,
     ScalarValue,
     parse_uuid4,
+    require_single_placement,
     require_string_list,
+    validate_area_id,
     validate_custom_fields,
     validate_due_date_rules,
     validate_low_stock_threshold,
@@ -64,6 +66,7 @@ class ItemCreate(TypedDict, total=False):
     reminder_date: str | None
     reminder_interval: dict[str, Any] | None
     location_id: str | None
+    area_id: str | None
     tags: list[str]
     category: str | None
     low_stock_threshold: int | None
@@ -83,6 +86,7 @@ class ItemUpdate(TypedDict, total=False):
     reminder_date: str | None
     reminder_interval: dict[str, Any] | None
     location_id: str | None
+    area_id: str | None
     tags: list[str] | None
     category: str | None
     low_stock_threshold: int | None
@@ -110,6 +114,7 @@ class _ItemDraft:
     reminder_anchor: str | None
     reminder_interval: ReminderInterval | None
     location_id: uuid.UUID | None
+    area_id: str | None
     location_path: LocationPath
     tags: tuple[str, ...]
     category: str | None
@@ -130,6 +135,7 @@ class _ItemDraft:
             reminder_anchor=item.reminder_anchor,
             reminder_interval=item.reminder_interval,
             location_id=item.location_id,
+            area_id=item.area_id,
             location_path=item.location_path,
             tags=item.tags,
             category=item.category,
@@ -153,6 +159,7 @@ class _ItemDraft:
             reminder_anchor=self.reminder_anchor,
             reminder_interval=self.reminder_interval,
             location_id=self.location_id,
+            area_id=self.area_id,
             location_path=self.location_path,
             tags=self.tags,
             category=self.category,
@@ -263,12 +270,23 @@ def _write_reminder(write: _ItemWrite) -> None:
 
 
 def _write_location(write: _ItemWrite) -> None:
-    """Place the item, rebuilding its path from the tree on every write."""
+    """Place the item in a location, in an area, or nowhere, never in two places.
+
+    ``location_id`` and ``area_id`` are one placement: naming either as a value
+    clears the other, naming both as values is refused, and naming one as null
+    leaves the other alone. The area is not checked against Home Assistant here,
+    which this table cannot reach; ``ops`` does that for the writes that change it.
+    The path is rebuilt from the tree on every write.
+    """
 
     draft = write.draft
+    payload = write.payload
     locations_by_id = write.locations_by_id
-    if "location_id" in write.payload:
-        raw = write.payload["location_id"]
+    new_area = validate_area_id(payload.get("area_id"))
+    require_single_placement(payload.get("location_id"), new_area)
+
+    if "location_id" in payload:
+        raw = payload["location_id"]
         location_id: uuid.UUID | None = None
         if raw is not None:
             location_id = parse_uuid4(raw, field_name="location_id")
@@ -276,7 +294,12 @@ def _write_location(write: _ItemWrite) -> None:
                 raise ValidationError(
                     "location_id must reference an existing location", key="location_not_found"
                 )
+            draft.area_id = None
         draft.location_id = location_id
+    if "area_id" in payload:
+        draft.area_id = new_area
+        if new_area is not None:
+            draft.location_id = None
 
     if draft.location_id is None:
         draft.location_path = EMPTY_LOCATION_PATH

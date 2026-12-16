@@ -201,6 +201,7 @@ _BULK_OP_CONTEXT_FIELDS = (
     "item_id",
     "expected_version",
     "location_id",
+    "area_id",
     "due_date",
     "quantity",
     "delta",
@@ -398,6 +399,7 @@ async def ws_unsubscribe(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
         vol.Optional("reminder_date"): vol.Any(str, None),
         vol.Optional("reminder_interval"): vol.Any(dict, None),
         vol.Optional("location_id"): object,
+        vol.Optional("area_id"): object,
         vol.Optional("tags"): object,
         vol.Optional("category"): object,
         vol.Optional("low_stock_threshold"): object,
@@ -430,6 +432,7 @@ async def ws_item_get(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
         vol.Optional("reminder_date"): vol.Any(str, None),
         vol.Optional("reminder_interval"): vol.Any(dict, None),
         vol.Optional("location_id"): object,
+        vol.Optional("area_id"): object,
         vol.Optional("tags"): object,
         vol.Optional("category"): object,
         vol.Optional("low_stock_threshold"): object,
@@ -720,8 +723,9 @@ async def ws_item_attachment_reorder(hass: HomeAssistant, conn: _Conn, msg: _Msg
         vol.Required("item_id"): object,
         vol.Optional("expected_version"): int,
         vol.Optional("location_id"): object,
+        vol.Optional("area_id"): object,
     },
-    ("item_id", "location_id", "expected_version"),
+    ("item_id", "location_id", "area_id", "expected_version"),
 )
 async def ws_item_move(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     await _mutate(hass, conn, msg, "item_move")
@@ -937,6 +941,27 @@ async def ws_areas_list(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     conn.send_message(websocket_api.result_message(msg["id"], {"areas": areas}))
 
 
+@_command("haventory/area/item_counts", {vol.Optional("filter"): object})
+async def ws_area_item_counts(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
+    """Per area, the items placed directly in it; `location/tree` cannot carry these.
+
+    The tree is an array of locations, which names no area that holds no
+    location, and an item directly in an area belongs to no location.
+    """
+
+    item_filter = msg.get("filter")
+    validate_item_filter(item_filter)
+    counts = _repo(hass).count_items_placed_in_areas(item_filter)
+    result = []
+    for area_id in sorted(counts):
+        direct, matching = counts[area_id]
+        entry: dict[str, Any] = {"area_id": area_id, "direct_item_count": direct}
+        if matching is not None:
+            entry["matching_direct_count"] = matching
+        result.append(entry)
+    conn.send_message(websocket_api.result_message(msg["id"], result))
+
+
 @_command("haventory/export", {vol.Optional("filter"): object})
 async def ws_export(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     item_filter = msg.get("filter")
@@ -1088,6 +1113,7 @@ HANDLERS: tuple[WebSocketCommandHandler, ...] = (
     ws_status_reorder,
     ws_status_delete,
     ws_areas_list,
+    ws_area_item_counts,
     ws_export,
     ws_import_preview,
     ws_import_execute,

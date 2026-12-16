@@ -251,6 +251,9 @@ class Item:
     reminder_anchor: str | None = None  # YYYY-MM-DD
     reminder_interval: ReminderInterval | None = None
     location_id: uuid.UUID | None = None
+    # An item sits in a location, directly in an area, or nowhere: never both.
+    # In a location its area is the location tree's, so this stays None then.
+    area_id: str | None = None
     tags: tuple[str, ...] = ()
     category: str | None = None
     low_stock_threshold: int | None = None
@@ -376,6 +379,7 @@ class Item:
             "reminder_anchor": self.reminder_anchor,
             "reminder_interval": serialize_reminder_interval(self.reminder_interval),
             "location_id": str(self.location_id) if self.location_id is not None else None,
+            "area_id": self.area_id,
             "tags": list(self.tags),
             "category": self.category,
             "low_stock_threshold": self.low_stock_threshold,
@@ -419,6 +423,11 @@ class Item:
             if locations_by_id is not None and location_id is not None
             else None
         )
+        raw_area_id = data.get("area_id")
+        if raw_area_id is not None and (not isinstance(raw_area_id, str) or not raw_area_id):
+            raise ValueError("item.area_id must be a non-empty string or null")
+        if raw_area_id is not None and location_id is not None:
+            raise ValueError("item has both location_id and area_id")
         created_at = _coerce_canonical_ts(data.get("created_at"))
         return cls(
             id=parse_uuid4(str(data.get("id", fallback_id)), field_name="item.id"),
@@ -437,6 +446,7 @@ class Item:
             ),
             reminder_interval=load_reminder_interval(data.get("reminder_interval")),
             location_id=location_id,
+            area_id=raw_area_id,
             tags=tuple(data.get("tags", ()) or ()),
             category=data.get("category"),
             low_stock_threshold=data.get("low_stock_threshold"),

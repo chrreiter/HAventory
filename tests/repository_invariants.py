@@ -209,6 +209,27 @@ def _check_locations_consistency(*, locations_by_id: dict[str, Location]) -> lis
     return issues
 
 
+def _check_placement_and_area_index(repo: Repository, idx: InternalIndexes) -> list[str]:
+    """An item is in a location or an area, never both, and the area index files it by
+    the one area it has: its tree's, or its own when it has no location."""
+
+    issues: list[str] = []
+    expected: dict[str, set[str]] = {}
+    for item_id, item in idx["items_by_id"].items():
+        if item.location_id is not None and item.area_id is not None:
+            issues.append("item_in_a_location_and_an_area")
+        area = (
+            repo.effective_area_id(str(item.location_id))
+            if item.location_id is not None
+            else item.area_id
+        )
+        if area is not None:
+            expected.setdefault(area, set()).add(item_id)
+    if expected != idx["items_by_area_id"]:
+        issues.append("items_by_area_index_differs_from_the_items")
+    return issues
+
+
 def collect_index_issues(repo: Repository) -> list[str]:
     """Return the repository's consistency issues; an empty list is what healthy means.
 
@@ -222,6 +243,7 @@ def collect_index_issues(repo: Repository) -> list[str]:
     issues.extend(_check_items_consistency(idx))
     issues.extend(_check_index_references(idx))
     issues.extend(_check_locations_consistency(locations_by_id=idx["locations_by_id"]))
+    issues.extend(_check_placement_and_area_index(repo, idx))
 
     counts = repo.get_counts()
     if counts.get("items_total") != len(idx["items_by_id"]):
@@ -232,4 +254,9 @@ def collect_index_issues(repo: Repository) -> list[str]:
         issues.append("checked_out_count_mismatch")
     if counts.get("low_stock_count") != len(idx["low_stock_item_ids"]):
         issues.append("low_stock_count_mismatch")
+    not_placed = sum(
+        1 for it in idx["items_by_id"].values() if it.location_id is None and it.area_id is None
+    )
+    if counts.get("no_location_count") != not_placed:
+        issues.append("no_location_count_mismatch")
     return issues

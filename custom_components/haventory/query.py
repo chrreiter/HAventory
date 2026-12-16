@@ -20,7 +20,6 @@ from .models import (
     ITEM_STATUSES,
     Item,
     ItemStatus,
-    LocationPath,
     validate_item_status,
 )
 from .text import normalize_text_for_sort
@@ -42,6 +41,7 @@ class ItemFilter(TypedDict, total=False):
     low_stock_only: bool
     # Orders low-stock items first rather than filtering.
     low_stock_first: bool
+    # Not placed: no location and no area.
     orphaned_only: bool
     # `*overdue*` excludes today; `*_due_only` includes it. See `_DATE_FILTERS`.
     overdue_only: bool
@@ -315,7 +315,7 @@ def _filter_predicates(
     if flt.get("low_stock_only"):
         predicates.append(item_is_low_stock)
     if flt.get("orphaned_only"):
-        predicates.append(lambda item: item.location_id is None)
+        predicates.append(lambda item: item.location_id is None and item.area_id is None)
 
     day = today.isoformat()
     predicates.extend(
@@ -368,13 +368,20 @@ def filter_items(
 #: sentinel; the highest code point cannot be outranked.
 UNLOCATED_SORT_KEY: Final[str] = "\U0010ffff"
 
+#: What an item placed directly in an area sorts under: after every located item
+#: and before every unplaced one, in both orders. A name cannot start with either.
+AREA_ONLY_SORT_KEY_ASC: Final[str] = "\U0010fffe"
+AREA_ONLY_SORT_KEY_DESC: Final[str] = "\x00"
 
-def location_sort_key(path: LocationPath, order: str) -> str:
-    """Sort key for a location path; unlocated items sort last in both orders."""
 
-    if not path.sort_key:
-        return UNLOCATED_SORT_KEY if order == "asc" else ""
-    return path.sort_key
+def location_sort_key(item: Item, order: str) -> str:
+    """Sort key for an item's place: located by path, then area-only, then unplaced."""
+
+    if item.location_path.sort_key:
+        return item.location_path.sort_key
+    if item.area_id is not None and item.location_id is None:
+        return AREA_ONLY_SORT_KEY_ASC if order == "asc" else AREA_ONLY_SORT_KEY_DESC
+    return UNLOCATED_SORT_KEY if order == "asc" else ""
 
 
 def date_sort_key(value: str | None, order: str) -> str:
@@ -407,7 +414,7 @@ def sort_value(item: Item, sort: Sort) -> str | int:
     if read_date is not None:
         return date_sort_key(read_date(item), order)
     if field == "location":
-        return location_sort_key(item.location_path, order)
+        return location_sort_key(item, order)
     return item.created_at if field == "created_at" else item.updated_at
 
 

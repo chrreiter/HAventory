@@ -39,6 +39,7 @@ EXPORTED_ITEM_KEYS = (
     "reminder_anchor",
     "reminder_interval",
     "location_id",
+    "area_id",
     "tags",
     "category",
     "low_stock_threshold",
@@ -95,7 +96,11 @@ def test_a_schema_1_store_saves_as_the_golden_document() -> None:
     assert dumped(repo.export_state()) == golden_text()
     document = build_export_document(repo, schema_version=CURRENT_SCHEMA_VERSION)
     schema_1 = json.loads(GOLDEN_SCHEMA_1.read_text(encoding="utf-8"))
-    assert {entry["id"]: entry for entry in document["items"]} == schema_1["items"]
+    # Schema 1 saved no `area_id`: an older row reads as no area.
+    assert {
+        entry["id"]: {key: value for key, value in entry.items() if key != "area_id"}
+        for entry in document["items"]
+    } == schema_1["items"]
 
 
 def test_every_stored_field_reads_back_into_the_model() -> None:

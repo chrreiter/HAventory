@@ -59,6 +59,11 @@ item_create:
       example: "uuid-of-location"
       selector:
         text:
+    area_id:
+      required: false
+      example: "living_room"
+      selector:
+        text:
     tags:
       required: false
       example: ["tool", "garage"]
@@ -150,6 +155,11 @@ item_update:
       example: "uuid-of-location"
       selector:
         text:
+    area_id:
+      required: false
+      example: "living_room"
+      selector:
+        text:
     tags:
       required: false
       example: ["tool", "garage"]
@@ -199,6 +209,11 @@ item_move:
     new_location_id:
       required: false
       example: "uuid-of-location"
+      selector:
+        text:
+    new_area_id:
+      required: false
+      example: "living_room"
       selector:
         text:
     expected_version:
