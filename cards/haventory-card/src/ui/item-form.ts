@@ -92,10 +92,14 @@ function valueToString(value: ScalarValue): string {
 
 /** Build the editable model for an item, or a blank one for "add item". */
 /**
- * The form for `item`, or the blank create form. `newLocationId` files a new
- * item where the form was opened from; an existing item keeps its own location.
+ * The form for `item`, or the blank create form. `newLocationId` and `newAreaId`
+ * file a new item where the form was opened from; an existing item keeps its own place.
  */
-export function formFromItem(item: Item | null, newLocationId: string | null = null): ItemFormModel {
+export function formFromItem(
+  item: Item | null,
+  newLocationId: string | null = null,
+  newAreaId: string | null = null,
+): ItemFormModel {
   return {
     name: item?.name ?? '',
     description: item?.description ?? '',
@@ -105,7 +109,7 @@ export function formFromItem(item: Item | null, newLocationId: string | null = n
     category: item?.category ?? '',
     tags: [...(item?.tags ?? [])],
     locationId: item ? item.location_id : newLocationId,
-    areaId: item?.area_id ?? null,
+    areaId: item ? (item.area_id ?? null) : newAreaId,
     checkedOut: !!item?.checked_out,
     dueDate: item?.due_date ?? '',
     inspectionDate: item?.inspection_date ?? '',
@@ -334,8 +338,9 @@ export function isDirty(
   model: ItemFormModel,
   original: Item | null,
   newLocationId: string | null = null,
+  newAreaId: string | null = null,
 ): boolean {
-  const baseline = formFromItem(original, newLocationId);
+  const baseline = formFromItem(original, newLocationId, newAreaId);
   if (
     model.name !== baseline.name ||
     model.description !== baseline.description ||

@@ -54,6 +54,8 @@ interface WorkspaceState {
   editing: string | 'new' | null;
   /** The location the create form files its item in, when it was opened from one. */
   newLocationId: string | null;
+  /** The area it files its item in directly, when it was opened from an area. */
+  newAreaId: string | null;
   editorBusy: boolean;
   /**
    * A refused save, shown inside the form: the store queues failures rather
@@ -115,6 +117,7 @@ export class ItemWorkspace implements ReactiveController {
     this.ui = new HostState<WorkspaceState>(host, {
       editing: null,
       newLocationId: null,
+      newAreaId: null,
       editorBusy: false,
       editorError: null,
       deletedElsewhere: null,
@@ -257,11 +260,21 @@ export class ItemWorkspace implements ReactiveController {
 
   /**
    * Open a form, closing the one that is open; only one row edits at a time.
-   * `newLocationId` files a new item in that location.
+   * `newLocationId` files a new item in that location, `newAreaId` directly in that area.
    */
-  startEdit(next: string | 'new' | null, newLocationId: string | null = null): void {
-    if (this.editing === next && (next !== 'new' || this.ui.value.newLocationId === newLocationId)) return;
-    this.leave(() => this.setEditing(next, newLocationId));
+  startEdit(
+    next: string | 'new' | null,
+    newLocationId: string | null = null,
+    newAreaId: string | null = null,
+  ): void {
+    const { ui } = this;
+    if (
+      this.editing === next &&
+      (next !== 'new' || (ui.value.newLocationId === newLocationId && ui.value.newAreaId === newAreaId))
+    ) {
+      return;
+    }
+    this.leave(() => this.setEditing(next, newLocationId, newAreaId));
   }
 
   /** Leave the open form for `go`, asking first if there is typing to lose. */
@@ -275,10 +288,15 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /** Show `next` in the form, dropping what the last save said and the last delete notice. */
-  setEditing(next: string | 'new' | null, newLocationId: string | null = null): void {
+  setEditing(
+    next: string | 'new' | null,
+    newLocationId: string | null = null,
+    newAreaId: string | null = null,
+  ): void {
     this.ui.set({
       editing: next,
       newLocationId: next === 'new' ? newLocationId : null,
+      newAreaId: next === 'new' ? newAreaId : null,
       editorError: null,
       deletedElsewhere: null,
     });
@@ -439,8 +457,9 @@ export class ItemWorkspace implements ReactiveController {
     const st = this.st;
     const item = this.editorItem;
     const newLocationId = item ? null : this.ui.value.newLocationId;
+    const newAreaId = item ? null : this.ui.value.newAreaId;
     return keyed(
-      item ? `${item.id}:${this.formGeneration(item.id)}` : `new:${newLocationId ?? ''}`,
+      item ? `${item.id}:${this.formGeneration(item.id)}` : `new:${newLocationId ?? ''}:${newAreaId ?? ''}`,
       html`<hv-item-editor
       .statuses=${st?.statuses ?? null}
       data-testid=${opts.testid}
@@ -450,6 +469,7 @@ export class ItemWorkspace implements ReactiveController {
       ?noHeader=${opts.noHeader ?? false}
       .item=${item}
       .newLocationId=${newLocationId}
+      .newAreaId=${newAreaId}
       .locations=${st?.locationsFlatCache ?? null}
       .locationTree=${st?.locationTreeCache ?? []}
       .areaItemCounts=${st?.areaItemCountsCache ?? []}

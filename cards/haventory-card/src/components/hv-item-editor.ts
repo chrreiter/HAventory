@@ -367,6 +367,8 @@ export class HVItemEditor extends LitElement {
    * the location the form was opened from. Read once, when the form is built.
    */
   @property({ attribute: false }) newLocationId: string | null = null;
+  /** The area a create form files the new item in directly, likewise read once. */
+  @property({ attribute: false }) newAreaId: string | null = null;
   @property({ attribute: false }) locations: Location[] | null = null;
   @property({ attribute: false }) locationTree: LocationTreeNode[] = [];
   /** HA areas, so the location picker files its roots under the right one. */
@@ -410,8 +412,9 @@ export class HVItemEditor extends LitElement {
    * may already carry another member's edit, which must stay out of the payload.
    */
   private _formItem: Item | null = null;
-  /** The location a create form started on, which is not typing to lose. */
+  /** The location or area a create form started on, which is not typing to lose. */
   private _seedLocationId: string | null = null;
+  private _seedAreaId: string | null = null;
 
   /** The item to save against: whatever the last upload returned, else the input. */
   private get _current(): Item | null {
@@ -446,7 +449,8 @@ export class HVItemEditor extends LitElement {
       this._formItemId = id;
       this._formItem = this.item ?? null;
       this._seedLocationId = this.item ? null : this.newLocationId;
-      this._model = formFromItem(this.item, this._seedLocationId);
+      this._seedAreaId = this.item ? null : this.newAreaId;
+      this._model = formFromItem(this.item, this._seedLocationId, this._seedAreaId);
       return;
     }
     if (id !== this._formItemId) {
@@ -456,7 +460,7 @@ export class HVItemEditor extends LitElement {
 
   /** True when the user has typed something they would lose. */
   get dirty(): boolean {
-    return isDirty(this._model, this.item, this._seedLocationId);
+    return isDirty(this._model, this.item, this._seedLocationId, this._seedAreaId);
   }
 
   private _patch(patch: Partial<ItemFormModel>) {

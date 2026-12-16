@@ -41,7 +41,7 @@ export interface StoreOptions {
   retryBaseMs?: number;
 }
 
-export { activeFilterCount, defaultFilters, soleLocationId, toWireFilter } from './filters';
+export { activeFilterCount, defaultFilters, soleAreaId, soleLocationId, toWireFilter } from './filters';
 export type { Observable } from './slice';
 export { subscribeRetryDelayMs } from './live-subscriptions';
 export { BULK_CHUNK_SIZE, makeBulkOp } from './bulk';

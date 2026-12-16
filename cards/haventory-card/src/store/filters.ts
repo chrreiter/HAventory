@@ -61,6 +61,11 @@ export function soleLocationId(filters: StoreFilters): string | null {
   return filters.locationIds.length === 1 ? (filters.locationIds[0] ?? null) : null;
 }
 
+/** The single area the view is pointed at, with no location narrowing it further; null otherwise. */
+export function soleAreaId(filters: StoreFilters): string | null {
+  return filters.areaId && filters.locationIds.length === 0 ? filters.areaId : null;
+}
+
 /** Whether two selections name the same values, order included. */
 export function sameStrings(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);

@@ -25,7 +25,8 @@ counters that knows nothing about where a thing is. HAventory is neither.
   cloud. Your household logs in with the Home Assistant accounts it already has.
 - **Locations as deep as your house.** Home Assistant stops at floor and area. HAventory
   files a thing in *Garage › Shelving unit › Top box*, and a tree linked to a Home Assistant
-  area puts everything inside it in that area.
+  area puts everything inside it in that area. Something that just stands on the floor of a
+  room can go straight into the area, with no location made up for it.
 - **Part of Home Assistant, not beside it.** Eight count sensors, a calendar, two events,
   `haventory.*` actions and a to-do list it keeps in step. "Tell me when the dishwasher tabs
   run low" or "remind me two days before the ladder is due back" is an ordinary
@@ -108,6 +109,11 @@ removing: [`docs/installing.md`](docs/installing.md).
    to a Home Assistant area, open ⋮ → **Organize…** → Locations and pick the area. A
    location missing while you add an item can be made from the item's **Location** field:
    the **+** beside an area or a location creates one inside it and files the item there.
+   An item does not need a location: pick an area in the same field, or **Place item here**
+   under **New location…** for an area nothing is in yet, and the item stands directly in that
+   area. It is in a location or in an area, never both, and **No location** lists only the
+   items placed in neither. A Home Assistant area you later delete reads **Removed area** until
+   you move its items out with a bulk **Move to…**.
 3. **Add items** with **Add item**. Add a quantity and a low-stock threshold for things you
    use up, a due date when you lend something out.
 4. **Put a card on a dashboard** (optional): **Add card**, then search *HAventory*. On the
