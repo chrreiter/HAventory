@@ -114,6 +114,18 @@ def test_an_item_with_no_location_still_projects() -> None:
     assert [e.description for e in events] == [""]
 
 
+def test_an_item_directly_in_an_area_describes_itself_by_the_areas_name() -> None:
+    """The name is Home Assistant's, so it is read at build time; an unknown id shows as itself."""
+
+    item = dataclasses.replace(_item("Ladder", due="2026-08-10", path=""), area_id="cellar")
+
+    named = build_events([item], WINDOW_START, WINDOW_END, area_names={"cellar": "Keller links"})
+    unknown = build_events([item], WINDOW_START, WINDOW_END)
+
+    assert [e.description for e in named] == ["Keller links"]
+    assert [e.description for e in unknown] == ["cellar"]
+
+
 def test_events_are_ordered_by_day_then_totally() -> None:
     """Two items sharing a name and a day still come back in a stable order."""
 

@@ -240,3 +240,72 @@ def test_a_pre_cap_custom_field_map_may_be_resent_wholesale() -> None:
 
     with pytest.raises(ValidationError):
         repo.update_item(item_id, ItemUpdate(custom_fields_set={**legacy_fields, "one_more": 1}))
+
+
+@pytest.mark.parametrize(
+    ("stored", "payload", "placed"),
+    [
+        pytest.param(
+            {"location_id": "L"}, {"area_id": "cellar"}, (None, "cellar"), id="area_clears_location"
+        ),
+        pytest.param(
+            {"area_id": "cellar"}, {"location_id": "L"}, ("L", None), id="location_clears_area"
+        ),
+        pytest.param(
+            {"location_id": "L"}, {"area_id": None}, ("L", None), id="null_area_keeps_location"
+        ),
+        pytest.param(
+            {"area_id": "cellar"},
+            {"location_id": None},
+            (None, "cellar"),
+            id="null_location_keeps_area",
+        ),
+        pytest.param(
+            {"area_id": "cellar"},
+            {"area_id": None, "location_id": None},
+            (None, None),
+            id="both_null_unplaces",
+        ),
+        pytest.param(
+            {"area_id": "cellar"}, {"area_id": " attic "}, (None, "attic"), id="area_is_trimmed"
+        ),
+    ],
+)
+def test_naming_one_placement_clears_the_other(
+    stored: dict[str, str], payload: dict[str, str | None], placed: tuple[str | None, str | None]
+) -> None:
+    repo = Repository()
+    location = repo.create_location(name="Shelf")
+    resolve = {"L": str(location.id), None: None}
+    start = {key: resolve.get(value, value) for key, value in stored.items()}
+    item = repo.create_item(ItemCreate(name="Widget", **start))  # type: ignore[typeddict-item]
+    change = {key: resolve.get(value, value) for key, value in payload.items()}
+
+    updated = repo.update_item(item.id, ItemUpdate(**change))  # type: ignore[typeddict-item]
+
+    expected = (resolve.get(placed[0], placed[0]), placed[1])
+    assert (updated.location_id and str(updated.location_id), updated.area_id) == expected
+
+
+@pytest.mark.parametrize("bad", ["", "  ", 5, ["x"]])
+def test_an_area_must_be_non_empty_text(bad: object) -> None:
+    repo = Repository()
+
+    with pytest.raises(ValidationError, match="area_id"):
+        repo.create_item(ItemCreate(name="Widget", area_id=bad))  # type: ignore[typeddict-item]
+
+
+def test_an_item_cannot_be_in_a_location_and_an_area_at_once() -> None:
+    repo = Repository()
+    location = repo.create_location(name="Shelf")
+    item = repo.create_item(ItemCreate(name="Widget", area_id="cellar"))
+
+    with pytest.raises(ValidationError) as created:
+        repo.create_item(ItemCreate(name="Both", location_id=str(location.id), area_id="cellar"))
+    with pytest.raises(ValidationError) as updated:
+        repo.update_item(item.id, ItemUpdate(location_id=str(location.id), area_id="cellar"))
+
+    assert created.value.translation_key == updated.value.translation_key == "placement_conflict"
+    # A refusal changes nothing.
+    assert repo.get_item(item.id).area_id == "cellar"
+    assert repo.get_counts()["items_total"] == 1

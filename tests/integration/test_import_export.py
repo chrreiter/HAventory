@@ -278,3 +278,77 @@ async def test_import_and_an_attachment_file_the_document_does_not_carry(  # noq
         assert path.exists() is file_kept
     finally:
         shutil.rmtree(media.media_root(hass), ignore_errors=True)
+
+
+def _document(
+    *items: dict[str, Any], locations: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    return {
+        "haventory_export_version": 1,
+        "schema_version": CURRENT_SCHEMA_VERSION,
+        "items": list(items),
+        "locations": locations or [],
+    }
+
+
+async def test_an_area_travels_in_an_export_and_an_older_file_without_one_imports(
+    setup_entry, ws_connect
+) -> None:
+    """The area is not checked against this install's registry: an export may come from another."""
+
+    await setup_entry()
+    ws = await ws_connect()
+    floor_id, old_id = (
+        "0b9f2f1c-4d0e-4b8e-9d57-1c3b6a5e7a10",
+        "5d8a2c4e-9b1f-4e3a-8a6d-7f2c1b9e0d33",
+    )
+    document = _document(
+        {"id": floor_id, "name": "On floor", "area_id": "area_from_elsewhere"},
+        {"id": old_id, "name": "Old file row"},
+    )
+
+    applied = await ws.send("haventory/import/execute", document=document, policy="replace")
+    assert applied["success"] is True, applied
+
+    exported = (await ws.send("haventory/export"))["result"]
+    rows = {row["name"]: row for row in exported["items"]}
+    assert rows["On floor"]["area_id"] == "area_from_elsewhere"
+    assert rows["On floor"]["location_id"] is None
+    assert rows["Old file row"]["area_id"] is None
+    # Another install's export, replayed, gives the same inventory.
+    again = await ws.send("haventory/import/execute", document=exported, policy="replace")
+    assert again["success"] is True, again
+    assert (await ws.send("haventory/export"))["result"]["items"] == exported["items"]
+
+
+@pytest.mark.parametrize(
+    ("row", "path", "key"),
+    [
+        pytest.param(
+            {"location_id": "9c1d7e52-3a40-4f6b-8c2e-5b7d0a1f4e68", "area_id": "cellar"},
+            "items[0].area_id",
+            "placement_conflict",
+            id="both_set",
+        ),
+        pytest.param({"area_id": ""}, "items[0].area_id", "area_blank", id="blank"),
+        pytest.param({"area_id": 7}, "items[0].area_id", "area_blank", id="not_text"),
+    ],
+)
+async def test_a_document_that_places_an_item_twice_or_badly_is_refused_whole(
+    setup_entry, ws_connect, row: dict[str, Any], path: str, key: str
+) -> None:
+    await setup_entry()
+    ws = await ws_connect()
+    location = {"id": "9c1d7e52-3a40-4f6b-8c2e-5b7d0a1f4e68", "name": "Shelf"}
+    document = _document(
+        {"id": "0b9f2f1c-4d0e-4b8e-9d57-1c3b6a5e7a10", "name": "Item", **row},
+        locations=[location],
+    )
+
+    preview = (await ws.send("haventory/import/preview", document=document))["result"]
+    executed = await ws.send("haventory/import/execute", document=document)
+
+    assert preview["valid"] is False
+    assert [(e["path"], e["translation_key"]) for e in preview["errors"]] == [(path, key)]
+    assert executed["error"]["code"] == "validation_error"
+    assert (await ws.send("haventory/stats"))["result"]["items_total"] == 0

@@ -189,3 +189,31 @@ def test_an_untyped_payload_value_is_refused(kwargs: dict[str, object], message:
     loc = repo.create_location(name="Garage")
     with pytest.raises(ValidationError, match=message):
         repo.update_location(loc.id, **kwargs)
+
+
+def test_no_location_edit_changes_an_items_area() -> None:
+    """Location edits of every kind leave an item placed directly in an area as saved."""
+
+    repo = Repository()
+    root = repo.create_location(name="Cellar", area_id="cellar")
+    shelf = repo.create_location(name="Shelf", parent_id=root.id)
+    spare = repo.create_location(name="Spare")
+    on_floor = repo.create_item(ItemCreate(name="On floor", area_id="cellar"))
+    in_shelf = repo.create_item(ItemCreate(name="In shelf", location_id=str(shelf.id)))
+
+    repo.update_location(shelf.id, name="Rack")
+    repo.update_location(root.id, area_id="attic")
+    repo.update_location(shelf.id, new_parent_id=spare.id)
+    repo.update_location(root.id, new_parent_id=spare.id)
+    repo.update_location(root.id, new_parent_id=None, area_id="garage")
+    repo.update_location(spare.id, area_id=None)
+
+    # Not even its version moved, and it is still in "cellar", which no location names now.
+    assert repo.get_item(on_floor.id) == on_floor
+    assert repo.get_item(on_floor.id).area_id == "cellar"
+    # The item in a location follows its tree, as it always did.
+    assert repo.effective_area_id(str(in_shelf.location_id)) is None
+    assert repo.get_item(in_shelf.id).area_id is None
+    repo.delete_item(in_shelf.id)
+    repo.delete_location(shelf.id)
+    assert repo.get_item(on_floor.id) == on_floor

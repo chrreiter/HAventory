@@ -721,3 +721,20 @@ def test_an_unreadable_stored_interval_loads_as_none(stored: object) -> None:
 
 def test_a_readable_stored_interval_loads_intact() -> None:
     assert load_reminder_interval({"unit": "weeks", "count": 2}) == ReminderInterval("weeks", 2)
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        pytest.param({"location_id": str(uuid.uuid4()), "area_id": "cellar"}, id="both_set"),
+        pytest.param({"area_id": ""}, id="blank"),
+        pytest.param({"area_id": 7}, id="not_text"),
+    ],
+)
+def test_the_reader_refuses_a_placement_no_write_could_have_made(row: dict[str, object]) -> None:
+    with pytest.raises(ValueError, match="area_id"):
+        Item.from_dict({"id": str(uuid.uuid4()), "name": "Ladder", **row})
+
+
+def test_a_row_without_an_area_reads_as_no_area() -> None:
+    assert Item.from_dict({"id": str(uuid.uuid4()), "name": "Ladder"}).area_id is None

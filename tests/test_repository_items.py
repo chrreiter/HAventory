@@ -831,3 +831,82 @@ def test_a_cursor_minted_under_the_location_sort_is_refused_by_another() -> None
 
     with pytest.raises(ValidationError):
         repo.list_items(sort=Sort(field="name", order="asc"), limit=2, cursor=page["next_cursor"])
+
+
+def _area_world() -> tuple[Repository, dict[str, str]]:
+    """A location in area "cellar" with an item, plus items directly in "cellar" and "attic"."""
+
+    repo = Repository()
+    shelf = repo.create_location(name="Shelf", area_id="cellar")
+    ids = {
+        "located": str(repo.create_item(ItemCreate(name="Located", location_id=str(shelf.id))).id),
+        "on_floor": str(repo.create_item(ItemCreate(name="On floor", area_id="cellar")).id),
+        "in_attic": str(repo.create_item(ItemCreate(name="In attic", area_id="attic")).id),
+        "nowhere": str(repo.create_item(ItemCreate(name="Nowhere")).id),
+        "shelf": str(shelf.id),
+    }
+    return repo, ids
+
+
+def _names(repo: Repository, flt: ItemFilter | None = None, sort: Sort | None = None) -> list[str]:
+    return [it.name for it in repo.list_items(flt=flt, sort=sort, limit=None)["items"]]
+
+
+def test_an_item_directly_in_an_area_is_in_that_area_and_in_no_location() -> None:
+    repo, ids = _area_world()
+
+    assert sorted(_names(repo, ItemFilter(area_id="cellar"))) == ["Located", "On floor"]
+    assert _names(repo, ItemFilter(area_id="attic")) == ["In attic"]
+    assert _names(repo, ItemFilter(location_id=ids["shelf"])) == ["Located"]
+    # Not placed means no location and no area.
+    assert _names(repo, ItemFilter(orphaned_only=True)) == ["Nowhere"]
+    assert repo.get_counts()["no_location_count"] == 1
+
+    repo.update_item(ids["on_floor"], ItemUpdate(area_id=None))
+    assert sorted(_names(repo, ItemFilter(orphaned_only=True))) == ["Nowhere", "On floor"]
+    assert repo.get_counts()["no_location_count"] == 2  # noqa: PLR2004
+    assert _names(repo, ItemFilter(area_id="cellar")) == ["Located"]
+
+
+@pytest.mark.parametrize("order", ["asc", "desc"])
+def test_a_location_sort_reads_located_then_area_only_then_not_placed(order: str) -> None:
+    repo, _ = _area_world()
+    sort = Sort(field="location", order=order)  # type: ignore[typeddict-item]
+    expected = [["Located"], ["In attic", "On floor"], ["Nowhere"]]
+
+    names = _names(repo, sort=sort)
+    page = repo.list_items(sort=sort, limit=2)
+    second = repo.list_items(sort=sort, limit=2, cursor=page["next_cursor"])  # type: ignore[arg-type]
+
+    assert [names[:1], sorted(names[1:3]), names[3:]] == expected
+    # A cursor resumes across the area-only band.
+    assert [it.name for it in page["items"] + second["items"]] == names
+
+
+def test_items_placed_directly_in_areas_are_counted_per_area() -> None:
+    repo, _ = _area_world()
+
+    assert repo.count_items_placed_in_areas() == {"cellar": (1, None), "attic": (1, None)}
+    # A filter reports how many each area keeps, and still lists an area it keeps none of.
+    assert repo.count_items_placed_in_areas(ItemFilter(q="floor")) == {
+        "cellar": (1, 1),
+        "attic": (1, 0),
+    }
+
+
+def test_no_item_write_changes_a_location() -> None:
+    """An item can be filed, moved between areas and a location, and deleted; the tree stays."""
+
+    repo, ids = _area_world()
+    tree = {str(loc.id): loc for loc in repo.iter_locations()}
+    other = repo.create_location(name="Other", area_id="attic")
+    tree[str(other.id)] = other
+
+    made = repo.create_item(ItemCreate(name="New", area_id="garage"))
+    repo.update_item(ids["located"], ItemUpdate(area_id="garage"))
+    repo.update_item(ids["on_floor"], ItemUpdate(location_id=str(other.id)))
+    repo.update_item(ids["in_attic"], ItemUpdate(location_id=None, area_id=None))
+    repo.delete_item(made.id)
+    repo.delete_item(ids["nowhere"])
+
+    assert {str(loc.id): loc for loc in repo.iter_locations()} == tree
