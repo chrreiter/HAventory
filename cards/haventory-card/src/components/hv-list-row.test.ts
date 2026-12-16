@@ -309,6 +309,16 @@ describe('hv-list-row: area', () => {
     );
   });
 
+  it.each([false, true])('names only the area for an item standing in it (mobile: %s)', async (mobile) => {
+    const el = await mount(
+      { area_id: 'area-kitchen', effective_area_id: 'area-kitchen', category: null, location_path: undefined },
+      { mobile, areas: AREAS },
+    );
+    const secondary = q(el, '[data-testid="row-secondary"]');
+    expect(secondary?.querySelector('[data-testid="area-chip"]')?.textContent).toContain('Kitchen');
+    expect(secondary?.textContent).not.toContain('No location');
+  });
+
   it('reads exactly as before for an item in no area', async () => {
     const el = await mount({ category: 'Consumables', location_path: pantry }, { areas: AREAS });
     const secondary = q(el, '[data-testid="row-secondary"]');
