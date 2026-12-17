@@ -330,6 +330,21 @@ async def test_an_area_travels_in_an_export_and_an_older_file_without_one_import
             "placement_conflict",
             id="both_set",
         ),
+        pytest.param(
+            {
+                "location_id": "9c1d7e52-3a40-4f6b-8c2e-5b7d0a1f4e68",
+                "container_id": "5d8a2c4e-9b1f-4e3a-8a6d-7f2c1b9e0d33",
+            },
+            "items[0].container_id",
+            "placement_conflict",
+            id="location_and_container",
+        ),
+        pytest.param(
+            {"area_id": "cellar", "container_id": "5d8a2c4e-9b1f-4e3a-8a6d-7f2c1b9e0d33"},
+            "items[0].container_id",
+            "placement_conflict",
+            id="area_and_container",
+        ),
         pytest.param({"area_id": ""}, "items[0].area_id", "area_blank", id="blank"),
         pytest.param({"area_id": 7}, "items[0].area_id", "area_blank", id="not_text"),
     ],
