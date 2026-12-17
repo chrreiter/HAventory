@@ -20,7 +20,7 @@ from typing import Any, Final, TypeVar
 from .calendar_projection import next_occurrence_after
 from .exceptions import ConflictError, NotFoundError, ValidationError
 from .item_writes import ItemCreate, ItemUpdate, apply_item_update, create_item_from_create
-from .load_report import LoadReport, load_rows
+from .load_report import LoadReport, PlaceBreak, load_rows
 from .location_paths import (
     build_location_path,
     build_location_path_from_map,
@@ -1585,7 +1585,7 @@ class Repository:
         missing_parent = self._reroot_locations_missing_parent()
         self._derive_location_paths()
         known_statuses = self.status_slugs()
-        missing_location: list[tuple[str, str]] = []
+        missing_location: list[tuple[str, str, PlaceBreak]] = []
         loaded: dict[str, Item] = {}
 
         def load_item(key: str, row: Any) -> None:
@@ -1598,7 +1598,7 @@ class Repository:
             if item.location_id is not None and str(item.location_id) not in self._locations_by_id:
                 # The store holds no path for it to fall back on. Unplaced, it
                 # can be edited and moved again once a lossy load lets it in.
-                missing_location.append((str(item.id), str(item.location_id)))
+                missing_location.append((str(item.id), str(item.location_id), "missing"))
                 item = replace(item, location_id=None)
             loaded[str(item.id)] = item
 
@@ -1796,7 +1796,7 @@ class Repository:
         return repo
 
 
-def _cut_broken_containers(items: dict[str, Item]) -> list[tuple[str, str]]:
+def _cut_broken_containers(items: dict[str, Item]) -> list[tuple[str, str, PlaceBreak]]:
     """Unplace each item whose container chain never reaches a placed item.
 
     A chain breaks on a container the load does not hold (its row was
@@ -1804,22 +1804,26 @@ def _cut_broken_containers(items: dict[str, Item]) -> list[tuple[str, str]]:
     ``CONTAINER_MAX_DEPTH``; no write makes any of them. The item whose own
     ``container_id`` breaks the chain is cut, first in id order, until every
     chain holds, so the items below it keep their place inside it. Returns
-    ``(item id, container id)`` for each one cut, which the load reports as an
-    item whose place is gone.
+    ``(item id, container id, reason)`` for each one cut, which the load reports
+    as an item whose place is gone.
     """
 
-    def breaks_at(key: str) -> str | None:
+    def breaks_at(key: str) -> tuple[str, PlaceBreak] | None:
         seen = [key]
         cursor = items[key]
         while cursor.container_id is not None:
             parent = str(cursor.container_id)
-            if parent not in items or parent in seen or len(seen) > CONTAINER_MAX_DEPTH:
-                return seen[-1]
+            if parent not in items:
+                return seen[-1], "missing"
+            if parent in seen:
+                return seen[-1], "loop"
+            if len(seen) > CONTAINER_MAX_DEPTH:
+                return seen[-1], "too_deep"
             seen.append(parent)
             cursor = items[parent]
         return None
 
-    cut: list[tuple[str, str]] = []
+    cut: list[tuple[str, str, PlaceBreak]] = []
     while True:
         broken = next(
             (
@@ -1831,9 +1835,10 @@ def _cut_broken_containers(items: dict[str, Item]) -> list[tuple[str, str]]:
         )
         if broken is None:
             return cut
-        item = items[broken]
-        cut.append((broken, str(item.container_id)))
-        items[broken] = replace(item, container_id=None)
+        item_id, reason = broken
+        item = items[item_id]
+        cut.append((item_id, str(item.container_id), reason))
+        items[item_id] = replace(item, container_id=None)
 
 
 def _complete_links(items: dict[str, Item]) -> None:

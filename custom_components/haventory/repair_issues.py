@@ -9,6 +9,8 @@ each describes only the last setup attempt.
 
 from __future__ import annotations
 
+from typing import Final
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
@@ -20,7 +22,8 @@ from .const import (
     ISSUE_CORRUPT_STORE,
     REPAIR_ISSUE_IDS,
 )
-from .load_report import LoadReport
+from .load_report import LoadReport, PlaceBreak
+from .validation import CONTAINER_MAX_DEPTH
 
 # How many ids of each kind the corrupt-store refusal quotes. Enough to grep the
 # file with, few enough that a wholesale corruption does not paste thousands of
@@ -95,6 +98,17 @@ def clear_lossy_load_option(hass: HomeAssistant, entry: ConfigEntry) -> None:
     hass.config_entries.async_update_entry(entry, options=options)
 
 
+# The log and setup-error wording for each way an item's place can break;
+# the Repairs dialog itself carries only the count.
+_PLACE_BREAKS: Final[dict[PlaceBreak, str]] = {
+    "missing": "{place_id} names no location or container",
+    "loop": "its container {place_id} leads back to it",
+    "too_deep": (
+        f"its container {{place_id}} sits more than {CONTAINER_MAX_DEPTH} containers deep"
+    ),
+}
+
+
 def corrupt_store_message(report: LoadReport, *, store_key: str) -> str:
     """Explain a refused load: counts, a few ids labelled by kind, and the file."""
 
@@ -124,8 +138,8 @@ def corrupt_store_message(report: LoadReport, *, store_key: str) -> str:
             for location_id, parent_id in report.locations_missing_parent[:_CORRUPT_SAMPLE_IDS]
         ),
         *(
-            f"item {item_id} ({place_id} names no location or container)"
-            for item_id, place_id in report.items_missing_location[:_CORRUPT_SAMPLE_IDS]
+            f"item {item_id} ({_PLACE_BREAKS[reason].format(place_id=place_id)})"
+            for item_id, place_id, reason in report.items_missing_location[:_CORRUPT_SAMPLE_IDS]
         ),
     ]
     detail = f" First affected ids: {'; '.join(sample)}." if sample else ""

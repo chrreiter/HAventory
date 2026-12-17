@@ -395,6 +395,34 @@ async def test_an_item_whose_location_is_gone_is_named_and_the_fix_unplaces_it(
     assert backup["items"][READABLE_ITEM_ID]["location_path"] == saved_path
 
 
+async def test_a_container_loop_is_named_as_a_loop(hass: HomeAssistant, hass_storage: dict) -> None:
+    """Both boxes exist, so the refusal says the chain leads back, not that a box is gone."""
+
+    first, second = sorted([str(uuid.uuid4()), str(uuid.uuid4())])
+    stored = _stored(
+        {
+            "schema_version": CURRENT_SCHEMA_VERSION,
+            "items": {
+                first: {"id": first, "name": "Box A", "container_id": second},
+                second: {"id": second, "name": "Box B", "container_id": first},
+            },
+            "locations": {},
+        }
+    )
+    hass_storage[STORAGE_KEY] = stored
+
+    entry = await _added_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id) is False
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert f"item {second} (its container {first} leads back to it)" in entry.reason
+    assert "names no location or container" not in entry.reason
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_CORRUPT_STORE)
+    assert issue is not None
+    assert issue.translation_placeholders["items_missing_location"] == "1"
+
+
 async def test_a_location_whose_parent_is_gone_is_named_and_the_fix_makes_it_a_root(
     hass: HomeAssistant, hass_storage: dict
 ) -> None:

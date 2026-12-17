@@ -267,9 +267,10 @@ def test_a_load_cuts_a_broken_chain_and_reports_the_item_it_cut(damage) -> None:
     report = reloaded.last_load_report
 
     assert report.has_corruption
-    assert report.items_missing_location
+    reasons = {"missing_container": "missing", "cycle": "loop", "too_deep": "too_deep"}
+    assert {reason for _, _, reason in report.items_missing_location} == {reasons[damage]}
     if cut is not None:
-        assert str(cut) in {item_id for item_id, _ in report.items_missing_location}
+        assert str(cut) in {item_id for item_id, _, _ in report.items_missing_location}
         assert reloaded.get_item(cut).container_id is None
 
 
