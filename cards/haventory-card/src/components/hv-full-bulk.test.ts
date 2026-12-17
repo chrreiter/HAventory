@@ -95,6 +95,35 @@ describe('hv-full-bulk: running an action over the selection', () => {
     );
   });
 
+  it('moves the selection into a box, offering no box that is selected or inside one', async () => {
+    const items = [makeItem({ id: '1' }), makeItem({ id: '2' })];
+    const { el, hass, sr } = await mount({ items });
+
+    const bar = bulkBar(sr);
+    await pressBulk(el, sr, 'move');
+    const search = bar.shadowRoot?.querySelector('[data-testid="bulk-inside-search"]') as HTMLElement & {
+      excludeWhere: (it: Item) => boolean;
+    };
+    expect(search.excludeWhere(makeItem({ id: '1' }))).toBe(true);
+    expect(search.excludeWhere(makeItem({ id: 'x', container_path: [{ id: '2', name: 'Selected' }] }))).toBe(
+      true,
+    );
+    expect(search.excludeWhere(makeItem({ id: 'box' }))).toBe(false);
+
+    search.dispatchEvent(new CustomEvent('pick', { detail: { item: makeItem({ id: 'box' }) } }));
+    await settle(el);
+    await settle(el);
+
+    const bulk = hass.__messages.find((m) => m.type === 'haventory/items/bulk') as {
+      operations: { kind: string; payload: Record<string, unknown> }[];
+    };
+    expect(bulk.operations.map((o) => [o.kind, o.payload.item_id, o.payload.container_id])).toEqual([
+      ['item_move', '1', 'box'],
+      ['item_move', '2', 'box'],
+    ]);
+    expect(bulk.operations.every((o) => !('location_id' in o.payload) && !('area_id' in o.payload))).toBe(true);
+  });
+
   it('keeps the failures listed and the selection narrowed to them', async () => {
     const items = [makeItem({ id: '1' }), makeItem({ id: '2', name: 'Stubborn' })];
     const { el, store, sr } = await mount({ items });

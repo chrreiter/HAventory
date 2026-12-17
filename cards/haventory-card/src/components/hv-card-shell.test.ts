@@ -2694,3 +2694,38 @@ describe('hv-card-shell: diagnostics and import', () => {
     );
   });
 });
+
+describe('hv-card-shell: following an item into its box and back, on a phone', () => {
+  const sheet = (sr: ShadowRoot) =>
+    sr.querySelector('[data-testid="card-detail-sheet"]') as HTMLElement & { item: Item | null };
+  const relations = (sr: ShadowRoot) => sheet(sr).shadowRoot?.querySelector('hv-item-relations') as HTMLElement;
+
+  it('opens an item inside from the box, and the back button returns to the box', async () => {
+    const box = makeItem({ id: 'box', name: 'Toolbox', content_count: 1 });
+    const meter = makeItem({
+      id: 'meter',
+      name: 'Multimeter',
+      container_id: 'box',
+      container_path: [{ id: 'box', name: 'Toolbox' }],
+    });
+    const { el, sr } = await mountShell({ items: [box, meter], mobile: true });
+    await settle(el);
+    const rows = [
+      ...((sr.querySelector('hv-list') as HTMLElement).shadowRoot?.querySelectorAll('hv-list-row') ?? []),
+    ];
+    const boxRow = rows.find((r) => (r as HTMLElement & { item: Item }).item.id === 'box') as HTMLElement;
+    (boxRow.shadowRoot?.querySelector('[data-testid="list-row"]') as HTMLElement).click();
+    await settle(el);
+    await settle(el);
+
+    (relations(sr).shadowRoot?.querySelector('[data-testid="relation-content"]') as HTMLButtonElement).click();
+    await settle(el);
+    await settle(el);
+    expect(sheet(sr).item?.id).toBe('meter');
+
+    (sheet(sr).shadowRoot?.querySelector('[data-testid="sheet-back-to"]') as HTMLButtonElement).click();
+    await settle(el);
+    expect(sheet(sr).item?.id).toBe('box');
+    expect(sheet(sr).shadowRoot?.querySelector('[data-testid="sheet-close"]')).toBeTruthy();
+  });
+});

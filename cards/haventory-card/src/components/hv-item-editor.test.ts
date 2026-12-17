@@ -1632,3 +1632,45 @@ describe('hv-item-editor: the day turning over', () => {
     expect(q(el, '[data-testid="editor-out-chip"]')?.textContent).not.toContain('Overdue');
   });
 });
+
+describe('hv-item-editor: a box and its links where the form is the only view', () => {
+  const relations = {
+    search: () => Promise.resolve([]),
+    related: () => Promise.resolve([makeItem({ id: 'bags', name: 'Vacuum bags' })]),
+    contents: () => Promise.resolve([makeItem({ id: 'meter', name: 'Multimeter' })]),
+    get: () => Promise.resolve(null),
+  };
+
+  it('lists what a box holds only as the sole view', async () => {
+    const box = makeItem({ id: 'box', content_count: 1 });
+    const sheetForm = await mount(box, { relations });
+    expect(sheetForm.shadowRoot?.querySelector('[data-testid="editor-contents"]')).toBe(null);
+
+    const pane = await mount(box, { relations, soleView: true });
+    expect(pane.shadowRoot?.querySelector('[data-testid="editor-contents"]')).toBeTruthy();
+  });
+
+  it('opens a linked item from its name, and only as the sole view', async () => {
+    const vacuum = makeItem({ id: 'vacuum', related_ids: ['bags'] });
+    const el = await mount(vacuum, { relations, soleView: true });
+    const field = el.shadowRoot?.querySelector('hv-editor-related') as HTMLElement & {
+      updateComplete: Promise<unknown>;
+    };
+    await field.updateComplete;
+    await field.updateComplete;
+    const opened: string[] = [];
+    el.addEventListener('open-related', (e) =>
+      opened.push((e as CustomEvent<{ itemId: string }>).detail.itemId),
+    );
+    (field.shadowRoot?.querySelector('[data-testid="editor-related-name"]') as HTMLButtonElement).click();
+    expect(opened).toEqual(['bags']);
+
+    const inSheet = await mount(vacuum, { relations });
+    const sheetField = inSheet.shadowRoot?.querySelector('hv-editor-related') as HTMLElement & {
+      updateComplete: Promise<unknown>;
+    };
+    await sheetField.updateComplete;
+    await sheetField.updateComplete;
+    expect(sheetField.shadowRoot?.querySelector('[data-testid="editor-related-name"]')).toBe(null);
+  });
+});

@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { serverErrorText } from '../store/server-error';
-import { LitElement, html } from 'lit';
+import { LitElement, css, html } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { emitter } from '../events';
 import type { HvEvent } from '../events';
@@ -11,7 +11,12 @@ import { areaMarkName, locationPathParts, pathTitle, renderAreaChip } from '../u
 import { areaNameById } from '../ui/area';
 import { icon } from '../ui/icons';
 import { LocationPicker } from '../ui/location-picker';
-import type { AreaItemCount, AreaRef, CreateLocation, Location, LocationTreeNode } from '../store/types';
+import { containerPick } from '../ui/item-form';
+import { isOrInside } from '../ui/relations';
+import type { ContainerPick } from '../ui/item-form';
+import type { AreaItemCount, AreaRef, CreateLocation, Item, Location, LocationTreeNode } from '../store/types';
+import './hv-item-search';
+import type { ItemSearch } from './hv-item-search';
 
 /** The location tree's holder, named so `aria-controls` can point at it while closed. */
 const LOCATION_TREE_ID = 'editor-location-tree-holder';
@@ -34,12 +39,32 @@ function withChild(nodes: LocationTreeNode[], parentId: string, child: LocationT
  */
 @customElement('hv-editor-location')
 export class HVEditorLocation extends LitElement {
-  static override styles = [tokens, base, editorFields, chip];
+  static override styles = [
+    tokens,
+    base,
+    editorFields,
+    chip,
+    css`
+      .inside-search {
+        padding: 8px 8px 10px;
+        border-bottom: 1px solid var(--hv-row-divider);
+      }
+      .muted {
+        color: var(--hv-text-secondary);
+      }
+    `,
+  ];
 
   /** The chosen location's id, as the editor's form model has it. */
   @property({ type: String }) value: string | null = null;
   /** The area the item stands in directly, when `value` is null. */
   @property({ type: String }) areaValue: string | null = null;
+  /** The item this one sits inside, when `value` and `areaValue` are null. */
+  @property({ attribute: false }) containerValue: ContainerPick | null = null;
+  /** Finds items to put this one inside; null offers no container. */
+  @property({ attribute: false }) searchItems: ItemSearch | null = null;
+  /** The item being edited, which can go inside neither itself nor what it holds; null for a new one. */
+  @property({ type: String }) itemId: string | null = null;
   /** Items placed directly in each area, so an area with no location is pickable while it holds one. */
   @property({ attribute: false }) areaItemCounts: AreaItemCount[] = [];
   @property({ attribute: false }) locations: Location[] | null = null;
@@ -124,34 +149,72 @@ export class HVEditorLocation extends LitElement {
     try {
       const created = await create(name, parentId, areaId);
       this._createdLocations = [...this._createdLocations, created];
-      this._emit('change', { locationId: created.id, areaId: null });
+      this._emit('change', { locationId: created.id, areaId: null, container: null });
       this._location.close();
     } catch (err) {
       this._locationError = serverErrorText(err, t('hv.editor.locationCreateFailed'));
     }
   }
 
+  /** An item cannot go inside itself, or inside anything it holds. */
+  private _holdsOrIs = (candidate: Item): boolean => this.itemId !== null && isOrInside(candidate, this.itemId);
+
+  /** The trigger's text for an item inside another: the container named, then where it is. */
+  private _renderContainerTrigger(box: ContainerPick) {
+    return html`${icon('box', 15)}<span class="value" data-testid="editor-location-container"
+        >${t('hv.relations.insideValue', { name: box.name })}${
+          box.path ? html`<span class="muted"> · ${box.path}</span>` : null
+        }</span
+      >${icon('chevronDown', 15)}`;
+  }
+
+  /** Below the tree: items to put this one inside, found by name. */
+  private _renderInsideSearch() {
+    if (!this.searchItems) return null;
+    return html`<div class="inside-search" data-testid="editor-location-inside">
+      <span class="hv-label">${t('hv.relations.insideItem')}</span>
+      <hv-item-search
+        .search=${this.searchItems}
+        .excludeWhere=${this._holdsOrIs}
+        .exclude=${new Set(this.containerValue ? [this.containerValue.id] : [])}
+        .areas=${this.areas}
+        ?mobile=${this.mobile}
+        placeholder=${t('hv.relations.insideSearch')}
+        @pick=${(e: HvEvent<'hv-item-search', 'pick'>) => {
+          e.stopPropagation();
+          this._emit('change', { locationId: null, areaId: null, container: containerPick(e.detail.item) });
+          this._locationError = null;
+          this.close();
+        }}
+      ></hv-item-search>
+    </div>`;
+  }
+
   override render() {
     const locations = this._knownLocations;
     const loc = locations.find((l) => l.id === this.value);
+    const box = this.value || this.areaValue ? null : this.containerValue;
     // An item in an area alone has the area's name and no path.
-    const parts =
-      loc || !this.areaValue
+    const parts = box
+      ? { areaName: null, path: t('hv.relations.insideValue', { name: box.name }) }
+      : loc || !this.areaValue
         ? locationPathParts(loc, locations, this.areas, t('hv.term.noLocation'))
         : { areaName: areaNameById(this.areas, this.areaValue), path: '' };
     return html`
       <span class="hv-label">${t('hv.field.location')}</span>
       ${this._location.render(
         {
-          triggerClass: `field-button ${this.value || this.areaValue ? '' : 'empty'}`,
+          triggerClass: `field-button ${this.value || this.areaValue || box ? '' : 'empty'}`,
           testid: 'editor-location',
-          title: pathTitle(parts),
+          title: box ? [parts.path, box.path].filter(Boolean).join(' · ') : pathTitle(parts),
           holderId: LOCATION_TREE_ID,
-          trigger: html`${icon('mapMarker', 15)}${renderAreaChip(
-            areaMarkName(parts.areaName, parts.path),
-          )}<span class="value">${parts.path}</span>${icon('chevronDown', 15)}`,
+          trigger: box
+            ? this._renderContainerTrigger(box)
+            : html`${icon('mapMarker', 15)}${renderAreaChip(
+                areaMarkName(parts.areaName, parts.path),
+              )}<span class="value">${parts.path}</span>${icon('chevronDown', 15)}`,
         },
-        () => html`<hv-location-tree
+        () => html`${this._renderInsideSearch()}<hv-location-tree
           data-testid="editor-location-tree"
           .nodes=${this._knownLocationTree}
           .areas=${this.areas}
@@ -166,11 +229,11 @@ export class HVEditorLocation extends LitElement {
           ?allowCreate=${this.createLocation !== null}
           ?mobile=${this.mobile}
           @select=${(e: HvEvent<'hv-location-tree', 'select'>) => {
-            this._emit('change', { locationId: e.detail.locationId, areaId: null });
+            this._emit('change', { locationId: e.detail.locationId, areaId: null, container: null });
             this._locationError = null;
           }}
           @select-area=${(e: HvEvent<'hv-location-tree', 'select-area'>) => {
-            this._emit('change', { locationId: null, areaId: e.detail.areaId });
+            this._emit('change', { locationId: null, areaId: e.detail.areaId, container: null });
             this._locationError = null;
           }}
           @create-location=${(e: HvEvent<'hv-location-tree', 'create-location'>) => {

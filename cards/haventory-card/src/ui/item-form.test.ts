@@ -1,5 +1,6 @@
 import { makeItem } from '../test.utils';
 import {
+  containerPick,
   customFieldsFrom,
   formFromItem,
   inferType,
@@ -564,5 +565,61 @@ describe('reminders', () => {
   it('builds no interval without both halves', () => {
     expect(reminderIntervalFrom({ ...base(), reminderDate: '2026-09-01' })).toBe(null);
     expect(reminderIntervalFrom({ ...base(), reminderCount: 3 })).toBe(null);
+  });
+});
+
+describe('containers and related items in the form', () => {
+  const box = makeItem({
+    id: 'box',
+    name: 'Toolbox',
+    location_path: { id_path: ['g'], name_path: ['Garage'], display_path: 'Garage', sort_key: '' },
+  });
+
+  it('reads the nearest container off an item inside one, with the path above it', () => {
+    const meter = makeItem({
+      container_id: 'box',
+      container_path: [
+        { id: 'crate', name: 'Crate' },
+        { id: 'box', name: 'Toolbox' },
+      ],
+      location_path: { id_path: ['g'], name_path: ['Garage'], display_path: 'Garage', sort_key: '' },
+    });
+    expect(formFromItem(meter).container).toEqual({ id: 'box', name: 'Toolbox', path: 'Garage › Crate' });
+  });
+
+  it('creates an item inside a box, naming no location or area', () => {
+    const model = formFromItem(null, null, null, containerPick(box));
+    const payload = toCreatePayload({ ...model, name: 'Multimeter' });
+    expect(payload.container_id).toBe('box');
+    expect(payload.location_id).toBe(null);
+    expect('area_id' in payload).toBe(false);
+  });
+
+  it('leaves container_id and related_ids out of a create that uses neither', () => {
+    const payload = toCreatePayload({ ...base(), name: 'Plain' });
+    expect('container_id' in payload).toBe(false);
+    expect('related_ids' in payload).toBe(false);
+  });
+
+  it('sends links as a difference, so a link made elsewhere stays', () => {
+    const vacuum = makeItem({ related_ids: ['bags', 'hose'] });
+    const model = { ...formFromItem(vacuum), related: ['hose', 'filter'] };
+    expect(toUpdatePayload(model, vacuum)).toEqual({ related_add: ['filter'], related_remove: ['bags'] });
+  });
+
+  it('takes an item out of its box when it is put on a shelf', () => {
+    const meter = makeItem({ container_id: 'box', container_path: [{ id: 'box', name: 'Toolbox' }] });
+    const model = { ...formFromItem(meter), container: null, locationId: 'shelf' };
+    expect(toUpdatePayload(model, meter)).toEqual({ container_id: null, location_id: 'shelf' });
+  });
+
+  it('counts a changed box or a changed link as an edit, and a reordered link list as none', () => {
+    const meter = makeItem({ related_ids: ['a', 'b'] });
+    expect(isDirty({ ...formFromItem(meter), related: ['b', 'a'] }, meter)).toBe(false);
+    expect(isDirty({ ...formFromItem(meter), related: ['a'] }, meter)).toBe(true);
+    expect(isDirty({ ...formFromItem(meter), container: containerPick(box) }, meter)).toBe(true);
+    expect(
+      isDirty(formFromItem(null, null, null, containerPick(box)), null, null, null, containerPick(box)),
+    ).toBe(false);
   });
 });

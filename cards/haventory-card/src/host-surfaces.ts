@@ -14,6 +14,7 @@ import { HostState } from './ui/host-state';
 import { ViewportNarrow } from './ui/responsive';
 import type { OrganizeTab } from './components/hv-organize-dialog';
 import type { OverflowMenuEntry } from './components/hv-overflow-menu';
+import type { ConfirmChoice } from './components/hv-confirm';
 import './components/hv-column-picker';
 import './components/hv-confirm';
 import './components/hv-organize-dialog';
@@ -25,7 +26,9 @@ interface ConfirmSpec {
   message: string;
   confirmLabel?: string;
   destructive?: boolean;
-  onConfirm: () => void;
+  /** Ways to carry it out, one picked; `onConfirm` hears the picked value. */
+  choices?: readonly ConfirmChoice[];
+  onConfirm: (choice: string | null) => void;
 }
 
 /** What these surfaces show; changed only through `HostState.set`, which renders. */
@@ -150,19 +153,32 @@ export class HostSurfaces {
     this.confirm({ ...discardPrompt(), onConfirm });
   };
 
-  /** The delete flow: look the item up, ask, then send version-checked delete. */
+  /**
+   * The delete flow: look the item up, ask, then send version-checked delete.
+   * An item that holds others asks what becomes of them as well.
+   */
   requestDeleteById(itemId: string): void {
     const store = this.getStore();
-    const item = store?.state.value.items.find((i) => i.id === itemId);
+    const item = store?.itemById(itemId);
     if (!item) return;
+    const holds = item.content_count > 0;
     this.confirm({
       heading: t('hv.surfaces.delete.heading', { name: item.name }),
-      message: t('hv.surfaces.delete.message'),
+      message: holds ? tn('hv.surfaces.delete.holds', item.content_count) : t('hv.surfaces.delete.message'),
       confirmLabel: t('hv.action.delete'),
       destructive: true,
-      onConfirm: () => {
+      ...(holds
+        ? {
+            choices: [
+              { value: 'release', label: t('hv.surfaces.delete.release') },
+              { value: 'delete', label: t('hv.surfaces.delete.withContents') },
+            ],
+          }
+        : {}),
+      onConfirm: (choice) => {
         this.hooks.onItemDeleted?.(item.id);
-        void store?.deleteItem(item.id, item.version);
+        const contents = holds ? (choice === 'delete' ? 'delete' : 'release') : undefined;
+        void store?.deleteItem(item.id, item.version, contents);
       },
     });
   }
@@ -255,8 +271,9 @@ export class HostSurfaces {
         .message=${ui.confirmSpec?.message ?? ''}
         .confirmLabel=${ui.confirmSpec?.confirmLabel ?? t('hv.action.delete')}
         .destructive=${ui.confirmSpec?.destructive ?? true}
-        @confirm=${() => {
-          ui.confirmSpec?.onConfirm();
+        .choices=${ui.confirmSpec?.choices ?? null}
+        @confirm=${(e: HvEvent<'hv-confirm', 'confirm'>) => {
+          ui.confirmSpec?.onConfirm(e.detail.choice);
           this.ui.set({ confirmSpec: null });
         }}
         @cancel=${() => this.ui.set({ confirmSpec: null })}

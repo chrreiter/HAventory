@@ -631,8 +631,13 @@ export type LiveUpdateState = 'live' | 'retrying' | 'paused';
 /** `unavailable`: no config entry owns the data, so every command is refused too. */
 export type LiveUpdatePause = 'unavailable';
 
+/** What `item/delete` does with what a container holds. */
+export type ContentsOnDelete = 'release' | 'delete';
+
 export interface StoreState {
   items: Item[];
+  /** Items opened from a link while the list does not hold them, kept current by events. */
+  peeked: Item[];
   cursor: string | null;
   /** Items matching the active filter across all pages. */
   total: number | null;

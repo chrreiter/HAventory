@@ -23,7 +23,15 @@ import type { OrganizeTab } from './components/hv-organize-dialog';
 import type { EmptyOffer } from './ui/empty-state';
 import type { ColumnKey } from './store/columns';
 import type { ItemFormModel } from './ui/item-form';
-import type { ImportPolicy, ItemCreate, ItemUpdate, LocationTreeNode, Sort, StoreFilters } from './store/types';
+import type {
+  ImportPolicy,
+  Item,
+  ItemCreate,
+  ItemUpdate,
+  LocationTreeNode,
+  Sort,
+  StoreFilters,
+} from './store/types';
 
 /** No detail: the element sends `detail: null`. */
 type None = null;
@@ -106,7 +114,7 @@ export interface HvEventMap {
     change: { columns: ColumnKey[] };
     cancel: None;
   };
-  'hv-confirm': { confirm: None; cancel: None };
+  'hv-confirm': { confirm: { choice: string | null }; cancel: None };
   'hv-data-table': Omit<RowEvents, 'check-in'> & {
     'near-end': { ratio: number };
     'sort-change': { sort: Sort };
@@ -121,6 +129,13 @@ export interface HvEventMap {
     /** From the form inside the sheet. */
     save: SaveDetail;
     cancel: None;
+    /** A linked item, a container or an item inside, to show in the sheet's place. */
+    'open-related': { itemId: string };
+    /** The item the sheet came from by a link. */
+    back: { itemId: string };
+    link: { itemId: string; other: Item };
+    'put-inside': { itemId: string; other: Item };
+    'add-inside': { itemId: string };
   };
   'hv-diagnostics-panel': { refresh: None; cancel: None };
   /** The item editor's attachments; focus lost to a surface that closed is the editor's to catch. */
@@ -128,7 +143,15 @@ export interface HvEventMap {
   /** The item editor's own fields, each sending the slice of the form it changed. */
   'hv-editor-category': { change: Partial<ItemFormModel> };
   'hv-editor-dates': { change: Partial<ItemFormModel> };
-  'hv-editor-location': { change: Pick<ItemFormModel, 'locationId' | 'areaId'> };
+  'hv-editor-location': { change: Pick<ItemFormModel, 'locationId' | 'areaId' | 'container'> };
+  'hv-item-search': { pick: { item: Item } };
+  'hv-item-relations': {
+    'open-item': { itemId: string };
+    link: { item: Item };
+    'put-inside': { item: Item };
+    'add-inside': None;
+  };
+  'hv-editor-related': { change: Pick<ItemFormModel, 'related'>; 'open-item': { itemId: string } };
   'hv-filter-chips': {
     'remove-filter': { key: FilterChipKey; patch: Partial<StoreFilters> };
     'clear-filters': None;
@@ -175,6 +198,10 @@ export interface HvEventMap {
     save: SaveDetail;
     cancel: None;
     'delete-item': { itemId: string; name: string };
+    /** A linked item, or an item inside, to open in the form's place. */
+    'open-related': { itemId: string };
+    'put-inside': { itemId: string; other: Item };
+    'add-inside': { itemId: string };
   };
   'hv-lightbox': { close: None };
   /** Its own two, and the row events of the rows inside it. */

@@ -8,6 +8,7 @@ import type { HvEvent } from '../events';
 import { serverErrorText } from '../store/server-error';
 import type { TranslationKey } from '../i18n';
 import { counted } from '../ui/plural';
+import { isOrInside } from '../ui/relations';
 import type { IconName } from '../ui/icons';
 import type {
   AreaItemCount,
@@ -19,6 +20,7 @@ import type {
 } from '../store/types';
 import './hv-chip-input';
 import './hv-location-tree';
+import './hv-item-search';
 
 /** A bulk action the bar can start. */
 export type BulkAction =
@@ -29,6 +31,8 @@ export interface BulkRunDetail {
   locationId?: string | null;
   /** A move to an area, instead of to `locationId`. */
   areaId?: string;
+  /** A move into an item, instead of to `locationId` or `areaId`. */
+  containerId?: string;
   tags?: string[];
   category?: string | null;
   delta?: number;
@@ -249,6 +253,8 @@ export class HVBulkBar extends LitElement {
   /** Items placed directly in each area, which the move picker bands. */
   @property({ attribute: false }) areaItemCounts: AreaItemCount[] = [];
   @property({ attribute: false }) distinct: DistinctValues | null = null;
+  /** Finds items the move picker offers as boxes; without it only places are offered. */
+  @property({ attribute: false }) searchItems: ((q: string) => Promise<Item[]>) | null = null;
   @property({ attribute: false }) progress: BulkProgress | null = null;
   @property({ attribute: false }) result: BulkResultView | null = null;
 
@@ -289,6 +295,20 @@ export class HVBulkBar extends LitElement {
       case 'move':
         return html`<div class="picker" data-testid="bulk-picker" data-picker="move">
           ${this._label('hv.bulk.moveTo')}
+          ${
+            this.searchItems
+              ? html`<hv-item-search
+                  data-testid="bulk-inside-search"
+                  .search=${this.searchItems}
+                  .excludeWhere=${(c: Item) => this.selectedItems.some((i) => isOrInside(c, i.id))}
+                  .areas=${this.areas}
+                  .label=${t('hv.relations.insideItem')}
+                  .placeholder=${t('hv.relations.insideSearch')}
+                  @pick=${(e: HvEvent<'hv-item-search', 'pick'>) =>
+                    this._run({ action: 'move', containerId: e.detail.item.id })}
+                ></hv-item-search>`
+              : null
+          }
           <div class="tree-holder">
             <hv-location-tree
               data-testid="bulk-location-tree"

@@ -27,6 +27,7 @@ import type { AreaRef, StatusDefinition } from '../store/types';
 import type { ColumnKey } from '../store/columns';
 import {
   isLowStock,
+  renderContentsBadge,
   renderNameChips,
   renderRowThumb,
   rowChrome,
@@ -695,6 +696,7 @@ export class HVDataTable extends LitElement {
                   <span class="name-cell" role="cell">
                     ${renderRowThumb(item, this._urls, this._thumbs)}
                     <span class="name" data-testid="table-name" title=${item.name}>${item.name}</span>
+                    ${renderContentsBadge(item, 'table')}
                     ${renderNameChips(item, this.statuses, {
                       prefix: 'table',
                       // Both chips together leave the name too short; the Qty

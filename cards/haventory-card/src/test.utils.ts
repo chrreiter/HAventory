@@ -847,6 +847,8 @@ function applyMockFilter(list: Item[], rawFilter: unknown): Item[] {
     updated_before?: string;
     created_after?: string;
     created_before?: string;
+    container_id?: string | null;
+    related_to?: string | null;
   } | null = rawFilter ?? null;
   if (!filter) return list;
   // The scalar and the list are one selection, unioned — an item has one
@@ -862,6 +864,9 @@ function applyMockFilter(list: Item[], rawFilter: unknown): Item[] {
     ...(filter.location_ids ?? []),
   ].filter(Boolean);
   return list.filter((it) => {
+    if (typeof filter.container_id === 'string' && it.container_id !== filter.container_id) return false;
+    if (typeof filter.related_to === 'string' && !(it.related_ids ?? []).includes(filter.related_to))
+      return false;
     // Category equals + tags_any (case-insensitive), used by the browser views.
     if (categories.length && !categories.includes((it.category ?? '').trim().toLowerCase())) return false;
     if (Array.isArray(filter.tags_any) && filter.tags_any.length) {

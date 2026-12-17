@@ -1,6 +1,6 @@
 import { css, html, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 import { icon } from './icons';
 import { formatDate, isOverdue } from './relative-time';
 import { DEFAULT_STATUS, renderStatusChip } from './status';
@@ -50,6 +50,10 @@ export function rowMenuEntries(item: Item): OverflowMenuEntry[] {
  * Usage: `static styles = [tokens, base, chip, rowChrome, css\`...\`]`.
  */
 export const rowChrome = css`
+  .hv-chip.contents {
+    flex: none;
+    gap: 3px;
+  }
   .thumb {
     flex: none;
     width: ${unsafeCSS(ROW_THUMB_SIZE)}px;
@@ -71,6 +75,18 @@ export const rowChrome = css`
     visibility: hidden;
   }
 `;
+
+/**
+ * Beside a container's name: how many items sit directly in it. Nothing for an
+ * item that holds none, so a row only grows for the boxes there are.
+ */
+export function renderContentsBadge(item: Item, prefix: string): TemplateResult | null {
+  if (!(item.content_count > 0)) return null;
+  const label = tn('hv.relations.holds', item.content_count);
+  return html`<span class="hv-chip contents" data-testid=${`${prefix}-contents`} title=${label} aria-label=${label}
+    >${icon('box', 12)}${item.content_count}</span
+  >`;
+}
 
 /**
  * A row's leading thumbnail, the `thumb` variant of the first picture (the

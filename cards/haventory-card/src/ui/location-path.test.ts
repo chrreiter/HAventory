@@ -75,6 +75,18 @@ describe('itemPathParts', () => {
     );
   });
 
+  it('ends the path of an item inside another with its containers, outermost first', () => {
+    const item = makeItem({
+      container_id: 'box',
+      container_path: [
+        { id: 'crate', name: 'Crate' },
+        { id: 'box', name: 'Toolbox' },
+      ],
+      location_path: { id_path: [], name_path: [], display_path: 'Garage / Shelf', sort_key: '' },
+    });
+    expect(itemPathParts(item, AREAS).path).toBe('Garage › Shelf › Crate › Toolbox');
+  });
+
   it('leaves the path empty for an item filed nowhere, so callers keep their own wording', () => {
     const parts = itemPathParts(makeItem({ location_id: null }), AREAS);
     expect(parts).toEqual({ areaName: null, path: '' });

@@ -73,8 +73,12 @@ export class HVFullBulk extends LitElement {
         (i) =>
           makeBulkOp('item_move', {
             item_id: i.id,
-            // A move names one placement: the target area, or the target location (null: nowhere).
-            ...(detail.areaId ? { area_id: detail.areaId } : { location_id: detail.locationId ?? null }),
+            // A move names one placement: a box, an area, or a location (null: nowhere).
+            ...(detail.containerId
+              ? { container_id: detail.containerId }
+              : detail.areaId
+                ? { area_id: detail.areaId }
+                : { location_id: detail.locationId ?? null }),
             ...version(i),
           }),
       ],
@@ -161,6 +165,7 @@ export class HVFullBulk extends LitElement {
         .locationTree=${st?.locationTreeCache ?? []}
         .areaItemCounts=${st?.areaItemCountsCache ?? []}
         .distinct=${st?.distinctValuesCache ?? null}
+        .searchItems=${(q: string) => this.store.searchItems(q)}
         .progress=${this._bulkProgress}
         .result=${this._bulkResult}
         @run=${this._onBulkRun}

@@ -286,11 +286,44 @@ describe('haventory-panel: the shared dialog surfaces', () => {
     expect((confirm as unknown as { heading: string }).heading).toContain('Hammer');
     expect(deletes).toEqual([]);
 
-    confirm.dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+    confirm.dispatchEvent(
+      new CustomEvent('confirm', { detail: { choice: null }, bubbles: true, composed: true }),
+    );
     await settle(el);
 
-    expect(deletes).toEqual([['1', 1]]);
+    expect(deletes).toEqual([['1', 1, undefined]]);
     expect(dialog(sr, 'host-confirm').open).toBe(false);
+  });
+
+  it('asks what happens to what a box holds, and sends that with the delete', async () => {
+    const { el, sr, view } = await mountPanel({
+      items: [makeItem({ id: 'box', name: 'Toolbox', content_count: 2 })],
+    });
+    await settle(el);
+    const deletes: unknown[][] = [];
+    const store = (el as unknown as { store: { deleteItem: (...args: unknown[]) => Promise<void> } }).store;
+    store.deleteItem = (...args: unknown[]) => {
+      deletes.push(args);
+      return Promise.resolve();
+    };
+
+    view().dispatchEvent(
+      new CustomEvent('request-delete', { detail: { itemId: 'box' }, bubbles: true, composed: true }),
+    );
+    await settle(el);
+    const confirm = dialog(sr, 'host-confirm') as unknown as HTMLElement & {
+      message: string;
+      choices: { value: string }[];
+    };
+    expect(confirm.message).toContain('2 items');
+    expect(confirm.choices.map((c) => c.value)).toEqual(['release', 'delete']);
+
+    confirm.dispatchEvent(
+      new CustomEvent('confirm', { detail: { choice: 'delete' }, bubbles: true, composed: true }),
+    );
+    await settle(el);
+
+    expect(deletes).toEqual([['box', 1, 'delete']]);
   });
 
   it('lets a cancelled delete change nothing', async () => {

@@ -402,6 +402,12 @@ export const en = {
   // dialogs they own.
   'hv.surfaces.delete.heading': 'Delete "{name}"?',
   'hv.surfaces.delete.message': 'This cannot be undone. The item is removed for every connected client.',
+  'hv.surfaces.delete.holds.one':
+    'This cannot be undone. {count} item is inside it: leave it where this item was, or delete it too.',
+  'hv.surfaces.delete.holds.other':
+    'This cannot be undone. {count} items are inside it: leave them where this item was, or delete them too.',
+  'hv.surfaces.delete.release': 'Leave the contents where it was',
+  'hv.surfaces.delete.withContents': 'Delete the contents too',
   'hv.surfaces.menu.selectItems': 'Select items…',
   'hv.surfaces.menu.organize': 'Organize…',
   'hv.surfaces.menu.organizeMeta': 'Locations · Tags · Categories · Statuses',
@@ -870,6 +876,27 @@ export const en = {
   'hv.organize.rewrite.done.merge': 'Merged {total}',
   'hv.organize.rewrite.done.rename': 'Renamed {total}',
   'hv.organize.rewrite.done.remove': 'Removed from {total}',
+  'hv.relations.matches': 'Matching items',
+  'hv.relations.noMatches': 'No item matches.',
+  'hv.relations.related': 'Related',
+  'hv.relations.link': 'Link',
+  'hv.relations.linkItem': 'Link a related item',
+  'hv.relations.linkAnother': 'Link another',
+  'hv.relations.linkSearch': 'Find an item to link…',
+  'hv.relations.unlink': 'Unlink {name}',
+  'hv.relations.inside': 'Inside',
+  'hv.relations.add': 'Add',
+  'hv.relations.newInside': 'New item inside',
+  'hv.relations.putInside': 'Put items inside',
+  'hv.relations.putSearch': 'Find an item to put inside…',
+  'hv.relations.insideItem': 'Inside an item',
+  'hv.relations.insideSearch': 'Find a box, bag or case…',
+  'hv.relations.insideValue': 'Inside {name}',
+  'hv.relations.outWith': '{name} is checked out, and this item is inside it.',
+  'hv.relations.backTo': 'Back to {name}',
+  'hv.relations.left': '{count} left',
+  'hv.relations.holds.one': 'Holds {count} item',
+  'hv.relations.holds.other': 'Holds {count} items',
 } as const;
 
 /** Every string the card can say, as a type. */

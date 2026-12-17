@@ -1735,3 +1735,33 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
     });
   });
 });
+
+describe('hv-full-view: a box and what it holds, in the editor pane', () => {
+  it('lists what the box holds and opens an item inside in the pane', async () => {
+    const box = makeItem({ id: 'box', name: 'Toolbox', content_count: 1 });
+    const meter = makeItem({
+      id: 'meter',
+      name: 'Multimeter',
+      container_id: 'box',
+      container_path: [{ id: 'box', name: 'Toolbox' }],
+    });
+    await withViewport(false, async () => {
+      const { el, sr } = await mount({ items: [box, meter] });
+      const table = q(sr, '[data-testid="full-table"]') as HTMLElement;
+      const boxRow = table.shadowRoot?.querySelector('.row[data-item-id="box"]') as HTMLElement;
+      (boxRow.querySelector('[data-testid="table-edit"]') as HTMLButtonElement).click();
+      await settle(el);
+      await settle(el);
+
+      const editor = q(sr, '[data-testid="full-editor"]') as HVItemEditor;
+      expect(editor.item?.id).toBe('box');
+      const contents = q(editor, '[data-testid="editor-contents"]') as HTMLElement;
+      await settle(contents);
+      (contents.shadowRoot?.querySelector('[data-testid="relation-content"]') as HTMLButtonElement).click();
+      await settle(el);
+      await settle(el);
+
+      expect((q(sr, '[data-testid="full-editor"]') as HVItemEditor).item?.id).toBe('meter');
+    });
+  });
+});

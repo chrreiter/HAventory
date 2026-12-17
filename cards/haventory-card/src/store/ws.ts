@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { callWS, subscribeMessage } from '../ha-contract';
 import type {
+  ContentsOnDelete,
   AnyEventPayload,
   AreaItemCount,
   AreasListResult,
@@ -92,8 +93,8 @@ export class WSClient {
     return this.itemCommand('item/update', itemId, { ...changes }, expectedVersion);
   }
 
-  deleteItem(itemId: string, expectedVersion?: number) {
-    return this.itemCommand<null>('item/delete', itemId, {}, expectedVersion);
+  deleteItem(itemId: string, expectedVersion?: number, contents?: ContentsOnDelete) {
+    return this.itemCommand<null>('item/delete', itemId, contents ? { contents } : {}, expectedVersion);
   }
 
   adjustQuantity(itemId: string, delta: number, expectedVersion?: number) {

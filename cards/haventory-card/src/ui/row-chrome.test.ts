@@ -1,5 +1,12 @@
 import { html, render } from 'lit';
-import { isLowStock, renderNameChips, renderRowThumb, rowKeyAction, rowMenuEntries } from './row-chrome';
+import {
+  isLowStock,
+  renderContentsBadge,
+  renderNameChips,
+  renderRowThumb,
+  rowKeyAction,
+  rowMenuEntries,
+} from './row-chrome';
 import {
   MEDIA_NAME_TOKEN_PARAM,
   MEDIA_SIZE_PARAM,
@@ -244,5 +251,16 @@ describe('renderRowThumb', () => {
     const box = await settled(urls, thumbs);
     expect(box.querySelector('[data-testid="row-thumb-missing"]')).toBe(null);
     expect(box.querySelector('img')?.classList.contains('broken')).toBe(true);
+  });
+});
+
+describe('renderContentsBadge', () => {
+  it('shows how many items a box holds, and nothing on an item that holds none', () => {
+    const box = draw(renderContentsBadge(makeItem({ content_count: 3 }), 'row'));
+    const badge = box.querySelector('[data-testid="row-contents"]');
+    expect(badge?.textContent?.trim()).toBe('3');
+    expect(badge?.getAttribute('aria-label')).toBe('Holds 3 items');
+
+    expect(renderContentsBadge(makeItem({ content_count: 0 }), 'row')).toBe(null);
   });
 });
