@@ -292,6 +292,8 @@ export class HVLocationTree extends LitElement {
   @property({ type: Boolean }) areaSelectable = false;
   /** The area currently chosen, for the header's selected state. */
   @property({ type: String }) selectedAreaId: string | null = null;
+  /** The placement is another item, so no row, the one that files nowhere included, is current. */
+  @property({ type: Boolean }) placedInItem = false;
   /**
    * Items placed directly in an area, so an area with no location is banded
    * while it holds one, and each band's count includes them.
@@ -875,7 +877,11 @@ export class HVLocationTree extends LitElement {
         ${
           this.showAll
             ? html`<button
-              class="row hv-browse-row ${!this.orphansSelected && !this._anySelected() ? 'selected' : ''}"
+              class="row hv-browse-row ${
+                !this.orphansSelected && !this._anySelected() && !this.selectedAreaId && !this.placedInItem
+                  ? 'selected'
+                  : ''
+              }"
               data-testid="tree-all"
               @click=${() => this._emit('select', { locationId: null, node: null })}
             >

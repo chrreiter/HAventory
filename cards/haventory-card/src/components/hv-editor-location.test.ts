@@ -468,3 +468,32 @@ describe('hv-editor-location: creating the first location from the picker', () =
     expect(treeEl(el)).toBeTruthy();
   });
 });
+
+describe('hv-editor-location: which row the picker marks as current', () => {
+  const allRow = (el: HVEditorLocation) =>
+    treeEl(el).shadowRoot?.querySelector<HTMLElement>('[data-testid="tree-all"]');
+
+  it('marks "No location" for an item with no placement at all', async () => {
+    const { el } = await mount();
+    trigger(el).click();
+    await el.updateComplete;
+    await (treeEl(el) as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    expect(allRow(el)?.classList.contains('selected')).toBe(true);
+  });
+
+  it('does not mark "No location" for an item inside another item', async () => {
+    const { el } = await mount({ containerValue: { id: 'box', name: 'Toolbox', path: 'Garage' } });
+    trigger(el).click();
+    await el.updateComplete;
+    await (treeEl(el) as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    expect(allRow(el)?.classList.contains('selected')).toBe(false);
+  });
+
+  it('does not mark "No location" for an item placed directly in an area', async () => {
+    const { el } = await mount({ areaValue: 'area-garage', areas: [{ id: 'area-garage', name: 'Garage' }] });
+    trigger(el).click();
+    await el.updateComplete;
+    await (treeEl(el) as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    expect(allRow(el)?.classList.contains('selected')).toBe(false);
+  });
+});

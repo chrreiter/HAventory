@@ -220,6 +220,7 @@ export class HVEditorLocation extends LitElement {
           .areas=${this.areas}
           .selectedId=${this.value}
           .selectedAreaId=${this.areaValue}
+          ?placedInItem=${box !== null}
           .areaItemCounts=${this.areaItemCounts}
           .keepAreaId=${this.areaValue}
           areaSelectable
