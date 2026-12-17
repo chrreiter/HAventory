@@ -18,6 +18,7 @@ function bindings(related: Item[] = [], found: Item[] = []): RelationBindings {
     related: () => Promise.resolve(related),
     contents: () => Promise.resolve([]),
     get: () => Promise.resolve(null),
+    onItemEvent: () => () => undefined,
   };
 }
 

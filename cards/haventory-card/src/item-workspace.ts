@@ -220,6 +220,7 @@ export class ItemWorkspace implements ReactiveController {
         related: (itemId) => store.listAllMatching({ related_to: itemId }),
         contents: (itemId) => store.listAllMatching({ container_id: itemId }),
         get: (itemId) => store.peekItem(itemId),
+        onItemEvent: (cb) => store.onItemEvent(cb),
       };
     }
     return this.relationBindings;

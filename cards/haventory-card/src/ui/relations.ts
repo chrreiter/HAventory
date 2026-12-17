@@ -14,6 +14,12 @@ export interface RelationBindings {
   contents: (itemId: string) => Promise<Item[]>;
   /** The item, from the list or fetched; null when it cannot be read. */
   get: (itemId: string) => Promise<Item | null>;
+  /**
+   * Watch the store's live item events. The callback gets the id an event is
+   * about, or null when the whole dataset was reloaded. Returns the call that
+   * stops watching.
+   */
+  onItemEvent: (cb: (itemId: string | null) => void) => () => void;
 }
 
 /** Whether `candidate` is `itemId` or sits inside it at any depth. */
