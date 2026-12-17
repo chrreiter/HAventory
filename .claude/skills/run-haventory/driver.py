@@ -102,7 +102,10 @@ async def connect(
     session: aiohttp.ClientSession, base: str, token: str, *, receive_timeout: float | None = 15
 ) -> HaWs:
     ws = await session.ws_connect(
-        dev_env.ws_url(base), timeout=aiohttp.ClientWSTimeout(ws_receive=receive_timeout)
+        dev_env.ws_url(base),
+        timeout=aiohttp.ClientWSTimeout(ws_receive=receive_timeout),
+        # An export or unpaged item/list of a 10,000-item store passes 4 MiB.
+        max_msg_size=0,
     )
     await asyncio.wait_for(ws.receive_json(), timeout=RECV_TIMEOUT_S)  # hello
     await ws.send_json({"type": "auth", "access_token": token})
