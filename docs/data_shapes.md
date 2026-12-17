@@ -644,7 +644,10 @@ write. That is a missing item, location, status or attachment, a version conflic
 location that still has sub-locations or items, a move under itself or its own subtree, a
 status that exists or is in use, a stale reorder, the attachment caps and types, an upload
 that is gone, an invalid import, no entry loaded, and the field rules a service's schema
-cannot check (names, caps, dates, quantities, reminder rules, area and id values).
+cannot check (names, caps, dates, quantities, reminder rules, area and id values). An
+import row that breaks an item's chain of containers carries the key a write would refuse
+the same placement with: merging an unedited backup can nest an item too deep, when the
+store has since put more items inside one the backup places in a box.
 
 Not keyed, and English only: what only a client ignoring this contract can send (the
 `items/bulk` envelope, subscription topics and ids, list cursors and limits, filter and sort

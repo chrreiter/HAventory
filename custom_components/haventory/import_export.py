@@ -549,26 +549,39 @@ def _settle_item_references(items: dict[str, dict[str, Any]], errors: list[dict[
     """
 
     # Keyed by the item whose container_id breaks the chain, so every item
-    # below one broken link reports it once.
-    broken: dict[str, str] = {}
+    # below one broken link reports it once. Each carries the key the write
+    # path refuses the same placement with.
+    broken: dict[str, ValidationError] = {}
     for iid, doc in items.items():
         seen = [iid]
         cursor = doc
         while cursor.get("container_id") is not None:
             parent = str(cursor["container_id"])
+            refusal: ValidationError | None = None
             if parent not in items:
-                broken.setdefault(seen[-1], "container_id must reference an item")
-                break
-            if parent in seen or len(seen) > CONTAINER_MAX_DEPTH:
-                broken.setdefault(
-                    seen[-1],
-                    "containers must not hold themselves or nest more than "
-                    f"{CONTAINER_MAX_DEPTH} deep",
+                refusal = ValidationError(
+                    "container_id must reference an item", key="container_not_found"
                 )
+            elif parent in seen:
+                refusal = ValidationError(
+                    "an item cannot be put inside itself or inside an item it holds",
+                    key="container_cycle",
+                )
+            elif len(seen) > CONTAINER_MAX_DEPTH:
+                refusal = ValidationError(
+                    f"items can be nested at most {CONTAINER_MAX_DEPTH} containers deep",
+                    key="container_too_deep",
+                    placeholders={"max": CONTAINER_MAX_DEPTH},
+                )
+            if refusal is not None:
+                broken.setdefault(seen[-1], refusal)
                 break
             seen.append(parent)
             cursor = items[parent]
-    errors.extend(_err(f"items[{iid}].container_id", msg) for iid, msg in sorted(broken.items()))
+    errors.extend(
+        {**_err(f"items[{iid}].container_id", str(exc)), **translation_fields(exc)}
+        for iid, exc in sorted(broken.items())
+    )
 
     partners: dict[str, set[str]] = {iid: set() for iid in items}
     for iid, doc in items.items():

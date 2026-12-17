@@ -16,6 +16,7 @@ from custom_components.haventory.repository import Repository
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION
 from custom_components.haventory.validation import (
     CATEGORY_MAX_LENGTH,
+    CONTAINER_MAX_DEPTH,
     CUSTOM_FIELD_KEY_MAX_LENGTH,
     CUSTOM_FIELD_VALUE_MAX_LENGTH,
     CUSTOM_FIELDS_MAX_KEYS,
@@ -869,21 +870,39 @@ def test_a_merge_takes_the_placement_as_one_unit() -> None:
 
 
 @pytest.mark.parametrize(
-    ("box_container", "expected_path"),
+    ("box_container", "expected_key"),
     [
-        (NEW_ID, f"items[{BOX_ID}].container_id"),
-        ("77777777-7777-4777-8777-777777777777", f"items[{BOX_ID}].container_id"),
+        (NEW_ID, "container_cycle"),
+        ("77777777-7777-4777-8777-777777777777", "container_not_found"),
     ],
     ids=["holds_itself_through_its_content", "names_a_missing_item"],
 )
-def test_a_container_chain_that_cannot_hold_is_refused(box_container, expected_path) -> None:
+def test_a_container_chain_that_cannot_hold_is_refused(box_container, expected_key) -> None:
+    """Refused at the item whose container breaks the chain, with the write path's key."""
+
     box = _item_doc(id=BOX_ID, name="Box", container_id=box_container)
     content = _item_doc(id=NEW_ID, name="Content", container_id=BOX_ID)
 
     report, target = _plan(Repository(), _doc([box, content]))
 
     assert target is None
-    assert expected_path in {e["path"] for e in report["errors"]}
+    keys = {e["path"]: e.get("translation_key") for e in report["errors"]}
+    assert keys[f"items[{BOX_ID}].container_id"] == expected_key
+
+
+def test_a_container_chain_deeper_than_the_cap_is_refused_as_too_deep() -> None:
+    ids = [f"{n:08d}-0000-4000-8000-000000000000" for n in range(CONTAINER_MAX_DEPTH + 2)]
+    chain = [
+        _item_doc(id=iid, name=f"Box {n}", container_id=ids[n + 1] if n + 1 < len(ids) else None)
+        for n, iid in enumerate(ids)
+    ]
+
+    report, target = _plan(Repository(), _doc(chain))
+
+    assert target is None
+    (error,) = report["errors"]
+    assert error["translation_key"] == "container_too_deep"
+    assert error["translation_placeholders"] == {"max": str(CONTAINER_MAX_DEPTH)}
 
 
 def test_an_import_completes_half_links_and_drops_links_to_absent_items() -> None:
