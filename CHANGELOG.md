@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.12.0](https://github.com/chrreiter/HAventory/compare/v0.11.0...v0.12.0) (2026-12-17)
+
+
+### Features
+
+* link related items and put items inside other items ([#971](https://github.com/chrreiter/HAventory/issues/971)) ([f675cd2](https://github.com/chrreiter/HAventory/commit/f675cd2d89bcb0e2ca5ab65ce0e8b50fb1dd5097))
+
+
+### Bug Fixes
+
+* **bulk:** check a row's version against the one its batch started from ([fabfbe5](https://github.com/chrreiter/HAventory/commit/fabfbe574130400d9538be62a7164e9457e8b9c2)), closes [#979](https://github.com/chrreiter/HAventory/issues/979)
+* **card:** clear the related-item search after a pick ([61c8d23](https://github.com/chrreiter/HAventory/commit/61c8d23ca7c4b64c3be22a58a427f09cd703d300))
+* **card:** do not mark a row as current for an item inside another item ([c7ac5e8](https://github.com/chrreiter/HAventory/commit/c7ac5e856542467f5f8099e3fc1eda17c8bc8105))
+* **card:** keep a filtered list to the rows that match its filter ([f1c59a2](https://github.com/chrreiter/HAventory/commit/f1c59a23d190edec68c1f32b4afcf8f560349387))
+* **card:** keep an item created elsewhere out of a filtered list it does not match ([e88a516](https://github.com/chrreiter/HAventory/commit/e88a516ab2b275de17121bf7769df5e92152e386)), closes [#977](https://github.com/chrreiter/HAventory/issues/977)
+* **card:** move a box with what it holds in a bulk move and a location merge ([9804891](https://github.com/chrreiter/HAventory/commit/9804891d4eb1f5167b4e11d1bd4a67f14f8a7f49)), closes [#976](https://github.com/chrreiter/HAventory/issues/976)
+* **card:** offer "Add item here" while the location already holds items ([#967](https://github.com/chrreiter/HAventory/issues/967)) ([#968](https://github.com/chrreiter/HAventory/issues/968)) ([27f37f3](https://github.com/chrreiter/HAventory/commit/27f37f3e09840548160d0cccf877890339eb5130))
+* **card:** refresh an open item's relations when the items it shows change ([fbf4bbd](https://github.com/chrreiter/HAventory/commit/fbf4bbd422b61b56fb2818018ac8de96a5e26b57))
+* **import:** count a merge that leaves an item as stored as unchanged ([5f97c44](https://github.com/chrreiter/HAventory/commit/5f97c442e4af4844b39012561d1b23b2299529a1)), closes [#978](https://github.com/chrreiter/HAventory/issues/978)
+* **import:** key the refusals of a broken container chain ([b85aa2d](https://github.com/chrreiter/HAventory/commit/b85aa2d984ff2a0fe206efac536a2b41de55dde1))
+* **import:** move an item's version forward when a merge changes it ([3a84dd8](https://github.com/chrreiter/HAventory/commit/3a84dd80114849f7f6a2473e63bc1a25fdad282c))
+* **import:** report a placement conflict at a field the row set ([19ce0bc](https://github.com/chrreiter/HAventory/commit/19ce0bc81a9a9cf41cf5acfc7f5bb65be35f08a6))
+* **import:** send a backup as an upload, not inside a WebSocket frame ([5091af6](https://github.com/chrreiter/HAventory/commit/5091af61b5af0716b4a14608d54c2800bf825227)), closes [#981](https://github.com/chrreiter/HAventory/issues/981)
+* **repairs:** say when an item's containers loop instead of calling them gone ([369bcfe](https://github.com/chrreiter/HAventory/commit/369bcfee7c7ad5eb8731a24a078b1596bd86a71a))
+
+
+### Performance Improvements
+
+* **storage:** leave default-valued keys out of stored item rows ([#973](https://github.com/chrreiter/HAventory/issues/973)) ([92c150f](https://github.com/chrreiter/HAventory/commit/92c150faa6a08b6bc2d9d564562a5d20bd6c4e8f)), closes [#972](https://github.com/chrreiter/HAventory/issues/972)
+
 ## [0.11.0](https://github.com/chrreiter/HAventory/compare/v0.10.0...v0.11.0) (2026-12-16)
 
 
