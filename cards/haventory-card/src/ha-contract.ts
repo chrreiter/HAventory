@@ -14,7 +14,7 @@
  * | `hass.callWS` | the frontend's own command channel, unchanged for years |
  * | `hass.language` | the user's profile language, read once to pick a dictionary |
  * | `hass.connection.subscribeMessage` | the same channel's subscription half |
- * | `hass.fetchWithAuth` | the only way to POST attachment bytes to core's `/api/file_upload` |
+ * | `hass.fetchWithAuth` | the only way to POST attachment bytes and import backups to core's `/api/file_upload` |
  * | `hass.localize` | one key, the name of HA's own sidebar toggle, for the panel's placeholder; a miss costs the button |
  * | `window.customCards` | how every custom card has advertised itself to the picker |
  * | `setConfig` / the `hass` setter | the Lovelace card lifecycle itself |

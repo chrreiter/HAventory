@@ -32,6 +32,11 @@ import type {
 
 let nextSubscriptionId = 1;
 
+/** The parsed backup as the file an upload carries. */
+function importFile(document: unknown): File {
+  return new File([JSON.stringify(document)], 'haventory-import.json', { type: 'application/json' });
+}
+
 export class WSClient {
   private hass: HassLike;
 
@@ -133,6 +138,13 @@ export class WSClient {
     kind: AttachmentKind = 'picture',
     expectedVersion?: number,
   ): Promise<Item> {
+    const fileId = await this.upload(file);
+    const fields = { file_id: fileId, kind, filename: file.name };
+    return this.itemCommand('item/attachment/add', itemId, fields, expectedVersion);
+  }
+
+  /** POST a file to core's `/api/file_upload`; the answered `file_id` is good for one command. */
+  private async upload(file: File): Promise<string> {
     const fetchWithAuth = this.hass.fetchWithAuth;
     if (typeof fetchWithAuth !== 'function') {
       throw new Error(t('hv.store.cannotUpload'));
@@ -144,8 +156,7 @@ export class WSClient {
       throw new Error(t('hv.store.uploadFailed', { status: response.status }));
     }
     const { file_id: fileId } = (await response.json()) as { file_id: string };
-    const fields = { file_id: fileId, kind, filename: file.name };
-    return this.itemCommand('item/attachment/add', itemId, fields, expectedVersion);
+    return fileId;
   }
 
   /** Retitle one attachment; the stored filename never changes. */
@@ -238,12 +249,19 @@ export class WSClient {
     return callWS<ExportDocument>(this.hass, msg);
   }
 
-  importPreview(document: unknown, policy: ImportPolicy) {
-    return callWS<ImportPreview>(this.hass, { type: 'haventory/import/preview', document, policy });
+  /**
+   * A backup goes to the backend as an upload, never inside a frame: Home
+   * Assistant drops the socket on any frame over 4 MiB, about 5 000 items.
+   * Each command consumes its upload, so preview and execute upload once each.
+   */
+  async importPreview(document: unknown, policy: ImportPolicy) {
+    const fileId = await this.upload(importFile(document));
+    return callWS<ImportPreview>(this.hass, { type: 'haventory/import/preview', file_id: fileId, policy });
   }
 
-  importExecute(document: unknown, policy: ImportPolicy) {
-    return callWS<ImportSummary>(this.hass, { type: 'haventory/import/execute', document, policy });
+  async importExecute(document: unknown, policy: ImportPolicy) {
+    const fileId = await this.upload(importFile(document));
+    return callWS<ImportSummary>(this.hass, { type: 'haventory/import/execute', file_id: fileId, policy });
   }
 
   // ---------- Status definitions ----------

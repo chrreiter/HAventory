@@ -428,7 +428,7 @@ browser views and custom-field key suggestions:
 ### Import / export
 
 `ExportDocument`, produced by `haventory/export` and accepted by `import/preview` and
-`import/execute`:
+`import/execute`, inline as `document` or uploaded and named by `file_id`:
 ```json
 {
   "haventory_export_version": 1,

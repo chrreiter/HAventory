@@ -117,6 +117,16 @@ export function makeMockHass(initial?: MockConfig): MockHass {
   const messages: Record<string, unknown>[] = [];
   const subscribeCalls: string[] = [];
   const subscribeMessages: Record<string, unknown>[] = [];
+  // What `/api/file_upload` holds; a command that names a `file_id` consumes it.
+  const uploads = new Map<string, Blob>();
+  let uploadCount = 0;
+  const consumeUpload = async (msg: Record<string, unknown>): Promise<unknown> => {
+    const fileId = String((msg as any).file_id);
+    const file = uploads.get(fileId);
+    if (!file) throw { code: 'not_found', message: 'uploaded file not found; upload it again' };
+    uploads.delete(fileId);
+    return JSON.parse(await file.text());
+  };
 
   const findItem = (msg: Record<string, unknown>): Item => {
     const itemId = String((msg as any).item_id);
@@ -245,7 +255,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
           return doc as unknown as T;
         }
         case 'haventory/import/preview': {
-          const doc = ((msg as any).document ?? {}) as { items?: Item[]; locations?: Location[] };
+          const doc = ((await consumeUpload(msg)) ?? {}) as { items?: Item[]; locations?: Location[] };
           const policy = String((msg as any).policy || 'merge');
           const itemIds = (doc.items ?? []).map((i) => i.id);
           const locIds = (doc.locations ?? []).map((l) => l.id);
@@ -274,7 +284,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
           return report as unknown as T;
         }
         case 'haventory/import/execute': {
-          const doc = ((msg as any).document ?? {}) as { items?: Item[]; locations?: Location[] };
+          const doc = ((await consumeUpload(msg)) ?? {}) as { items?: Item[]; locations?: Location[] };
           const policy = String((msg as any).policy || 'merge');
           items = (doc.items ?? []).map((i) => ({ ...i }));
           locations = (doc.locations ?? []).map((l) => ({ ...l }));
@@ -687,6 +697,14 @@ export function makeMockHass(initial?: MockConfig): MockHass {
         }
       }
       throw new Error(`Unhandled callWS type: ${type}`);
+    },
+    async fetchWithAuth(path: string, init?: RequestInit): Promise<Response> {
+      if (path !== '/api/file_upload') throw new Error(`Unhandled fetch: ${path}`);
+      const file = (init?.body as FormData).get('file') as Blob;
+      uploadCount += 1;
+      const fileId = `upload-${uploadCount}`;
+      uploads.set(fileId, file);
+      return new Response(JSON.stringify({ file_id: fileId }), { status: 200 });
     },
     connection: {
       subscribeMessage(cb: SubCb, msg: Record<string, unknown>) {
