@@ -820,6 +820,7 @@ export const de: CompleteDictionary = {
   'hv.relations.unlink': 'Verknüpfung mit {name} lösen',
   'hv.relations.inside': 'Darin',
   'hv.relations.add': 'Hinzufügen',
+  'hv.relations.addInside': 'Etwas hineinlegen',
   'hv.relations.newInside': 'Neuer Gegenstand darin',
   'hv.relations.putInside': 'Gegenstände hineinlegen',
   'hv.relations.putSearch': 'Gegenstand zum Hineinlegen suchen …',
