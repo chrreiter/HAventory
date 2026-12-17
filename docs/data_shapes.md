@@ -494,6 +494,8 @@ browser views and custom-field key suggestions:
   empty; under `skip` `update` is empty. Under `merge` a row is also `unchanged` when merging
   it leaves the stored content as it is (a backup taken before a link or a tag was added),
   whatever its `created_at`, `updated_at` and `version`; the stored item is kept as it is.
+  An item a merge does change keeps its stored `created_at`, takes the import's time as
+  `updated_at`, and moves its stored `version` one forward, like any other write.
 - When `valid` is `false`, `errors` (each `{path, message}`) says why, `counts` is empty and
   `attachments` is absent. Envelope problems (a missing or unsupported version, malformed
   `items`/`locations`), invalid entities, duplicate ids and broken references (an item's
