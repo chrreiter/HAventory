@@ -149,7 +149,14 @@ export class HVItemSearch extends LitElement {
     return this._matches.filter((it) => !this.exclude.has(it.id) && !this.excludeWhere?.(it));
   }
 
+  /** The query is cleared so the picked item's own exclusion does not leave a no-match line. */
   private _pick(item: Item) {
+    if (this._timer) clearTimeout(this._timer);
+    this._timer = null;
+    this._asked++;
+    this._query = '';
+    this._matches = [];
+    this._searching = false;
     this._emit('pick', { item });
   }
 
