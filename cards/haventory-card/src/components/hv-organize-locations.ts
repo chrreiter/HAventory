@@ -293,6 +293,12 @@ export class HVOrganizeLocations extends LitElement {
     this._emit('browse');
   }
 
+  /** Narrow the list to the location, as Show items does, and ask for a new item filed there. */
+  private _addItemAt(locationId: string) {
+    this.store?.setFilters({ locationIds: [locationId], orphansOnly: false });
+    this._emit('add-item');
+  }
+
   /**
    * The consequence of the area select, spelled out before Save: an area
    * belongs to a whole location tree, so a change reaches locations the editor
@@ -500,6 +506,12 @@ export class HVOrganizeLocations extends LitElement {
           glyph: 'magnify',
           label: t('hv.organize.showItems', { items: counted(count, 'item') }),
           onPick: () => this._showLocation(node.id),
+        },
+        {
+          testid: 'location-sheet-add',
+          glyph: 'plus',
+          label: t('hv.organize.addItemHere'),
+          onPick: () => this._addItemAt(node.id),
         },
         {
           testid: 'location-sheet-edit',

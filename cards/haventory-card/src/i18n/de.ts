@@ -704,6 +704,7 @@ export const de: CompleteDictionary = {
   'hv.organize.draftBadge': 'neu · wird erst mit dem ersten Gegenstand gespeichert',
   'hv.organize.noValuesMatch': 'Keine passenden {values}',
   'hv.organize.noValuesYet': 'Noch keine {values} in Gebrauch',
+  'hv.organize.addItemHere': 'Hier hinzufügen',
   'hv.organize.showItems': '{items} anzeigen',
   'hv.organize.renameEllipsis': 'Umbenennen …',
   'hv.organize.editEllipsis': 'Bearbeiten …',

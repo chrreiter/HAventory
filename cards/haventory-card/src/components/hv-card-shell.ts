@@ -317,6 +317,8 @@ export class HVCardShell extends LitElement {
     onItemDeleted: (itemId) => this._workspace.forgetItem(itemId),
     // The filter Organize hands back belongs on the full-screen surface.
     onBrowse: () => this._openFullView(),
+    // The new item goes on the same surface, so it lands in the list it was filed for.
+    onAddItem: () => void this._addItemInFullView(),
   });
 
   private readonly responsive = new ResponsiveController(this);
@@ -405,6 +407,16 @@ export class HVCardShell extends LitElement {
     this._fullViewOpen = true;
   };
 
+  /** Open the full view, then its create form; opening it first would clear a form already open. */
+  private async _addItemInFullView() {
+    this._openFullView();
+    await this.updateComplete;
+    const view = this.shadowRoot?.querySelector('hv-full-view');
+    if (!view) return;
+    await view.updateComplete;
+    view.addItem();
+  }
+
   // ---------- Inline editing ----------
   private get _editor(): HVItemEditor | null {
     // The phone's add sheet holds it here; on desktop hv-list renders it in its
@@ -465,10 +477,14 @@ export class HVCardShell extends LitElement {
     const { id } = e.detail;
     if (id === 'clear-filters') this.store?.clearFilters();
     else if (id === 'refresh') void this.store?.refreshAll();
-    else if (id === 'add-item') {
-      const place = emptyPlaceFor(this.st);
-      this._workspace.startEdit('new', place.locationId, place.areaId);
-    } else this._runMenuAction(id);
+    else if (id === 'add-item') this._addItem();
+    else this._runMenuAction(id);
+  };
+
+  /** A new item, filed in the one location or area the list is narrowed to, as "Add item here" files it. */
+  private _addItem = () => {
+    const place = emptyPlaceFor(this.st);
+    this._workspace.startEdit('new', place.locationId, place.areaId);
   };
 
   private _renderFilterPanel(mobile: boolean) {
@@ -521,7 +537,7 @@ export class HVCardShell extends LitElement {
           data-testid="add-item"
           aria-label=${t('hv.card.addItem')}
           title=${t('hv.card.addItem')}
-          @click=${() => this._workspace.startEdit('new')}
+          @click=${this._addItem}
         >
           ${icon('plus', 16)}${mobile ? null : t('hv.card.addShort')}
         </button>

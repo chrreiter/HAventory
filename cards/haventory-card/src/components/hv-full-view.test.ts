@@ -603,6 +603,27 @@ describe('hv-full-view: editing', () => {
     expect(store.state.value.items.find((i) => i.id === '1')?.quantity).toBe(15);
   });
 
+  // Filling a shelf one item at a time: once the location holds an item the
+  // empty state's "Add item here" is gone, and "+" is what is left.
+  it('files a new item from the app bar in the one location the list is narrowed to', async () => {
+    const { el, store, sr } = await mount({
+      items: [makeItem({ id: '1', location_id: 'garage' })],
+      locations: [loc('garage', 'Garage')],
+    });
+    store.setFilters({ locationIds: ['garage'] });
+    await settle(el);
+    await settle(el);
+
+    (q(barOf(sr), '[data-testid="full-add-item"]') as HTMLButtonElement).click();
+    await settle(el);
+    const editor = q(sr, '[data-testid="full-editor"]') as HVItemEditor;
+    const field = editor.shadowRoot?.querySelector('hv-editor-location') as HTMLElement & {
+      value: string | null;
+    };
+    expect(field.value).toBe('garage');
+    expect(editor.dirty).toBe(false);
+  });
+
   it('adds an item from the app bar', async () => {
     const { el, store, sr } = await mount({ items: [] });
     (q(barOf(sr), '[data-testid="full-add-item"]') as HTMLButtonElement).click();

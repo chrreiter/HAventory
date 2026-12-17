@@ -83,6 +83,26 @@ describe('hv-organize-dialog: shell', () => {
     );
   });
 
+  it('hands the locations tab’s "Add item here" to the host and closes', async () => {
+    const { el, sr } = await mount();
+    let added = 0;
+    let dismissed = 0;
+    el.addEventListener('add-item', () => {
+      added += 1;
+    });
+    el.addEventListener('cancel', () => {
+      dismissed += 1;
+    });
+
+    (q(sr, 'hv-organize-locations') as HTMLElement).dispatchEvent(
+      new CustomEvent('add-item', { bubbles: true, composed: true }),
+    );
+    await settle(el);
+
+    expect(added).toBe(1);
+    expect(dismissed).toBe(1);
+  });
+
   it('browses to a picked count and closes', async () => {
     const items = [
       makeItem({ id: '1', tags: ['battery', 'aa'] }),

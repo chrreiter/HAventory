@@ -912,8 +912,10 @@ Any other key in that record is ignored, so an older or newer payload never brea
   measures how much of the page's bottom the visual viewport leaves out and lifts itself by
   that, capped to the visible height. A pinch zoom shrinks the visual viewport too, so the
   lift applies only at a scale of 1.
-- **"Add item here" files the new item in that location.** The empty-location state passes
-  the location to `ItemWorkspace.startEdit`, the create form starts with it chosen, and the
+- **"Add item here" files the new item in that location.** The empty-location state, the
+  "+" in the card header and the full view's app bar, and Organize's location sheet all read
+  the place from the list's filter (`emptyPlaceFor`): one location, or else one area. They
+  pass it to `ItemWorkspace.startEdit`, the create form starts with it chosen, and the
   chosen location alone is not typing a discard question asks about. The create form is
   keyed by that location, so opening it for another location builds a new form.
 - **An attachment whose file is gone is a state, not an error.** Metadata outlives bytes: a

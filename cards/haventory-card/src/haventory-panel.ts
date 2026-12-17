@@ -119,13 +119,16 @@ export class HAventoryPanel extends StoreHostElement {
 
   /**
    * No `onItemDeleted` or `onBrowse`: the embedded view closes its own editor,
-   * and is itself the page a browse would open.
+   * and is itself the page a browse would open. `onAddItem` hands Organize's
+   * "Add item here" to that view.
    */
   /** Built from the lazy runtime before the first render; a render never sees it absent. */
   surfaces!: HostSurfaces;
 
   protected override runtimeReady(rt: Runtime): void {
-    this.surfaces = new rt.HostSurfaces(this, () => this.store);
+    this.surfaces = new rt.HostSurfaces(this, () => this.store, {
+      onAddItem: () => this.shadowRoot?.querySelector('hv-full-view')?.addItem(),
+    });
   }
 
   /**

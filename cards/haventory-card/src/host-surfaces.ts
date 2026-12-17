@@ -56,6 +56,8 @@ interface SurfaceHooks {
   onItemDeleted?: (itemId: string) => void;
   /** The organize dialog handed back a filtered view to go look at. */
   onBrowse?: () => void;
+  /** Organize narrowed the list to a location and asked for a new item filed there. */
+  onAddItem?: () => void;
 }
 
 /**
@@ -268,6 +270,7 @@ export class HostSurfaces {
         .store=${this.getStore()}
         @cancel=${() => this.ui.set({ organizeOpen: false })}
         @browse=${() => this.hooks.onBrowse?.()}
+        @add-item=${() => this.hooks.onAddItem?.()}
       ></hv-organize-dialog>
 
       <hv-import-sheet

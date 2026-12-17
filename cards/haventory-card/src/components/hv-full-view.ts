@@ -442,6 +442,16 @@ export class HVFullView extends LitElement {
     };
   }
 
+  /**
+   * Open the create form, filed in the one location or area the list is
+   * narrowed to, as the empty state's "Add item here" files it. Public so a
+   * host can answer Organize's "Add item here" once it has narrowed the list.
+   */
+  addItem(): void {
+    const place = emptyPlaceFor(this.st);
+    this._leaveEditor('new', place.locationId, place.areaId);
+  }
+
   /** Leave the open form for another row, the create form, or by closing the surface. */
   private _leaveEditor(
     to: string | 'new' | 'close',
@@ -526,10 +536,8 @@ export class HVFullView extends LitElement {
       locationName: emptyPlaceFor(st).name,
       onAction: (id: EmptyOffer['id']) => {
         if (id === 'clear-filters') this.store?.clearFilters();
-        else if (id === 'add-item') {
-          const place = emptyPlaceFor(st);
-          this._leaveEditor('new', place.locationId, place.areaId);
-        } else if (id === 'refresh') void this.store?.refreshAll();
+        else if (id === 'add-item') this.addItem();
+        else if (id === 'refresh') void this.store?.refreshAll();
         else this._menuAction({ id });
       },
     });
@@ -648,7 +656,7 @@ export class HVFullView extends LitElement {
           }}
           @add-item=${(e: HvEvent<'hv-full-app-bar', 'add-item'>) => {
             e.stopPropagation();
-            this._leaveEditor('new');
+            this.addItem();
           }}
           @select-items=${(e: HvEvent<'hv-full-app-bar', 'select-items'>) => {
             e.stopPropagation();
