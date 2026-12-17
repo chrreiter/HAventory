@@ -362,7 +362,11 @@ def _validate_item_doc(
     container_id = doc.get("container_id")
     if container_id is not None:
         _validate_uuid4(container_id, f"{base}.container_id", errors)
-    _collect(errors, f"{base}.area_id", require_single_placement, loc_id, area_id, container_id)
+    # The error lands on the last placement field the row set, so it never names one it left out.
+    conflict_field = "container_id" if container_id is not None else "area_id"
+    _collect(
+        errors, f"{base}.{conflict_field}", require_single_placement, loc_id, area_id, container_id
+    )
     _collect(
         errors,
         f"{base}.related_ids",
