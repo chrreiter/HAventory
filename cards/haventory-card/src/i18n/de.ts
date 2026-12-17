@@ -613,6 +613,10 @@ export const de: CompleteDictionary = {
   'hv.fullView.deleteHeading': '{items} löschen?',
   'hv.fullView.deleteMessage':
     'Das lässt sich nicht rückgängig machen. Die Gegenstände verschwinden bei allen verbundenen Clients. Orte und Labels bleiben unberührt.',
+  'hv.fullView.deleteHolds.one':
+    'Das lässt sich nicht rückgängig machen. {count} davon enthält weitere Gegenstände: Der Inhalt bleibt, wo er lag, oder wird mitgelöscht.',
+  'hv.fullView.deleteHolds.other':
+    'Das lässt sich nicht rückgängig machen. {count} davon enthalten weitere Gegenstände: Der Inhalt bleibt, wo er lag, oder wird mitgelöscht.',
   'hv.fullView.deleteConfirm': '{count} löschen',
 
   'hv.diagnostics.title': 'Diagnose',

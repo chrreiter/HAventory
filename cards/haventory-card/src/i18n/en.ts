@@ -682,6 +682,10 @@ export const en = {
   'hv.fullView.deleteHeading': 'Delete {items}?',
   'hv.fullView.deleteMessage':
     'This cannot be undone. Items are removed for every connected client. Locations and tags are not affected.',
+  'hv.fullView.deleteHolds.one':
+    'This cannot be undone. {count} of them holds other items: keep its contents where it was, or delete them too.',
+  'hv.fullView.deleteHolds.other':
+    'This cannot be undone. {count} of them hold other items: keep their contents where they were, or delete them too.',
   'hv.fullView.deleteConfirm': 'Delete {count}',
 
   // hv-diagnostics-panel.
