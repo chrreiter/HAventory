@@ -107,8 +107,9 @@ export class HVFullBulk extends LitElement {
             item_id: i.id,
             ...(i.content_count > 0 ? { contents: detail.contents ?? 'release' } : {}),
             // Deleting an item takes its links off the items it was linked to,
-            // which bumps their version, so an earlier row of this batch can
-            // move a linked item's version past the one selected.
+            // which bumps their version. The server reads a version as of the
+            // start of its call, but a selection is sent in chunks, and an
+            // earlier chunk can move a linked item's version past the one selected.
             ...(i.related_ids.length ? {} : version(i)),
           }),
       ],

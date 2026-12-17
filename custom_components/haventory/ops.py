@@ -44,7 +44,7 @@ from .events import (
     notify_mutation,
     notify_status_mutation,
 )
-from .exceptions import DOMAIN_ERRORS, ValidationError
+from .exceptions import DOMAIN_ERRORS, NotFoundError, ValidationError
 from .item_writes import ItemCreate, ItemUpdate
 from .logs import context_logger
 from .models import (
@@ -625,7 +625,8 @@ async def commit_batch(
             try:
                 if name not in BULK_KINDS:
                     raise ValidationError("unknown operation kind")
-                results.append(OPS[name](hass, payload))
+                row = _as_of_batch_start(runtime.repository, before, payload)
+                results.append(OPS[name](hass, row))
             except DOMAIN_ERRORS as exc:
                 refused(index, exc)
                 results.append(None)
@@ -644,6 +645,32 @@ async def commit_batch(
             hass, [w.entity for w in successful if w.noun == "item" and w.entity is not None]
         )
     return results
+
+
+def _as_of_batch_start(
+    repo: Repository, before: RepositorySnapshot, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Read a row's ``expected_version`` as the version its item had when the batch began.
+
+    A client builds a batch from one read, and an earlier row can move an item
+    it never names: a delete takes its links off the items it was linked to, a
+    release moves what a box held. The batch holds the write lock, so every
+    change since ``before`` came from its own rows, and the version the client
+    read is exactly the one ``before`` holds. That version stands for the
+    item's current one; any other is checked as it is.
+    """
+
+    expected = payload.get("expected_version")
+    item_id = payload.get("item_id")
+    if type(expected) is not int or not isinstance(item_id, str):
+        return payload
+    if before.item_version(item_id) != expected:
+        return payload
+    try:
+        current = repo.get_item(item_id)
+    except NotFoundError:
+        return payload
+    return {**payload, "expected_version": current.version}
 
 
 async def _save(
