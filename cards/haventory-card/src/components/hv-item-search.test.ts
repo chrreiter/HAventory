@@ -75,9 +75,26 @@ describe('hv-item-search', () => {
     await type(el, sr, 'x');
 
     all(sr, '[data-testid="item-search-result"]')[1]?.click();
+    await type(el, sr, 'x');
     one(sr, '[data-testid="item-search-input"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
     expect(picked).toEqual(['b', 'a']);
+  });
+
+  it('clears the query after a pick, so the picked item leaves no no-match line', async () => {
+    const a = makeItem({ id: 'a', name: 'Tent' });
+    const { el, sr } = await mount([a]);
+    el.addEventListener('pick', (e) => {
+      el.exclude = new Set([(e as CustomEvent<{ item: Item }>).detail.item.id]);
+    });
+    await type(el, sr, 'Tent');
+
+    all(sr, '[data-testid="item-search-result"]')[0]?.click();
+    await settle(el);
+
+    expect(one<HTMLInputElement>(sr, '[data-testid="item-search-input"]').value).toBe('');
+    expect(sr.querySelector('[data-testid="item-search-empty"]')).toBe(null);
+    expect(all(sr, '[data-testid="item-search-result"]')).toEqual([]);
   });
 
   it('drops an answer that arrives after a newer query', async () => {
