@@ -406,7 +406,7 @@ export const en = {
     'This cannot be undone. {count} item is inside it: leave it where this item was, or delete it too.',
   'hv.surfaces.delete.holds.other':
     'This cannot be undone. {count} items are inside it: leave them where this item was, or delete them too.',
-  'hv.surfaces.delete.release': 'Leave the contents where it was',
+  'hv.surfaces.delete.release': 'Keep the contents',
   'hv.surfaces.delete.withContents': 'Delete the contents too',
   'hv.surfaces.menu.selectItems': 'Select items…',
   'hv.surfaces.menu.organize': 'Organize…',

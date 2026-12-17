@@ -359,7 +359,7 @@ export const de: CompleteDictionary = {
     'Das lässt sich nicht rückgängig machen. Darin liegt {count} Gegenstand: Er bleibt, wo dieser Gegenstand war, oder wird mitgelöscht.',
   'hv.surfaces.delete.holds.other':
     'Das lässt sich nicht rückgängig machen. Darin liegen {count} Gegenstände: Sie bleiben, wo dieser Gegenstand war, oder werden mitgelöscht.',
-  'hv.surfaces.delete.release': 'Inhalt bleibt, wo er war',
+  'hv.surfaces.delete.release': 'Inhalt behalten',
   'hv.surfaces.delete.withContents': 'Inhalt mitlöschen',
   'hv.surfaces.menu.selectItems': 'Gegenstände auswählen …',
   'hv.surfaces.menu.organize': 'Verwalten …',
