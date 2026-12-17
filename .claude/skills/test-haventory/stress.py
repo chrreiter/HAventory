@@ -135,7 +135,10 @@ async def connect() -> WSConn:
     # the log sweep is an oracle whose value is that a clean run is silent.
     try:
         ws = await session.ws_connect(
-            dev_env.ws_url(base), timeout=aiohttp.ClientWSTimeout(ws_receive=20)
+            dev_env.ws_url(base),
+            timeout=aiohttp.ClientWSTimeout(ws_receive=20),
+            # An unpaged item/list of a 10,000-item store is ~12 MB.
+            max_msg_size=0,
         )
         await asyncio.wait_for(ws.receive_json(), timeout=20)  # hello
         await ws.send_json({"type": "auth", "access_token": token})
@@ -230,7 +233,9 @@ async def cleanup_prefix(conn: WSConn) -> tuple[int, int]:
     di = 0
     for it in items:
         if str(it.get("name", "")).startswith(PREFIX):
-            fr = await conn.call("haventory/item/delete", item_id=it["id"])
+            # A box is refused without `contents`; release never deletes an item
+            # the prefix did not name.
+            fr = await conn.call("haventory/item/delete", item_id=it["id"], contents="release")
             if fr.get("success"):
                 di += 1
             else:
