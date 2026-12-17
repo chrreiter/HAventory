@@ -409,7 +409,7 @@ def test_a_bounded_corruption_logs_every_row_and_no_summary(caplog) -> None:
         (LoadReport(cyclic_location_ids=("c",)), True),
         (LoadReport(unrooted_location_ids=("u",)), True),
         (LoadReport(locations_missing_parent=(("l", "p"),)), True),
-        (LoadReport(items_missing_location=(("i", "l"),)), True),
+        (LoadReport(items_missing_location=(("i", "l", "missing"),)), True),
     ],
 )
 def test_has_corruption_covers_every_kind(report: LoadReport, expected: bool) -> None:
