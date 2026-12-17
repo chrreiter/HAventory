@@ -104,6 +104,8 @@ _ITEM_SOURCE_FIELDS: tuple[str, ...] = (
     "attachments",
 )
 _LOCATION_SOURCE_FIELDS: tuple[str, ...] = ("name", "parent_id", "area_id")
+# What every write moves on its own; a merge compares the content without them.
+_BOOKKEEPING_FIELDS: frozenset[str] = frozenset({"created_at", "updated_at", "version"})
 _PLACEMENT_FIELDS: frozenset[str] = frozenset({"location_id", "area_id", "container_id"})
 
 
@@ -968,17 +970,30 @@ def _plan_entities(  # noqa: PLR0913 - cohesive planning parameters
             bucket["add"].append(eid)
             target[eid] = dict(inc)
             continue
-        if canonical(inc) == canonical(existing[eid]):
+        stored = canonical(existing[eid])
+        if canonical(inc) == stored:
             bucket["unchanged"].append(eid)
             continue
         if policy == "skip":
             bucket["conflict"].append(eid)
             continue
-        bucket["update"].append(eid)
         if policy == "replace":
+            bucket["update"].append(eid)
             target[eid] = dict(inc)
-        else:  # merge
-            target[eid] = merge(dict(existing[eid]), dict(inc))
+            continue
+        # A merge unions the collections, so a row holding less than the store
+        # merges into the stored content as it is. Its older bookkeeping alone
+        # is no change: taking it would only roll the stored item back.
+        merged = merge(dict(existing[eid]), dict(inc))
+        if _without_bookkeeping(canonical(merged)) == _without_bookkeeping(stored):
+            bucket["unchanged"].append(eid)
+            continue
+        bucket["update"].append(eid)
+        target[eid] = merged
+
+
+def _without_bookkeeping(canonical: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in canonical.items() if k not in _BOOKKEEPING_FIELDS}
 
 
 def _check_duplicate_ids(ids: list[str], label: str, errors: list[dict[str, Any]]) -> None:

@@ -304,6 +304,30 @@ def test_preview_skip_marks_conflict_replace_marks_update() -> None:
     assert repl_target["items"][ids["hammer"]]["name"] == "Hammer XL"
 
 
+def test_merge_counts_a_row_holding_less_than_the_store_as_unchanged() -> None:
+    """The backup predates a link and a tag; merging it back changes nothing."""
+
+    repo = Repository()
+    ids = _seed(repo)
+    backup = _export(repo)
+    repo.update_item(ids["nails"], {"related_add": [ids["ladder"]]})
+    repo.update_item(ids["hammer"], {"tags": ["tools", "red", "heavy"]})
+
+    report, target = _plan(repo, backup, "merge")
+
+    assert report["items"]["update"] == []
+    assert report["counts"]["items"]["unchanged"] == len(backup["items"])
+    # The stored item stays as it is, its version included.
+    assert target is not None
+    assert target["items"][ids["nails"]]["version"] == repo.get_item(ids["nails"]).version
+    # Skip and replace still see the rows differ: neither combines anything.
+    assert set(_plan(repo, backup, "skip")[0]["items"]["conflict"]) == {
+        ids["hammer"],
+        ids["nails"],
+        ids["ladder"],
+    }
+
+
 def test_merge_unions_tags_attachments_and_custom_fields_and_overlays_scalars() -> None:
     repo = Repository()
     ids = _seed(repo)
