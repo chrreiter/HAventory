@@ -17,6 +17,7 @@ import {
   itemPathParts,
   pathTitle,
   renderAreaChip,
+  renderPathLine,
   renderPathSegments,
 } from '../ui/location-path';
 import {
@@ -721,7 +722,7 @@ export class HVDetailSheet extends LitElement {
         ${this._renderCloseOrBack()}
         <span class="crumb hv-chip-line" data-testid="sheet-path" title=${pathTitle(parts)}
           >${renderAreaChip(areaMarkName(parts.areaName, parts.path))}<span class="hv-chip-line-text"
-            >${parts.path || (parts.areaName ? '' : t('hv.term.noLocation'))}</span
+            >${parts.path ? renderPathLine(parts.segments) : parts.areaName ? '' : t('hv.term.noLocation')}</span
           ></span
         >
         <button class="text-action" data-testid="sheet-edit" @click=${this._edit}>
@@ -844,7 +845,7 @@ export class HVDetailSheet extends LitElement {
             >${renderAreaChip(areaMarkName(parts.areaName, parts.path))}<span
               class="hv-chip-line-text"
               >${
-                parts.path ? renderPathSegments(parts.path) : parts.areaName ? '' : t('hv.term.noLocation')
+                parts.path ? renderPathSegments(parts.segments) : parts.areaName ? '' : t('hv.term.noLocation')
               }</span
             ></span
           >

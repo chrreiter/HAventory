@@ -278,6 +278,16 @@ export const base = css`
     opacity: 0.65;
   }
 
+  /* A path segment that is an item: the box sits on the text's baseline and
+     never parts from the name it marks. */
+  .hv-path-item {
+    white-space: nowrap;
+  }
+  .hv-path-item > .hv-icon {
+    vertical-align: -2px;
+    margin-right: 2px;
+  }
+
   .hv-sr-only {
     position: absolute;
     width: 1px;

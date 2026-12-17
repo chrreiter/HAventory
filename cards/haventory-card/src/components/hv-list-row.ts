@@ -5,7 +5,15 @@ import { LitElement, css, html, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
-import { areaMarkName, elideMobilePath, itemPathParts, pathTitle, renderAreaChip } from '../ui/location-path';
+import {
+  areaMarkName,
+  elideMobileSegments,
+  itemPathParts,
+  pathTitle,
+  renderAreaChip,
+  renderPathLine,
+} from '../ui/location-path';
+import type { PathSegment } from '../ui/location-path';
 import { icon } from '../ui/icons';
 import { onDayChange } from '../ui/day-clock';
 import { formatDate, isDue, isOverdue } from '../ui/relative-time';
@@ -372,12 +380,18 @@ export class HVListRow extends LitElement {
     `;
   }
 
+  /** A path and the category after it, or '' when the item has neither. */
+  private _pathAndCategory(segments: readonly PathSegment[], category: string | null | undefined) {
+    if (!segments.length) return category || '';
+    return html`${renderPathLine(segments)}${category ? ` · ${category}` : ''}`;
+  }
+
   /**
    * The phone row's second line, as up to three pieces: the lead, the area
    * pill and the location tail. The " · " before a piece sits inside it, so a
    * dropped piece takes its separator along.
    */
-  private _mobileSecondary(lead: TemplateResult | null, area: string | null, tail: string) {
+  private _mobileSecondary(lead: TemplateResult | null, area: string | null, tail: TemplateResult | string) {
     return html`${lead === null ? null : html`<span class="lead" data-testid="row-lead">${lead}</span>`}${
       area === null
         ? null
@@ -402,11 +416,11 @@ export class HVListRow extends LitElement {
     const inspectionDue = isDue(item.inspection_date);
     const parts = itemPathParts(item, this.areas);
     const areaMark = areaMarkName(parts.areaName, parts.path);
-    const secondary = [parts.path, item.category].filter(Boolean).join(' · ');
+    const secondary = this._pathAndCategory(parts.segments, item.category);
     // A phone line elides the path's middle, and the area comes back out of the
     // elision as a pill.
-    const mobileLead = elideMobilePath(areaMark, parts.path);
-    const mobileTail = [mobileLead.rest, item.category].filter(Boolean).join(' · ');
+    const mobileLead = elideMobileSegments(areaMark, parts.segments);
+    const mobileTail = this._pathAndCategory(mobileLead.rest, item.category);
     const hasMobileSecondary = Boolean(mobileLead.area || mobileTail);
     // The tooltip carries the unelided path.
     const secondaryFull = [pathTitle(parts), item.category].filter(Boolean).join(' · ');
