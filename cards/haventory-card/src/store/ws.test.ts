@@ -401,6 +401,24 @@ describe('WSClient attachments', () => {
     });
     expect(signed).toBe('/api/haventory/media/i-1/att-1?authSig=abc');
   });
+
+  it('sends a backup as an upload and names it, so no frame carries the document', async () => {
+    // Home Assistant drops the socket on a frame over 4 MiB, about 5 000 items.
+    const hass = makeUploadHass();
+    const ws = new WSClient(hass);
+    const doc = { haventory_export_version: 1, items: [], locations: [] };
+
+    await ws.importPreview(doc, 'merge');
+    await ws.importExecute(doc, 'replace');
+
+    expect(hass.posts.map((p) => p.path)).toEqual(['/api/file_upload', '/api/file_upload']);
+    const file = (hass.posts[0]?.init?.body as FormData).get('file') as File;
+    expect(JSON.parse(await file.text())).toEqual(doc);
+    expect(hass.sent).toEqual([
+      { type: 'haventory/import/preview', file_id: 'upload-1', policy: 'merge' },
+      { type: 'haventory/import/execute', file_id: 'upload-1', policy: 'replace' },
+    ]);
+  });
 });
 
 describe('WSClient: status definitions', () => {

@@ -6,10 +6,13 @@ caveat of a metadata-only export, and what an import does to attachment files.
 
 from __future__ import annotations
 
+import json
 import shutil
+from http import HTTPStatus
 from typing import Any
 
 import pytest
+from aiohttp import FormData
 from custom_components.haventory import media
 from custom_components.haventory.models import validate_attachment_meta
 from custom_components.haventory.repository import Repository
@@ -105,6 +108,60 @@ async def test_export_then_import_into_emptied_instance(
     assert fetched["result"]["quantity"] == quantity
     assert fetched["result"]["location_id"] == location_id
     assert fetched["result"]["location_path"]["display_path"] == "Garage"
+
+
+async def _upload_document(http, content: bytes) -> str:
+    form = FormData()
+    form.add_field("file", content, filename="backup.json", content_type="application/json")
+    response = await http.post("/api/file_upload", data=form)
+    assert response.status == HTTPStatus.OK, await response.text()
+    return (await response.json())["file_id"]
+
+
+async def test_a_backup_imports_from_an_upload(
+    hass: HomeAssistant, hass_ws_client, hass_client, setup_entry
+) -> None:
+    """Home Assistant refuses a WebSocket message over 4 MiB, so a backup travels as a file."""
+
+    await setup_entry()
+    ws = await hass_ws_client(hass)
+    http = await hass_client()
+    msg_id = iter(range(1, 100))
+
+    async def send(**msg: Any) -> dict[str, Any]:
+        await ws.send_json({"id": next(msg_id), **msg})
+        return await ws.receive_json()
+
+    item = (await send(type="haventory/item/create", name="Hammer"))["result"]
+    document = (await send(type="haventory/export"))["result"]
+    assert (await send(type="haventory/item/delete", item_id=item["id"]))["success"] is True
+    content = json.dumps(document).encode()
+
+    preview = await send(
+        type="haventory/import/preview", file_id=await _upload_document(http, content)
+    )
+    assert preview["success"] is True, preview
+    assert preview["result"]["counts"]["items"]["add"] == 1
+
+    file_id = await _upload_document(http, content)
+    applied = await send(type="haventory/import/execute", file_id=file_id, policy="merge")
+    assert applied["success"] is True, applied
+    assert (await send(type="haventory/item/get", item_id=item["id"]))["result"]["name"] == "Hammer"
+
+    # The command consumed the upload.
+    again = await send(type="haventory/import/preview", file_id=file_id)
+    assert again["error"]["translation_key"] == "upload_not_found"
+
+    unreadable = await send(
+        type="haventory/import/preview", file_id=await _upload_document(http, b"not json")
+    )
+    assert unreadable["result"]["valid"] is False
+    assert [e["path"] for e in unreadable["result"]["errors"]] == ["document"]
+
+    both = await send(type="haventory/import/preview", document=document, file_id="x")
+    assert both["error"]["code"] == "validation_error"
+    neither = await send(type="haventory/import/preview")
+    assert neither["error"]["code"] == "validation_error"
 
 
 async def test_import_preview_reports_errors_without_mutating(

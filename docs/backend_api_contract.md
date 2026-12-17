@@ -79,7 +79,7 @@ list belongs is refused rather than iterated as its characters.
 `invalid_format` answers a frame the schema refuses on shape (a missing `id`, an unknown
 top-level key, a required field left out) and the fields a schema still types concretely:
 `expected_version`, the boolean flags, the date strings, the attachment and status handles,
-and import's `document` and `policy`. Which fields those are is not part of the contract.
+and import's `document`, `file_id` and `policy`. Which fields those are is not part of the contract.
 
 Under either code nothing is written. `items/bulk` rows carry no schema at all, so every
 wrong type in a row answers that row with `validation_error`.
@@ -652,7 +652,13 @@ only a root holds one.
 
 - `haventory/import/preview`
   - Payload: `{document: <ExportDocument>, policy?: "merge"|"replace"|"skip"}` (default
-    `merge`)
+    `merge`), or `{file_id: string, policy?}` naming the document uploaded to Home
+    Assistant's `/api/file_upload`. Exactly one of `document` and `file_id`; both or neither
+    is `validation_error`. Home Assistant closes the connection on any frame over 4 MiB,
+    about 5 000 items, so a client sends a backup as an upload. The command consumes the
+    upload; `not_found` (`upload_not_found`) answers a `file_id` that is unknown, expired or
+    already used. An upload that is not JSON answers `{valid: false}` with an error at
+    `["document"]`, like any other document that cannot be read.
   - Result: `<ImportPreview>`. Validates and classifies each incoming entity **without
     changing anything**. An invalid document answers `{valid: false, errors: [...]}` rather
     than an error.
@@ -665,7 +671,8 @@ only a root holds one.
     this install does not have. That is a caveat to show, not an error.
 
 - `haventory/import/execute`
-  - Payload: as for `import/preview`.
+  - Payload: as for `import/preview`. An upload is consumed by one command, so a preview and
+    the execute that follows it upload the document once each.
   - Result: `<ImportSummary>`. Applies the document with the chosen policy, persists, then
     emits `items/reloaded`, `locations/reloaded` and `stats/counts`.
   - An invalid document is refused with `validation_error` whose `data.errors` lists the

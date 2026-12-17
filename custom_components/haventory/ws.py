@@ -11,8 +11,10 @@ A mutation announces itself through `events.py`, never `subscriptions.py`.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import functools
-from collections.abc import Callable
+import json
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
@@ -60,6 +62,8 @@ from .timestamps import iso_utc_now
 from .validation import normalize_string_list
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from homeassistant.components.websocket_api import ActiveConnection as _Conn
     from homeassistant.components.websocket_api import (
         AsyncWebSocketCommandHandler,
@@ -598,6 +602,31 @@ async def ws_item_set_low_stock_threshold(hass: HomeAssistant, conn: _Conn, msg:
     await _mutate(hass, conn, msg, "item_set_low_stock_threshold")
 
 
+@contextlib.asynccontextmanager
+async def _opened_upload(hass: HomeAssistant, file_id: str) -> AsyncIterator[Path]:
+    """The file core's `/api/file_upload` holds under ``file_id``, deleted on exit.
+
+    Both halves of `file_upload`'s context manager run in the executor: its
+    teardown walks and deletes the temp directory, which would stall the loop.
+    """
+
+    handle = process_uploaded_file(hass, file_id)
+    try:
+        # Only this call maps `ValueError`: `file_upload` raises it for an
+        # unknown or already consumed id.
+        path = await hass.async_add_executor_job(handle.__enter__)
+    except ValueError as exc:
+        raise NotFoundError(
+            "uploaded file not found; upload it again", key="upload_not_found"
+        ) from exc
+    try:
+        yield path
+    finally:
+        # Shielded so a cancelled command still removes its temp directory:
+        # nothing else collects these files.
+        await asyncio.shield(hass.async_add_executor_job(handle.__exit__, None, None, None))
+
+
 @_command(
     "haventory/item/attachment/add",
     {
@@ -637,19 +666,7 @@ async def ws_item_attachment_add(hass: HomeAssistant, conn: _Conn, msg: _Msg) ->
         )
 
     attachment_id = new_uuid4()
-    # Both halves of `file_upload`'s context manager run in the executor: its
-    # teardown walks and deletes the temp directory, which would stall the loop.
-    upload_handle = process_uploaded_file(hass, msg["file_id"])
-    try:
-        # Only this call maps `ValueError`: `file_upload` raises it for an
-        # unknown or already consumed id.
-        source = await hass.async_add_executor_job(upload_handle.__enter__)
-    except ValueError as exc:
-        raise NotFoundError(
-            "uploaded file not found; upload it again", key="upload_not_found"
-        ) from exc
-
-    try:
+    async with _opened_upload(hass, msg["file_id"]) as source:
         mime, size = await media_mod.async_consume_upload(
             hass,
             source=source,
@@ -657,10 +674,6 @@ async def ws_item_attachment_add(hass: HomeAssistant, conn: _Conn, msg: _Msg) ->
             item_id=str(current.id),
             attachment_id=str(attachment_id),
         )
-    finally:
-        # Shielded so a cancelled command still removes its temp directory:
-        # nothing else collects these files.
-        await asyncio.shield(hass.async_add_executor_job(upload_handle.__exit__, None, None, None))
 
     meta = AttachmentMeta(
         id=attachment_id,
@@ -1018,7 +1031,32 @@ def _import_policy(msg: _Msg) -> Policy:
     return cast("Policy", policy)
 
 
-_IMPORT_FIELDS = {vol.Required("document"): dict, vol.Optional("policy"): str}
+_IMPORT_FIELDS = {
+    vol.Optional("document"): dict,
+    # The handle core's `/api/file_upload` hands back: Home Assistant refuses a
+    # WebSocket message over 4 MiB, which a backup of a few thousand items passes.
+    vol.Optional("file_id"): str,
+    vol.Optional("policy"): str,
+}
+
+
+async def _import_document(hass: HomeAssistant, msg: _Msg) -> Any:
+    """The document a command names, inline or uploaded; consumes the upload.
+
+    An uploaded file that is not JSON reads as no document, which the plan
+    refuses as such.
+    """
+
+    if ("document" in msg) == ("file_id" in msg):
+        raise ValidationError("give either document or file_id")
+    if "document" in msg:
+        return msg["document"]
+    async with _opened_upload(hass, msg["file_id"]) as path:
+        raw = await hass.async_add_executor_job(path.read_bytes)
+    try:
+        return await hass.async_add_executor_job(json.loads, raw)
+    except ValueError:
+        return None
 
 
 @_command("haventory/import/preview", _IMPORT_FIELDS)
@@ -1026,7 +1064,7 @@ async def ws_import_preview(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None
     policy = _import_policy(msg)
     report, target = import_export.plan_import(
         _repo(hass),
-        msg.get("document"),
+        await _import_document(hass, msg),
         policy=policy,
         current_schema_version=_schema_version(hass),
     )
@@ -1040,7 +1078,10 @@ async def ws_import_execute(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None
     policy = _import_policy(msg)
     repo = _repo(hass)
     report, target = import_export.plan_import(
-        repo, msg.get("document"), policy=policy, current_schema_version=_schema_version(hass)
+        repo,
+        await _import_document(hass, msg),
+        policy=policy,
+        current_schema_version=_schema_version(hass),
     )
     if not report.get("valid") or target is None:
         errors = report.get("errors", [])
