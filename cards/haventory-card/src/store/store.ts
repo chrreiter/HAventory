@@ -18,6 +18,7 @@ import type {
   StatusDefinition,
   StoreFilters,
   StoreState,
+  ItemsEventPayload,
 } from './types';
 import { WSClient } from './ws';
 import { ConnectionHealth } from './connection-health';
@@ -71,6 +72,7 @@ export class Store {
   private readonly combined: Observable<Readonly<StoreState>>;
   /** True once `dispose` ran, so a load still in flight wires nothing. */
   private disposed = false;
+  private readonly itemEventListeners = new Set<(itemId: string | null) => void>();
 
   constructor(hass: HassLike, options: StoreOptions = {}) {
     this.ws = new WSClient(hass);
@@ -173,13 +175,28 @@ export class Store {
     this.subscriptions.dispose();
     this.reference.dispose();
     this.list.dispose();
+    this.itemEventListeners.clear();
     this.facets.dispose();
     this.health.dispose();
+  }
+
+  /** Watch live item events, after the list has folded each in; returns the stop call. */
+  onItemEvent(cb: (itemId: string | null) => void): () => void {
+    this.itemEventListeners.add(cb);
+    return () => this.itemEventListeners.delete(cb);
   }
 
   private onItemsEvent(evt: LiveEventPayload) {
     if (evt.topic !== 'items') return;
     const item = evt.item;
+    try {
+      this.foldItemsEvent(evt, item);
+    } finally {
+      this.itemEventListeners.forEach((cb) => cb(item?.id ?? null));
+    }
+  }
+
+  private foldItemsEvent(evt: ItemsEventPayload, item: Item | undefined) {
     if (evt.action === 'reloaded' || item === undefined) {
       // The dataset moved wholesale: refetch, and say so while it is in flight,
       // because an open editor may be holding data that no longer exists.

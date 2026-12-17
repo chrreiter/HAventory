@@ -281,6 +281,17 @@ describe('Store: the filtered total after an event-inserted row', () => {
     }),
   );
 
+  it('tells a watcher which item an event named, and null for a reload', async () => {
+    const { hass, store } = await mountStore({ items: [spanner] });
+    const seen: (string | null)[] = [];
+    const stop = store.onItemEvent((id) => seen.push(id));
+    hass.__emit('items', 'checked_out', { item: { ...spanner, checked_out: true } });
+    hass.__emit('items', 'reloaded', {});
+    stop();
+    hass.__emit('items', 'updated', { item: spanner });
+    expect(seen).toEqual(['sp', null]);
+  });
+
   it(
     'cancels a recount the dispose leaves pending',
     withFakeTimers(async () => {

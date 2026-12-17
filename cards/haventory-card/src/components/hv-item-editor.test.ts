@@ -1639,6 +1639,7 @@ describe('hv-item-editor: a box and its links where the form is the only view', 
     related: () => Promise.resolve([makeItem({ id: 'bags', name: 'Vacuum bags' })]),
     contents: () => Promise.resolve([makeItem({ id: 'meter', name: 'Multimeter' })]),
     get: () => Promise.resolve(null),
+    onItemEvent: () => () => undefined,
   };
 
   it('lists what a box holds only as the sole view', async () => {

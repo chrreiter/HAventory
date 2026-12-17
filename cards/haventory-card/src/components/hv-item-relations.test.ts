@@ -12,8 +12,18 @@ function one<T extends Element = HTMLElement>(root: Element | ShadowRoot, sel: s
   return found;
 }
 
+const watchers = new Set<(id: string | null) => void>();
+function announce(id: string | null) {
+  watchers.forEach((cb) => cb(id));
+}
+
 function bindings(opts: { related?: Item[]; contents?: Item[]; byId?: Item[] } = {}): RelationBindings {
+  watchers.clear();
   return {
+    onItemEvent: (cb) => {
+      watchers.add(cb);
+      return () => watchers.delete(cb);
+    },
     search: () => Promise.resolve([]),
     related: () => Promise.resolve(opts.related ?? []),
     contents: () => Promise.resolve(opts.contents ?? []),
@@ -68,6 +78,66 @@ describe('hv-item-relations', () => {
     });
     const { sr } = await mount(meter, bindings({ byId: [box] }));
     expect(one(sr, '[data-testid="relation-out-with"]').textContent).toContain('Toolbox');
+  });
+
+  it('follows its container going out and coming back while the open item stays the same', async () => {
+    const meter = makeItem({
+      id: 'meter',
+      container_id: 'box',
+      container_path: [{ id: 'box', name: 'Toolbox' }],
+    });
+    const box = makeItem({ id: 'box', name: 'Toolbox' });
+    const byId = [box];
+    const { sr, el } = await mount(meter, bindings({ byId }));
+    expect(sr.querySelector('[data-testid="relation-out-with"]')).toBe(null);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      byId[0] = { ...box, checked_out: true };
+      announce('box');
+      announce('box');
+      await vi.advanceTimersByTimeAsync(500);
+      await settle(el);
+      expect(one(sr, '[data-testid="relation-out-with"]').textContent).toContain('Toolbox');
+
+      byId[0] = { ...box, checked_out: false };
+      announce('box');
+      await vi.advanceTimersByTimeAsync(500);
+      await settle(el);
+      expect(sr.querySelector('[data-testid="relation-out-with"]')).toBe(null);
+
+      announce('unrelated');
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reloads a related item whose count changed and a content that was renamed', async () => {
+    const bags = makeItem({ id: 'bags', name: 'Vacuum bags', quantity: 3 });
+    const hose = makeItem({ id: 'hose', name: 'Hose' });
+    let related = [bags];
+    let contents = [hose];
+    const base = bindings();
+    const { sr, el } = await mount(makeItem({ id: 'vac', related_ids: ['bags'], content_count: 1 }), {
+      ...base,
+      related: () => Promise.resolve(related),
+      contents: () => Promise.resolve(contents),
+    });
+    expect(one(sr, '[data-testid="relation-related"]').textContent).toContain('3');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      related = [{ ...bags, quantity: 9 }];
+      contents = [{ ...hose, name: 'Long hose' }];
+      announce('bags');
+      announce('hose');
+      await vi.advanceTimersByTimeAsync(500);
+      await settle(el);
+      expect(one(sr, '[data-testid="relation-related"]').textContent).toContain('9');
+      expect(one(sr, '[data-testid="relation-content"]').textContent).toContain('Long hose');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('offers a new item inside, or a search that never offers the box or what holds it', async () => {

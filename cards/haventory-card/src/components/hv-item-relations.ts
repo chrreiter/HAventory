@@ -23,6 +23,9 @@ import './hv-item-search';
  *   `put-inside` with the item to move in; `add-inside` for a new item inside.
  *   The host writes, and the next `item` it hands in is the answer.
  */
+/** How long a burst of item events waits before the section reloads once. */
+const REFRESH_MS = 120;
+
 @customElement('hv-item-relations')
 export class HVItemRelations extends LitElement {
   static override styles = [
@@ -169,10 +172,13 @@ export class HVItemRelations extends LitElement {
   /** Each load's number; an answer for an older one is dropped. */
   private _asked = 0;
   private readonly _emit = emitter<'hv-item-relations'>(this);
+  private _watching: RelationBindings | null = null;
+  private _unwatch: (() => void) | null = null;
+  private _refresh: ReturnType<typeof setTimeout> | null = null;
 
   /**
-   * Another item, a link made or lost, or a count that moved. A related
-   * item's own edits do not reload the list: it is read when the sheet opens.
+   * Another item, a link made or lost, or a count that moved. An edit to a
+   * displayed item reloads through `_onItemEvent` instead.
    */
   private _keyFor(item: Item): string {
     const containers = (item.container_path ?? []).map((c) => c.id).join(',');
@@ -185,11 +191,56 @@ export class HVItemRelations extends LitElement {
       this._searching = null;
       this._addOpen = false;
     }
+    this._watch();
     if (!item || !this.relations) return;
     const key = this._keyFor(item);
     if (key === this._loadedKey) return;
     this._loadedKey = key;
     void this._load(item, this.relations);
+  }
+
+  /** Follow the store's item events while there is something to show. */
+  private _watch(): void {
+    if (this._watching === this.relations) return;
+    this._unwatch?.();
+    this._watching = this.relations;
+    this._unwatch = this.relations?.onItemEvent((id) => this._onItemEvent(id)) ?? null;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this._watch();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unwatch?.();
+    this._unwatch = null;
+    this._watching = null;
+    if (this._refresh !== null) clearTimeout(this._refresh);
+    this._refresh = null;
+  }
+
+  /**
+   * An edit to anything the section shows (a container's checked-out state or
+   * name, a related item's count, a content's name) reloads it. A burst of
+   * events asks once.
+   */
+  private _onItemEvent(id: string | null): void {
+    const item = this.item;
+    if (!item || !this.relations) return;
+    const shown =
+      id === null ||
+      (item.container_path ?? []).some((c) => c.id === id) ||
+      item.related_ids.includes(id) ||
+      this._related.some((i) => i.id === id) ||
+      this._contents.some((i) => i.id === id);
+    if (!shown) return;
+    if (this._refresh !== null) clearTimeout(this._refresh);
+    this._refresh = setTimeout(() => {
+      this._refresh = null;
+      if (this.item && this.relations) void this._load(this.item, this.relations);
+    }, REFRESH_MS);
   }
 
   private async _load(item: Item, relations: RelationBindings): Promise<void> {
