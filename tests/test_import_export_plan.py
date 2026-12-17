@@ -355,6 +355,26 @@ def test_merge_unions_tags_attachments_and_custom_fields_and_overlays_scalars() 
     }
 
 
+def test_a_merge_that_changes_an_item_moves_its_version_forward() -> None:
+    """A backup's older version would let an editor holding it save over the merge."""
+
+    repo = Repository()
+    ids = _seed(repo)
+    backup = _export(repo)
+    repo.update_item(ids["hammer"], {"name": "Hammer XL"})
+    repo.update_item(ids["hammer"], {"notes": "left handle"})
+    stored = repo.get_item(ids["hammer"])
+    _by_id(backup, ids["hammer"])["tags"] = ["blue"]
+
+    report, target = _plan(repo, backup, "merge")
+
+    assert ids["hammer"] in report["items"]["update"]
+    merged = target["items"][ids["hammer"]]
+    assert merged["version"] == stored.version + 1
+    assert merged["created_at"] == stored.created_at
+    assert merged["updated_at"] > stored.updated_at
+
+
 def test_replace_into_empty_and_add_new_item() -> None:
     repo = Repository()
     _seed(repo)

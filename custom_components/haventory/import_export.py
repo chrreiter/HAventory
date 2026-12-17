@@ -56,7 +56,7 @@ from .models import (
 from .query import ItemFilter
 from .repository import Repository
 from .text import normalize_text_for_sort
-from .timestamps import is_canonical_utc_timestamp, iso_utc_now
+from .timestamps import is_canonical_utc_timestamp, iso_utc_now, monotonic_timestamp_after
 from .validation import (
     CONTAINER_MAX_DEPTH,
     normalize_tags,
@@ -537,6 +537,11 @@ def _merge_item(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str,
         elif f in incoming:
             merged[f] = incoming[f]
     merged["id"] = existing["id"]
+    # A merge that changes the item is a write to the stored item: the backup's
+    # older version would let an editor still holding it save over the result.
+    merged["created_at"] = existing.get("created_at")
+    merged["updated_at"] = monotonic_timestamp_after(str(existing.get("updated_at") or ""))
+    merged["version"] = int(existing.get("version") or 0) + 1
     return merged
 
 
