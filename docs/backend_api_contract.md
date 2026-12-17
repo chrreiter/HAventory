@@ -351,7 +351,9 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
   container, and `container_path` names the containers outermost first. A write that moves
   or renames a container emits one `moved` per item inside it, at any depth, after its own
   event. Those items keep their `version` and fire no `haventory_item_changed`, as with a
-  location move.
+  location move. A write that puts an item into a container or takes it out also emits
+  `updated` for that container, whose `content_count` moved; it keeps its `version` and
+  fires no bus event either.
 - **A related link is saved on both items.** `related_ids` on `item/create`, and
   `related_add` / `related_remove` on `item/update`, link items in both directions. Each
   other item the write links or unlinks takes a new `version` and emits `updated` (and

@@ -161,3 +161,24 @@ async def test_a_filtered_export_carries_the_boxes_and_imports_back(hass, setup_
     assert restored["container_id"] == box["id"]
     assert restored["related_ids"] == [box["id"]]
     assert restored["location_path"]["display_path"] == "Garage"
+
+
+async def test_a_box_hears_its_count_change_without_a_bus_event(hass, setup_entry, ws_connect):
+    await setup_entry()
+    ws = await ws_connect()
+    box = await _ok(ws, "haventory/item/create", name="Toolbox")
+    await ws.subscribe("items")
+    changed = async_capture_events(hass, EVENT_ITEM_CHANGED)
+
+    meter = await _ok(ws, "haventory/item/create", name="Meter", container_id=box["id"])
+    await _ok(ws, "haventory/item/move", item_id=meter["id"])
+    await hass.async_block_till_done()
+
+    counts = [
+        f["event"]["item"]["content_count"]
+        for f in ws.event_frames
+        if f["event"].get("topic") == "items" and f["event"]["item"]["id"] == box["id"]
+    ]
+    assert counts == [1, 0]
+    assert [e.data["name"] for e in changed] == ["Meter", "Meter"]
+    assert (await _ok(ws, "haventory/item/get", item_id=box["id"]))["version"] == box["version"]

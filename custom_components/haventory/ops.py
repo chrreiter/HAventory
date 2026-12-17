@@ -25,7 +25,7 @@ another save.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
 
@@ -139,7 +139,8 @@ def _with_carried(
 
     Each item whose link the write added or removed was saved with the other
     half. Each item inside ``after`` moved with it when the write changed where
-    ``after`` is or what it is called, and saved nothing of its own.
+    ``after`` is or what it is called, and saved nothing of its own. A container
+    ``after`` entered or left saved nothing either, but its `content_count` moved.
     """
 
     repo = _repo(hass)
@@ -148,6 +149,9 @@ def _with_carried(
     carried: list[tuple[str, dict[str, Any], bool]] = [
         ("updated", serialize_item(hass, repo.get_item(key)), True) for key in relinked
     ]
+    old_box = before.container_id if before is not None else None
+    if old_box != after.container_id:
+        carried.extend(_recounted(hass, [old_box, after.container_id], skip=relinked))
     if before is not None and (
         before.name,
         before.placed_location_id,
@@ -168,6 +172,19 @@ def _with_carried(
     if not carried:
         return written
     return replace(written, carried=tuple(carried))
+
+
+def _recounted(
+    hass: HomeAssistant, containers: Iterable[object], *, skip: Iterable[str] = ()
+) -> list[tuple[str, dict[str, Any], bool]]:
+    """An unsaved ``updated`` for each container whose `content_count` a write moved.
+
+    ``skip`` names items the write already carries, as saved edits.
+    """
+
+    repo = _repo(hass)
+    keys = sorted(({str(c) for c in containers if c is not None} & repo.item_ids()) - set(skip))
+    return [("updated", serialize_item(hass, repo.get_item(key)), False) for key in keys]
 
 
 def _require_known_placement_area(
@@ -224,6 +241,7 @@ def _op_item_delete(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
         ("updated", serialize_item(hass, repo.get_item(key)), True)
         for key in sorted(linked - deleted - {str(item.id)})
     ]
+    carried.extend(_recounted(hass, [item.container_id], skip=linked))
     for key in held:
         if key in deleted:
             carried.append(("deleted", bodies[key], True))
