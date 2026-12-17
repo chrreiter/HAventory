@@ -52,6 +52,12 @@ export class ItemList {
   private readonly removedIds = new Map<string, boolean>();
   /** Deletes this store has sent in a batch that has not answered yet. */
   private readonly batchDeletes = new Set<string>();
+  /**
+   * Creates this store has sent that have not answered yet. The server
+   * announces an item before it answers, so the `created` event of this
+   * store's own create can arrive before its id is known.
+   */
+  private creating = 0;
   /** The deferred work: every one of these is cancelled by `dispose`. */
   private readonly totalRefresh = new Coalesced();
   private readonly relist = new Coalesced();
@@ -129,8 +135,10 @@ export class ItemList {
         // The client has no matcher for a filter, so under one an unloaded row
         // is not added on a guess: the server is asked for the matches again.
         const filtered = activeFilterCount(this.slice.value.filters) > 0;
+        // A create of this store's own shows at once, matching or not, so a
+        // save is seen to land.
         if (idx >= 0) items[idx] = item;
-        else if (evt.action === 'created') items.unshift(item);
+        else if (evt.action === 'created' && (!filtered || this.creating > 0)) items.unshift(item);
         else if (this.slice.value.cursor === null) {
           if (filtered) unmatched = true;
           else items.unshift(item);
@@ -341,12 +349,15 @@ export class ItemList {
   }
 
   async createItem(input: ItemCreate) {
+    this.creating += 1;
     try {
       const created = await this.run(() => this.ws.createItem(input));
       // The items event carries this row too, so merge by id.
       this.slice.set({ items: mergeUniqueById(this.slice.value.items, [created]) });
     } catch (err) {
       this.pushError(err);
+    } finally {
+      this.creating -= 1;
     }
   }
 

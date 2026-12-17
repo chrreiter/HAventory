@@ -139,46 +139,63 @@ describe('Store: the filtered total after an event-inserted row', () => {
     return { hass, store };
   }
 
+  // An automation, another tab or another device creating an item announces it
+  // to every list, whatever its search says. The card has no matcher, so the
+  // server answers whether the row belongs.
   it(
-    'counts a row an event inserts, with no round trip to wait for',
+    'brings in a row created elsewhere once the server says it matches',
     withFakeTimers(async () => {
       const { hass, store } = await searched('spanner', []);
       expect(store.state.value.total).toBe(0);
 
-      // The mock's own list is what a recount reads, so the item exists there
+      // The mock's own list is what the re-list reads, so the item exists there
       // too — this is the other browser having created it.
       hass.__setItems([spanner]);
-      const listsBefore = callCount(hass, 'haventory/item/list');
       hass.__emit('items', 'created', { item: spanner });
-
-      // Straight away, before the recount is even scheduled to fire.
-      expect(store.state.value.items).toHaveLength(1);
-      expect(store.state.value.total).toBe(1);
-      expect(callCount(hass, 'haventory/item/list')).toBe(listsBefore);
+      expect(store.state.value.items).toHaveLength(0);
 
       await vi.advanceTimersByTimeAsync(300);
+      expect(store.state.value.items.map((i) => i.id)).toEqual(['sp']);
       expect(store.state.value.total).toBe(1);
     }),
   );
 
-  // The subscription is filtered by location, not by the search text, so a row
-  // that does not match the typed query arrives all the same. The card cannot
-  // tell — the server can.
   it(
-    'takes the total back off the server when the row does not match',
+    'leaves out a row created elsewhere that does not match',
     withFakeTimers(async () => {
       const { hass, store } = await searched('spanner');
       expect(store.state.value.total).toBe(1);
 
       hass.__setItems([spanner, hammer]);
       hass.__emit('items', 'created', { item: hammer });
-      expect(store.state.value.total).toBe(2);
+      expect(store.state.value.items.map((i) => i.id)).toEqual(['sp']);
 
       await vi.advanceTimersByTimeAsync(300);
-      // One spanner matches "spanner"; the loaded list holds two rows, and
-      // `showingCount` is what stops that pair printing an impossible line.
+      expect(store.state.value.items.map((i) => i.id)).toEqual(['sp']);
       expect(store.state.value.total).toBe(1);
-      expect(store.state.value.items).toHaveLength(2);
+    }),
+  );
+
+  // The server announces an item before it answers the create, so the event of
+  // this store's own create arrives while its id is still unknown.
+  it(
+    "shows this store's own create at once, matching or not",
+    withFakeTimers(async () => {
+      const { hass, store } = await searched('spanner');
+      const ws = store['ws'];
+      const create = ws.createItem.bind(ws);
+      ws.createItem = async (input) => {
+        const item = await create(input);
+        hass.__emit('items', 'created', { item });
+        return item;
+      };
+
+      await store.createItem({ name: 'Hammer' });
+      const shown = () => store.state.value.items.map((i) => i.name);
+      expect(shown()).toEqual(['Hammer', 'Spanner']);
+
+      await vi.advanceTimersByTimeAsync(300);
+      expect(shown()).toEqual(['Hammer', 'Spanner']);
     }),
   );
 
