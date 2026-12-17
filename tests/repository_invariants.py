@@ -139,7 +139,7 @@ def _collect_item_memo_issues(item: Item) -> list[str]:
     # a caller that edits it in place puts the edit in the store file from then
     # on, while the item in memory never had it.
     stored = item._stored_form
-    if stored is not None and stored != item._row():
+    if stored is not None and stored != item._stored_row():
         issues.append("item_saved_form_edited_after_it_was_built")
     # Shared by every item body in the location the same way.
     wire_path = item.location_path._wire_form

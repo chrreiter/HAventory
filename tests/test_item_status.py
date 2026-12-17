@@ -127,8 +127,9 @@ def test_load_state_tolerates_missing_and_unknown_status() -> None:
     repo.create_item({"name": "Drill"})
     state = copy.deepcopy(repo.export_state())
     items = list(state["items"].values())
-    # A payload written before the field existed, and a hand-edited value.
-    del items[0]["status"]
+    # The default is never saved, so a row without one is the ordinary case,
+    # and a hand-edited value.
+    assert "status" not in items[0]
     items[1]["status"] = "shattered"
 
     restored = Repository.from_state(state)

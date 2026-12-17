@@ -10,8 +10,12 @@ them is [`backend_api_contract.md`](backend_api_contract.md).
 
 ### Item
 
-Everything down to `attachments` is the **one** shape `Item.to_dict()` produces: what the
-store holds and what an export document carries. The fields after it are what the API adds.
+Everything down to `attachments` is the **one** shape `Item.to_dict()` produces: what an
+export document carries, and what the store holds less two things. The store never saves
+`location_path`, and it leaves out every other key that holds the value an absent key loads
+as: `null`, an empty list or object, `quantity` 1, `status` `ok`, `checked_out` `false`,
+`version` 1. `id`, `name`, `created_at` and `updated_at` are always saved. The API and an
+export spell out every key. The fields after `attachments` are what the API adds.
 They are resolved per request and never stored, so they appear on WebSocket results, events
 and service responses only:
 
@@ -85,9 +89,6 @@ from `haventory/areas/list`. An id Home Assistant no longer has stays on the ite
 - `related_ids` are the items this one is linked to, sorted. A link is symmetric and saved
   on both items: a write that adds or removes one is a versioned edit of the other item too,
   and deleting an item takes its links off the others. At most 50 per item.
-- **`container_id` and `related_ids` are stored only when set.** A stored row leaves out a
-  `null` container and an empty list, so an item that uses neither costs nothing more than it
-  did before schema 4. The API and an export always carry both.
 - `inspection_date` is **forward-looking**: when the item is next due for inspection. It is
   independent of `checked_out` and `due_date`. Before today it is overdue; on or before today
   it is due.
@@ -455,8 +456,10 @@ browser views and custom-field key suggestions:
   names any of `location_id`, `area_id` or `container_id` sets the whole placement, and
   `related_ids` are unioned with the stored ones.
 - `items` and `locations` are the `<Item>` and `<Location>` shapes above without
-  `effective_area_id`, paths included, so a document stays readable on its own and a round
-  trip reproduces the data. Paths are recomputed on import, so a hand-edited document need
+  `effective_area_id`, every key and the paths included, so a document stays readable on
+  its own and a round trip reproduces the data. A `merge` import overlays only the keys a
+  document carries, so a document that left a default out would keep a later edit to it
+  instead of restoring it. Paths are recomputed on import, so a hand-edited document need
   not keep them right.
 - `statuses` carries the slug-to-label mapping, because items store only the slug.
 - Attachments travel as **metadata only**. Importing onto an install without the files

@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from custom_components.haventory.item_writes import ItemCreate, ItemUpdate
+from custom_components.haventory.models import full_item_row
 from custom_components.haventory.query import ITEM_FILTER_KEYS, SORT_FIELDS, SORT_ORDERS, Sort
 from custom_components.haventory.repository import Repository
 from homeassistant.core import HomeAssistant
@@ -264,7 +265,7 @@ async def test_the_pinned_wire_shapes_are_what_the_backend_sends(
 async def test_a_wire_item_is_the_stored_item_plus_what_the_tree_derives(
     setup_entry, ws_connect
 ) -> None:
-    """The wire adds the derived fields, and the two keys a row saves only when set.
+    """The wire is the full row plus the derived fields.
 
     The path is the one schema 1 saved on the row, and both it and the area are
     empty for an item with no location. Neither item sits in a container, holds
@@ -278,17 +279,17 @@ async def test_a_wire_item_is_the_stored_item_plus_what_the_tree_derives(
     }
     await setup_entry(stored=Repository.from_state(golden))
     ws = await ws_connect()
-    by_name = {row["name"]: row for row in golden["items"].values()}
+    # The wire spells out every key the store leaves out at its default.
+    full_rows = [full_item_row(row) for row in golden["items"].values()]
+    by_name = {row["name"]: row for row in full_rows}
     drill = by_name["Cordless drill"]
-    orphan = next(row for row in golden["items"].values() if row["location_id"] is None)
+    orphan = next(row for row in full_rows if row["location_id"] is None)
 
     for stored, area in ((drill, "garage_area"), (orphan, None)):
         sent = (await ws.send("haventory/item/get", item_id=stored["id"]))["result"]
         assert set(sent) - set(stored) == {
             "effective_area_id",
             "location_path",
-            "container_id",
-            "related_ids",
             "container_path",
             "content_count",
         }

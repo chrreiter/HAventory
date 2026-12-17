@@ -389,7 +389,7 @@ async def test_an_item_whose_location_is_gone_is_named_and_the_fix_unplaces_it(
     # Written back unplaced, so the next start loads it without a refusal.
     saved = hass_storage[STORAGE_KEY]["data"]
     assert saved["schema_version"] == CURRENT_SCHEMA_VERSION
-    assert saved["items"][READABLE_ITEM_ID]["location_id"] is None
+    assert "location_id" not in saved["items"][READABLE_ITEM_ID]
     backup = hass_storage[CORRUPT_BACKUP_STORAGE_KEY]["data"]
     assert backup["items"][READABLE_ITEM_ID]["location_id"] == missing_location_id
     assert backup["items"][READABLE_ITEM_ID]["location_path"] == saved_path

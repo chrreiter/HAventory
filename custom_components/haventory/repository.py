@@ -1537,7 +1537,8 @@ class Repository:
         ``tests/integration/test_persistence.py`` pins that. Each item row is the
         record's own ``stored_form``, so a caller reads the payload and never
         edits it. Item rows carry no ``location_path``: ``load_state`` derives it
-        from the location rows.
+        from the location rows. Nor do they carry a key at its default, so a
+        reader that needs every key goes through ``models.full_item_row``.
         """
 
         return {
