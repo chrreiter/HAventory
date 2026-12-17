@@ -1,8 +1,8 @@
 import { render } from 'lit';
 import {
   areaMarkName,
-  elideMobilePath,
-  elidePath,
+  elideMobileSegments,
+  elideSegments,
   itemPathParts,
   locationLabel,
   locationPathParts,
@@ -10,7 +10,10 @@ import {
   pathTitle,
   prettyPath,
   renderAreaChip,
+  renderPathLine,
+  renderPathSegments,
 } from './location-path';
+import type { PathSegment } from './location-path';
 import { makeItem } from '../test.utils';
 import type { Location } from '../store/types';
 
@@ -51,7 +54,7 @@ describe('itemPathParts', () => {
       }),
       AREAS,
     );
-    expect(parts).toEqual({ areaName: 'Kitchen', path: 'Fridge › Top Shelf' });
+    expect(parts).toMatchObject({ areaName: 'Kitchen', path: 'Fridge › Top Shelf' });
   });
 
   it('has no area for an item whose tree names none', () => {
@@ -65,7 +68,7 @@ describe('itemPathParts', () => {
   it('gives an item standing in an area the area name and no path', () => {
     const item = makeItem({ area_id: 'area-kitchen', effective_area_id: 'area-kitchen' });
     const parts = itemPathParts(item, AREAS);
-    expect(parts).toEqual({ areaName: AREAS.find((a) => a.id === 'area-kitchen')?.name, path: '' });
+    expect(parts).toMatchObject({ areaName: AREAS.find((a) => a.id === 'area-kitchen')?.name, path: '' });
     expect(pathLabel(parts)).toBe(`Area: ${parts.areaName}`);
   });
 
@@ -84,12 +87,20 @@ describe('itemPathParts', () => {
       ],
       location_path: { id_path: [], name_path: [], display_path: 'Garage / Shelf', sort_key: '' },
     });
-    expect(itemPathParts(item, AREAS).path).toBe('Garage › Shelf › Crate › Toolbox');
+    const parts = itemPathParts(item, AREAS);
+    expect(parts.path).toBe('Garage › Shelf › Crate › Toolbox');
+    // The containers are items, which a surface marks apart from the locations.
+    expect(parts.segments).toEqual([
+      { name: 'Garage', item: false },
+      { name: 'Shelf', item: false },
+      { name: 'Crate', item: true },
+      { name: 'Toolbox', item: true },
+    ]);
   });
 
   it('leaves the path empty for an item filed nowhere, so callers keep their own wording', () => {
     const parts = itemPathParts(makeItem({ location_id: null }), AREAS);
-    expect(parts).toEqual({ areaName: null, path: '' });
+    expect(parts).toEqual({ areaName: null, path: '', segments: [] });
   });
 });
 
@@ -150,10 +161,22 @@ describe('pathLabel', () => {
   });
 });
 
-describe('elidePath', () => {
+/** Segments from a written path; a name in brackets is an item. */
+function segs(path: string): PathSegment[] {
+  if (!path) return [];
+  return path
+    .split(' › ')
+    .map((name) => (name.startsWith('[') ? { name: name.slice(1, -1), item: true } : { name, item: false }));
+}
+
+function names(segments: readonly PathSegment[]): string {
+  return segments.map((s) => (s.item ? `[${s.name}]` : s.name)).join(' › ');
+}
+
+describe('elideSegments', () => {
   it('leaves a path that already fits alone', () => {
-    expect(elidePath('Garage')).toBe('Garage');
-    expect(elidePath('Garage › Shelf A')).toBe('Garage › Shelf A');
+    expect(names(elideSegments(segs('Garage')))).toBe('Garage');
+    expect(names(elideSegments(segs('Garage › Shelf A')))).toBe('Garage › Shelf A');
   });
 
   // The leaf is the whole point: it is the segment that says where the item
@@ -171,50 +194,72 @@ describe('elidePath', () => {
       'Workshop › Parts Cabinet › Drawer A',
       'Workshop › … › Drawer A',
     ],
+    [
+      'keeps an item at the leaf marked as one',
+      'Garage › Shelf › [Crate] › [Toolbox]',
+      'Garage › … › [Toolbox]',
+    ],
   ])('%s', (_name, path, elided) => {
-    expect(elidePath(path)).toBe(elided);
+    expect(names(elideSegments(segs(path)))).toBe(elided);
   });
 
   it('keeps both ends however deep the tree gets', () => {
-    expect(elidePath('A › B › C › D › E › F')).toBe('A › … › F');
+    expect(names(elideSegments(segs('A › B › C › D › E › F')))).toBe('A › … › F');
   });
 
   it('handles an item with no location at all', () => {
-    expect(elidePath('')).toBe('');
+    expect(elideSegments([])).toEqual([]);
   });
 });
 
-describe('elideMobilePath', () => {
+describe('elideMobileSegments', () => {
   // The area still has to travel through the elision as the leading segment, or
   // a deep path would drop it; what comes back is the same line with the area
   // separated out for the row to mark instead of punctuate.
   it('keeps the room and the bin, and hands the room back on its own', () => {
-    expect(elideMobilePath('Garage', 'Workshop › Parts Cabinet › Drawer A › Small Bin')).toEqual({
-      area: 'Garage',
-      rest: '… › Small Bin',
-    });
+    const result = elideMobileSegments('Garage', segs('Workshop › Parts Cabinet › Drawer A › Small Bin'));
+    expect(result.area).toBe('Garage');
+    expect(names(result.rest)).toBe('… › Small Bin');
   });
 
   it('leaves a path that fits alone, area and all', () => {
-    expect(elideMobilePath('Garage', 'Shelf A')).toEqual({ area: 'Garage', rest: 'Shelf A' });
+    const result = elideMobileSegments('Garage', segs('Shelf A'));
+    expect(result.area).toBe('Garage');
+    expect(names(result.rest)).toBe('Shelf A');
   });
 
-  it('gives back exactly what elidePath does when there is no area', () => {
-    const path = 'Workshop › Parts Cabinet › Drawer A › Small Bin';
-    expect(elideMobilePath(null, path)).toEqual({ area: null, rest: elidePath(path) });
+  it('gives back exactly what elideSegments does when there is no area', () => {
+    const path = segs('Workshop › Parts Cabinet › Drawer A › Small Bin');
+    expect(elideMobileSegments(null, path)).toEqual({ area: null, rest: elideSegments(path) });
   });
 
-  // An area name carrying the separator lands as two segments, so the elided
-  // string no longer starts with it and there is nothing safe to mark. The line
-  // then reads as it always did — the wrong words marked would be worse.
-  it('marks nothing when the area name is itself split by the separator', () => {
-    const result = elideMobilePath('Kitchen › Pantry', 'Shelf A › Box 2');
-    expect(result.area).toBe(null);
-    expect(result.rest).toBe(elidePath('Kitchen › Pantry › Shelf A › Box 2'));
+  // The area is one segment however it is spelled, so a separator in its name
+  // cannot split it.
+  it('marks an area whose name carries the separator', () => {
+    const result = elideMobileSegments('Kitchen › Pantry', segs('Shelf A › Box 2'));
+    expect(result.area).toBe('Kitchen › Pantry');
+    expect(names(result.rest)).toBe('… › Box 2');
   });
 
   it('marks an area that has no path under it', () => {
-    expect(elideMobilePath('Garage', '')).toEqual({ area: 'Garage', rest: '' });
+    expect(elideMobileSegments('Garage', [])).toEqual({ area: 'Garage', rest: [] });
+  });
+});
+
+// A container is another item, and read as a location it sent the household
+// looking for a "Toolbox" in the location tree.
+describe('renderPathSegments / renderPathLine', () => {
+  it.each([
+    ['renderPathSegments', renderPathSegments],
+    ['renderPathLine', renderPathLine],
+  ])('%s puts a box before an item and nothing before a location', (_name, draw) => {
+    const host = document.createElement('div');
+    render(draw(segs('Garage › [Toolbox]')), host);
+    expect(host.textContent?.replace(/\s+/g, ' ').trim()).toBe('Garage › Toolbox');
+    const marked = host.querySelectorAll('.hv-path-item');
+    expect(marked).toHaveLength(1);
+    expect(marked[0]?.textContent).toContain('Toolbox');
+    expect(marked[0]?.querySelector('[data-icon="box"]')?.getAttribute('aria-label')).toBe('Item');
   });
 });
 

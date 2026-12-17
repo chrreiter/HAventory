@@ -138,6 +138,7 @@ export const de: CompleteDictionary = {
   'hv.area.prefix': 'Bereich: {name}',
   'hv.area.srPrefix': 'Bereich: ',
   'hv.area.removed': 'Entfernter Bereich ({id})',
+  'hv.path.item': 'Gegenstand',
 
   'hv.shortcut.ctrlEnter': 'Strg+Enter',
 

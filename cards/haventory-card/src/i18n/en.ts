@@ -155,6 +155,9 @@ export const en = {
   // says the same thing. The trailing space is part of the announcement.
   'hv.area.srPrefix': 'Area: ',
   'hv.area.removed': 'Removed area ({id})',
+  // The box before a path's segment that is an item, not a location; read out
+  // in place of the glyph.
+  'hv.path.item': 'Item',
 
   // ui/keyboard — the save chord, on a keyboard without a Command key.
   'hv.shortcut.ctrlEnter': 'Ctrl+Enter',

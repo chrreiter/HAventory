@@ -26,19 +26,35 @@ export interface PathParts {
 }
 
 /**
+ * One name in an item's path. `item` marks a container, which is another
+ * item rather than a location, so a surface can draw the two apart.
+ */
+export interface PathSegment {
+  name: string;
+  item: boolean;
+}
+
+/** An item's path, as text and as the segments that drew it. */
+export interface ItemPathParts extends PathParts {
+  segments: PathSegment[];
+}
+
+/**
  * An item's area (resolved per item by the backend) and path, empty when filed
  * nowhere. An item inside others ends its path with them, nearest last, which
- * `elidePath` keeps when it drops the middle.
+ * `elideSegments` keeps when it drops the middle.
  */
-export function itemPathParts(item: Item, areas: readonly AreaRef[]): PathParts {
-  // Joined as names, not through `prettyPath`: a "/" in an item's name is not a separator.
-  const segments = [
-    prettyPath(item.location_path?.display_path ?? ''),
-    ...(item.container_path ?? []).map((c) => c.name),
+export function itemPathParts(item: Item, areas: readonly AreaRef[]): ItemPathParts {
+  const located = prettyPath(item.location_path?.display_path ?? '');
+  // Taken as names, not through `prettyPath`: a "/" in an item's name is not a separator.
+  const segments: PathSegment[] = [
+    ...(located ? located.split(PATH_SEPARATOR) : []).map((name) => ({ name, item: false })),
+    ...(item.container_path ?? []).map((c) => ({ name: c.name, item: true })),
   ];
   return {
     areaName: areaNameById(areas, item.effective_area_id),
-    path: segments.filter(Boolean).join(PATH_SEPARATOR),
+    path: segments.map((s) => s.name).join(PATH_SEPARATOR),
+    segments,
   };
 }
 
@@ -68,44 +84,59 @@ export function pathLabel(parts: PathParts): string {
 }
 
 /**
+ * A segment's name, led by a box when it is an item, so a container does not
+ * read as a location. The box carries the word for a screen reader.
+ */
+function renderSegmentName(segment: PathSegment): TemplateResult | string {
+  if (!segment.item) return segment.name;
+  return html`<span class="hv-path-item">${icon('box', 13, t('hv.path.item'))}${segment.name}</span>`;
+}
+
+/**
  * A path as one element per segment, so a surface can break it between names
  * rather than mid-word. The separator rides inside the segment ahead of it, so
  * no line opens with a lone "›"; `.hv-path-sep` must protect its spaces.
  */
-export function renderPathSegments(path: string): TemplateResult[] {
-  const segments = path.split(PATH_SEPARATOR);
+export function renderPathSegments(segments: readonly PathSegment[]): TemplateResult[] {
   return segments.map(
     (segment, i) =>
       html`<span class="hv-path-seg"
-        >${segment}${
+        >${renderSegmentName(segment)}${
           i < segments.length - 1 ? html`<span class="hv-path-sep">${PATH_SEPARATOR}</span>` : null
         }</span
       >`,
   );
 }
 
+/** A path on one line, for a surface that clips rather than wraps. */
+export function renderPathLine(segments: readonly PathSegment[]): TemplateResult {
+  return html`${segments.map(
+    (segment, i) => html`${i > 0 ? PATH_SEPARATOR : ''}${renderSegmentName(segment)}`,
+  )}`;
+}
+
+const ELLIPSIS: PathSegment = { name: '…', item: false };
+
 /**
  * Drop the middle of a long path so the root and the leaf survive one phone
  * line (about 200px, which three segments already overrun).
  */
-export function elidePath(path: string, maxSegments = 2): string {
-  const segments = path.split(PATH_SEPARATOR);
-  if (segments.length <= maxSegments) return path;
-  return `${segments[0]}${PATH_SEPARATOR}…${PATH_SEPARATOR}${segments[segments.length - 1]}`;
+export function elideSegments(segments: readonly PathSegment[], maxSegments = 2): PathSegment[] {
+  if (segments.length <= maxSegments) return [...segments];
+  return [segments[0]!, ELLIPSIS, segments[segments.length - 1]!];
 }
 
 /**
  * A one-line location with the area elided as its leading segment, then taken
- * back off for the caller to mark rather than punctuate. An area name containing
- * ` › ` cannot be taken off safely, so the whole string comes back as `rest`.
+ * back off for the caller to mark rather than punctuate.
  */
-export function elideMobilePath(areaName: string | null, path: string): { area: string | null; rest: string } {
-  const composed = elidePath([areaName, path].filter(Boolean).join(PATH_SEPARATOR));
-  if (!areaName) return { area: null, rest: composed };
-  if (composed === areaName) return { area: areaName, rest: '' };
-  const prefix = `${areaName}${PATH_SEPARATOR}`;
-  if (!composed.startsWith(prefix)) return { area: null, rest: composed };
-  return { area: areaName, rest: composed.slice(prefix.length) };
+export function elideMobileSegments(
+  areaName: string | null,
+  segments: readonly PathSegment[],
+): { area: string | null; rest: PathSegment[] } {
+  if (!areaName) return { area: null, rest: elideSegments(segments) };
+  const elided = elideSegments([{ name: areaName, item: false }, ...segments]);
+  return { area: areaName, rest: elided.slice(1) };
 }
 
 /** The area worth marking beside a path, or null when the path's root already names it. */
