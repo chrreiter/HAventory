@@ -237,6 +237,50 @@ describe('Store: the filtered total after an event-inserted row', () => {
     }),
   );
 
+  // A link or a put-inside announces `updated` for items the search never
+  // matched; the card has no matcher, so the server answers which rows belong.
+  it(
+    'does not add an unloaded row under a filter, and asks the server once for the matches',
+    withFakeTimers(async () => {
+      const { hass, store } = await searched('spanner');
+      const before = callCount(hass, 'haventory/item/list');
+      for (const quantity of [1, 2]) {
+        hass.__emit('items', 'updated', { item: { ...hammer, quantity } });
+      }
+      hass.__emit('items', 'quantity_changed', { item: hammer });
+      expect(store.state.value.items.map((i) => i.id)).toEqual(['sp']);
+
+      await vi.advanceTimersByTimeAsync(300);
+      expect(callCount(hass, 'haventory/item/list') - before).toBe(1);
+      expect(store.state.value.items.map((i) => i.id)).toEqual(['sp']);
+      expect(store.state.value.total).toBe(1);
+    }),
+  );
+
+  it(
+    'brings in an unloaded row once the server says it matches',
+    withFakeTimers(async () => {
+      const { hass, store } = await searched('spanner');
+      const renamed = { ...hammer, name: 'Spanner 2' };
+      hass.__setItems([spanner, renamed]);
+      hass.__emit('items', 'updated', { item: renamed });
+      expect(store.state.value.items).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(300);
+      expect(store.state.value.items.map((i) => i.id).sort()).toEqual(['ha', 'sp']);
+      expect(store.state.value.total).toBe(2);
+    }),
+  );
+
+  it(
+    'still adds an unloaded row at once when no filter is on',
+    withFakeTimers(async () => {
+      const { hass, store } = await mountStore({ items: [spanner] });
+      hass.__emit('items', 'updated', { item: hammer });
+      expect(store.state.value.items.map((i) => i.id)).toEqual(['ha', 'sp']);
+    }),
+  );
+
   it(
     'cancels a recount the dispose leaves pending',
     withFakeTimers(async () => {
