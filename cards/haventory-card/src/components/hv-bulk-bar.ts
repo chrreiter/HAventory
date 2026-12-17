@@ -33,6 +33,8 @@ export interface BulkRunDetail {
   areaId?: string;
   /** A move into an item, instead of to `locationId` or `areaId`. */
   containerId?: string;
+  /** A delete: what becomes of what a selected item holds. */
+  contents?: 'release' | 'delete';
   tags?: string[];
   category?: string | null;
   delta?: number;

@@ -359,7 +359,7 @@ export const de: CompleteDictionary = {
     'Das lässt sich nicht rückgängig machen. Darin liegt {count} Gegenstand: Er bleibt, wo dieser Gegenstand war, oder wird mitgelöscht.',
   'hv.surfaces.delete.holds.other':
     'Das lässt sich nicht rückgängig machen. Darin liegen {count} Gegenstände: Sie bleiben, wo dieser Gegenstand war, oder werden mitgelöscht.',
-  'hv.surfaces.delete.release': 'Inhalt bleibt, wo er war',
+  'hv.surfaces.delete.release': 'Inhalt behalten',
   'hv.surfaces.delete.withContents': 'Inhalt mitlöschen',
   'hv.surfaces.menu.selectItems': 'Gegenstände auswählen …',
   'hv.surfaces.menu.organize': 'Verwalten …',
@@ -613,6 +613,10 @@ export const de: CompleteDictionary = {
   'hv.fullView.deleteHeading': '{items} löschen?',
   'hv.fullView.deleteMessage':
     'Das lässt sich nicht rückgängig machen. Die Gegenstände verschwinden bei allen verbundenen Clients. Orte und Labels bleiben unberührt.',
+  'hv.fullView.deleteHolds.one':
+    'Das lässt sich nicht rückgängig machen. {count} davon enthält weitere Gegenstände: Der Inhalt bleibt, wo er lag, oder wird mitgelöscht.',
+  'hv.fullView.deleteHolds.other':
+    'Das lässt sich nicht rückgängig machen. {count} davon enthalten weitere Gegenstände: Der Inhalt bleibt, wo er lag, oder wird mitgelöscht.',
   'hv.fullView.deleteConfirm': '{count} löschen',
 
   'hv.diagnostics.title': 'Diagnose',

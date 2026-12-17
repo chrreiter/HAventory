@@ -266,6 +266,85 @@ describe('hv-full-bulk: running an action over the selection', () => {
     expect(q(sr, '[data-testid="bulk-confirm"]')?.hasAttribute('mobile')).toBe(true);
   });
 
+  describe('a bulk delete over boxes and linked items', () => {
+    const bulkOps = (hass: { __messages: unknown[] }) =>
+      (
+        hass.__messages.find((m) => (m as { type: string }).type === 'haventory/items/bulk') as {
+          operations: { payload: Record<string, unknown> }[];
+        }
+      ).operations.map((o) => o.payload);
+
+    async function deleteAll(items: Item[], choice?: 'release' | 'delete') {
+      const mounted = await mount({ items });
+      await pressBulk(mounted.el, mounted.sr, 'delete');
+      const confirm = q(mounted.sr, '[data-testid="bulk-confirm"]') as HTMLElement;
+      const radios = [
+        ...(confirm.shadowRoot?.querySelectorAll<HTMLInputElement>('[data-testid="confirm-choice"]') ?? []),
+      ];
+      if (choice) {
+        const radio = radios.find((r) => r.value === choice);
+        radio!.checked = true;
+        radio!.dispatchEvent(new Event('change'));
+        await settle(mounted.el);
+      }
+      const text = confirm.shadowRoot?.textContent ?? '';
+      (confirm.shadowRoot?.querySelector('[data-testid="confirm-accept"]') as HTMLButtonElement).click();
+      await settle(mounted.el);
+      await settle(mounted.el);
+      return { ...mounted, radios: radios.map((r) => r.value), text };
+    }
+
+    it('asks what becomes of the contents only when a selected item holds some', async () => {
+      expect((await deleteAll([makeItem({ id: '1' })])).radios).toEqual([]);
+      const { radios, text } = await deleteAll([
+        makeItem({ id: 'box', content_count: 2 }),
+        makeItem({ id: '2' }),
+      ]);
+      expect(radios).toEqual(['release', 'delete']);
+      expect(text).toContain('1 of them holds other items');
+    });
+
+    it('deletes what sits inside a selected box before the box, and hands the box the choice', async () => {
+      const items = [
+        makeItem({ id: 'box', content_count: 1, version: 3 }),
+        makeItem({
+          id: 'inner',
+          container_id: 'box',
+          container_path: [{ id: 'box', name: 'Box' }],
+          version: 2,
+        }),
+      ];
+      const { hass } = await deleteAll(items, 'delete');
+      expect(bulkOps(hass)).toEqual([
+        { item_id: 'inner', expected_version: 2 },
+        { item_id: 'box', contents: 'delete', expected_version: 3 },
+      ]);
+    });
+
+    it('keeps the contents by default', async () => {
+      const { hass } = await deleteAll([makeItem({ id: 'box', content_count: 1, version: 3 })]);
+      expect(bulkOps(hass)).toEqual([{ item_id: 'box', contents: 'release', expected_version: 3 }]);
+    });
+
+    // Deleting one half of a link bumps the other half's version, so a
+    // version-checked row for it would fail on the batch's own write.
+    it('sends no version check for an item with links', async () => {
+      const items = [
+        makeItem({ id: 'vac', related_ids: ['bags'], version: 4 }),
+        makeItem({ id: 'bags', related_ids: ['vac'], version: 5 }),
+        makeItem({ id: 'plain', version: 6 }),
+      ];
+      const { hass } = await deleteAll(items);
+      expect(bulkOps(hass)).toEqual(
+        expect.arrayContaining([
+          { item_id: 'vac' },
+          { item_id: 'bags' },
+          { item_id: 'plain', expected_version: 6 },
+        ]),
+      );
+    });
+  });
+
   it('leaves everything alone when the delete is cancelled', async () => {
     const { el, store, sr } = await mount({ items: [makeItem({ id: '1' })] });
     await pressBulk(el, sr, 'delete');
