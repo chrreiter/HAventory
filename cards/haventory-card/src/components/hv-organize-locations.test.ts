@@ -658,6 +658,37 @@ describe('hv-organize-locations: locations', () => {
     expect(q(sr, '[data-testid="rewrite-label"]')?.textContent?.trim()).toBe('Merged 2 items');
   });
 
+  it('merges a box as one item, leaving what it holds inside it', async () => {
+    const garagePath = loc('garage', 'Garage').path;
+    const items = [
+      makeItem({ id: 'box', location_id: 'garage', content_count: 1 }),
+      makeItem({
+        id: 'drill',
+        container_id: 'box',
+        container_path: [{ id: 'box', name: 'Box' }],
+        location_path: garagePath,
+      }),
+    ];
+    const { el, store, hass, sr, tree } = await mountTree({
+      items,
+      locations: [...locations, loc('workshop', 'Workshop')],
+    });
+
+    await clickTree({ el, tree }, '[data-testid="tree-merge"][data-id="garage"]');
+    (q(sr, '[data-testid="merge-target"]') as HTMLButtonElement).click();
+    await settle(el);
+    const picker = q(sr, '[data-testid="merge-target-tree"]') as HTMLElement;
+    await clickTree({ el, tree: picker }, '[data-testid="tree-row"][data-id="workshop"]');
+    (q(sr, '[data-testid="merge-apply"]') as HTMLButtonElement).click();
+    for (let i = 0; i < 6; i += 1) await settle(el);
+
+    const bulk = hass.__messages.find((m) => m.type === 'haventory/items/bulk') as {
+      operations: { payload: Record<string, unknown> }[];
+    };
+    expect(bulk.operations.map((o) => o.payload.item_id)).toEqual(['box']);
+    expect(store.state.value.items.find((i) => i.id === 'drill')?.container_id).toBe('box');
+  });
+
   it('keeps the location when its items could not all be moved', async () => {
     const items = [makeItem({ id: '1', location_id: 'garage' })];
     const { el, store, sr, tree } = await mountTree({

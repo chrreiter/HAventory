@@ -909,10 +909,13 @@ function applyMockFilter(list: Item[], rawFilter: unknown): Item[] {
     if (filter.created_before && !(it.created_at < filter.created_before)) return false;
     if (locationIds.length) {
       // One include_subtree flag for the whole selection, as the backend has it.
+      // An item inside another sits where its outermost container does, whose
+      // path the item carries.
+      const placed = it.container_id !== null ? (it.location_path?.id_path.at(-1) ?? null) : it.location_id;
       const matches = locationIds.some((id) =>
         filter.include_subtree
-          ? it.location_id === id || (it.location_path?.id_path ?? []).includes(id)
-          : it.location_id === id,
+          ? placed === id || (it.location_path?.id_path ?? []).includes(id)
+          : placed === id,
       );
       if (!matches) return false;
     }

@@ -124,6 +124,38 @@ describe('hv-full-bulk: running an action over the selection', () => {
     expect(bulk.operations.every((o) => !('location_id' in o.payload) && !('area_id' in o.payload))).toBe(true);
   });
 
+  it('moves a selected box once, with what it holds, rather than each content out of it', async () => {
+    const locations = [loc('workshop', 'Workshop')];
+    const items = [
+      makeItem({ id: 'box', content_count: 1 }),
+      makeItem({ id: 'drill', container_id: 'box', container_path: [{ id: 'box', name: 'Box' }] }),
+      makeItem({
+        id: 'bit',
+        container_id: 'drill',
+        container_path: [
+          { id: 'box', name: 'Box' },
+          { id: 'drill', name: 'Drill' },
+        ],
+      }),
+      makeItem({ id: 'loose' }),
+    ];
+    const { el, hass, sr } = await mount({ items, locations });
+
+    const bar = bulkBar(sr);
+    await pressBulk(el, sr, 'move');
+    const tree = bar.shadowRoot?.querySelector('hv-location-tree') as HTMLElement;
+    (
+      tree.shadowRoot?.querySelector('[data-testid="tree-row"][data-id="workshop"]') as HTMLButtonElement
+    ).click();
+    await settle(el);
+    await settle(el);
+
+    const bulk = hass.__messages.find((m) => m.type === 'haventory/items/bulk') as {
+      operations: { payload: Record<string, unknown> }[];
+    };
+    expect(bulk.operations.map((o) => o.payload.item_id)).toEqual(['box', 'loose']);
+  });
+
   it('keeps the failures listed and the selection narrowed to them', async () => {
     const items = [makeItem({ id: '1' }), makeItem({ id: '2', name: 'Stubborn' })];
     const { el, store, sr } = await mount({ items });
