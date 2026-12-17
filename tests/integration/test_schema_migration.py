@@ -19,6 +19,7 @@ from custom_components.haventory.const import (
     ISSUE_CORRUPT_SCHEMA_VERSION,
     ISSUE_SCHEMA_DOWNGRADE,
 )
+from custom_components.haventory.models import full_item_row
 from custom_components.haventory.runtime import find_runtime
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION, STORAGE_KEY
 from homeassistant.config_entries import ConfigEntryState
@@ -141,8 +142,8 @@ async def test_a_store_at_or_below_the_current_stamp_loads(
         assert hass_storage[STORAGE_KEY] is not seeded
         data = hass_storage[STORAGE_KEY]["data"]
         assert data["schema_version"] == CURRENT_SCHEMA_VERSION
-        # Written by the repository, so every field is spelled out.
-        saved = data["items"][ITEM_ID]
+        # Written by the repository, which leaves a key out at its default.
+        saved = full_item_row(data["items"][ITEM_ID])
         assert {key: saved[key] for key in rows[ITEM_ID]} == rows[ITEM_ID]
     else:
         assert hass_storage[STORAGE_KEY] is seeded
@@ -207,7 +208,7 @@ async def test_a_schema_1_store_drops_its_saved_item_paths_and_reads_them_off_th
     for item_id, row in rows.items():
         saved = data["items"][item_id]
         assert "location_path" not in saved
-        assert {key: saved[key] for key in row} == row
+        assert {key: full_item_row(saved)[key] for key in row} == row
 
     # A second start reads the restamped file as it is; the unload before it
     # flushes, and what it writes is the same file.
@@ -235,13 +236,13 @@ async def test_a_schema_2_store_loads_with_no_area_and_is_saved_as_the_current_s
     assert [(item["name"], item["area_id"]) for item in listed] == [("Hammer", None)]
     data = hass_storage[STORAGE_KEY]["data"]
     assert data["schema_version"] == CURRENT_SCHEMA_VERSION
-    assert data["items"][ITEM_ID]["area_id"] is None
+    assert "area_id" not in data["items"][ITEM_ID]
 
 
 async def test_a_schema_3_store_loads_with_no_containers_or_links_and_saves_none(
     hass_storage: dict, setup_entry, ws_connect
 ) -> None:
-    """Schema 4 adds `container_id` and `related_ids`, saved only when set.
+    """Schema 4 adds `container_id` and `related_ids`, left out of a row while unset.
 
     The stamp is what keeps a schema-3 build, which would drop both on its
     first save, out of the store.

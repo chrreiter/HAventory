@@ -16,7 +16,7 @@ import custom_components.haventory as package
 import pytest
 from custom_components.haventory import media, ops
 from custom_components.haventory.exceptions import StorageError, ValidationError
-from custom_components.haventory.models import AttachmentMeta, new_uuid4
+from custom_components.haventory.models import AttachmentMeta, full_item_row, new_uuid4
 from custom_components.haventory.repository import Repository
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION, STORAGE_KEY
 from homeassistant.core import HomeAssistant
@@ -337,7 +337,7 @@ async def test_a_write_queued_behind_a_failing_save_survives_it(
     assert repo.get_item(queued_id).name == "Queued"
     assert collect_index_issues(repo) == []
     saved = hass_storage[STORAGE_KEY]["data"]["items"]
-    assert saved[seed.item_id]["quantity"] == quantity_before
+    assert full_item_row(saved[seed.item_id])["quantity"] == quantity_before
     assert saved[queued_id]["name"] == "Queued"
 
 
@@ -380,4 +380,5 @@ async def test_a_teardown_flush_waits_for_a_write_in_flight(  # noqa: PLR0913, P
     assert await asyncio.wait_for(unload, 5)
 
     assert res["error"]["code"] == "storage_error"
-    assert hass_storage[STORAGE_KEY]["data"]["items"][seed.item_id]["quantity"] == quantity_before
+    saved = hass_storage[STORAGE_KEY]["data"]["items"][seed.item_id]
+    assert full_item_row(saved)["quantity"] == quantity_before

@@ -9,7 +9,8 @@ read-only mapping proxy is not.
 
 Each shape's ``to_dict`` is the stored and exported form. An item is the
 exception: the store saves its ``stored_form()``, which leaves ``location_path``
-out, because a load derives the path from the location tree. ``from_dict``, or the
+out, because a load derives the path from the location tree, and every key that
+holds the value its absence loads as (``ITEM_ROW_TEMPLATE``). ``from_dict``, or the
 ``load_*`` / ``validate_*`` function beside a nested shape, reads it back and
 refuses a row no write path could have written, so a load drops and reports the
 row rather than guessing. An absent field reads as its default, so an older store
@@ -24,6 +25,7 @@ import uuid
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, fields
 from operator import attrgetter
+from types import MappingProxyType
 from typing import (
     Any,
     Final,
@@ -360,21 +362,23 @@ class Item:
         return moved
 
     def stored_form(self) -> dict[str, Any]:
-        """The saved row: ``to_dict()`` without ``location_path``, built once per record.
+        """The saved row, built once per record: ``to_dict()`` less what a load restores.
 
         The path is left out because the store derives it from the location
         tree on load; the row's ``location_id`` and the location rows carry
-        everything it is built from. A save writes every item, and building
-        each dict again is most of what saving a large inventory costs;
-        ``serialize_item`` builds the wire body from it for the same reason.
-        The record is frozen and a write swaps in a new one, so the dict stays
-        true while this record is held. Shared, not copied: a caller reads it
-        and never edits it.
+        everything it is built from. A field holding the value an absent key
+        loads as is left out too (``ITEM_ROW_TEMPLATE``), so most of a typical
+        row is never written; ``full_item_row`` puts the keys back. A save
+        writes every item, and building each dict again is most of what saving
+        a large inventory costs; ``serialize_item`` builds the wire body from
+        it for the same reason. The record is frozen and a write swaps in a new
+        one, so the dict stays true while this record is held. Shared, not
+        copied: a caller reads it and never edits it.
         """
 
         cached = self._stored_form
         if cached is None:
-            cached = self._row()
+            cached = self._stored_row()
             object.__setattr__(self, "_stored_form", cached)
         return cached
 
@@ -432,14 +436,9 @@ class Item:
         return row
 
     def _row(self) -> dict[str, Any]:
-        """Every field but the derived ones, in new lists a caller may edit.
+        """Every field but the derived ones, in new lists a caller may edit."""
 
-        ``container_id`` and ``related_ids`` are written only when set, so an
-        item that uses neither costs no bytes for them; a reader takes their
-        absence as the default.
-        """
-
-        row: dict[str, Any] = {
+        return {
             "id": str(self.id),
             "name": self.name,
             "description": self.description,
@@ -453,27 +452,25 @@ class Item:
             "reminder_interval": serialize_reminder_interval(self.reminder_interval),
             "location_id": str(self.location_id) if self.location_id is not None else None,
             "area_id": self.area_id,
+            "container_id": str(self.container_id) if self.container_id is not None else None,
+            "tags": list(self.tags),
+            "category": self.category,
+            "low_stock_threshold": self.low_stock_threshold,
+            "custom_fields": dict(self.custom_fields),
+            "related_ids": [str(related) for related in self.related_ids],
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+            "version": int(self.version),
+            "attachments": [serialize_attachment_meta(meta) for meta in self.attachments],
         }
-        if self.container_id is not None:
-            row["container_id"] = str(self.container_id)
-        row.update(
-            {
-                "tags": list(self.tags),
-                "category": self.category,
-                "low_stock_threshold": self.low_stock_threshold,
-                "custom_fields": dict(self.custom_fields),
-            }
-        )
-        if self.related_ids:
-            row["related_ids"] = [str(related) for related in self.related_ids]
-        row.update(
-            {
-                "created_at": self.created_at,
-                "updated_at": self.updated_at,
-                "version": int(self.version),
-                "attachments": [serialize_attachment_meta(meta) for meta in self.attachments],
-            }
-        )
+
+    def _stored_row(self) -> dict[str, Any]:
+        """``_row()`` without the keys that hold the value their absence loads as."""
+
+        row = self._row()
+        for key, default in _OMITTED_AT_DEFAULT:
+            if row[key] == default:
+                del row[key]
         return row
 
     @classmethod
@@ -553,6 +550,67 @@ class Item:
             location_path=location.path if location is not None else EMPTY_LOCATION_PATH,
             attachments=load_attachments(data.get("attachments")),
         )
+
+
+# Every key of a full item row, in `Item._row` order, with the value `Item.from_dict`
+# reads when the key is absent. A stored row leaves out a key holding that value;
+# the keys in `_ALWAYS_SAVED` have no such value and are always written. Each
+# default here has to be exactly what a load of the absent key produces, which
+# `tests/test_serialized_shapes.py` pins, or a save and load would change the item.
+ITEM_ROW_TEMPLATE: Final[Mapping[str, Any]] = MappingProxyType(
+    {
+        "id": None,
+        "name": None,
+        "description": None,
+        "quantity": 1,
+        "status": DEFAULT_ITEM_STATUS,
+        "checked_out": False,
+        "due_date": None,
+        "inspection_date": None,
+        "reminder_date": None,
+        "reminder_anchor": None,
+        "reminder_interval": None,
+        "location_id": None,
+        "area_id": None,
+        "container_id": None,
+        "tags": [],
+        "category": None,
+        "low_stock_threshold": None,
+        "custom_fields": {},
+        "related_ids": [],
+        "created_at": None,
+        "updated_at": None,
+        "version": 1,
+        "attachments": [],
+    }
+)
+_ALWAYS_SAVED: Final = frozenset({"id", "name", "created_at", "updated_at"})
+_OMITTED_AT_DEFAULT: Final = tuple(
+    (key, default) for key, default in ITEM_ROW_TEMPLATE.items() if key not in _ALWAYS_SAVED
+)
+# A plain dict merges faster than the read-only view of it.
+_FULL_ROW_TEMPLATE: Final = dict(ITEM_ROW_TEMPLATE)
+
+
+def full_item_row(stored: Mapping[str, Any]) -> dict[str, Any]:
+    """A stored item row with every key it leaves out put back at its default.
+
+    The wire and an import's view of the store read every key. Keys come out
+    in the full row's order; the values the stored row holds are shared, not
+    copied, as ``stored_form`` hands them out. An empty list or dict is built
+    new for each row, so no two rows share one.
+    """
+
+    row = {**_FULL_ROW_TEMPLATE, **stored}
+    if "tags" not in stored:
+        row["tags"] = []
+    if "custom_fields" not in stored:
+        row["custom_fields"] = {}
+    if "related_ids" not in stored:
+        row["related_ids"] = []
+    if "attachments" not in stored:
+        row["attachments"] = []
+    return row
 
 
 # What `Item.with_location_path` carries over unchanged, read in one call.

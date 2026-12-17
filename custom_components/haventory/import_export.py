@@ -45,6 +45,7 @@ from .models import (
     EMPTY_LOCATION_PATH,
     ITEM_STATUSES,
     Location,
+    full_item_row,
     seed_status_definitions,
     serialize_status_definition,
     validate_attachment_meta,
@@ -817,7 +818,9 @@ def plan_import(
         return report, None
 
     existing = repo.export_state()
-    existing_items = existing["items"]
+    # A stored row leaves out keys at their defaults; a document compared or
+    # merged against it carries them, so the stored side is read in full.
+    existing_items = {key: full_item_row(row) for key, row in existing["items"].items()}
     existing_locations = existing["locations"]
 
     target_items = {iid: dict(d) for iid, d in existing_items.items()}

@@ -16,7 +16,14 @@ from typing import Any
 import pytest
 from custom_components.haventory.exceptions import ValidationError
 from custom_components.haventory.import_export import build_export_document
-from custom_components.haventory.models import EMPTY_LOCATION_PATH, Item, Location, LocationPath
+from custom_components.haventory.models import (
+    EMPTY_LOCATION_PATH,
+    ITEM_ROW_TEMPLATE,
+    Item,
+    Location,
+    LocationPath,
+    full_item_row,
+)
 from custom_components.haventory.repository import Repository
 from custom_components.haventory.serialization import serialize_location
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION
@@ -40,10 +47,12 @@ EXPORTED_ITEM_KEYS = (
     "reminder_interval",
     "location_id",
     "area_id",
+    "container_id",
     "tags",
     "category",
     "low_stock_threshold",
     "custom_fields",
+    "related_ids",
     "created_at",
     "updated_at",
     "version",
@@ -82,7 +91,11 @@ def test_the_stored_payload_is_byte_for_byte_what_it_was() -> None:
     exported = loaded_repository().export_state()
 
     assert dumped(exported) == golden_text()
-    assert [tuple(entry) for entry in exported["items"].values()] == [STORED_ITEM_KEYS] * 2
+    # A key at its default is left out; the rest keep the full row's order.
+    drill, spare = exported["items"].values()
+    unset = {"area_id", "container_id", "related_ids"}
+    assert tuple(drill) == tuple(key for key in STORED_ITEM_KEYS if key not in unset)
+    assert tuple(spare) == ("id", "name", "created_at", "updated_at")
 
 
 def test_a_schema_1_store_saves_as_the_golden_document() -> None:
@@ -96,9 +109,11 @@ def test_a_schema_1_store_saves_as_the_golden_document() -> None:
     assert dumped(repo.export_state()) == golden_text()
     document = build_export_document(repo, schema_version=CURRENT_SCHEMA_VERSION)
     schema_1 = json.loads(GOLDEN_SCHEMA_1.read_text(encoding="utf-8"))
-    # Schema 1 saved no `area_id`: an older row reads as no area.
+    # Schema 1 saved no `area_id`, `container_id` or `related_ids`: an older row
+    # reads as in no area, in no container and linked to nothing.
+    later = {"area_id", "container_id", "related_ids"}
     assert {
-        entry["id"]: {key: value for key, value in entry.items() if key != "area_id"}
+        entry["id"]: {key: value for key, value in entry.items() if key not in later}
         for entry in document["items"]
     } == schema_1["items"]
 
@@ -117,6 +132,32 @@ def test_every_stored_field_reads_back_into_the_model() -> None:
 
     assert Item.from_dict(item, known_statuses=known).stored_form() == item
     assert Location.from_dict(location).to_dict() == location
+
+
+def test_a_key_left_out_of_a_stored_row_loads_as_the_value_it_was_left_out_for() -> None:
+    """Each omitted key reads back as exactly the default it was omitted at.
+
+    A table entry that differs from what ``from_dict`` reads for the absent key
+    is a field a save and a load would silently change.
+    """
+    bare = Item.from_dict(
+        {
+            "id": str(uuid.uuid4()),
+            "name": "Bare",
+            "created_at": "2026-08-01T10:00:00Z",
+            "updated_at": "2026-08-01T10:00:00Z",
+        }
+    )
+
+    row = bare._row()
+    assert tuple(row) == tuple(ITEM_ROW_TEMPLATE)
+    assert {key: row[key] for key in ITEM_ROW_TEMPLATE if key in bare.stored_form()} == {
+        key: row[key] for key in ("id", "name", "created_at", "updated_at")
+    }
+    for key, default in ITEM_ROW_TEMPLATE.items():
+        if key not in bare.stored_form():
+            assert row[key] == default, key
+    assert full_item_row(bare.stored_form()) == row
 
 
 def test_a_row_that_carries_no_path_reads_as_the_empty_one() -> None:
@@ -143,7 +184,8 @@ def test_the_export_document_carries_the_saved_item_plus_its_path() -> None:
     """The document is a restore that stays readable on its own.
 
     ``docs/data_shapes.md`` describes it as every source field plus the paths,
-    so an item row is the saved row with ``location_path`` added back.
+    so an item row is the saved row with its defaults and ``location_path``
+    added back.
     """
     repo = loaded_repository()
 
@@ -155,7 +197,7 @@ def test_the_export_document_carries_the_saved_item_plus_its_path() -> None:
     assert {
         entry["id"]: {key: value for key, value in entry.items() if key != "location_path"}
         for entry in document["items"]
-    } == stored["items"]
+    } == {key: full_item_row(row) for key, row in stored["items"].items()}
     assert {entry["id"]: entry for entry in document["locations"]} == stored["locations"]
 
 

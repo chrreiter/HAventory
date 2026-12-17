@@ -28,12 +28,14 @@ def migrate(payload: dict[str, Any], *, from_version: int, to_version: int) -> d
     which a row without one reads as ``None``; the stamp makes a build that knows
     only schema 2 refuse the store instead of loading every item without its area
     and saving that back. Schema 4 adds the item's ``container_id`` and
-    ``related_ids``, each saved only when set and read as unset when absent; the
-    stamp makes a build that knows only schema 3 refuse the store instead of
-    loading it without them and erasing every container and link with its first
-    save. Going backwards
-    raises ``SchemaDowngradeError``, since stamping ``to_version`` on a newer
-    payload would relabel data this build cannot read.
+    ``related_ids``, read as unset when absent; the stamp makes a build that
+    knows only schema 3 refuse the store instead of loading it without them and
+    erasing every container and link with its first save. From schema 4 a row
+    also leaves out every key at the value its absence loads as
+    (``models.ITEM_ROW_TEMPLATE``). A schema-3 build reads such a row unchanged,
+    so that needs no stamp of its own. Going backwards raises
+    ``SchemaDowngradeError``, since stamping ``to_version`` on a newer payload
+    would relabel data this build cannot read.
     """
 
     if from_version > to_version:

@@ -16,7 +16,6 @@
         "count": 6
       },
       "location_id": "aaaaaaaa-0000-4000-8000-000000000003",
-      "area_id": null,
       "tags": [
         "power",
         "tools"
@@ -57,25 +56,8 @@
     "aaaaaaaa-0000-4000-8000-000000000005": {
       "id": "aaaaaaaa-0000-4000-8000-000000000005",
       "name": "Ünlabelled späre",
-      "description": null,
-      "quantity": 1,
-      "status": "ok",
-      "checked_out": false,
-      "due_date": null,
-      "inspection_date": null,
-      "reminder_date": null,
-      "reminder_anchor": null,
-      "reminder_interval": null,
-      "location_id": null,
-      "area_id": null,
-      "tags": [],
-      "category": null,
-      "low_stock_threshold": null,
-      "custom_fields": {},
       "created_at": "2026-08-01T10:00:00Z",
-      "updated_at": "2026-08-01T10:00:00Z",
-      "version": 1,
-      "attachments": []
+      "updated_at": "2026-08-01T10:00:00Z"
     }
   },
   "locations": {
