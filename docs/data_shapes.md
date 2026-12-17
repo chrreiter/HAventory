@@ -491,7 +491,9 @@ browser views and custom-field key suggestions:
 - Each incoming entity lands in exactly one bucket: `add` (id absent), `unchanged` (present
   and identical), `update` (present, differs, and `merge`/`replace` will change it) or
   `conflict` (present, differs, and `skip` leaves it). Under `merge`/`replace` `conflict` is
-  empty; under `skip` `update` is empty.
+  empty; under `skip` `update` is empty. Under `merge` a row is also `unchanged` when merging
+  it leaves the stored content as it is (a backup taken before a link or a tag was added),
+  whatever its `created_at`, `updated_at` and `version`; the stored item is kept as it is.
 - When `valid` is `false`, `errors` (each `{path, message}`) says why, `counts` is empty and
   `attachments` is absent. Envelope problems (a missing or unsupported version, malformed
   `items`/`locations`), invalid entities, duplicate ids and broken references (an item's
