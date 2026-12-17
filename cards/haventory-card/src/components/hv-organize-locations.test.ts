@@ -628,9 +628,7 @@ describe('hv-organize-locations: locations', () => {
     });
 
     await clickTree({ el, tree }, '[data-testid="tree-merge"][data-id="garage"]');
-    expect(q(sr, '[data-testid="merge-effect"]')?.textContent).toContain('Pick a location');
-    // The one row in that picker a merge cannot land on, and why.
-    expect(q(sr, '[data-testid="merge-effect"]')?.textContent).toContain('hold no items themselves');
+    expect(q(sr, '[data-testid="merge-effect"]')?.textContent).toContain('Pick a location or an area');
 
     (q(sr, '[data-testid="merge-target"]') as HTMLButtonElement).click();
     await settle(el);
@@ -656,6 +654,43 @@ describe('hv-organize-locations: locations', () => {
     expect(store.state.value.locationsFlatCache?.find((l) => l.id === 'shelf-a')?.parent_id).toBe('workshop');
     expect(store.state.value.locationsFlatCache?.some((l) => l.id === 'garage')).toBe(false);
     expect(q(sr, '[data-testid="rewrite-label"]')?.textContent?.trim()).toBe('Merged 2 items');
+  });
+
+  // An item can stand directly in an area, so emptying a sub-location into
+  // the area above it is a merge like any other.
+  it('merges a location into an area: items stand in it, children become its roots', async () => {
+    const items = [makeItem({ id: '1', location_id: 'garage' }), makeItem({ id: '2', location_id: 'garage' })];
+    const { el, store, hass, sr, tree } = await mountTree({ items, locations });
+
+    await clickTree({ el, tree }, '[data-testid="tree-merge"][data-id="garage"]');
+    (q(sr, '[data-testid="merge-target"]') as HTMLButtonElement).click();
+    await settle(el);
+    const picker = q(sr, '[data-testid="merge-target-tree"]') as HTMLElement;
+    // An empty area is a target too.
+    await clickTree({ el, tree: picker }, '[data-testid="tree-area-select"][data-area="area-kitchen"]');
+    expect(q(sr, '[data-testid="merge-target"]')?.textContent).toContain('Kitchen');
+    expect(q(sr, '[data-testid="merge-effect"]')?.textContent).toContain('"Kitchen"');
+
+    (q(sr, '[data-testid="merge-apply"]') as HTMLButtonElement).click();
+    for (let i = 0; i < 6; i += 1) await settle(el);
+
+    const bulk = hass.__messages.find((m) => m.type === 'haventory/items/bulk') as {
+      operations: { payload: Record<string, unknown> }[];
+    };
+    expect(bulk.operations.map((o) => o.payload)).toEqual([
+      expect.objectContaining({ item_id: '1', area_id: 'area-kitchen' }),
+      expect.objectContaining({ item_id: '2', area_id: 'area-kitchen' }),
+    ]);
+    expect(bulk.operations.some((o) => 'location_id' in o.payload)).toBe(false);
+    expect(hass.__messages).toContainEqual(
+      expect.objectContaining({
+        type: 'haventory/location/update',
+        location_id: 'shelf-a',
+        new_parent_id: null,
+        area_id: 'area-kitchen',
+      }),
+    );
+    expect(store.state.value.locationsFlatCache?.some((l) => l.id === 'garage')).toBe(false);
   });
 
   it('merges a box as one item, leaving what it holds inside it', async () => {

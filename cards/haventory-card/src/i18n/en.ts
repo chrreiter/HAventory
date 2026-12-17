@@ -845,9 +845,7 @@ export const en = {
   'hv.organize.areaJoinTreeNone': 'Leaves {left}: the {root} tree has no area.',
   'hv.organize.mergeEffect':
     '{contents} move to "{target}", then "{source}" is deleted. Items in sub-locations stay where they are; their paths just change.',
-  'hv.organize.mergePickLocation': 'Pick a location to continue.',
-  'hv.organize.mergeAreasNote':
-    ' Areas group location trees and hold no items themselves, so the contents need a location to go to — to move this one into an area instead, edit it and pick the area as its parent.',
+  'hv.organize.mergePickTarget': 'Pick a location or an area to continue.',
   'hv.organize.statusSaveFailed': 'Could not save that status.',
   'hv.organize.statusReorderFailed': 'Could not reorder.',
   'hv.organize.statusDeleteFailed': 'Could not delete that status.',
