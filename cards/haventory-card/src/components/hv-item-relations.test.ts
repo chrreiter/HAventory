@@ -38,10 +38,51 @@ async function mount(item: Item, relations: RelationBindings) {
 }
 
 describe('hv-item-relations', () => {
-  it('draws nothing for an item that holds nothing and links to nothing', async () => {
-    const { sr } = await mount(makeItem({ id: 'plain' }), bindings());
-    expect(sr.querySelector('section')).toBe(null);
-    expect(sr.querySelector('[data-testid="relation-out-with"]')).toBe(null);
+  // Without these an empty item had no way to take its first content or link
+  // from the sheet, and a section would stand over nothing.
+  it('offers a first item inside and a first link where an item has neither', async () => {
+    const { el, sr } = await mount(makeItem({ id: 'plain' }), bindings());
+    expect(sr.querySelector('[data-testid="relation-contents"]')).toBe(null);
+    expect(sr.querySelector('[data-testid="relation-related-section"]')).toBe(null);
+    let addInside = 0;
+    el.addEventListener('add-inside', () => (addInside += 1));
+
+    one(sr, '[data-testid="relation-offer-inside"]').click();
+    await settle(el);
+    one(sr, '[data-testid="relation-add-new"]').click();
+    expect(addInside).toBe(1);
+    one(sr, '[data-testid="relation-add-existing"]').click();
+    await settle(el);
+    expect(q(sr, '[data-testid="relation-put-search"]')).not.toBe(null);
+
+    one(sr, '[data-testid="relation-offer-link"]').click();
+    await settle(el);
+    expect(q(sr, '[data-testid="relation-put-search"]')).toBe(null);
+    const linked: string[] = [];
+    el.addEventListener('link', (e) => linked.push((e as CustomEvent<{ item: Item }>).detail.item.id));
+    one(sr, '[data-testid="relation-link-search"]').dispatchEvent(
+      new CustomEvent('pick', { detail: { item: makeItem({ id: 'bags' }) } }),
+    );
+    expect(linked).toEqual(['bags']);
+  });
+
+  it('offers only the relation an item does not use yet', async () => {
+    const box = await mount(makeItem({ id: 'box', content_count: 1 }), bindings({ contents: [makeItem()] }));
+    expect(q(box.sr, '[data-testid="relation-offer-inside"]')).toBe(null);
+    expect(q(box.sr, '[data-testid="relation-offer-link"]')).not.toBe(null);
+
+    const linked = await mount(makeItem({ id: 'vac', related_ids: ['bags'] }), bindings());
+    expect(q(linked.sr, '[data-testid="relation-offer-inside"]')).not.toBe(null);
+    expect(q(linked.sr, '[data-testid="relation-offer-link"]')).toBe(null);
+  });
+
+  // The form that sets contentsOnly lists the links itself.
+  it('offers no link where only the contents are shown', async () => {
+    const { el, sr } = await mount(makeItem({ id: 'plain' }), bindings());
+    el.contentsOnly = true;
+    await settle(el);
+    expect(q(sr, '[data-testid="relation-offer-inside"]')).not.toBe(null);
+    expect(q(sr, '[data-testid="relation-offer-link"]')).toBe(null);
   });
 
   it('lists what a box holds, and what an item links to with where it is', async () => {

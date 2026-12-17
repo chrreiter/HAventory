@@ -16,8 +16,9 @@ import './hv-item-search';
 /**
  * The read sheet's view of the items around one item: the container it sits
  * in when that one is checked out, what it holds, and what it is linked to.
- * Each part draws only when there is something in it, so an item that uses
- * neither relation shows nothing here at all.
+ * A part with something in it draws as a section; an empty one is a single
+ * text action instead, so a first item can go inside or be linked without
+ * a heading over nothing.
  *
  * - **Out**: `open-item` with the item to show; `link` with the item to link;
  *   `put-inside` with the item to move in; `add-inside` for a new item inside.
@@ -134,6 +135,19 @@ export class HVItemRelations extends LitElement {
       }
       hv-item-search {
         margin-bottom: 8px;
+      }
+      section.offers {
+        padding-top: 0;
+      }
+      /* The first action's padding sits in the gutter, so its glyph lines up with the headings. */
+      .offer-actions {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 8px;
+        margin: 0 0 4px -8px;
+      }
+      .offer-actions .text-action {
+        margin-right: 0;
       }
       .hint {
         display: flex;
@@ -332,6 +346,62 @@ export class HVItemRelations extends LitElement {
     this.shadowRoot?.querySelector('hv-item-search')?.focus();
   }
 
+  /** A new item inside, or one already in the inventory moved in. */
+  private _renderAddMenu() {
+    if (!this._addOpen) return null;
+    return html`<div class="add-menu">
+      <button type="button" data-testid="relation-add-new" @click=${() => this._emit('add-inside')}>
+        ${icon('plus', 16)}${t('hv.relations.newInside')}
+      </button>
+      <button type="button" data-testid="relation-add-existing" @click=${() => void this._startSearch('put')}>
+        ${icon('box', 16)}${t('hv.relations.putInside')}
+      </button>
+    </div>`;
+  }
+
+  private _toggleAddMenu() {
+    this._addOpen = !this._addOpen;
+    this._searching = null;
+  }
+
+  /** The relations the item does not use yet, one text action each. */
+  private _renderOffers(item: Item) {
+    const inside = item.content_count <= 0;
+    const link = !this.contentsOnly && !item.related_ids.length;
+    if (!inside && !link) return null;
+    return html`<section class="offers" data-testid="relation-offers">
+      <div class="offer-actions">
+        ${
+          inside
+            ? html`<button
+              type="button"
+              class="text-action"
+              data-testid="relation-offer-inside"
+              aria-expanded=${String(this._addOpen)}
+              @click=${() => this._toggleAddMenu()}
+            >
+              ${icon('box', 16)}${t('hv.relations.addInside')}
+            </button>`
+            : null
+        }
+        ${
+          link
+            ? html`<button
+              type="button"
+              class="text-action"
+              data-testid="relation-offer-link"
+              @click=${() => void this._startSearch('link')}
+            >
+              ${icon('link', 16)}${t('hv.relations.linkItem')}
+            </button>`
+            : null
+        }
+      </div>
+      ${inside ? this._renderAddMenu() : null}
+      ${(inside && this._searching === 'put') || (link && this._searching === 'link') ? this._renderSearch(item) : null}
+    </section>`;
+  }
+
   private _renderContents(item: Item) {
     if (item.content_count <= 0) return null;
     return html`<section data-testid="relation-contents">
@@ -342,27 +412,12 @@ export class HVItemRelations extends LitElement {
           class="text-action"
           data-testid="relation-add"
           aria-expanded=${String(this._addOpen)}
-          @click=${() => {
-            this._addOpen = !this._addOpen;
-            this._searching = null;
-          }}
+          @click=${() => this._toggleAddMenu()}
         >
           ${icon('plus', 16)}${t('hv.relations.add')}
         </button>
       </header>
-      ${
-        this._addOpen
-          ? html`<div class="add-menu">
-            <button type="button" data-testid="relation-add-new" @click=${() => this._emit('add-inside')}>
-              ${icon('plus', 16)}${t('hv.relations.newInside')}
-            </button>
-            <button type="button" data-testid="relation-add-existing" @click=${() => void this._startSearch('put')}>
-              ${icon('box', 16)}${t('hv.relations.putInside')}
-            </button>
-          </div>`
-          : null
-      }
-      ${this._searching === 'put' ? this._renderSearch(item) : null}
+      ${this._renderAddMenu()} ${this._searching === 'put' ? this._renderSearch(item) : null}
       <ul>
         ${this._contents.map((it) => this._renderRow(it, 'content'))}
       </ul>
@@ -398,6 +453,7 @@ export class HVItemRelations extends LitElement {
           : null
       }
       ${this._renderContents(item)} ${this.contentsOnly ? null : this._renderRelated(item)}
+      ${this._renderOffers(item)}
     `;
   }
 }

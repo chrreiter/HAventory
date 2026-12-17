@@ -788,10 +788,10 @@ export class HVItemEditor extends LitElement {
     this._attachments?.endDrag();
   }
 
-  /** What a box holds, under its links; nothing on a new item or one that holds none. */
+  /** What a box holds, under its links, or the way to put a first thing inside; nothing on a new item. */
   private _renderContents() {
     const item = this.item;
-    if (!this.soleView || !item || !(item.content_count > 0)) return null;
+    if (!this.soleView || !item) return null;
     return html`<hv-item-relations
       class="cell span3"
       data-testid="editor-contents"

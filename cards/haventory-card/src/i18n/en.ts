@@ -893,6 +893,7 @@ export const en = {
   'hv.relations.unlink': 'Unlink {name}',
   'hv.relations.inside': 'Inside',
   'hv.relations.add': 'Add',
+  'hv.relations.addInside': 'Put something inside',
   'hv.relations.newInside': 'New item inside',
   'hv.relations.putInside': 'Put items inside',
   'hv.relations.putSearch': 'Find an item to put inside…',
