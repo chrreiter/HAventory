@@ -41,7 +41,7 @@ class ItemFilter(TypedDict, total=False):
     low_stock_only: bool
     # Orders low-stock items first rather than filtering.
     low_stock_first: bool
-    # Not placed: no location and no area.
+    # Not placed: no location, no area and no container.
     orphaned_only: bool
     # `*overdue*` excludes today; `*_due_only` includes it. See `_DATE_FILTERS`.
     overdue_only: bool
@@ -55,6 +55,10 @@ class ItemFilter(TypedDict, total=False):
     # `None` means no area filter, as omitting the key does.
     area_id: str | None
     include_subtree: bool
+    # The items directly inside this item; `None` is no filter.
+    container_id: str | None
+    # The items linked to this item; `None` is no filter.
+    related_to: str | None
     updated_after: str
     created_after: str
     updated_before: str
@@ -152,6 +156,9 @@ def validate_item_filter(flt: object) -> None:
         raise ValidationError(f"unknown filter key(s): {', '.join(unknown)}")
     if "area_id" in flt:
         validate_area_filter(flt["area_id"])
+    for key in ("container_id", "related_to"):
+        if flt.get(key) is not None and not isinstance(flt[key], str):
+            raise ValidationError(f"{key} must be an item id or null")
 
 
 def validate_sort(sort: object) -> None:
@@ -235,12 +242,16 @@ def _parse_location_selection(location_ids: Sequence[str]) -> list[uuid.UUID]:
 def _item_matches_locations(
     item: Item, needles: Sequence[uuid.UUID], include_subtree: bool
 ) -> bool:
-    """True when the item sits in, or with ``include_subtree`` under, a selected location."""
+    """True when the item sits in, or with ``include_subtree`` under, a selected location.
 
-    if not item.location_id:
+    An item inside another sits where its outermost container does.
+    """
+
+    placed = item.placed_location_id
+    if not placed:
         return False
     return any(
-        item.location_id == needle or (include_subtree and needle in item.location_path.id_path)
+        placed == needle or (include_subtree and needle in item.location_path.id_path)
         for needle in needles
     )
 
@@ -284,6 +295,21 @@ def _beyond_bound(item: Item, *, read: Callable[[Item], str], bound: str, after:
     return value > bound if after else value < bound
 
 
+def _relation_predicates(flt: ItemFilter) -> list[Callable[[Item], bool]]:
+    """The tests for ``container_id`` and ``related_to``, which name another item."""
+
+    predicates: list[Callable[[Item], bool]] = []
+    container = flt.get("container_id")
+    if isinstance(container, str):
+        wanted = container.strip()
+        predicates.append(lambda item: str(item.container_id) == wanted)
+    related = flt.get("related_to")
+    if isinstance(related, str):
+        linked = related.strip()
+        predicates.append(lambda item: any(str(r) == linked for r in item.related_ids))
+    return predicates
+
+
 def _filter_predicates(
     flt: ItemFilter, *, known_statuses: Collection[str], today: date
 ) -> list[Callable[[Item], bool]]:
@@ -315,7 +341,12 @@ def _filter_predicates(
     if flt.get("low_stock_only"):
         predicates.append(item_is_low_stock)
     if flt.get("orphaned_only"):
-        predicates.append(lambda item: item.location_id is None and item.area_id is None)
+        predicates.append(
+            lambda item: (
+                item.location_id is None and item.area_id is None and item.container_id is None
+            )
+        )
+    predicates.extend(_relation_predicates(flt))
 
     day = today.isoformat()
     predicates.extend(
@@ -375,11 +406,22 @@ AREA_ONLY_SORT_KEY_DESC: Final[str] = "\x00"
 
 
 def location_sort_key(item: Item, order: str) -> str:
-    """Sort key for an item's place: located by path, then area-only, then unplaced."""
+    """Sort key for an item's place: located by path, then area-only, then unplaced.
+
+    An item inside another sorts by its location path and then its containers'
+    names, so it follows the container it is in.
+    """
 
     if item.location_path.sort_key:
-        return item.location_path.sort_key
-    if item.area_id is not None and item.location_id is None:
+        if not item.container_path:
+            return item.location_path.sort_key
+        return " / ".join(
+            [
+                item.location_path.sort_key,
+                *(normalize_text_for_sort(c.name) for c in item.container_path),
+            ]
+        )
+    if item.placed_area_id is not None and item.placed_location_id is None:
         return AREA_ONLY_SORT_KEY_ASC if order == "asc" else AREA_ONLY_SORT_KEY_DESC
     return UNLOCATED_SORT_KEY if order == "asc" else ""
 

@@ -528,6 +528,10 @@ export function makeMockHass(initial?: MockConfig): MockHass {
             reminder_interval: null,
             effective_area_id: (msg as any).area_id ?? null,
             attachments: [],
+            container_id: (msg as any).container_id ?? null,
+            related_ids: ((msg as any).related_ids as string[]) ?? [],
+            container_path: [],
+            content_count: 0,
           };
           items.unshift(created);
           return created as unknown as T;
@@ -1004,6 +1008,10 @@ export function makeItem(partial?: Partial<Item>): Item {
     category: partial?.category ?? null,
     low_stock_threshold: partial?.low_stock_threshold ?? null,
     custom_fields: partial?.custom_fields ?? {},
+    container_id: partial?.container_id ?? null,
+    related_ids: partial?.related_ids ?? [],
+    container_path: partial?.container_path ?? [],
+    content_count: partial?.content_count ?? 0,
     created_at: partial?.created_at ?? now,
     updated_at: partial?.updated_at ?? now,
     version: partial?.version ?? 1,

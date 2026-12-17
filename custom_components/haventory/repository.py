@@ -30,13 +30,17 @@ from .location_paths import (
 from .logs import context_logger
 from .models import (
     DEFAULT_ITEM_STATUS,
+    EMPTY_LOCATION_PATH,
     AttachmentMeta,
+    ContainerRef,
+    Containment,
     Item,
     Location,
     StatusDefinition,
     new_uuid4,
     seed_status_definitions,
     serialize_status_definition,
+    sorted_ids,
     validate_status_definition,
 )
 from .pagination import PageResult, paginate
@@ -58,7 +62,10 @@ from .query import (
 )
 from .timestamps import monotonic_timestamp_after, today_local_date
 from .validation import (
+    CONTAINER_MAX_DEPTH,
+    RELATED_MAX_COUNT,
     parse_uuid4,
+    parse_uuid4_list,
     require_string_list,
     validate_status_slug,
     validate_write_name,
@@ -108,11 +115,23 @@ def _parse_reminder_date(value: str, field: str) -> date:
         ) from exc
 
 
+def _place_shown(item: Item) -> tuple[object, ...]:
+    """What the items inside ``item`` read off it: its name and where it is."""
+
+    return (item.name, item.placed_location_id, item.placed_area_id, item.container_path)
+
+
 class Repository:
     """In-memory repository maintaining indexes and providing operations.
 
     Only an item edit moves an item's ``version``; a location rename or move
-    rewrites ``location_path`` under it and leaves ``version`` alone.
+    rewrites ``location_path`` under it and leaves ``version`` alone, and so
+    does a container's rename or move for the items inside it.
+
+    An item inside another is indexed under the place its outermost container
+    has, so a location or area selection, and every count, includes what the
+    containers there hold. A related link is saved on both items, so linking or
+    unlinking is an edit of both.
     """
 
     def __init__(self) -> None:
@@ -273,14 +292,18 @@ class Repository:
         if item_is_low_stock(item):
             self._low_stock_item_ids.add(item_key)
 
-        if item.location_id:
-            self._add_to_bucket(self._items_by_location_id, str(item.location_id), item_key)
+        if item.container_id is not None:
+            self._add_to_bucket(self._contents_by_container_id, str(item.container_id), item_key)
 
-            eff_area_id = self.effective_area_id(str(item.location_id))
+        placed_location_id = item.placed_location_id
+        if placed_location_id:
+            self._add_to_bucket(self._items_by_location_id, str(placed_location_id), item_key)
+
+            eff_area_id = self.effective_area_id(str(placed_location_id))
             if eff_area_id is not None:
                 self._add_to_bucket(self._items_by_area_id, eff_area_id, item_key)
-        elif item.area_id is not None:
-            self._add_to_bucket(self._items_by_area_id, item.area_id, item_key)
+        elif item.placed_area_id is not None:
+            self._add_to_bucket(self._items_by_area_id, item.placed_area_id, item_key)
 
     def _unindex_item(self, item: Item) -> None:
         item_key = str(item.id)
@@ -297,11 +320,17 @@ class Repository:
         self._checked_out_item_ids.discard(item_key)
         self._low_stock_item_ids.discard(item_key)
 
-        if item.location_id:
-            self._remove_from_bucket(self._items_by_location_id, str(item.location_id), item_key)
+        if item.container_id is not None:
+            self._remove_from_bucket(
+                self._contents_by_container_id, str(item.container_id), item_key
+            )
+
+        placed_location_id = item.placed_location_id
+        if placed_location_id:
+            self._remove_from_bucket(self._items_by_location_id, str(placed_location_id), item_key)
             self._remove_item_from_all_area_buckets(item_key)
-        elif item.area_id is not None:
-            self._remove_from_bucket(self._items_by_area_id, item.area_id, item_key)
+        elif item.placed_area_id is not None:
+            self._remove_from_bucket(self._items_by_area_id, item.placed_area_id, item_key)
 
         self._items_by_id.pop(item_key, None)
 
@@ -528,11 +557,199 @@ class Repository:
                     if new_area is not None:
                         self._add_to_bucket(self._items_by_area_id, new_area, item_id)
 
-    def create_item(self, payload: ItemCreate) -> Item:
-        item = create_item_from_create(
-            payload, locations_by_id=self._locations_by_id, known_statuses=self.status_slugs()
+    # Containers
+
+    def contents_below(self, item_id: str | uuid.UUID) -> list[str]:
+        """The ids of every item inside this one, at any depth, containers first."""
+
+        result: list[str] = []
+        queue = deque([str(item_id)])
+        while queue:
+            for content_key in sorted(self._contents_by_container_id.get(queue.popleft(), ())):
+                result.append(content_key)
+                queue.append(content_key)
+        return result
+
+    def content_count(self, item_id: str | uuid.UUID) -> int:
+        """How many items sit directly inside this one."""
+
+        return len(self._contents_by_container_id.get(str(item_id), ()))
+
+    def _containers_above(self, item_key: str) -> int:
+        """How many containers ``item_key`` sits inside, counted outwards."""
+
+        depth = 0
+        cursor = self._items_by_id.get(item_key)
+        while (
+            cursor is not None and cursor.container_id is not None and depth <= CONTAINER_MAX_DEPTH
+        ):
+            depth += 1
+            cursor = self._items_by_id.get(str(cursor.container_id))
+        return depth
+
+    def _contents_height(self, item_key: str) -> int:
+        """How many levels of contents ``item_key`` holds below itself."""
+
+        height = 0
+        level = set(self._contents_by_container_id.get(item_key, ()))
+        while level and height <= CONTAINER_MAX_DEPTH:
+            height += 1
+            level = set().union(*(self._contents_by_container_id.get(k, ()) for k in level))
+        return height
+
+    def _check_container(self, item_key: str | None, container_key: str) -> None:
+        """Refuse putting ``item_key`` (``None`` for a new item) inside ``container_key``.
+
+        An item cannot hold itself, directly or through what it holds, and no
+        item may end up more than ``CONTAINER_MAX_DEPTH`` containers deep,
+        counting the items already inside the one being moved.
+        """
+
+        if item_key is not None and (
+            container_key == item_key or container_key in self.contents_below(item_key)
+        ):
+            raise ValidationError(
+                "an item cannot be put inside itself or inside an item it holds",
+                key="container_cycle",
+            )
+        height = self._contents_height(item_key) if item_key is not None else 0
+        if self._containers_above(container_key) + 1 + height > CONTAINER_MAX_DEPTH:
+            raise ValidationError(
+                f"items can be nested at most {CONTAINER_MAX_DEPTH} containers deep",
+                key="container_too_deep",
+                placeholders={"max": CONTAINER_MAX_DEPTH},
+            )
+
+    @staticmethod
+    def _derive_containment(item: Item, items_by_id: dict[str, Item]) -> Item:
+        """``item`` with its containment and path derived from its containers.
+
+        The outermost container's placement and path are the item's own. The walk
+        stops at ``CONTAINER_MAX_DEPTH``, which writes enforce and a load repairs,
+        so a damaged chain cannot loop.
+        """
+
+        if item.container_id is None:
+            if item.containment is None:
+                return item
+            return item.with_containment(None, item.location_path)
+        refs: list[ContainerRef] = []
+        outermost: Item | None = None
+        cursor = items_by_id.get(str(item.container_id))
+        while cursor is not None and len(refs) < CONTAINER_MAX_DEPTH:
+            refs.append(ContainerRef(id=cursor.id, name=cursor.name))
+            outermost = cursor
+            if cursor.container_id is None:
+                break
+            cursor = items_by_id.get(str(cursor.container_id))
+        containment = Containment(
+            path=tuple(reversed(refs)),
+            location_id=outermost.location_id if outermost is not None else None,
+            area_id=outermost.area_id if outermost is not None else None,
         )
+        path = (
+            outermost.location_path
+            if outermost is not None and outermost.location_id is not None
+            else EMPTY_LOCATION_PATH
+        )
+        if containment == item.containment and path == item.location_path:
+            return item
+        return item.with_containment(containment, path)
+
+    def _refresh_contents(self, item_key: str) -> None:
+        """Re-derive the place of everything inside ``item_key`` after it changed.
+
+        Containers come before what they hold, so each item reads its
+        containers as they now are.
+        """
+
+        for content_key in self.contents_below(item_key):
+            old = self._items_by_id[content_key]
+            new = self._derive_containment(old, self._items_by_id)
+            if new is not old:
+                self._reindex_item_replacement(old, new)
+
+    # Related links
+
+    def _requested_links(self, raw: object, field_name: str, item_key: str | None) -> set[str]:
+        """The item ids a write links to, each an existing item other than the writer."""
+
+        keys: set[str] = set()
+        for linked in parse_uuid4_list(raw, field_name=field_name):
+            linked_key = str(linked)
+            if linked_key == item_key:
+                raise ValidationError("an item cannot be related to itself", key="related_self")
+            if linked_key not in self._items_by_id:
+                raise ValidationError(
+                    f"{field_name} must reference existing items", key="related_not_found"
+                )
+            keys.add(linked_key)
+        return keys
+
+    def _check_link_room(self, item_key: str | None, links: set[str], before: set[str]) -> None:
+        """Refuse a write that takes an item, or an item it links to, over the cap.
+
+        Only growth is refused, so an item already over the cap can still lose links.
+        """
+
+        if len(links) > RELATED_MAX_COUNT and len(links) > len(before):
+            raise ValidationError(
+                f"an item can have at most {RELATED_MAX_COUNT} related items",
+                key="related_too_many",
+                placeholders={"max": RELATED_MAX_COUNT},
+            )
+        for added in links - before:
+            other = self._items_by_id[added]
+            if item_key is None or uuid.UUID(item_key) not in other.related_ids:
+                if len(other.related_ids) + 1 > RELATED_MAX_COUNT:
+                    raise ValidationError(
+                        f"an item can have at most {RELATED_MAX_COUNT} related items",
+                        key="related_too_many",
+                        placeholders={"max": RELATED_MAX_COUNT},
+                    )
+
+    def _relink(self, item_key: str, *, added: Iterable[str], removed: Iterable[str]) -> None:
+        """Write the other half of each link ``item_key`` gained or lost.
+
+        An ordinary versioned edit of each other item: the link is saved on it.
+        """
+
+        item_uuid = uuid.UUID(item_key)
+        for other_key, gain in [*((k, True) for k in added), *((k, False) for k in removed)]:
+            other = self._items_by_id.get(other_key)
+            if other is None:
+                continue
+            links = set(other.related_ids)
+            if gain:
+                links.add(item_uuid)
+            else:
+                links.discard(item_uuid)
+            if links == set(other.related_ids):
+                continue
+            updated = replace(
+                other,
+                related_ids=sorted_ids(links),
+                updated_at=monotonic_timestamp_after(other.updated_at),
+                version=other.version + 1,
+            )
+            self._reindex_item_replacement(other, updated)
+
+    def create_item(self, payload: ItemCreate) -> Item:
+        links = self._requested_links(payload.get("related_ids"), "related_ids", None)
+        self._check_link_room(None, links, set())
+        item = create_item_from_create(
+            payload,
+            locations_by_id=self._locations_by_id,
+            known_statuses=self.status_slugs(),
+            items_by_id=self._items_by_id,
+        )
+        if item.container_id is not None:
+            self._check_container(None, str(item.container_id))
+        if links:
+            item = replace(item, related_ids=sorted_ids(uuid.UUID(k) for k in links))
+        item = self._derive_containment(item, self._items_by_id)
         self._index_item(item)
+        self._relink(str(item.id), added=links, removed=())
         LOGGER.debug(
             "Item created",
             extra={"op": "create_item", "item_id": item.id},
@@ -561,13 +778,33 @@ class Repository:
         self, item_id: str | uuid.UUID, update: ItemUpdate, *, expected_version: int | None = None
     ) -> Item:
         current = self._item_at_version(item_id, expected_version)
+        key = str(current.id)
+        before = {str(r) for r in current.related_ids}
+        added = self._requested_links(update.get("related_add"), "related_add", key)
+        removed = {
+            str(r)
+            for r in parse_uuid4_list(update.get("related_remove"), field_name="related_remove")
+        }
+        links = (before | added) - removed
+        self._check_link_room(key, links, before)
         updated = apply_item_update(
             current,
             update,
             locations_by_id=self._locations_by_id,
             known_statuses=self.status_slugs(),
+            items_by_id=self._items_by_id,
         )
+        if updated.container_id is not None and updated.container_id != current.container_id:
+            self._check_container(key, str(updated.container_id))
+        if links != before:
+            updated = replace(updated, related_ids=sorted_ids(uuid.UUID(k) for k in links))
+        updated = self._derive_containment(updated, self._items_by_id)
         self._reindex_item_replacement(current, updated)
+        self._relink(key, added=links - before, removed=before - links)
+        if self._contents_by_container_id.get(key) and _place_shown(current) != _place_shown(
+            updated
+        ):
+            self._refresh_contents(key)
         LOGGER.debug(
             "Item updated",
             extra={
@@ -579,8 +816,48 @@ class Repository:
         )
         return updated
 
-    def delete_item(self, item_id: str | uuid.UUID, *, expected_version: int | None = None) -> None:
-        self._unindex_item(self._item_at_version(item_id, expected_version))
+    def delete_item(
+        self,
+        item_id: str | uuid.UUID,
+        *,
+        expected_version: int | None = None,
+        release_contents: bool = False,
+    ) -> None:
+        """Delete an item, dropping its links from the items it was linked to.
+
+        An item that holds others is refused unless ``release_contents``: then
+        what it held directly takes its place, as an edit of each, and keeps
+        whatever it holds in turn.
+        """
+
+        item = self._item_at_version(item_id, expected_version)
+        key = str(item.id)
+        contents = sorted(self._contents_by_container_id.get(key, ()))
+        if contents and not release_contents:
+            raise ValidationError(
+                "this item holds other items; move them out first or release them",
+                key="item_has_contents",
+                placeholders={"count": len(contents)},
+            )
+        self._unindex_item(item)
+        self._relink(key, added=(), removed=[str(r) for r in item.related_ids])
+        for content_key in contents:
+            held = self._items_by_id[content_key]
+            released = replace(
+                held,
+                location_id=item.location_id,
+                area_id=item.area_id,
+                container_id=item.container_id,
+                location_path=(
+                    item.location_path if item.location_id is not None else EMPTY_LOCATION_PATH
+                ),
+                updated_at=monotonic_timestamp_after(held.updated_at),
+                version=held.version + 1,
+            )
+            self._reindex_item_replacement(
+                held, self._derive_containment(released, self._items_by_id)
+            )
+            self._refresh_contents(content_key)
         LOGGER.debug(
             "Item deleted",
             extra={"op": "delete_item", "item_id": str(item_id)},
@@ -797,6 +1074,19 @@ class Repository:
             return None
         return next((a for a in item.attachments if str(a.id) == attachment_id), None)
 
+    def _relation_buckets(self, flt: ItemFilter) -> list[set[str]]:
+        """The ids ``container_id`` and ``related_to`` narrow to, from the item they name."""
+
+        buckets: list[set[str]] = []
+        container_key = flt.get("container_id")
+        if isinstance(container_key, str):
+            buckets.append(self._contents_by_container_id.get(container_key.strip(), set()))
+        related_key = flt.get("related_to")
+        if isinstance(related_key, str):
+            linked = self._items_by_id.get(related_key.strip())
+            buckets.append({str(r) for r in linked.related_ids} if linked is not None else set())
+        return buckets
+
     def _matching_items(self, flt: ItemFilter | None) -> list[Item]:
         """The items ``flt`` keeps, narrowed through the indexes before the scan.
 
@@ -841,6 +1131,7 @@ class Repository:
             buckets.append(self._checked_out_item_ids)
         if flt.get("low_stock_only"):
             buckets.append(self._low_stock_item_ids)
+        buckets.extend(self._relation_buckets(flt))
 
         source: Iterable[Item] = self._items_by_id.values()
         if buckets:
@@ -897,7 +1188,7 @@ class Repository:
         # The other three share one walk over the whole inventory.
         inspection_overdue = inspection_due = reminder_due = not_placed = 0
         for it in self._items_by_id.values():
-            not_placed += it.location_id is None and it.area_id is None
+            not_placed += it.location_id is None and it.area_id is None and it.container_id is None
             inspection_overdue += item_inspection_is_overdue(it, day=day)
             inspection_due += item_inspection_is_due(it, day=day)
             reminder_due += item_reminder_is_due(it, day=day)
@@ -918,14 +1209,16 @@ class Repository:
         }
 
     def count_matching_by_location(self, flt: ItemFilter | None = None) -> dict[str | None, int]:
-        """Count filter matches by the item's own location (``None`` for none).
+        """Count filter matches by the location each item is in (``None`` for none).
 
-        Direct counts: a caller wanting subtree totals rolls them up.
+        An item inside another counts where its outermost container is. Direct
+        counts: a caller wanting subtree totals rolls them up.
         """
 
         counts: dict[str | None, int] = {}
         for item in self._matching_items(flt):
-            key = str(item.location_id) if item.location_id is not None else None
+            placed = item.placed_location_id
+            key = str(placed) if placed is not None else None
             counts[key] = counts.get(key, 0) + 1
         return counts
 
@@ -944,11 +1237,12 @@ class Repository:
         if flt is not None:
             matching = {}
             for item in self._matching_items(flt):
-                if item.location_id is None and item.area_id is not None:
-                    matching[item.area_id] = matching.get(item.area_id, 0) + 1
+                area = item.placed_area_id
+                if item.placed_location_id is None and area is not None:
+                    matching[area] = matching.get(area, 0) + 1
         direct: dict[str, int] = {}
         for area, ids in self._items_by_area_id.items():
-            count = sum(1 for key in ids if self._items_by_id[key].location_id is None)
+            count = sum(1 for key in ids if self._items_by_id[key].placed_location_id is None)
             if count:
                 direct[area] = count
         return {
@@ -1260,6 +1554,7 @@ class Repository:
         self._derive_location_paths()
         known_statuses = self.status_slugs()
         missing_location: list[tuple[str, str]] = []
+        loaded: dict[str, Item] = {}
 
         def load_item(key: str, row: Any) -> None:
             item = Item.from_dict(
@@ -1273,7 +1568,7 @@ class Repository:
                 # can be edited and moved again once a lossy load lets it in.
                 missing_location.append((str(item.id), str(item.location_id)))
                 item = replace(item, location_id=None)
-            self._index_item(item)
+            loaded[str(item.id)] = item
 
         dropped_item_ids = load_rows(
             data.get("items") or {},
@@ -1282,6 +1577,11 @@ class Repository:
             id_field="item_id",
             what="item",
         )
+        # Containment and links read other items, so they wait for every row.
+        missing_location.extend(_cut_broken_containers(loaded))
+        _complete_links(loaded)
+        for item in loaded.values():
+            self._index_item(self._derive_containment(item, loaded))
         cycle_members, blocked_below = self._unrooted_location_ids()
         self._last_load_report = LoadReport(
             dropped_item_ids=tuple(dropped_item_ids),
@@ -1364,7 +1664,10 @@ class Repository:
         self._status_to_item_ids: dict[str, set[str]] = {}
         self._checked_out_item_ids: set[str] = set()
         self._low_stock_item_ids: set[str] = set()
+        # Keyed by the location an item is in directly or through its containers.
         self._items_by_location_id: dict[str, set[str]] = {}
+        # Each container's direct contents.
+        self._contents_by_container_id: dict[str, set[str]] = {}
         # Area index
         self._items_by_area_id: dict[str, set[str]] = {}
         # Location tree index
@@ -1459,3 +1762,66 @@ class Repository:
         repo = Repository()
         repo.load_state(data)
         return repo
+
+
+def _cut_broken_containers(items: dict[str, Item]) -> list[tuple[str, str]]:
+    """Unplace each item whose container chain never reaches a placed item.
+
+    A chain breaks on a container the load does not hold (its row was
+    unreadable), loops back on itself, or runs deeper than
+    ``CONTAINER_MAX_DEPTH``; no write makes any of them. The item whose own
+    ``container_id`` breaks the chain is cut, first in id order, until every
+    chain holds, so the items below it keep their place inside it. Returns
+    ``(item id, container id)`` for each one cut, which the load reports as an
+    item whose place is gone.
+    """
+
+    def breaks_at(key: str) -> str | None:
+        seen = [key]
+        cursor = items[key]
+        while cursor.container_id is not None:
+            parent = str(cursor.container_id)
+            if parent not in items or parent in seen or len(seen) > CONTAINER_MAX_DEPTH:
+                return seen[-1]
+            seen.append(parent)
+            cursor = items[parent]
+        return None
+
+    cut: list[tuple[str, str]] = []
+    while True:
+        broken = next(
+            (
+                at
+                for key in sorted(items)
+                if items[key].container_id is not None and (at := breaks_at(key)) is not None
+            ),
+            None,
+        )
+        if broken is None:
+            return cut
+        item = items[broken]
+        cut.append((broken, str(item.container_id)))
+        items[broken] = replace(item, container_id=None)
+
+
+def _complete_links(items: dict[str, Item]) -> None:
+    """Make every link name a loaded item other than its own, on both sides.
+
+    Writes always save both halves; a load meets one half alone only where the
+    other item's row was unreadable or the file was edited by hand. A link to
+    an item the load does not hold is dropped, and a half link is completed
+    rather than dropped, which keeps what the file says.
+    """
+
+    partners: dict[str, set[uuid.UUID]] = {key: set() for key in items}
+    for key, item in items.items():
+        for linked in item.related_ids:
+            other = str(linked)
+            if other == key or other not in items:
+                continue
+            partners[key].add(linked)
+            partners[other].add(item.id)
+    for key, linked_ids in partners.items():
+        ordered = sorted_ids(linked_ids)
+        if ordered != items[key].related_ids:
+            items[key] = replace(items[key], related_ids=ordered)

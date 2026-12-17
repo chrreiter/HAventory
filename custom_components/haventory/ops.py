@@ -26,7 +26,7 @@ another save.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
 
 from homeassistant.core import HomeAssistant
@@ -37,6 +37,7 @@ from . import todo_bridge
 from .events import (
     notify_batch_settled,
     notify_bulk_mutation,
+    notify_carried,
     notify_counts,
     notify_dataset_replaced,
     notify_location_mutation,
@@ -75,7 +76,10 @@ class Written:
     the location edit that re-anchors a subtree without moving a path.
     ``counts`` is False for an item edit that moves no count. ``detached`` are
     the attachments whose bytes go once the save lands. ``reassigned`` are the
-    items a status delete rewrote, as saved.
+    items a status delete rewrote, as saved. ``carried`` are the other items an
+    item write changed, each with its action and whether it was saved as an edit
+    of that item (a link's other half, an item released from a deleted
+    container) or only moved with its container, which saves nothing of its own.
     """
 
     noun: Literal["item", "location", "status", "dataset"]
@@ -85,6 +89,7 @@ class Written:
     counts: bool = True
     detached: tuple[tuple[str, AttachmentMeta], ...] = ()
     reassigned: tuple[dict[str, Any], ...] = ()
+    carried: tuple[tuple[str, dict[str, Any], bool], ...] = ()
 
 
 Op = Callable[[HomeAssistant, dict[str, Any]], Written]
@@ -121,8 +126,48 @@ def _update(
     update: ItemUpdate,
     action: str = "updated",
 ) -> Written:
-    expected = payload.get("expected_version")
-    return _item(hass, _repo(hass).update_item(item_id, update, expected_version=expected), action)
+    repo = _repo(hass)
+    before = repo.get_item(item_id)
+    updated = repo.update_item(item_id, update, expected_version=payload.get("expected_version"))
+    return _with_carried(hass, _item(hass, updated, action), before, updated)
+
+
+def _with_carried(
+    hass: HomeAssistant, written: Written, before: Item | None, after: Item
+) -> Written:
+    """``written`` plus the other items the write changed.
+
+    Each item whose link the write added or removed was saved with the other
+    half. Each item inside ``after`` moved with it when the write changed where
+    ``after`` is or what it is called, and saved nothing of its own.
+    """
+
+    repo = _repo(hass)
+    old_links = set(before.related_ids) if before is not None else set()
+    relinked = sorted(str(r) for r in old_links ^ set(after.related_ids))
+    carried: list[tuple[str, dict[str, Any], bool]] = [
+        ("updated", serialize_item(hass, repo.get_item(key)), True) for key in relinked
+    ]
+    if before is not None and (
+        before.name,
+        before.placed_location_id,
+        before.placed_area_id,
+        before.container_path,
+        before.location_path,
+    ) != (
+        after.name,
+        after.placed_location_id,
+        after.placed_area_id,
+        after.container_path,
+        after.location_path,
+    ):
+        carried.extend(
+            ("moved", serialize_item(hass, repo.get_item(key)), False)
+            for key in repo.contents_below(after.id)
+        )
+    if not carried:
+        return written
+    return replace(written, carried=tuple(carried))
 
 
 def _require_known_placement_area(
@@ -144,7 +189,8 @@ def _require_known_placement_area(
 
 def _op_item_create(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     _require_known_placement_area(hass, payload, None)
-    return _item(hass, _repo(hass).create_item(cast("ItemCreate", payload)), "created")
+    created = _repo(hass).create_item(cast("ItemCreate", payload))
+    return _with_carried(hass, _item(hass, created, "created"), None, created)
 
 
 def _op_item_update(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
@@ -152,25 +198,44 @@ def _op_item_update(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     exclude_keys = {"item_id", "expected_version"}
     update = cast("ItemUpdate", {k: v for k, v in payload.items() if k not in exclude_keys})
     _require_known_placement_area(hass, payload, _repo(hass).get_item(item_id).area_id)
-    # A call that carried a location or an area moved the item, whatever else it
-    # carried: a subscriber filtered by location acts on `moved` and not on `updated`.
-    moved = "location_id" in update or "area_id" in update
+    # A call that carried a placement moved the item, whatever else it carried:
+    # a subscriber filtered by location acts on `moved` and not on `updated`.
+    moved = "location_id" in update or "area_id" in update or "container_id" in update
     return _update(hass, payload, item_id, update, "moved" if moved else "updated")
 
 
 def _op_item_delete(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     repo = _repo(hass)
     item_id = _payload_item_id(payload)
-    before = _item(hass, repo.get_item(item_id), "deleted")
-    repo.delete_item(item_id, expected_version=payload.get("expected_version"))
-    return before
+    item = repo.get_item(item_id)
+    before = _item(hass, item, "deleted")
+    held = repo.contents_below(item.id)
+    direct = {key for key in held if repo.get_item(key).container_id == item.id}
+    repo.delete_item(
+        item_id,
+        expected_version=payload.get("expected_version"),
+        release_contents=payload.get("release_contents") is True,
+    )
+    carried = [
+        ("updated", serialize_item(hass, repo.get_item(str(key))), True)
+        for key in sorted(str(r) for r in item.related_ids)
+    ]
+    # What it held directly was saved in its place; what those hold moved with them.
+    carried.extend(
+        ("moved", serialize_item(hass, repo.get_item(key)), key in direct) for key in held
+    )
+    return replace(before, carried=tuple(carried)) if carried else before
 
 
 def _op_item_move(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     # The placement is set wholesale: a field the payload leaves out is cleared.
     item_id = _payload_item_id(payload)
     _require_known_placement_area(hass, payload, _repo(hass).get_item(item_id).area_id)
-    update = ItemUpdate(location_id=payload.get("location_id"), area_id=payload.get("area_id"))
+    update = ItemUpdate(
+        location_id=payload.get("location_id"),
+        area_id=payload.get("area_id"),
+        container_id=payload.get("container_id"),
+    )
     return _update(hass, payload, item_id, update, "moved")
 
 
@@ -600,6 +665,8 @@ async def _announce(hass: HomeAssistant, written: Written, *, batch_row: bool = 
             counts=written.counts,
             batch_row=batch_row,
         )
+        if written.carried:
+            notify_carried(hass, written.carried)
     elif written.noun == "location":
         notify_location_mutation(
             hass, action=written.action, location=written.entity, repaint=written.repaint

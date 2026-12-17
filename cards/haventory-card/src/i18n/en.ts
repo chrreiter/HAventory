@@ -505,7 +505,16 @@ export const en = {
   'hv.serverError.location_has_children': 'This location still has sub-locations. Move or delete them first.',
   'hv.serverError.location_has_items': 'This location still contains items. Move or delete them first.',
   'hv.serverError.area_blank': 'The area must not be empty. Leave it out or set it to null to clear it.',
-  'hv.serverError.placement_conflict': 'An item is either in a location or directly in an area, not both.',
+  'hv.serverError.placement_conflict':
+    'An item is in a location, directly in an area or inside another item, only one at a time.',
+  'hv.serverError.container_not_found': 'The item to put this one inside does not exist.',
+  'hv.serverError.container_cycle': 'An item cannot be put inside itself or inside an item it holds.',
+  'hv.serverError.container_too_deep': 'Items can be nested at most {max} containers deep.',
+  'hv.serverError.item_has_contents':
+    'This item holds {count} item(s). Take them out first, or delete it with release_contents to leave them where it was.',
+  'hv.serverError.related_not_found': 'A related item does not exist.',
+  'hv.serverError.related_self': 'An item cannot be related to itself.',
+  'hv.serverError.related_too_many': 'An item can have at most {max} related items.',
   'hv.serverError.area_not_found': 'Home Assistant has no area with this ID.',
   'hv.serverError.item_id_required': 'An item ID is required.',
   'hv.serverError.invalid_uuid': '{field} is not a valid ID.',

@@ -81,7 +81,15 @@ def test_the_collections_inside_a_record_cannot_be_edited() -> None:
 def test_the_draft_holds_exactly_the_fields_a_client_writes() -> None:
     """A field added to ``Item`` has to be added to the draft, or be decided outside it."""
 
-    decided_outside_the_rules = {"id", "created_at", "updated_at", "version", "attachments"}
+    decided_outside_the_rules = {
+        "id",
+        "created_at",
+        "updated_at",
+        "version",
+        "attachments",
+        "related_ids",
+        "containment",
+    }
     item_fields = {f.name for f in fields(Item) if f.init}
     assert {f.name for f in fields(_ItemDraft)} == item_fields - decided_outside_the_rules
 

@@ -846,3 +846,55 @@ def test_warnings_do_not_reach_import_execute() -> None:
     repo.load_state(target)
 
     assert sorted(item.name for item in repo.list_items()["items"]) == ["Hammer", "Hammer"]
+
+
+BOX_ID = "66666666-6666-4666-8666-666666666666"
+
+
+def test_a_merge_takes_the_placement_as_one_unit() -> None:
+    """A document that puts an item in a box takes it out of its stored location."""
+
+    repo = Repository()
+    shelf = repo.create_location(name="Shelf")
+    box = repo.create_item({"name": "Toolbox"})
+    meter = repo.create_item({"name": "Meter", "location_id": str(shelf.id)})
+    incoming = _item_doc(id=str(meter.id), name="Meter", container_id=str(box.id))
+
+    report, target = _plan(repo, _doc([incoming]))
+
+    assert report["valid"] is True, report["errors"]
+    assert target is not None
+    row = target["items"][str(meter.id)]
+    assert (row.get("location_id"), row["container_id"]) == (None, str(box.id))
+
+
+@pytest.mark.parametrize(
+    ("box_container", "expected_path"),
+    [
+        (NEW_ID, f"items[{BOX_ID}].container_id"),
+        ("77777777-7777-4777-8777-777777777777", f"items[{BOX_ID}].container_id"),
+    ],
+    ids=["holds_itself_through_its_content", "names_a_missing_item"],
+)
+def test_a_container_chain_that_cannot_hold_is_refused(box_container, expected_path) -> None:
+    box = _item_doc(id=BOX_ID, name="Box", container_id=box_container)
+    content = _item_doc(id=NEW_ID, name="Content", container_id=BOX_ID)
+
+    report, target = _plan(Repository(), _doc([box, content]))
+
+    assert target is None
+    assert expected_path in {e["path"] for e in report["errors"]}
+
+
+def test_an_import_completes_half_links_and_drops_links_to_absent_items() -> None:
+    box = _item_doc(
+        id=BOX_ID, name="Box", related_ids=[NEW_ID, "77777777-7777-4777-8777-777777777777"]
+    )
+    other = _item_doc(id=NEW_ID, name="Other")
+
+    report, target = _plan(Repository(), _doc([box, other]))
+
+    assert report["valid"] is True, report["errors"]
+    assert target is not None
+    assert target["items"][BOX_ID]["related_ids"] == [NEW_ID]
+    assert target["items"][NEW_ID]["related_ids"] == [BOX_ID]

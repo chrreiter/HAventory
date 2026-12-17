@@ -434,7 +434,16 @@ export const de: CompleteDictionary = {
   'hv.serverError.area_blank':
     'Der Bereich darf nicht leer sein. Lass ihn weg oder setze ihn auf null, um ihn zu entfernen.',
   'hv.serverError.placement_conflict':
-    'Ein Gegenstand liegt entweder an einem Ort oder direkt in einem Bereich, nicht in beiden.',
+    'Ein Gegenstand liegt entweder an einem Ort, direkt in einem Bereich oder in einem anderen Gegenstand, immer nur eins davon.',
+  'hv.serverError.container_not_found': 'Den Gegenstand, in den dieser gelegt werden soll, gibt es nicht.',
+  'hv.serverError.container_cycle':
+    'Ein Gegenstand kann nicht in sich selbst oder in einen Gegenstand gelegt werden, den er enthält.',
+  'hv.serverError.container_too_deep': 'Gegenstände können höchstens {max} Behälter tief ineinander liegen.',
+  'hv.serverError.item_has_contents':
+    'In diesem Gegenstand liegen noch {count} Gegenstände. Nimm sie zuerst heraus, oder lösche ihn mit release_contents, damit sie dort bleiben, wo er war.',
+  'hv.serverError.related_not_found': 'Ein zugehöriger Gegenstand existiert nicht.',
+  'hv.serverError.related_self': 'Ein Gegenstand kann nicht mit sich selbst verknüpft werden.',
+  'hv.serverError.related_too_many': 'Ein Gegenstand kann höchstens {max} zugehörige Gegenstände haben.',
   'hv.serverError.area_not_found': 'Home Assistant kennt keinen Bereich mit dieser ID.',
   'hv.serverError.item_id_required': 'Eine Gegenstands-ID ist erforderlich.',
   'hv.serverError.invalid_uuid': '{field} ist keine gültige ID.',

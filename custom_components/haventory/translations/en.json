@@ -246,6 +246,10 @@
           "name": "Item ID",
           "description": "The id of the item to delete."
         },
+        "release_contents": {
+          "name": "Release contents",
+          "description": "For an item that holds other items: leave them where it was instead of refusing the delete. Items inside those stay inside them."
+        },
         "expected_version": {
           "name": "Expected version",
           "description": "The version the item is expected to be at. If it has changed since, the call is refused as a conflict instead of overwriting the other edit."
@@ -266,7 +270,11 @@
         },
         "new_area_id": {
           "name": "New area ID",
-          "description": "The id of a Home Assistant area to move the item into directly, without a location; the WebSocket API calls this field area_id. Naming both a location and an area is refused. Leaving out both leaves the item unplaced."
+          "description": "The id of a Home Assistant area to move the item into directly, without a location; the WebSocket API calls this field area_id. Naming more than one of a location, an area and a container is refused. Leaving out all three leaves the item unplaced."
+        },
+        "new_container_id": {
+          "name": "New container ID",
+          "description": "The id of an item to put this one inside; the WebSocket API calls this field container_id. The item then is wherever that item is. Naming more than one of a location, an area and a container is refused."
         },
         "expected_version": {
           "name": "Expected version",
@@ -427,7 +435,7 @@
         "step": {
           "confirm": {
             "title": "Load HAventory without the unreadable entries",
-            "description": "HAventory could not read {items} item(s) and {locations} location(s), found {cyclic_locations} location(s) whose parent chain loops back on itself, found {locations_missing_parent} location(s) whose parent no longer exists, and found {items_missing_location} item(s) whose location no longer exists. It stopped rather than load the rest — it saves on every change, and the first edit would rewrite the file without them.\n\nConfirming copies `.storage/{storage_key}` to `.storage/{backup_key}` and then starts HAventory with everything it could read. The unreadable entries stay out, locations whose parent no longer exists are loaded as top-level locations, items whose location no longer exists are loaded without a location, and the copy is how you get any of them back.\n\nTo keep them instead, close this dialog and repair those entries in the stored file, or restore it from a backup."
+            "description": "HAventory could not read {items} item(s) and {locations} location(s), found {cyclic_locations} location(s) whose parent chain loops back on itself, found {locations_missing_parent} location(s) whose parent no longer exists, and found {items_missing_location} item(s) whose location or container no longer exists. It stopped rather than load the rest — it saves on every change, and the first edit would rewrite the file without them.\n\nConfirming copies `.storage/{storage_key}` to `.storage/{backup_key}` and then starts HAventory with everything it could read. The unreadable entries stay out, locations whose parent no longer exists are loaded as top-level locations, items whose location or container no longer exists are loaded without a place, and the copy is how you get any of them back.\n\nTo keep them instead, close this dialog and repair those entries in the stored file, or restore it from a backup."
           }
         }
       }
@@ -465,7 +473,28 @@
       "message": "The area must not be empty. Leave it out or set it to null to clear it."
     },
     "placement_conflict": {
-      "message": "An item is either in a location or directly in an area, not both."
+      "message": "An item is in a location, directly in an area or inside another item, only one at a time."
+    },
+    "container_not_found": {
+      "message": "The item to put this one inside does not exist."
+    },
+    "container_cycle": {
+      "message": "An item cannot be put inside itself or inside an item it holds."
+    },
+    "container_too_deep": {
+      "message": "Items can be nested at most {max} containers deep."
+    },
+    "item_has_contents": {
+      "message": "This item holds {count} item(s). Take them out first, or delete it with release_contents to leave them where it was."
+    },
+    "related_not_found": {
+      "message": "A related item does not exist."
+    },
+    "related_self": {
+      "message": "An item cannot be related to itself."
+    },
+    "related_too_many": {
+      "message": "An item can have at most {max} related items."
     },
     "area_not_found": {
       "message": "Home Assistant has no area with this ID."

@@ -193,6 +193,11 @@ item_delete:
       example: "uuid-of-item"
       selector:
         text:
+    release_contents:
+      required: false
+      example: true
+      selector:
+        boolean:
     expected_version:
       required: false
       example: 2
@@ -214,6 +219,11 @@ item_move:
     new_area_id:
       required: false
       example: "living_room"
+      selector:
+        text:
+    new_container_id:
+      required: false
+      example: "uuid-of-container-item"
       selector:
         text:
     expected_version:

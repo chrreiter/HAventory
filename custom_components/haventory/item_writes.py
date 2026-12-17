@@ -67,10 +67,12 @@ class ItemCreate(TypedDict, total=False):
     reminder_interval: dict[str, Any] | None
     location_id: str | None
     area_id: str | None
+    container_id: str | None
     tags: list[str]
     category: str | None
     low_stock_threshold: int | None
     custom_fields: dict[str, ScalarValue]
+    related_ids: list[str]
 
 
 class ItemUpdate(TypedDict, total=False):
@@ -87,20 +89,24 @@ class ItemUpdate(TypedDict, total=False):
     reminder_interval: dict[str, Any] | None
     location_id: str | None
     area_id: str | None
+    container_id: str | None
     tags: list[str] | None
     category: str | None
     low_stock_threshold: int | None
     custom_fields_set: NotRequired[dict[str, ScalarValue]]
     custom_fields_unset: NotRequired[list[str]]
+    related_add: NotRequired[list[str]]
+    related_remove: NotRequired[list[str]]
 
 
 @dataclass(slots=True)
 class _ItemDraft:
     """The fields of ``Item`` a client writes, editable while the rules run.
 
-    Every other field (``id``, the timestamps, ``version``, ``attachments``) is
-    decided outside the rule table, and ``tests/test_frozen_records.py``
-    holds this list equal to ``Item``'s.
+    Every other field (``id``, the timestamps, ``version``, ``attachments``, and
+    ``related_ids`` and ``containment``, which reach other items) is decided
+    outside the rule table, and ``tests/test_frozen_records.py`` holds this
+    list equal to ``Item``'s.
     """
 
     name: str
@@ -115,6 +121,7 @@ class _ItemDraft:
     reminder_interval: ReminderInterval | None
     location_id: uuid.UUID | None
     area_id: str | None
+    container_id: uuid.UUID | None
     location_path: LocationPath
     tags: tuple[str, ...]
     category: str | None
@@ -136,6 +143,7 @@ class _ItemDraft:
             reminder_interval=item.reminder_interval,
             location_id=item.location_id,
             area_id=item.area_id,
+            container_id=item.container_id,
             location_path=item.location_path,
             tags=item.tags,
             category=item.category,
@@ -160,6 +168,7 @@ class _ItemDraft:
             reminder_interval=self.reminder_interval,
             location_id=self.location_id,
             area_id=self.area_id,
+            container_id=self.container_id,
             location_path=self.location_path,
             tags=self.tags,
             category=self.category,
@@ -180,6 +189,7 @@ class _ItemWrite:
     creating: bool
     locations_by_id: dict[str, Location] | None
     known_statuses: Collection[str]
+    items_by_id: Mapping[str, Item] | None
 
 
 def _write_name(write: _ItemWrite) -> None:
@@ -270,20 +280,23 @@ def _write_reminder(write: _ItemWrite) -> None:
 
 
 def _write_location(write: _ItemWrite) -> None:
-    """Place the item in a location, in an area, or nowhere, never in two places.
+    """Place the item in a location, in an area, inside another item, or nowhere.
 
-    ``location_id`` and ``area_id`` are one placement: naming either as a value
-    clears the other, naming both as values is refused, and naming one as null
-    leaves the other alone. The area is not checked against Home Assistant here,
-    which this table cannot reach; ``ops`` does that for the writes that change it.
-    The path is rebuilt from the tree on every write.
+    ``location_id``, ``area_id`` and ``container_id`` are one placement: naming
+    one as a value clears the other two, naming two as values is refused, and
+    naming one as null leaves the others alone. The area is not checked against
+    Home Assistant here, which this table cannot reach; ``ops`` does that for the
+    writes that change it. Whether a container would hold itself is the
+    repository's to check, since it needs every item's contents. The path is
+    rebuilt from the tree on every write; the repository derives a contained
+    item's path from its containers afterwards.
     """
 
     draft = write.draft
     payload = write.payload
     locations_by_id = write.locations_by_id
     new_area = validate_area_id(payload.get("area_id"))
-    require_single_placement(payload.get("location_id"), new_area)
+    require_single_placement(payload.get("location_id"), new_area, payload.get("container_id"))
 
     if "location_id" in payload:
         raw = payload["location_id"]
@@ -295,18 +308,34 @@ def _write_location(write: _ItemWrite) -> None:
                     "location_id must reference an existing location", key="location_not_found"
                 )
             draft.area_id = None
+            draft.container_id = None
         draft.location_id = location_id
     if "area_id" in payload:
         draft.area_id = new_area
         if new_area is not None:
             draft.location_id = None
+            draft.container_id = None
+    if "container_id" in payload:
+        raw = payload["container_id"]
+        container_id: uuid.UUID | None = None
+        if raw is not None:
+            container_id = parse_uuid4(raw, field_name="container_id")
+            if write.items_by_id is None or str(container_id) not in write.items_by_id:
+                raise ValidationError(
+                    "container_id must reference an existing item", key="container_not_found"
+                )
+            draft.location_id = None
+            draft.area_id = None
+        draft.container_id = container_id
 
-    if draft.location_id is None:
-        draft.location_path = EMPTY_LOCATION_PATH
-    elif locations_by_id:
-        draft.location_path = build_location_path_from_map(
-            draft.location_id, locations_by_id=locations_by_id
-        )
+    # A contained item keeps the path the repository derived from its containers.
+    if draft.container_id is None:
+        if draft.location_id is None:
+            draft.location_path = EMPTY_LOCATION_PATH
+        elif locations_by_id:
+            draft.location_path = build_location_path_from_map(
+                draft.location_id, locations_by_id=locations_by_id
+            )
 
 
 def _write_tags(write: _ItemWrite) -> None:
@@ -374,13 +403,15 @@ def create_item_from_create(
     *,
     locations_by_id: dict[str, Location] | None = None,
     known_statuses: Collection[str] = ITEM_STATUSES,
+    items_by_id: Mapping[str, Item] | None = None,
 ) -> Item:
-    """Create a validated Item; ``locations_by_id`` resolves ``location_id``."""
+    """Create a validated Item; ``locations_by_id`` resolves ``location_id``,
+    ``items_by_id`` ``container_id``."""
 
     created_ts = iso_utc_now()
     defaults = Item(id=new_uuid4(), name="", created_at=created_ts, updated_at=created_ts)
     draft = _ItemDraft.of(defaults)
-    write = _ItemWrite(draft, payload, True, locations_by_id, known_statuses)
+    write = _ItemWrite(draft, payload, True, locations_by_id, known_statuses, items_by_id)
     for rule in _ITEM_FIELD_RULES:
         rule(write)
     return draft.build(defaults, updated_at=created_ts, version=defaults.version)
@@ -392,11 +423,12 @@ def apply_item_update(
     *,
     locations_by_id: dict[str, Location] | None = None,
     known_statuses: Collection[str] = ITEM_STATUSES,
+    items_by_id: Mapping[str, Item] | None = None,
 ) -> Item:
     """Apply an update payload to an Item and return a new updated instance."""
 
     draft = _ItemDraft.of(item)
-    write = _ItemWrite(draft, update, False, locations_by_id, known_statuses)
+    write = _ItemWrite(draft, update, False, locations_by_id, known_statuses, items_by_id)
     for rule in _ITEM_FIELD_RULES:
         rule(write)
     return draft.build(

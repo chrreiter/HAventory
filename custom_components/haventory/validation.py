@@ -41,6 +41,11 @@ TAGS_MAX_COUNT = 50
 CUSTOM_FIELDS_MAX_KEYS = 50
 CUSTOM_FIELD_KEY_MAX_LENGTH = 64
 CUSTOM_FIELD_VALUE_MAX_LENGTH = 1_000
+#: Items one item may be linked to as related.
+RELATED_MAX_COUNT = 50
+#: Containers an item may sit inside, counted from the item outwards: a bit in
+#: a pouch in a toolbox is two levels deep. Bounds every walk up a container chain.
+CONTAINER_MAX_DEPTH = 5
 
 
 # Calendar units, so "every 3 months" stays on its day of the month.
@@ -90,14 +95,30 @@ def validate_area_id(value: object) -> str | None:
     return value.strip()
 
 
-def require_single_placement(location_id: object, area_id: object) -> None:
-    """Refuse an item placed in a location and in an area at once."""
+def require_single_placement(
+    location_id: object, area_id: object, container_id: object = None
+) -> None:
+    """Refuse an item placed in more than one of a location, an area and a container."""
 
-    if location_id is not None and area_id is not None:
+    if sum(value is not None for value in (location_id, area_id, container_id)) > 1:
         raise ValidationError(
-            "an item is either in a location or directly in an area, not both",
+            "an item is in a location, directly in an area or inside another item, "
+            "only one at a time",
             key="placement_conflict",
         )
+
+
+def parse_uuid4_list(value: object, *, field_name: str) -> list[uuid.UUID]:
+    """A list of UUID v4 strings, de-duplicated in order; ``None`` reads as empty."""
+
+    if value is None:
+        return []
+    ids: list[uuid.UUID] = []
+    for raw in require_string_list(value, field_name=field_name):
+        parsed = parse_uuid4(raw, field_name=field_name)
+        if parsed not in ids:
+            ids.append(parsed)
+    return ids
 
 
 def normalize_tags(tags: list[str] | None) -> list[str]:

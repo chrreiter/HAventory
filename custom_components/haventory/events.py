@@ -103,6 +103,29 @@ def notify_mutation(
         )
 
 
+def notify_carried(
+    hass: HomeAssistant, carried: Sequence[tuple[str, dict[str, Any], bool]]
+) -> None:
+    """Announce the other items one item write changed, after its own event.
+
+    Each goes on the `items` topic, so a list filtered by location sees an item
+    arrive or leave with its container. Only one saved as an edit of its own
+    (``True``) fires ``haventory_item_changed``: an item that only moved with
+    its container changed no field, as with a location move. The write's own
+    announcement already sent the low-stock diff, the repaint and the counts.
+    """
+
+    try:
+        for action, item, saved in carried:
+            broadcast_event(hass, topic="items", action=action, payload={"item": item})
+            if saved:
+                _fire_item_changed(hass, action, item)
+    except Exception:
+        LOGGER.exception(
+            "Failed to notify the items a write carried", extra={"op": "notify_carried"}
+        )
+
+
 def notify_counts(hass: HomeAssistant) -> None:
     """Broadcast the counts alone, for a save that changed nothing."""
 

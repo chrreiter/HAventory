@@ -98,6 +98,10 @@ const OUTPUTS: Record<string, Record<string, Presence>> = {
     effective_area_id: 'required',
     location_path: 'required',
     attachments: 'required',
+    container_id: 'required',
+    related_ids: 'required',
+    container_path: 'required',
+    content_count: 'required',
   } satisfies KeySpec<Item>,
   LocationPath: LOCATION_PATH,
   Attachment: {
@@ -194,6 +198,8 @@ const INPUTS: Record<string, Record<string, true>> = {
     category: true,
     low_stock_threshold: true,
     custom_fields: true,
+    container_id: true,
+    related_ids: true,
   } satisfies KeySet<ItemCreate>,
   ItemUpdate: {
     name: true,
@@ -212,6 +218,9 @@ const INPUTS: Record<string, Record<string, true>> = {
     low_stock_threshold: true,
     custom_fields_set: true,
     custom_fields_unset: true,
+    container_id: true,
+    related_add: true,
+    related_remove: true,
   } satisfies KeySet<ItemUpdate>,
   ItemFilter: {
     q: true,
@@ -233,6 +242,8 @@ const INPUTS: Record<string, Record<string, true>> = {
     location_ids: true,
     area_id: true,
     include_subtree: true,
+    container_id: true,
+    related_to: true,
     updated_after: true,
     created_after: true,
     updated_before: true,

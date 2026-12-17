@@ -11,19 +11,31 @@ them is [`backend_api_contract.md`](backend_api_contract.md).
 ### Item
 
 Everything down to `attachments` is the **one** shape `Item.to_dict()` produces: what the
-store holds and what an export document carries. `effective_area_id` is the one field the
-API adds. It is resolved per request and never stored, so it appears on WebSocket results,
-events and service responses only: the area of the item's location tree when it has a
-location, otherwise the item's own `area_id`.
+store holds and what an export document carries. The fields after it are what the API adds.
+They are resolved per request and never stored, so they appear on WebSocket results, events
+and service responses only:
 
-An item is in exactly one of three states, and `location_id` and `area_id` are never both
-set:
+- `effective_area_id`: the area of the item's location tree when it has a location,
+  otherwise the item's own `area_id`. For an item inside another, its outermost container's.
+- `container_path`: the containers the item sits inside, outermost first, as `{id, name}`;
+  empty for an item in no container.
+- `content_count`: how many items sit directly inside this one.
 
-| state | `location_id` | `area_id` | `location_path` |
-|---|---|---|---|
-| in a location | set | `null` | the location's path |
-| directly in an area | `null` | set | empty |
-| not placed | `null` | `null` | empty |
+An item is in exactly one of four states, and at most one of `location_id`, `area_id` and
+`container_id` is set:
+
+| state | `location_id` | `area_id` | `container_id` | `location_path` |
+|---|---|---|---|---|
+| in a location | set | `null` | `null` | the location's path |
+| directly in an area | `null` | set | `null` | empty |
+| inside another item | `null` | `null` | set | the outermost container's path |
+| not placed | `null` | `null` | `null` | empty |
+
+An item inside another sits where its outermost container sits: location filters, counts,
+the location sort and `effective_area_id` all read that container's place. Moving or
+renaming a container changes the `location_path` and `container_path` of everything inside
+it without bumping their `version`, as a location move does. Containers nest at most five
+deep, and no item holds itself, directly or through what it holds.
 
 `area_id` is Home Assistant's area id, and the area's name is never stored: a client reads it
 from `haventory/areas/list`. An id Home Assistant no longer has stays on the item.
@@ -43,10 +55,12 @@ from `haventory/areas/list`. An id Home Assistant no longer has stays on the ite
   "reminder_interval": {"unit": "days|weeks|months", "count": 1},
   "location_id": "uuid-v4|null",
   "area_id": "string|null",
+  "container_id": "uuid-v4|null",
   "tags": ["string", "..."],
   "category": "string|null",
   "low_stock_threshold": 0,
   "custom_fields": {"k": "scalar"},
+  "related_ids": ["uuid-v4", "..."],
   "created_at": "YYYY-MM-DDTHH:MM:SSZ",
   "updated_at": "YYYY-MM-DDTHH:MM:SSZ",
   "version": 1,
@@ -58,7 +72,9 @@ from `haventory/areas/list`. An id Home Assistant no longer has stays on the ite
   },
   "attachments": [ <Attachment>, ... ],
 
-  "effective_area_id": "string|null"
+  "effective_area_id": "string|null",
+  "container_path": [{"id": "uuid-v4", "name": "string"}, "..."],
+  "content_count": 0
 }
 ```
 
@@ -66,6 +82,12 @@ from `haventory/areas/list`. An id Home Assistant no longer has stays on the ite
   it on every item and in every answer, and never saves it with the item. No client writes
   it. A location rename or move changes it across the subtree **without** bumping `version`
   or restamping `updated_at` (see the contract's "Versioning and concurrency").
+- `related_ids` are the items this one is linked to, sorted. A link is symmetric and saved
+  on both items: a write that adds or removes one is a versioned edit of the other item too,
+  and deleting an item takes its links off the others. At most 50 per item.
+- **`container_id` and `related_ids` are stored only when set.** A stored row leaves out a
+  `null` container and an empty list, so an item that uses neither costs nothing more than it
+  did before schema 4. The API and an export always carry both.
 - `inspection_date` is **forward-looking**: when the item is next due for inspection. It is
   independent of `checked_out` and `due_date`. Before today it is overdue; on or before today
   it is due.
@@ -119,9 +141,13 @@ and the anchor equal to the date.
 - `reminder_date?: YYYY-MM-DD|null` (also sets `reminder_anchor`)
 - `reminder_interval?: {unit, count}|null` (requires `reminder_date`)
 - `location_id?: uuid-v4|null`
-- `area_id?: string|null` (one placement with `location_id`: naming either as a value clears
-  the other, naming both is `validation_error` `placement_conflict`; checked against Home
-  Assistant's areas only when it changes)
+- `area_id?: string|null` (checked against Home Assistant's areas only when it changes)
+- `container_id?: uuid-v4|null`: the item to put this one inside. One placement with
+  `location_id` and `area_id`: naming one as a value clears the others, naming more than one
+  is `validation_error` `placement_conflict`. Refused as `container_not_found`,
+  `container_cycle` or `container_too_deep`.
+- `related_ids?: uuid-v4[]`: items to link this one to (`related_not_found`,
+  `related_too_many`)
 - `tags?: string[]` (trimmed, casefolded, de-duplicated)
 - `category?: string|null`
 - `low_stock_threshold?: integer >= 0|null`
@@ -137,6 +163,8 @@ and the anchor equal to the date.
   not name one
 - `custom_fields_set?: { [k: string]: ScalarValue }`
 - `custom_fields_unset?: string[]`
+- `related_add?: uuid-v4[]`, `related_remove?: uuid-v4[]` in place of `related_ids`: the
+  links to add and to take away. A link to the item itself is `related_self`.
 
 Neither shape carries `attachments` or `reminder_anchor`.
 
@@ -266,7 +294,7 @@ keeps.
 - `status?: <status slug>` (exact match; an undefined slug is `validation_error`)
 - `checked_out?: boolean`
 - `low_stock_only?: boolean`
-- `orphaned_only?: boolean`: items not placed, with neither a location nor an area
+- `orphaned_only?: boolean`: items not placed, with no location, area or container
 - `overdue_only?: boolean`: `due_date` strictly before today
 - `checked_out_due_only?: boolean`: `due_date` on or before today
 - `inspection_overdue_only?: boolean`: `inspection_date` strictly before today
@@ -275,6 +303,8 @@ keeps.
 - `location_id?: uuid-v4|null`, `location_ids?: uuid-v4[]` (one selection; see the
   multi-select rule)
 - `area_id?: string|null` (`null`, like an omitted key, is no area filter)
+- `container_id?: uuid-v4|null`: the items directly inside that item (`null` is no filter)
+- `related_to?: uuid-v4|null`: the items linked to that item (`null` is no filter)
 - `include_subtree?: boolean`: governs the whole location selection; default `false` here
   and `true` on a subscription
 - `low_stock_first?: boolean`: not a filter; sorts the low-stock items first
@@ -314,7 +344,8 @@ well-formed id that no location resolves to is an empty answer, not a refusal.
 - `name` and `location` order on the same fold `q` uses, compared by code point, so
   scripts group together and Latin sorts ahead of the others. `location` reads the item's
   `location_path.sort_key`, which is derived from `display_path` and rebuilt whenever the
-  store is loaded. **Items with no location sort last in both orders.** An item's area comes from its tree's root, so a list sorted by path
+  store is loaded. An item inside another sorts after its outermost container's other
+  items, by the names of its containers. **Items with no location sort last in both orders.** An item's area comes from its tree's root, so a list sorted by path
   groups by root and therefore by area.
 - There is **no area sort**. An area's name lives in Home Assistant's registry, which the
   repository cannot reach, and sorting on `area_id` would keep a renamed area under its old
@@ -360,7 +391,7 @@ Each count is the population of the filter of the same name:
 | `inspection_due_count` | `inspection_date` on or before today | `inspection_due_only` |
 | `reminder_due_count` | `reminder_date` on or before today | `reminder_due_only` |
 | `status_counts[slug]` | stored `status` is that slug | `status` |
-| `no_location_count` | no location and no area | `orphaned_only` |
+| `no_location_count` | no location, area or container | `orphaned_only` |
 
 `status_counts` holds one figure for **every** defined slug, `ok` included. The five date-derived counts move with the calendar; the rest change only on
 a mutation.
@@ -400,7 +431,7 @@ browser views and custom-field key suggestions:
 ```json
 {
   "haventory_export_version": 1,
-  "schema_version": 3,
+  "schema_version": 4,
   "exported_at": "YYYY-MM-DDTHH:MM:SSZ",
   "integration_version": "X.Y.Z",
   "items": [ <Item>, ... ],
@@ -415,7 +446,14 @@ browser views and custom-field key suggestions:
   path in the store, not in the document. Schema 3 added the item's `area_id`; a row without
   one reads as `null`, so older documents import unchanged, and there is no data step between
   the two. The stamp exists so a build that knows only schema 2 refuses the store instead of
-  loading it, dropping every `area_id` and saving that back.
+  loading it, dropping every `area_id` and saving that back. Schema 4 added `container_id`
+  and `related_ids`, on the same terms: an older row reads as in no container and linked to
+  nothing.
+- A container must be an item of the import's result, and its chain must neither loop nor
+  run more than five deep; either is an error. A link to an item the result does not hold
+  is dropped, and a link either side names is kept on both. On `merge`, a document that
+  names any of `location_id`, `area_id` or `container_id` sets the whole placement, and
+  `related_ids` are unioned with the stored ones.
 - `items` and `locations` are the `<Item>` and `<Location>` shapes above without
   `effective_area_id`, paths included, so a document stays readable on its own and a round
   trip reproduces the data. Paths are recomputed on import, so a hand-edited document need
@@ -434,7 +472,7 @@ browser views and custom-field key suggestions:
   "warnings": [ <ImportWarning>, ... ],
   "policy": "merge",
   "document": {
-    "haventory_export_version": 1, "schema_version": 3,
+    "haventory_export_version": 1, "schema_version": 4,
     "exported_at": "…", "integration_version": "…"
   },
   "items":     { "add": ["uuid"], "update": [], "conflict": [], "unchanged": [] },
@@ -642,6 +680,8 @@ rewritten in full on every mutation. Over a cap is `validation_error`; at a cap 
 | each entry of `tags` | 64 characters |
 | `tags` | 50 entries, counted after normalization |
 | `custom_fields` | 50 keys |
+| `related_ids` | 50 entries, on each side of a link |
+| containers around one item | 5 |
 | each `custom_fields` key | 64 characters |
 | each string `custom_fields` value | 1000 characters |
 

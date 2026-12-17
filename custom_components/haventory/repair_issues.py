@@ -111,7 +111,7 @@ def corrupt_store_message(report: LoadReport, *, store_key: str) -> str:
     if report.locations_missing_parent:
         parts.append(f"the parent of {len(report.locations_missing_parent)} location(s)")
     if report.items_missing_location:
-        parts.append(f"the location of {len(report.items_missing_location)} item(s)")
+        parts.append(f"the place of {len(report.items_missing_location)} item(s)")
 
     # Cycle members only. A location merely sitting below a cycle needs no edit,
     # so naming it sends the user to a row where there is nothing to change.
@@ -124,8 +124,8 @@ def corrupt_store_message(report: LoadReport, *, store_key: str) -> str:
             for location_id, parent_id in report.locations_missing_parent[:_CORRUPT_SAMPLE_IDS]
         ),
         *(
-            f"item {item_id} (location_id {location_id} names no location)"
-            for item_id, location_id in report.items_missing_location[:_CORRUPT_SAMPLE_IDS]
+            f"item {item_id} ({place_id} names no location or container)"
+            for item_id, place_id in report.items_missing_location[:_CORRUPT_SAMPLE_IDS]
         ),
     ]
     detail = f" First affected ids: {'; '.join(sample)}." if sample else ""

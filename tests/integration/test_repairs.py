@@ -365,7 +365,7 @@ async def test_an_item_whose_location_is_gone_is_named_and_the_fix_unplaces_it(
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert (
-        f"item {READABLE_ITEM_ID} (location_id {missing_location_id} names no location)"
+        f"item {READABLE_ITEM_ID} ({missing_location_id} names no location or container)"
         in entry.reason
     )
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_CORRUPT_STORE)

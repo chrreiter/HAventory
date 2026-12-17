@@ -77,7 +77,11 @@ SCHEMA_ITEM_UPDATE = vol.Schema(
 )
 
 SCHEMA_ITEM_DELETE = vol.Schema(
-    {vol.Required("item_id"): str, vol.Optional("expected_version"): int}
+    {
+        vol.Required("item_id"): str,
+        vol.Optional("release_contents"): bool,
+        vol.Optional("expected_version"): int,
+    }
 )
 
 SCHEMA_ITEM_MOVE = vol.Schema(
@@ -85,6 +89,7 @@ SCHEMA_ITEM_MOVE = vol.Schema(
         vol.Required("item_id"): str,
         vol.Optional("new_location_id"): vol.Any(str, None),
         vol.Optional("new_area_id"): vol.Any(str, None),
+        vol.Optional("new_container_id"): vol.Any(str, None),
         vol.Optional("expected_version"): int,
     }
 )
@@ -147,7 +152,7 @@ _CONTEXT_FIELDS: dict[str, tuple[str, ...]] = {
     "item_create": ("item_name",),
     "item_update": ("item_id",),
     "item_delete": ("item_id",),
-    "item_move": ("item_id", "new_location_id", "new_area_id"),
+    "item_move": ("item_id", "new_location_id", "new_area_id", "new_container_id"),
     "item_adjust_quantity": ("item_id", "delta"),
     "item_set_quantity": ("item_id", "quantity"),
     "item_check_out": ("item_id", "due_date"),
@@ -168,7 +173,7 @@ def _context(name: str, data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _op_payload(name: str, payload: dict[str, Any]) -> dict[str, Any]:
-    """Translate `item_move`'s `new_*_id` fields to the op's `location_id` / `area_id`.
+    """Translate `item_move`'s `new_*_id` fields to the op's placement fields.
 
     Automations are written against the service's field names, so they stay.
     """
@@ -178,12 +183,13 @@ def _op_payload(name: str, payload: dict[str, Any]) -> dict[str, Any]:
     moved = {
         key: value
         for key, value in payload.items()
-        if key not in {"new_location_id", "new_area_id"}
+        if key not in {"new_location_id", "new_area_id", "new_container_id"}
     }
-    # Both always set: a move names the whole placement, so a call that omits
-    # both leaves the item unplaced.
+    # All always set: a move names the whole placement, so a call that omits
+    # all three leaves the item unplaced.
     moved["location_id"] = payload.get("new_location_id")
     moved["area_id"] = payload.get("new_area_id")
+    moved["container_id"] = payload.get("new_container_id")
     return moved
 
 

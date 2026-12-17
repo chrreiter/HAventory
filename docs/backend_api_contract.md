@@ -317,33 +317,54 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
 |---|---|---|
 | `haventory/item/create` | any subset of `ItemCreate`, `name` required; no `item_id` | `created` |
 | `haventory/item/get` | none; read-only | none |
-| `haventory/item/update` | any subset of `ItemUpdate` | `moved` when the payload carries `location_id` or `area_id`, otherwise `updated` |
-| `haventory/item/delete` | none | `deleted` |
+| `haventory/item/update` | any subset of `ItemUpdate` | `moved` when the payload carries `location_id`, `area_id` or `container_id`, otherwise `updated` |
+| `haventory/item/delete` | `release_contents?: boolean` | `deleted` |
 | `haventory/item/adjust_quantity` | `delta: number` | `quantity_changed` |
 | `haventory/item/set_quantity` | `quantity: number` | `quantity_changed` |
 | `haventory/item/check_out` | `due_date?: YYYY-MM-DD\|null` | `checked_out` |
 | `haventory/item/check_in` | none | `checked_in` |
-| `haventory/item/move` | `location_id?: string\|null`, `area_id?: string\|null` | `moved` |
+| `haventory/item/move` | `location_id?: string\|null`, `area_id?: string\|null`, `container_id?: string\|null` | `moved` |
 | `haventory/item/add_tags` | `tags: string[]` | `updated` |
 | `haventory/item/remove_tags` | `tags: string[]` | `updated` |
 | `haventory/item/update_custom_fields` | `set?: {[k: string]: scalar}`, `unset?: string[]` | `updated` |
 | `haventory/item/set_low_stock_threshold` | `low_stock_threshold: number\|null` | `updated` |
 
-- **An item is in a location, directly in an area, or nowhere, never in two places.**
-  `item/create`, `item/update`, `item/move` and the bulk rows of the same kinds read
-  `location_id` and `area_id` as one placement:
-  - naming both as a value is `validation_error` with key `placement_conflict`;
-  - naming one as a value clears the other, and naming one as `null` leaves the other alone;
+- **An item is in a location, directly in an area, inside another item, or nowhere, never in
+  two places.** `item/create`, `item/update`, `item/move` and the bulk rows of the same kinds
+  read `location_id`, `area_id` and `container_id` as one placement:
+  - naming more than one as a value is `validation_error` with key `placement_conflict`;
+  - naming one as a value clears the others, and naming one as `null` leaves the others alone;
   - `item/move` sets the whole placement, so a field it leaves out reads as `null`, and
     naming neither leaves the item not placed;
   - an `area_id` that differs from the stored one has to be an area Home Assistant has
     (`area_not_found`), checked only on that change, so an item whose area was removed can
     be edited, and re-sent with its own area, without a refusal. It must otherwise be a
     non-empty string (`area_blank`);
+  - a `container_id` must name another item (`container_not_found`). An item cannot go
+    inside itself or an item it holds (`container_cycle`), and no item may end up more than
+    five containers deep, counting what the moved item holds (`container_too_deep`);
   - no item write changes a location, and no location write changes an item's `area_id`.
-  The service `haventory.item_move` names these `new_location_id` and `new_area_id`.
+  The service `haventory.item_move` names these `new_location_id`, `new_area_id` and
+  `new_container_id`.
+- **An item inside another sits where its outermost container sits.** Its `location_path`,
+  `effective_area_id`, location filters, counts and location sort are read from that
+  container, and `container_path` names the containers outermost first. A write that moves
+  or renames a container emits one `moved` per item inside it, at any depth, after its own
+  event. Those items keep their `version` and fire no `haventory_item_changed`, as with a
+  location move.
+- **A related link is saved on both items.** `related_ids` on `item/create`, and
+  `related_add` / `related_remove` on `item/update`, link items in both directions. Each
+  other item the write links or unlinks takes a new `version` and emits `updated` (and
+  `haventory_item_changed`) after the write's own event. Adding a link that exists, or
+  removing one that does not, changes nothing. A link to the item itself is `related_self`,
+  to an item that does not exist `related_not_found`, and one that takes either item past 50
+  links `related_too_many`; losing links is never refused.
 - `item/delete` answers `null`. The item's attachment files are deleted after the save; a
-  write that fails leaves every file where it was.
+  write that fails leaves every file where it was. The item's links are taken off the items
+  it was linked to, each an `updated` edit. An item that holds others is refused with
+  `item_has_contents` (placeholder `count`) unless `release_contents` is `true`: then what it
+  held directly takes its place, each as a saved edit, and keeps whatever it holds in turn.
+  The service `haventory.item_delete` takes the same `release_contents`.
 - `item/check_out` takes an optional `due_date`: omitting it (or sending `null`) checks the
   item out with none. The `haventory.item_check_out` service requires one.
 - `add_tags` / `remove_tags` normalize the tags (trimmed, casefolded, deduped) before
@@ -613,8 +634,9 @@ only a root holds one.
   - Payload: `{filter?: <ItemFilter>}` (a non-object `filter`, or one with an unknown key, is
     `validation_error`)
   - Result: `<ExportDocument>`. Without a filter this is a full backup. With one, only
-    matching items are exported, together with the locations on each item's ancestry, so the
-    document stays self-consistent.
+    matching items are exported, together with the items they sit inside and the locations
+    on each item's ancestry, so the document stays self-consistent. A link to an item left
+    out is dropped by the import that reads it.
   - Read-only.
 
 - `haventory/import/preview`

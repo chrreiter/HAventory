@@ -264,10 +264,11 @@ async def test_the_pinned_wire_shapes_are_what_the_backend_sends(
 async def test_a_wire_item_is_the_stored_item_plus_what_the_tree_derives(
     setup_entry, ws_connect
 ) -> None:
-    """The wire adds `location_path` and `effective_area_id`, both derived from the tree.
+    """The wire adds the derived fields, and the two keys a row saves only when set.
 
-    The path is the one schema 1 saved on the row, and both are empty for an
-    item with no location.
+    The path is the one schema 1 saved on the row, and both it and the area are
+    empty for an item with no location. Neither item sits in a container, holds
+    one or has a link, and the wire says so rather than leaving the keys out.
     """
 
     golden = json.loads(GOLDEN.read_text())
@@ -283,8 +284,17 @@ async def test_a_wire_item_is_the_stored_item_plus_what_the_tree_derives(
 
     for stored, area in ((drill, "garage_area"), (orphan, None)):
         sent = (await ws.send("haventory/item/get", item_id=stored["id"]))["result"]
-        assert set(sent) - set(stored) == {"effective_area_id", "location_path"}
+        assert set(sent) - set(stored) == {
+            "effective_area_id",
+            "location_path",
+            "container_id",
+            "related_ids",
+            "container_path",
+            "content_count",
+        }
         assert {key: sent[key] for key in stored} == stored
+        assert (sent["container_id"], sent["related_ids"]) == (None, [])
+        assert (sent["container_path"], sent["content_count"]) == ([], 0)
         assert sent["location_path"] == saved_paths[stored["id"]]
         assert sent["effective_area_id"] == area
     assert saved_paths[orphan["id"]]["id_path"] == []
