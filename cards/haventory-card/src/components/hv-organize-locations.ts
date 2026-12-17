@@ -39,6 +39,9 @@ import type { AreaRef, Item, LocationTreeNode, StoreState } from '../store/types
 const LOC_PARENT_TREE_ID = 'location-parent-tree-holder';
 const MERGE_TARGET_TREE_ID = 'merge-target-tree-holder';
 
+/** Where a merge sends the contents: another location, or an area the items then stand in directly. */
+type MergeTarget = { kind: 'location'; id: string } | { kind: 'area'; id: string };
+
 /**
  * The organize dialog's Locations tab: the managed tree with counts, edit in
  * place (name, area with its consequence spelled out, parent, the id
@@ -110,9 +113,9 @@ export class HVOrganizeLocations extends LitElement {
   @state() private _locParent: string | null = null;
   @state() private _locError: string | null = null;
   @state() private _guard: { locationId: string; message: string } | null = null;
-  /** Location being merged away, with the location it is merging into. */
+  /** Location being merged away, with the location or area it is merging into. */
   @state() private _mergingLocation: string | null = null;
-  @state() private _mergeTarget: string | null = null;
+  @state() private _mergeTarget: MergeTarget | null = null;
   /** Location whose actions are open in the touch sheet. */
   @state() private _sheetLocation: string | null = null;
   @state() private _rewrite: RewriteState | null = null;
@@ -237,12 +240,14 @@ export class HVOrganizeLocations extends LitElement {
   }
 
   /**
-   * Fold one location into another and delete it, as the three moves it
-   * decomposes into: re-file its direct items in one batch, re-parent each
-   * child subtree, delete the emptied location. The delete is skipped if
-   * anything before it failed, so the error reported is the real one.
+   * Fold one location into another, or into an area, and delete it, as the
+   * three moves it decomposes into: re-file its direct items in one batch,
+   * re-parent each child subtree, delete the emptied location. Into an area,
+   * the items stand directly in it and each child becomes a root of that area.
+   * The delete is skipped if anything before it failed, so the error reported
+   * is the real one.
    */
-  private async _runLocationMerge(source: LocationTreeNode, targetId: string) {
+  private async _runLocationMerge(source: LocationTreeNode, target: MergeTarget) {
     this._mergingLocation = null;
     this._rewrite = rewriteState('merge', 0, 0);
 
@@ -260,7 +265,11 @@ export class HVOrganizeLocations extends LitElement {
     const ops = items
       .filter((i) => i.container_id === null)
       .map((i) =>
-        makeBulkOp('item_move', { item_id: i.id, location_id: targetId, expected_version: i.version }),
+        makeBulkOp('item_move', {
+          item_id: i.id,
+          ...(target.kind === 'location' ? { location_id: target.id } : { area_id: target.id }),
+          expected_version: i.version,
+        }),
       );
     this._rewrite = rewriteState('merge', 0, ops.length);
     const outcome = ops.length
@@ -276,7 +285,8 @@ export class HVOrganizeLocations extends LitElement {
     if (!failed.length) {
       try {
         for (const child of source.children ?? []) {
-          await this.store?.moveLocationSubtree(child.id, targetId);
+          if (target.kind === 'location') await this.store?.moveLocationSubtree(child.id, target.id);
+          else await this.store?.updateLocation(child.id, { newParentId: null, areaId: target.id });
         }
         await this.store?.deleteLocation(source.id);
       } catch (err) {
@@ -548,7 +558,14 @@ export class HVOrganizeLocations extends LitElement {
   /** The merge step: pick where this location's contents should end up. */
   private _renderLocationMerge(source: LocationTreeNode) {
     const tree = this.st?.locationTreeCache ?? [];
-    const target = this._mergeTarget ? this._findNode(tree, this._mergeTarget) : null;
+    const areas = this.st?.areasCache?.areas ?? AREAS_NOT_LOADED;
+    const picked = this._mergeTarget;
+    const targetName =
+      picked?.kind === 'location'
+        ? (this._findNode(tree, picked.id)?.name ?? null)
+        : picked?.kind === 'area'
+          ? areaNameById(areas, picked.id)
+          : null;
     const items = source.direct_item_count ?? 0;
     const children = source.children?.length ?? 0;
     const parts = [counted(items, 'item')];
@@ -562,8 +579,8 @@ export class HVOrganizeLocations extends LitElement {
           triggerClass: 'control grow',
           testid: 'merge-target',
           holderId: MERGE_TARGET_TREE_ID,
-          trigger: html`${icon('mapMarker', 15)}<span class="value"
-              >${target?.name ?? t('hv.organize.mergeIntoPlaceholder')}</span
+          trigger: html`${icon(picked?.kind === 'area' ? 'home' : 'mapMarker', 15)}<span class="value"
+              >${targetName ?? t('hv.organize.mergeIntoPlaceholder')}</span
             >${icon('chevronDown', 15)}`,
         })}
       </div>
@@ -572,26 +589,30 @@ export class HVOrganizeLocations extends LitElement {
         () => html`<hv-location-tree
           data-testid="merge-target-tree"
           .nodes=${tree}
-          .areas=${this.st?.areasCache?.areas ?? AREAS_NOT_LOADED}
-          .selectedId=${this._mergeTarget}
+          .areas=${areas}
+          .selectedId=${picked?.kind === 'location' ? picked.id : null}
+          .selectedAreaId=${picked?.kind === 'area' ? picked.id : null}
           .excludeSubtreeOf=${source.id}
+          areaSelectable
+          showEmptyAreas
           @select=${(e: HvEvent<'hv-location-tree', 'select'>) => {
-            this._mergeTarget = e.detail.locationId;
+            const id = e.detail.locationId;
+            this._mergeTarget = id ? { kind: 'location', id } : null;
+          }}
+          @select-area=${(e: HvEvent<'hv-location-tree', 'select-area'>) => {
+            this._mergeTarget = { kind: 'area', id: e.detail.areaId };
           }}
         ></hv-location-tree>`,
       )}
       <span class="note" data-testid="merge-effect">
         ${
-          target
+          targetName !== null
             ? t('hv.organize.mergeEffect', {
                 contents: parts.join(t('hv.import.and')),
-                target: target.name,
+                target: targetName,
                 source: source.name,
               })
-            : // An area cannot take a merge; the note points at editing instead.
-              `${t('hv.organize.mergePickLocation')}${
-                (this.st?.areasCache?.areas?.length ?? 0) > 0 ? t('hv.organize.mergeAreasNote') : ''
-              }`
+            : t('hv.organize.mergePickTarget')
         }
       </span>
       ${renderFooter({
@@ -601,9 +622,9 @@ export class HVOrganizeLocations extends LitElement {
         },
         testid: 'merge-apply',
         label: t('hv.action.merge'),
-        disabled: !this._mergeTarget,
+        disabled: !picked,
         onCommit: () => {
-          if (this._mergeTarget) void this._runLocationMerge(source, this._mergeTarget);
+          if (picked) void this._runLocationMerge(source, picked);
         },
       })}
     </div>`;

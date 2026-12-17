@@ -771,9 +771,7 @@ export const de: CompleteDictionary = {
   'hv.organize.areaJoinTreeNone': 'Verlässt {left}: Der Baum {root} hat keinen Bereich.',
   'hv.organize.mergeEffect':
     'Der Inhalt ({contents}) wird nach „{target}“ verschoben. Danach wird „{source}“ gelöscht. Gegenstände in Unterorten bleiben, wo sie sind; nur ihre Pfade ändern sich.',
-  'hv.organize.mergePickLocation': 'Wähle einen Ort, um fortzufahren.',
-  'hv.organize.mergeAreasNote':
-    ' Bereiche gruppieren Ortsbäume und halten selbst keine Gegenstände, der Inhalt braucht also einen Ort – um diesen Ort stattdessen in einen Bereich zu verschieben, bearbeite ihn und wähle den Bereich als übergeordnet.',
+  'hv.organize.mergePickTarget': 'Wähle einen Ort oder einen Bereich, um fortzufahren.',
   'hv.organize.statusSaveFailed': 'Der Status konnte nicht gespeichert werden.',
   'hv.organize.statusReorderFailed': 'Die Reihenfolge konnte nicht geändert werden.',
   'hv.organize.statusDeleteFailed': 'Der Status konnte nicht gelöscht werden.',
