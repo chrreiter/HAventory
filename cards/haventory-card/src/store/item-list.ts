@@ -54,6 +54,7 @@ export class ItemList {
   private readonly batchDeletes = new Set<string>();
   /** The deferred work: every one of these is cancelled by `dispose`. */
   private readonly totalRefresh = new Coalesced();
+  private readonly relist = new Coalesced();
   private readonly latestTotal = new Latest();
   private readonly latestList = new Latest();
   /** The load-all in flight, with the check that says whether it still counts. */
@@ -68,6 +69,7 @@ export class ItemList {
   /** Cancel the deferred total refresh. */
   dispose() {
     this.totalRefresh.cancel();
+    this.relist.cancel();
   }
 
   /**
@@ -113,6 +115,7 @@ export class ItemList {
     this.updatePeeked(item, evt.action === 'deleted');
     const items = this.slice.value.items.slice();
     const loadedBefore = items.length;
+    let unmatched = false;
     const idx = items.findIndex((x) => x.id === item.id);
     switch (evt.action) {
       case 'created':
@@ -123,8 +126,15 @@ export class ItemList {
       case 'quantity_changed': {
         // A change to a row on a page not yet loaded is not a new row: it
         // arrives with its page, in its place.
+        // The client has no matcher for a filter, so under one an unloaded row
+        // is not added on a guess: the server is asked for the matches again.
+        const filtered = activeFilterCount(this.slice.value.filters) > 0;
         if (idx >= 0) items[idx] = item;
-        else if (evt.action === 'created' || this.slice.value.cursor === null) items.unshift(item);
+        else if (evt.action === 'created') items.unshift(item);
+        else if (this.slice.value.cursor === null) {
+          if (filtered) unmatched = true;
+          else items.unshift(item);
+        }
         this.forgetRemoved(item.id);
         break;
       }
@@ -140,7 +150,27 @@ export class ItemList {
     const total = this.slice.value.total;
     const delta = items.length - loadedBefore;
     this.slice.set(total !== null && delta !== 0 ? { items, total: Math.max(0, total + delta) } : { items });
-    if (activeFilterCount(this.slice.value.filters) > 0) this.scheduleTotalRefresh();
+    if (unmatched) this.scheduleRelist();
+    else if (activeFilterCount(this.slice.value.filters) > 0) this.scheduleTotalRefresh();
+  }
+
+  /**
+   * Coalesced, so a burst of events asks once. Every match is asked for, as
+   * `loadAll` does, because the list held every match when the event came;
+   * a first page would drop the rows below it and jump the scroll.
+   */
+  private scheduleRelist(delayMs = 250) {
+    this.relist.schedule(delayMs, () => void this.relistAll().catch(() => undefined));
+  }
+
+  private async relistAll(): Promise<void> {
+    // Pages still loading answer for themselves.
+    if (this.slice.value.cursor !== null) return;
+    const { filters } = this.slice.value;
+    const current = this.latestList.claim();
+    const res = await this.run(() => this.ws.listItems(toWireFilter(filters), filters.sort));
+    if (!current()) return;
+    this.slice.set({ items: res.items, cursor: null, total: res.total, loading: false });
   }
 
   /** Coalesced, so a burst of events asks once. */
