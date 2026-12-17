@@ -103,6 +103,12 @@ class RepositorySnapshot:
     statuses: dict[str, StatusDefinition]
     load_report: LoadReport
 
+    def item_version(self, item_id: str) -> int | None:
+        """The version the item had when the snapshot was taken; None if it did not exist."""
+
+        item = self.items.get(item_id)
+        return None if item is None else item.version
+
 
 def _parse_reminder_date(value: str, field: str) -> date:
     """Read a stored reminder date, naming it if a hand-edited store broke it."""

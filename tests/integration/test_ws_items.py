@@ -595,6 +595,36 @@ async def test_bulk_batch_answers_each_row_on_its_own(setup_entry, ws_connect) -
     assert (await ws.send("haventory/item/get", item_id=other["id"]))["success"] is True
 
 
+async def test_a_bulk_row_is_checked_against_the_version_the_batch_started_from(
+    setup_entry, ws_connect
+) -> None:
+    """An earlier row moving an item's version as a side effect does not refuse its own row."""
+
+    await setup_entry()
+    ws = await ws_connect()
+    tent = (await ws.send("haventory/item/create", name="Tent"))["result"]
+    tarp = (await ws.send("haventory/item/create", name="Tarp"))["result"]
+    await ws.send("haventory/item/update", item_id=tent["id"], related_add=[tarp["id"]])
+    # What a client reads before it builds the batch.
+    listed = {
+        i["id"]: i["version"] for i in (await ws.send("haventory/item/list"))["result"]["items"]
+    }
+
+    resp = await ws.send(
+        "haventory/items/bulk",
+        operations=[
+            # Deleting the tent takes its link off the tarp, moving the tarp's version.
+            _op("tent", "item_delete", item_id=tent["id"], expected_version=listed[tent["id"]]),
+            _op("tarp", "item_delete", item_id=tarp["id"], expected_version=listed[tarp["id"]]),
+        ],
+    )
+
+    results = resp["result"]["results"]
+    assert results["tarp"]["success"] is True, results["tarp"]
+    assert results["tent"]["success"] is True
+    assert (await ws.send("haventory/item/list"))["result"]["items"] == []
+
+
 @pytest.mark.parametrize(
     ("command", "payload", "kind"),
     [

@@ -488,6 +488,13 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
   - Supported `kind` values: `item_update`, `item_delete`, `item_move`, `item_adjust_quantity`, `item_set_quantity`, `item_check_out`, `item_check_in`, `item_add_tags`, `item_remove_tags`, `item_update_custom_fields`, `item_set_low_stock_threshold`.
   - Each `payload` is the payload of the single-item command of the same name, `item_id`
     and `expected_version` included.
+  - Rows run in order, each on what the rows before it left. A row's `expected_version` is
+    accepted when it names the item's version as the batch started, as well as its current
+    one, so a batch built from one read is not refused where an earlier row moved the
+    item's version as a side effect (a delete takes its links off the items it was linked
+    to; a delete with `contents: "release"` moves what the item held). The check covers
+    one call: a client that splits a selection across calls reads each later call against
+    what the earlier ones wrote.
   - Result: `{results: { [op_id: string]: {success: true, result: <Item>} | {success: false, error: {code, message, context, translation_domain?, translation_key?, translation_placeholders?}} }}`
   - A refused operation fails only its own row; the rest still run, and the successful ones
     persist in one shared write. Each successful row emits its own `items` event, and the

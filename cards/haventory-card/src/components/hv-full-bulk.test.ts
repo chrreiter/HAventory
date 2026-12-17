@@ -359,7 +359,8 @@ describe('hv-full-bulk: running an action over the selection', () => {
     });
 
     // Deleting one half of a link bumps the other half's version, so a
-    // version-checked row for it would fail on the batch's own write.
+    // version-checked row for it would fail when the halves land in
+    // different chunks of the selection.
     it('sends no version check for an item with links', async () => {
       const items = [
         makeItem({ id: 'vac', related_ids: ['bags'], version: 4 }),
