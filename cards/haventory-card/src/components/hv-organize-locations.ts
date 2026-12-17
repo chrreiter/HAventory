@@ -254,9 +254,14 @@ export class HVOrganizeLocations extends LitElement {
       return;
     }
 
-    const ops = items.map((i) =>
-      makeBulkOp('item_move', { item_id: i.id, location_id: targetId, expected_version: i.version }),
-    );
+    // The location's list includes what sits inside its boxes. Only the
+    // outermost items get a row: the rest go with their box, and a row of
+    // their own would take them out of it.
+    const ops = items
+      .filter((i) => i.container_id === null)
+      .map((i) =>
+        makeBulkOp('item_move', { item_id: i.id, location_id: targetId, expected_version: i.version }),
+      );
     this._rewrite = rewriteState('merge', 0, ops.length);
     const outcome = ops.length
       ? await this.store?.bulkExecute(ops, {

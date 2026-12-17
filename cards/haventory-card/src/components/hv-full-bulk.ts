@@ -116,10 +116,15 @@ export class HVFullBulk extends LitElement {
     const [label, op] = table[detail.action];
     // Innermost first, so a selected item inside a selected box is deleted on
     // its own row rather than released or deleted by the box's.
+    // A move leaves out what sits inside a selected box at any depth: it goes
+    // with the box, and a row of its own would take it out of the box.
+    const selected = new Set(items.map((i) => i.id));
     const ordered =
       detail.action === 'delete'
         ? [...items].sort((a, b) => (b.container_path?.length ?? 0) - (a.container_path?.length ?? 0))
-        : items;
+        : detail.action === 'move'
+          ? items.filter((i) => !(i.container_path ?? []).some((ref) => selected.has(ref.id)))
+          : items;
     return { label: t(label), ops: ordered.map(op) };
   }
 
