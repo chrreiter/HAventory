@@ -57,8 +57,10 @@ from .repository import Repository
 from .text import normalize_text_for_sort
 from .timestamps import is_canonical_utc_timestamp, iso_utc_now
 from .validation import (
+    CONTAINER_MAX_DEPTH,
     normalize_tags,
     parse_uuid4,
+    parse_uuid4_list,
     require_single_placement,
     validate_area_id,
     validate_due_date_rules,
@@ -89,16 +91,19 @@ _ITEM_SOURCE_FIELDS: tuple[str, ...] = (
     "reminder_interval",
     "location_id",
     "area_id",
+    "container_id",
     "tags",
     "category",
     "low_stock_threshold",
     "custom_fields",
+    "related_ids",
     "created_at",
     "updated_at",
     "version",
     "attachments",
 )
 _LOCATION_SOURCE_FIELDS: tuple[str, ...] = ("name", "parent_id", "area_id")
+_PLACEMENT_FIELDS: frozenset[str] = frozenset({"location_id", "area_id", "container_id"})
 
 
 def build_export_document(
@@ -109,13 +114,20 @@ def build_export_document(
 ) -> dict[str, Any]:
     """Build a versioned export document from ``repo``.
 
-    Without ``item_filter``, a full backup. With one, the matching items and the
-    locations on their ancestry, so every exported item's location is present.
+    Without ``item_filter``, a full backup. With one, the matching items, the
+    items they sit inside, and the locations on their ancestry, so every
+    exported item's place is present. A link to an item left out is dropped by
+    the import that reads the document.
     """
 
     locations_by_id = {str(loc.id): loc for loc in repo.iter_locations()}
     page = repo.list_items(flt=item_filter, limit=None)
-    items = sorted(page["items"], key=lambda it: str(it.id))
+    selected = {str(it.id): it for it in page["items"]}
+    if item_filter is not None:
+        for it in list(selected.values()):
+            for ref in it.container_path:
+                selected.setdefault(str(ref.id), repo.get_item(ref.id))
+    items = sorted(selected.values(), key=lambda it: str(it.id))
     if item_filter is None:
         location_ids = set(locations_by_id)
     else:
@@ -346,7 +358,17 @@ def _validate_item_doc(
         _validate_uuid4(loc_id, f"{base}.location_id", errors)
     # Not checked against Home Assistant's areas: an export may come from another install.
     area_id = _collect(errors, f"{base}.area_id", validate_area_id, doc.get("area_id"))
-    _collect(errors, f"{base}.area_id", require_single_placement, loc_id, area_id)
+    container_id = doc.get("container_id")
+    if container_id is not None:
+        _validate_uuid4(container_id, f"{base}.container_id", errors)
+    _collect(errors, f"{base}.area_id", require_single_placement, loc_id, area_id, container_id)
+    _collect(
+        errors,
+        f"{base}.related_ids",
+        parse_uuid4_list,
+        doc.get("related_ids"),
+        field_name="related_ids",
+    )
     _validate_tags_doc(base, doc, errors)
     _validate_custom_fields_doc(base, doc, errors)
     # Sorting and range filters compare timestamps as text, so a present one must
@@ -452,6 +474,8 @@ def _canonical_item(doc: dict[str, Any]) -> dict[str, Any]:
             out[f] = doc.get("status", DEFAULT_ITEM_STATUS)
         elif f == "attachments":
             out[f] = [dict(a) for a in (doc.get("attachments") or []) if isinstance(a, dict)]
+        elif f == "related_ids":
+            out[f] = sorted({str(r) for r in doc.get("related_ids") or []})
         else:
             out[f] = doc.get(f)
     return out
@@ -470,8 +494,18 @@ def _merge_item(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str,
     """Overlay ``incoming`` onto ``existing`` for the ``merge`` policy."""
 
     merged = dict(existing)
+    # One placement: a document that names any part of it names all of it, so a
+    # location from the document never lands beside a stored container.
+    placed_by_incoming = any(f in incoming for f in _PLACEMENT_FIELDS)
     for f in _ITEM_SOURCE_FIELDS:
-        if f == "tags":
+        if f in _PLACEMENT_FIELDS:
+            if placed_by_incoming:
+                merged[f] = incoming.get(f)
+        elif f == "related_ids":
+            merged[f] = sorted(
+                {str(r) for r in [*(existing.get(f) or []), *(incoming.get(f) or [])]}
+            )
+        elif f == "tags":
             union: list[str] = list(existing.get("tags") or [])
             for t in normalize_tags(incoming.get("tags") or []):
                 if t not in union:
@@ -497,6 +531,52 @@ def _merge_item(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str,
             merged[f] = incoming[f]
     merged["id"] = existing["id"]
     return merged
+
+
+def _settle_item_references(items: dict[str, dict[str, Any]], errors: list[dict[str, Any]]) -> None:
+    """Hold the planned items' containers and links to what the inventory allows.
+
+    A container must be an item of the result, and no chain may loop or run
+    deeper than ``CONTAINER_MAX_DEPTH``; each breach is an error, since a load
+    would unplace the item. A link to an item the result does not hold, or to
+    the item itself, is dropped, and a link either side names is kept on both,
+    as every write saves it.
+    """
+
+    # Keyed by the item whose container_id breaks the chain, so every item
+    # below one broken link reports it once.
+    broken: dict[str, str] = {}
+    for iid, doc in items.items():
+        seen = [iid]
+        cursor = doc
+        while cursor.get("container_id") is not None:
+            parent = str(cursor["container_id"])
+            if parent not in items:
+                broken.setdefault(seen[-1], "container_id must reference an item")
+                break
+            if parent in seen or len(seen) > CONTAINER_MAX_DEPTH:
+                broken.setdefault(
+                    seen[-1],
+                    "containers must not hold themselves or nest more than "
+                    f"{CONTAINER_MAX_DEPTH} deep",
+                )
+                break
+            seen.append(parent)
+            cursor = items[parent]
+    errors.extend(_err(f"items[{iid}].container_id", msg) for iid, msg in sorted(broken.items()))
+
+    partners: dict[str, set[str]] = {iid: set() for iid in items}
+    for iid, doc in items.items():
+        for raw in doc.get("related_ids") or []:
+            other = str(raw)
+            if other != iid and other in items:
+                partners[iid].add(other)
+                partners[other].add(iid)
+    for iid, doc in items.items():
+        if partners[iid]:
+            doc["related_ids"] = sorted(partners[iid])
+        else:
+            doc.pop("related_ids", None)
 
 
 def _recompute_paths(
@@ -791,6 +871,9 @@ def plan_import(
         )
     )
 
+    _settle_item_references(target_items, errors)
+    if errors:
+        return report, None
     payload = _recompute_paths(target_items, target_locations, errors)
     if payload is None or errors:
         return report, None

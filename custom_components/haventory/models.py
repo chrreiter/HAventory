@@ -21,7 +21,7 @@ Free of I/O.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, fields
 from operator import attrgetter
 from typing import (
@@ -143,6 +143,28 @@ class LocationPath:
 EMPTY_LOCATION_PATH: Final = LocationPath(id_path=(), name_path=(), display_path="", sort_key="")
 
 
+@dataclass(frozen=True, slots=True)
+class ContainerRef:
+    """One item an item sits inside, as its path names it."""
+
+    id: uuid.UUID
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
+class Containment:
+    """Where an item inside other items is, derived from them and never saved.
+
+    ``path`` runs from the outermost container to the one holding the item.
+    ``location_id`` and ``area_id`` are the outermost container's own
+    placement, which the item takes as its own.
+    """
+
+    path: tuple[ContainerRef, ...]
+    location_id: uuid.UUID | None
+    area_id: str | None
+
+
 @dataclass(frozen=True)
 class Location:
     """Persisted shape for a location node."""
@@ -251,18 +273,28 @@ class Item:
     reminder_anchor: str | None = None  # YYYY-MM-DD
     reminder_interval: ReminderInterval | None = None
     location_id: uuid.UUID | None = None
-    # An item sits in a location, directly in an area, or nowhere: never both.
-    # In a location its area is the location tree's, so this stays None then.
+    # An item sits in a location, directly in an area, inside another item, or
+    # nowhere: one at a time. In a location its area is the location tree's, so
+    # this stays None then.
     area_id: str | None = None
+    # The item this one sits inside. Its place is then the container's, which
+    # `containment` carries.
+    container_id: uuid.UUID | None = None
     tags: tuple[str, ...] = ()
     category: str | None = None
     low_stock_threshold: int | None = None
     # Shared between an item and the next version of it, so never edited.
     custom_fields: Mapping[str, ScalarValue] = field(default_factory=dict)
+    # The items linked to this one, sorted. A link is saved on both items.
+    related_ids: tuple[uuid.UUID, ...] = ()
     created_at: str = field(default_factory=iso_utc_now)
     updated_at: str = field(default_factory=iso_utc_now)
     version: int = 1
     location_path: LocationPath = EMPTY_LOCATION_PATH
+    # Derived from the containers on every write and load, never saved; None
+    # while `container_id` is. For an item inside another, `location_path` is
+    # the outermost container's.
+    containment: Containment | None = None
     # Absent from ItemCreate / ItemUpdate: only the attachment commands write it.
     attachments: tuple[AttachmentMeta, ...] = ()
     # What `stored_form`, `search_text` and `name_sort_key` built. Outside
@@ -293,6 +325,40 @@ class Item:
         object.__setattr__(moved, "_name_sort_key", self._name_sort_key)
         return moved
 
+    @property
+    def placed_location_id(self) -> uuid.UUID | None:
+        """The location the item is in, directly or through its containers."""
+
+        if self.container_id is None:
+            return self.location_id
+        return self.containment.location_id if self.containment is not None else None
+
+    @property
+    def placed_area_id(self) -> str | None:
+        """The area the item stands in directly or through its outermost container.
+
+        ``None`` for an item in a location, whose area is its tree's.
+        """
+
+        if self.container_id is None:
+            return self.area_id
+        return self.containment.area_id if self.containment is not None else None
+
+    @property
+    def container_path(self) -> tuple[ContainerRef, ...]:
+        return self.containment.path if self.containment is not None else ()
+
+    def with_containment(self, containment: Containment | None, path: LocationPath) -> Item:
+        """This item inside re-derived containers; nothing saved changes.
+
+        A container's rename or move reaches every item inside it this way, so
+        ``version`` and ``updated_at`` stay put, as they do for a location rename.
+        """
+
+        moved = self.with_location_path(path)
+        object.__setattr__(moved, "containment", containment)
+        return moved
+
     def stored_form(self) -> dict[str, Any]:
         """The saved row: ``to_dict()`` without ``location_path``, built once per record.
 
@@ -315,7 +381,8 @@ class Item:
     def search_text(self) -> str:
         """The folded text a ``q`` query is matched against, built once per record.
 
-        Name, description, category, location path and tags, folded the way
+        Name, description, category, location path, container names and tags,
+        folded the way
         ``normalize_text_for_sort`` folds the query.
         """
 
@@ -328,6 +395,7 @@ class Item:
                         self.description or "",
                         self.category or "",
                         self.location_path.display_path or "",
+                        " ".join(ref.name for ref in self.container_path),
                         " ".join(self.tags),
                     ]
                 )
@@ -364,9 +432,14 @@ class Item:
         return row
 
     def _row(self) -> dict[str, Any]:
-        """Every field but the derived ``location_path``, in new lists a caller may edit."""
+        """Every field but the derived ones, in new lists a caller may edit.
 
-        return {
+        ``container_id`` and ``related_ids`` are written only when set, so an
+        item that uses neither costs no bytes for them; a reader takes their
+        absence as the default.
+        """
+
+        row: dict[str, Any] = {
             "id": str(self.id),
             "name": self.name,
             "description": self.description,
@@ -380,15 +453,28 @@ class Item:
             "reminder_interval": serialize_reminder_interval(self.reminder_interval),
             "location_id": str(self.location_id) if self.location_id is not None else None,
             "area_id": self.area_id,
-            "tags": list(self.tags),
-            "category": self.category,
-            "low_stock_threshold": self.low_stock_threshold,
-            "custom_fields": dict(self.custom_fields),
-            "created_at": self.created_at,
-            "updated_at": self.updated_at,
-            "version": int(self.version),
-            "attachments": [serialize_attachment_meta(meta) for meta in self.attachments],
         }
+        if self.container_id is not None:
+            row["container_id"] = str(self.container_id)
+        row.update(
+            {
+                "tags": list(self.tags),
+                "category": self.category,
+                "low_stock_threshold": self.low_stock_threshold,
+                "custom_fields": dict(self.custom_fields),
+            }
+        )
+        if self.related_ids:
+            row["related_ids"] = [str(related) for related in self.related_ids]
+        row.update(
+            {
+                "created_at": self.created_at,
+                "updated_at": self.updated_at,
+                "version": int(self.version),
+                "attachments": [serialize_attachment_meta(meta) for meta in self.attachments],
+            }
+        )
+        return row
 
     @classmethod
     def from_dict(
@@ -406,10 +492,12 @@ class Item:
         custom status would be rewritten to the default.
 
         An absent field reads as its default, so an older store loads without a
-        migration. A malformed name, id or attachment entry raises, so a load
-        drops and reports the row. A saved ``location_path`` is not read: the
-        item carries its location's own path object out of ``locations_by_id``,
-        and the empty path when that does not hold its location.
+        migration. A malformed name, id, link or attachment entry raises, so a
+        load drops and reports the row. A saved ``location_path`` is not read:
+        the item carries its location's own path object out of
+        ``locations_by_id``, and the empty path when that does not hold its
+        location. ``containment`` is left unset: the repository derives it, and
+        a contained item's path, from the other items.
         """
 
         raw_location_id = data.get("location_id")
@@ -426,8 +514,14 @@ class Item:
         raw_area_id = data.get("area_id")
         if raw_area_id is not None and (not isinstance(raw_area_id, str) or not raw_area_id):
             raise ValueError("item.area_id must be a non-empty string or null")
-        if raw_area_id is not None and location_id is not None:
-            raise ValueError("item has both location_id and area_id")
+        raw_container_id = data.get("container_id")
+        container_id = (
+            parse_uuid4(str(raw_container_id), field_name="item.container_id")
+            if raw_container_id is not None
+            else None
+        )
+        if sum(v is not None for v in (location_id, raw_area_id, container_id)) > 1:
+            raise ValueError("item has more than one of location_id, area_id and container_id")
         created_at = _coerce_canonical_ts(data.get("created_at"))
         return cls(
             id=parse_uuid4(str(data.get("id", fallback_id)), field_name="item.id"),
@@ -447,10 +541,12 @@ class Item:
             reminder_interval=load_reminder_interval(data.get("reminder_interval")),
             location_id=location_id,
             area_id=raw_area_id,
+            container_id=container_id,
             tags=tuple(data.get("tags", ()) or ()),
             category=data.get("category"),
             low_stock_threshold=data.get("low_stock_threshold"),
             custom_fields=dict(data.get("custom_fields", {}) or {}),
+            related_ids=load_related_ids(data.get("related_ids")),
             created_at=created_at,
             updated_at=_coerce_canonical_ts(data.get("updated_at"), fallback=created_at),
             version=int(data.get("version", 1)),
@@ -617,6 +713,22 @@ def serialize_attachment_meta(meta: AttachmentMeta) -> dict[str, Any]:
         "title": meta.title,
         "order": int(meta.order),
     }
+
+
+def sorted_ids(ids: Iterable[uuid.UUID]) -> tuple[uuid.UUID, ...]:
+    """Ids in the order an item saves its links: one order, so equal sets compare equal."""
+
+    return tuple(sorted(set(ids), key=str))
+
+
+def load_related_ids(value: object) -> tuple[uuid.UUID, ...]:
+    """Read a stored ``related_ids`` list; absent reads as no links."""
+
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise ValueError("item.related_ids must be a list")
+    return sorted_ids([parse_uuid4(raw, field_name="item.related_ids") for raw in value])
 
 
 def load_attachments(value: object) -> tuple[AttachmentMeta, ...]:

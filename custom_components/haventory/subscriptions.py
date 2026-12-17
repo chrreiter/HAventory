@@ -149,10 +149,12 @@ def _item_matches_filter(item: dict[str, Any], sub: Subscription) -> bool:
     loc_filters = _subscription_location_ids(sub)
     if not loc_filters:
         return True
+    # The path is the item's location's, or its outermost container's, so its
+    # last id is where the item is.
+    path = item.get("location_path", {}).get("id_path", [])
     if sub.get("include_subtree", True):
-        path = item.get("location_path", {}).get("id_path", [])
         return any(loc in path for loc in loc_filters)
-    return item.get("location_id") in loc_filters
+    return bool(path) and path[-1] in loc_filters
 
 
 def _location_matches_filter(location: dict[str, Any], sub: Subscription) -> bool:

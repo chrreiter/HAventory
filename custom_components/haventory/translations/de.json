@@ -91,6 +91,12 @@
         "reminder_due": "Erinnerung fällig",
         "checked_out": "Ausgeliehen"
       }
+    },
+    "delete_contents": {
+      "options": {
+        "release": "Dort lassen, wo er war",
+        "delete": "Mitlöschen"
+      }
     }
   },
   "services": {
@@ -246,6 +252,10 @@
           "name": "Gegenstands-ID",
           "description": "Die ID des Gegenstands, der gelöscht werden soll."
         },
+        "contents": {
+          "name": "Inhalt",
+          "description": "Für einen Gegenstand, in dem andere liegen: was mit ihnen geschieht. Freigeben lässt sie dort, wo er war; löschen löscht sie mit. Fehlt das Feld, wird so ein Löschen abgelehnt."
+        },
         "expected_version": {
           "name": "Erwartete Version",
           "description": "Die erwartete Version des Gegenstands. Hat er sich seitdem geändert, wird der Aufruf als Konflikt abgelehnt, statt die fremde Änderung zu überschreiben."
@@ -266,7 +276,11 @@
         },
         "new_area_id": {
           "name": "Neue Bereichs-ID",
-          "description": "Die ID eines Home-Assistant-Bereichs, in den der Gegenstand direkt kommt, ohne Ort; in der WebSocket-API heißt dieses Feld area_id. Ort und Bereich zugleich anzugeben wird abgelehnt. Ohne beide Angaben ist der Gegenstand nirgends abgelegt."
+          "description": "Die ID eines Home-Assistant-Bereichs, in den der Gegenstand direkt kommt, ohne Ort; in der WebSocket-API heißt dieses Feld area_id. Mehr als eins von Ort, Bereich und Behälter anzugeben wird abgelehnt. Ohne alle drei Angaben ist der Gegenstand nirgends abgelegt."
+        },
+        "new_container_id": {
+          "name": "Neue Behälter-ID",
+          "description": "Die ID eines Gegenstands, in den dieser gelegt wird; in der WebSocket-API heißt dieses Feld container_id. Der Gegenstand ist dann dort, wo jener ist. Mehr als eins von Ort, Bereich und Behälter anzugeben wird abgelehnt."
         },
         "expected_version": {
           "name": "Erwartete Version",
@@ -427,7 +441,7 @@
         "step": {
           "confirm": {
             "title": "HAventory ohne die unlesbaren Gegenstände und Orte laden",
-            "description": "HAventory konnte {items} Gegenstände und {locations} Orte nicht lesen, hat {cyclic_locations} Orte gefunden, deren Elternkette sich im Kreis dreht, {locations_missing_parent} Orte, deren übergeordneter Ort nicht mehr existiert, und {items_missing_location} Gegenstände, deren Ort es nicht mehr gibt. Es hat angehalten, statt den Rest zu laden – es speichert bei jeder Änderung, und die erste Bearbeitung würde die Datei ohne sie neu schreiben.\n\nBestätigen kopiert `.storage/{storage_key}` nach `.storage/{backup_key}` und startet HAventory dann mit allem, was es lesen konnte. Die unlesbaren Gegenstände und Orte bleiben draußen, Orte, deren übergeordneter Ort nicht mehr existiert, werden als oberste Orte geladen, Gegenstände, deren Ort es nicht mehr gibt, werden ohne Ort geladen, und die Kopie ist dein Weg, all das zurückzuholen.\n\nUm sie stattdessen zu behalten, schließe diesen Dialog und repariere sie in der gespeicherten Datei, oder stelle die Datei aus einem Backup wieder her."
+            "description": "HAventory konnte {items} Gegenstände und {locations} Orte nicht lesen, hat {cyclic_locations} Orte gefunden, deren Elternkette sich im Kreis dreht, {locations_missing_parent} Orte, deren übergeordneter Ort nicht mehr existiert, und {items_missing_location} Gegenstände, deren Ort oder Behälter es nicht mehr gibt. Es hat angehalten, statt den Rest zu laden – es speichert bei jeder Änderung, und die erste Bearbeitung würde die Datei ohne sie neu schreiben.\n\nBestätigen kopiert `.storage/{storage_key}` nach `.storage/{backup_key}` und startet HAventory dann mit allem, was es lesen konnte. Die unlesbaren Gegenstände und Orte bleiben draußen, Orte, deren übergeordneter Ort nicht mehr existiert, werden als oberste Orte geladen, Gegenstände, deren Ort oder Behälter es nicht mehr gibt, werden ohne Platz geladen, und die Kopie ist dein Weg, all das zurückzuholen.\n\nUm sie stattdessen zu behalten, schließe diesen Dialog und repariere sie in der gespeicherten Datei, oder stelle die Datei aus einem Backup wieder her."
           }
         }
       }
@@ -465,7 +479,28 @@
       "message": "Der Bereich darf nicht leer sein. Lass ihn weg oder setze ihn auf null, um ihn zu entfernen."
     },
     "placement_conflict": {
-      "message": "Ein Gegenstand liegt entweder an einem Ort oder direkt in einem Bereich, nicht in beiden."
+      "message": "Ein Gegenstand liegt entweder an einem Ort, direkt in einem Bereich oder in einem anderen Gegenstand, immer nur eins davon."
+    },
+    "container_not_found": {
+      "message": "Den Gegenstand, in den dieser gelegt werden soll, gibt es nicht."
+    },
+    "container_cycle": {
+      "message": "Ein Gegenstand kann nicht in sich selbst oder in einen Gegenstand gelegt werden, den er enthält."
+    },
+    "container_too_deep": {
+      "message": "Gegenstände können höchstens {max} Behälter tief ineinander liegen."
+    },
+    "item_has_contents": {
+      "message": "In diesem Gegenstand liegen noch {count} Gegenstände. Nimm sie zuerst heraus, oder wähle, ob sie dort bleiben, wo er war, oder mitgelöscht werden."
+    },
+    "related_not_found": {
+      "message": "Ein zugehöriger Gegenstand existiert nicht."
+    },
+    "related_self": {
+      "message": "Ein Gegenstand kann nicht mit sich selbst verknüpft werden."
+    },
+    "related_too_many": {
+      "message": "Ein Gegenstand kann höchstens {max} zugehörige Gegenstände haben."
     },
     "area_not_found": {
       "message": "Home Assistant kennt keinen Bereich mit dieser ID."

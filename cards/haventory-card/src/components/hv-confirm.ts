@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { LitElement, css, html } from 'lit';
-import { customElement, property, query } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { Modal, modalChrome, modalSheet } from '../ui/modal';
@@ -12,6 +12,12 @@ import './hv-banner';
  * warning strip. The caller supplies the copy and listens for `confirm` /
  * `cancel`. Focus lands on the accepting button and returns to the opener.
  */
+/** One way a confirm dialog can carry its action out. */
+export interface ConfirmChoice {
+  value: string;
+  label: string;
+}
+
 @customElement('hv-confirm')
 export class HVConfirm extends LitElement {
   static override styles = [
@@ -34,6 +40,20 @@ export class HVConfirm extends LitElement {
       .warning {
         padding: 0 18px 14px;
       }
+      fieldset {
+        border: none;
+        margin: 0;
+        padding: 0 18px 14px;
+        display: grid;
+        gap: 2px;
+      }
+      fieldset label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 40px;
+        font-size: 13.5px;
+      }
       .actions {
         display: flex;
         justify-content: flex-end;
@@ -54,6 +74,14 @@ export class HVConfirm extends LitElement {
   @property({ type: String }) warning: string | null = null;
   @property({ type: String }) confirmLabel = t('hv.action.confirm');
   @property({ type: Boolean }) destructive = false;
+  /** Ways to carry the action out, one picked; the first is picked when the dialog opens. */
+  @property({ attribute: false }) choices: readonly ConfirmChoice[] | null = null;
+
+  @state() private _choice: string | null = null;
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('open') || changed.has('choices')) this._choice = this.choices?.[0]?.value ?? null;
+  }
   /** Where focus goes when the opener is gone and it would otherwise land on `<body>`. */
   @property({ attribute: false }) onOpenerGone: (() => void) | null = null;
 
@@ -73,7 +101,7 @@ export class HVConfirm extends LitElement {
   };
 
   private _confirm = () => {
-    this._emit('confirm');
+    this._emit('confirm', { choice: this._choice });
   };
 
   override render() {
@@ -93,6 +121,27 @@ export class HVConfirm extends LitElement {
             ? html`<div class="warning">
               <hv-banner kind="error" .message=${this.warning} data-testid="confirm-warning"></hv-banner>
             </div>`
+            : null
+        }
+        ${
+          this.choices?.length
+            ? html`<fieldset data-testid="confirm-choices">
+              <legend class="hv-sr-only">${this.heading}</legend>
+              ${this.choices.map(
+                (c) => html`<label>
+                  <input
+                    type="radio"
+                    name="confirm-choice"
+                    data-testid="confirm-choice"
+                    .value=${c.value}
+                    .checked=${this._choice === c.value}
+                    @change=${() => {
+                      this._choice = c.value;
+                    }}
+                  />${c.label}
+                </label>`,
+              )}
+            </fieldset>`
             : null
         }
         <div class="actions">

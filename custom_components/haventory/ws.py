@@ -400,10 +400,12 @@ async def ws_unsubscribe(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
         vol.Optional("reminder_interval"): vol.Any(dict, None),
         vol.Optional("location_id"): object,
         vol.Optional("area_id"): object,
+        vol.Optional("container_id"): object,
         vol.Optional("tags"): object,
         vol.Optional("category"): object,
         vol.Optional("low_stock_threshold"): object,
         vol.Optional("custom_fields"): object,
+        vol.Optional("related_ids"): object,
     },
     ("name",),
 )
@@ -433,11 +435,14 @@ async def ws_item_get(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
         vol.Optional("reminder_interval"): vol.Any(dict, None),
         vol.Optional("location_id"): object,
         vol.Optional("area_id"): object,
+        vol.Optional("container_id"): object,
         vol.Optional("tags"): object,
         vol.Optional("category"): object,
         vol.Optional("low_stock_threshold"): object,
         vol.Optional("custom_fields_set"): object,
         vol.Optional("custom_fields_unset"): object,
+        vol.Optional("related_add"): object,
+        vol.Optional("related_remove"): object,
     },
     ("item_id", "expected_version"),
 )
@@ -447,7 +452,11 @@ async def ws_item_update(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
 
 @_command(
     "haventory/item/delete",
-    {vol.Required("item_id"): object, vol.Optional("expected_version"): int},
+    {
+        vol.Required("item_id"): object,
+        vol.Optional("expected_version"): int,
+        vol.Optional("contents"): object,
+    },
     ("item_id", "expected_version"),
 )
 async def ws_item_delete(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
@@ -724,8 +733,9 @@ async def ws_item_attachment_reorder(hass: HomeAssistant, conn: _Conn, msg: _Msg
         vol.Optional("expected_version"): int,
         vol.Optional("location_id"): object,
         vol.Optional("area_id"): object,
+        vol.Optional("container_id"): object,
     },
-    ("item_id", "location_id", "area_id", "expected_version"),
+    ("item_id", "location_id", "area_id", "container_id", "expected_version"),
 )
 async def ws_item_move(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     await _mutate(hass, conn, msg, "item_move")

@@ -730,3 +730,23 @@ describe('Store: export scopes', () => {
     expect((calls[1] as { categories?: string[] }).categories).toEqual(['Hardware']);
   });
 });
+
+describe('Store: items off the list', () => {
+  it('fetches an item the list does not hold, without adding it to the list', async () => {
+    const away = makeItem({ id: 'away', name: 'Vacuum bags', location_id: 'cellar' });
+    const { store } = await mountStore({ items: [makeItem({ id: 'here', location_id: 'garage' }), away] });
+    store.setFilters({ locationIds: ['garage'] });
+    await vi.waitFor(() => expect(store.state.value.items.map((i) => i.id)).toEqual(['here']));
+    expect(store.itemById('away')).toBe(undefined);
+
+    const peeked = await store.peekItem('away');
+    expect(peeked?.name).toBe('Vacuum bags');
+    expect(store.itemById('away')?.id).toBe('away');
+    expect(store.state.value.items.some((i) => i.id === 'away')).toBe(false);
+  });
+
+  it('answers null for an item that is gone', async () => {
+    const { store } = await mountStore({ items: [] });
+    expect(await store.peekItem('gone')).toBe(null);
+  });
+});

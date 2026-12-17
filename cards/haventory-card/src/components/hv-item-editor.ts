@@ -44,6 +44,10 @@ import './hv-editor-category';
 import type { HVEditorCategory } from './hv-editor-category';
 import './hv-editor-location';
 import type { HVEditorLocation } from './hv-editor-location';
+import './hv-editor-related';
+import './hv-item-relations';
+import type { RelationBindings } from '../ui/relations';
+import type { ContainerPick } from '../ui/item-form';
 
 const customFieldTypes = (): { value: CustomFieldType; label: string }[] => [
   { value: 'string', label: t('hv.editor.type.string') },
@@ -369,6 +373,16 @@ export class HVItemEditor extends LitElement {
   @property({ attribute: false }) newLocationId: string | null = null;
   /** The area a create form files the new item in directly, likewise read once. */
   @property({ attribute: false }) newAreaId: string | null = null;
+  /** The container a create form files its item in, when it was opened from one. */
+  @property({ attribute: false }) newContainer: ContainerPick | null = null;
+  /** Item search and lookups for the location field and the related items; null offers neither. */
+  @property({ attribute: false }) relations: RelationBindings | null = null;
+  /**
+   * The form is the item's only view, as on a wide screen, where no read sheet
+   * shows what a box holds: list it here, and let a linked item's name open it.
+   * The phone's sheet has its own, and a link there must not leave a form.
+   */
+  @property({ type: Boolean }) soleView = false;
   @property({ attribute: false }) locations: Location[] | null = null;
   @property({ attribute: false }) locationTree: LocationTreeNode[] = [];
   /** HA areas, so the location picker files its roots under the right one. */
@@ -415,6 +429,7 @@ export class HVItemEditor extends LitElement {
   /** The location or area a create form started on, which is not typing to lose. */
   private _seedLocationId: string | null = null;
   private _seedAreaId: string | null = null;
+  private _seedContainer: ContainerPick | null = null;
 
   /** The item to save against: whatever the last upload returned, else the input. */
   private get _current(): Item | null {
@@ -450,7 +465,8 @@ export class HVItemEditor extends LitElement {
       this._formItem = this.item ?? null;
       this._seedLocationId = this.item ? null : this.newLocationId;
       this._seedAreaId = this.item ? null : this.newAreaId;
-      this._model = formFromItem(this.item, this._seedLocationId, this._seedAreaId);
+      this._seedContainer = this.item ? null : this.newContainer;
+      this._model = formFromItem(this.item, this._seedLocationId, this._seedAreaId, this._seedContainer);
       return;
     }
     if (id !== this._formItemId) {
@@ -460,7 +476,7 @@ export class HVItemEditor extends LitElement {
 
   /** True when the user has typed something they would lose. */
   get dirty(): boolean {
-    return isDirty(this._model, this.item, this._seedLocationId, this._seedAreaId);
+    return isDirty(this._model, this.item, this._seedLocationId, this._seedAreaId, this._seedContainer);
   }
 
   private _patch(patch: Partial<ItemFormModel>) {
@@ -772,6 +788,32 @@ export class HVItemEditor extends LitElement {
     this._attachments?.endDrag();
   }
 
+  /** What a box holds, under its links; nothing on a new item or one that holds none. */
+  private _renderContents() {
+    const item = this.item;
+    if (!this.soleView || !item || !(item.content_count > 0)) return null;
+    return html`<hv-item-relations
+      class="cell span3"
+      data-testid="editor-contents"
+      contentsOnly
+      .item=${item}
+      .relations=${this.relations}
+      .areas=${this.areas}
+      @open-item=${(e: HvEvent<'hv-item-relations', 'open-item'>) => {
+        e.stopPropagation();
+        this._emit('open-related', { itemId: e.detail.itemId });
+      }}
+      @put-inside=${(e: HvEvent<'hv-item-relations', 'put-inside'>) => {
+        e.stopPropagation();
+        this._emit('put-inside', { itemId: item.id, other: e.detail.item });
+      }}
+      @add-inside=${(e: HvEvent<'hv-item-relations', 'add-inside'>) => {
+        e.stopPropagation();
+        this._emit('add-inside', { itemId: item.id });
+      }}
+    ></hv-item-relations>`;
+  }
+
   override render() {
     const model = this._model;
     const creating = this.item === null;
@@ -851,6 +893,9 @@ export class HVItemEditor extends LitElement {
             ?mobile=${this.mobile}
             .value=${model.locationId}
             .areaValue=${model.areaId}
+            .containerValue=${model.container}
+            .searchItems=${this.relations?.search ?? null}
+            .itemId=${this.item?.id ?? null}
             .areaItemCounts=${this.areaItemCounts}
             .locations=${this.locations}
             .locationTree=${this.locationTree}
@@ -878,6 +923,21 @@ export class HVItemEditor extends LitElement {
               @change=${(e: HvEvent<'hv-chip-input', 'change'>) => this._patch({ tags: e.detail.values })}
             ></hv-chip-input>
           </div>
+          <hv-editor-related
+            class="cell span3"
+            ?mobile=${this.mobile}
+            .value=${model.related}
+            .itemId=${this.item?.id ?? null}
+            .relations=${this.relations}
+            .areas=${this.areas}
+            ?openable=${this.soleView}
+            @change=${(e: HvEvent<'hv-editor-related', 'change'>) => this._patch(e.detail)}
+            @open-item=${(e: HvEvent<'hv-editor-related', 'open-item'>) => {
+              e.stopPropagation();
+              this._emit('open-related', { itemId: e.detail.itemId });
+            }}
+          ></hv-editor-related>
+          ${this._renderContents()}
           ${this._renderAttachments()} ${this._renderCreateAttachmentHint()}
           ${this.mobile ? this._renderDescriptionField() : null}
           <hv-editor-dates

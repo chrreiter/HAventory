@@ -123,3 +123,38 @@ describe('hv-confirm', () => {
     opener.remove();
   });
 });
+
+describe('hv-confirm: a choice before confirming', () => {
+  const choices = [
+    { value: 'release', label: 'Leave them' },
+    { value: 'delete', label: 'Delete them too' },
+  ];
+
+  it('starts on the first choice and confirms the one picked', async () => {
+    const el = await mount({ choices });
+    const seen: (string | null)[] = [];
+    el.addEventListener('confirm', (e) =>
+      seen.push((e as CustomEvent<{ choice: string | null }>).detail.choice),
+    );
+    const sr = el.shadowRoot as ShadowRoot;
+    const radios = [...sr.querySelectorAll<HTMLInputElement>('[data-testid="confirm-choice"]')];
+    expect(radios.map((r) => r.checked)).toEqual([true, false]);
+
+    radios[1]?.click();
+    await el.updateComplete;
+    (sr.querySelector('[data-testid="confirm-accept"]') as HTMLButtonElement).click();
+
+    expect(seen).toEqual(['delete']);
+  });
+
+  it('confirms with no choice when none is offered', async () => {
+    const el = await mount();
+    const seen: (string | null)[] = [];
+    el.addEventListener('confirm', (e) =>
+      seen.push((e as CustomEvent<{ choice: string | null }>).detail.choice),
+    );
+    expect(el.shadowRoot?.querySelector('[data-testid="confirm-choices"]')).toBe(null);
+    (el.shadowRoot?.querySelector('[data-testid="confirm-accept"]') as HTMLButtonElement).click();
+    expect(seen).toEqual([null]);
+  });
+});

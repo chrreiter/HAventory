@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { PATH_SEPARATOR, itemPathParts, prettyPath } from './location-path';
 import type {
   Item,
   ItemCreate,
@@ -32,6 +33,10 @@ export interface ItemFormModel {
   locationId: string | null;
   /** The area an item stands in directly; set only while `locationId` is null. */
   areaId: string | null;
+  /** The item this one sits inside; set only while `locationId` and `areaId` are null. */
+  container: ContainerPick | null;
+  /** The items this one is linked to. */
+  related: string[];
   checkedOut: boolean;
   dueDate: string;
   inspectionDate: string;
@@ -41,6 +46,28 @@ export interface ItemFormModel {
   reminderCount: number | null;
   reminderUnit: ReminderUnit;
   customFields: CustomFieldRow[];
+}
+
+/** A container as the location field shows it: its name, and where it is. */
+export interface ContainerPick {
+  id: string;
+  name: string;
+  /** The container's own path, `›`-separated; empty when it is placed nowhere. */
+  path: string;
+}
+
+/** The container `item` sits in, as the location field shows it; null when it is in none. */
+export function containerOf(item: Item): ContainerPick | null {
+  const refs = item.container_path ?? [];
+  const nearest = refs[refs.length - 1];
+  if (!nearest) return null;
+  const path = [prettyPath(item.location_path?.display_path ?? ''), ...refs.slice(0, -1).map((r) => r.name)];
+  return { id: nearest.id, name: nearest.name, path: path.filter(Boolean).join(PATH_SEPARATOR) };
+}
+
+/** `item` as a container to pick: its name, and its own path, containers included. */
+export function containerPick(item: Item): ContainerPick {
+  return { id: item.id, name: item.name, path: itemPathParts(item, []).path };
 }
 
 export const REMINDER_UNITS: readonly ReminderUnit[] = ['days', 'weeks', 'months'];
@@ -99,6 +126,7 @@ export function formFromItem(
   item: Item | null,
   newLocationId: string | null = null,
   newAreaId: string | null = null,
+  newContainer: ContainerPick | null = null,
 ): ItemFormModel {
   return {
     name: item?.name ?? '',
@@ -110,6 +138,8 @@ export function formFromItem(
     tags: [...(item?.tags ?? [])],
     locationId: item ? item.location_id : newLocationId,
     areaId: item ? (item.area_id ?? null) : newAreaId,
+    container: item ? containerOf(item) : newContainer,
+    related: [...(item?.related_ids ?? [])],
     checkedOut: !!item?.checked_out,
     dueDate: item?.due_date ?? '',
     inspectionDate: item?.inspection_date ?? '',
@@ -277,6 +307,7 @@ function commonFields(model: ItemFormModel) {
     tags: normalizeTags(model.tags),
     location_id: model.locationId,
     area_id: model.areaId,
+    container_id: model.container?.id ?? null,
     checked_out: model.checkedOut,
     // A due date is only meaningful while an item is out; checking in clears it.
     due_date: model.checkedOut ? model.dueDate || null : null,
@@ -294,9 +325,15 @@ export function reminderIntervalFrom(model: ItemFormModel): ReminderInterval | n
 }
 
 export function toCreatePayload(model: ItemFormModel): ItemCreate {
-  const { area_id: areaId, ...fields } = commonFields(model);
-  // A new item names an area only when it is placed in one.
-  return { ...fields, ...(areaId === null ? {} : { area_id: areaId }), custom_fields: customFieldsFrom(model) };
+  const { area_id: areaId, container_id: containerId, ...fields } = commonFields(model);
+  // A new item names an area or a container only when it is placed in one.
+  return {
+    ...fields,
+    ...(areaId === null ? {} : { area_id: areaId }),
+    ...(containerId === null ? {} : { container_id: containerId }),
+    ...(model.related.length ? { related_ids: [...model.related] } : {}),
+    custom_fields: customFieldsFrom(model),
+  };
 }
 
 /** Two field values, compared the way the wire sees them rather than by identity. */
@@ -330,6 +367,13 @@ export function toUpdatePayload(model: ItemFormModel, baseline: Item): ItemUpdat
   const unset = Object.keys(stored).filter((key) => !(key in described));
   if (Object.keys(set).length) payload.custom_fields_set = set;
   if (unset.length) payload.custom_fields_unset = unset;
+
+  // As a difference, so a link another member made since the form opened stays.
+  const linked = new Set(baseline.related_ids ?? []);
+  const add = model.related.filter((id) => !linked.has(id));
+  const remove = [...linked].filter((id) => !model.related.includes(id));
+  if (add.length) payload.related_add = add;
+  if (remove.length) payload.related_remove = remove;
   return payload;
 }
 
@@ -339,8 +383,9 @@ export function isDirty(
   original: Item | null,
   newLocationId: string | null = null,
   newAreaId: string | null = null,
+  newContainer: ContainerPick | null = null,
 ): boolean {
-  const baseline = formFromItem(original, newLocationId, newAreaId);
+  const baseline = formFromItem(original, newLocationId, newAreaId, newContainer);
   if (
     model.name !== baseline.name ||
     model.description !== baseline.description ||
@@ -350,6 +395,8 @@ export function isDirty(
     model.category !== baseline.category ||
     model.locationId !== baseline.locationId ||
     model.areaId !== baseline.areaId ||
+    (model.container?.id ?? null) !== (baseline.container?.id ?? null) ||
+    [...model.related].sort().join(' ') !== [...baseline.related].sort().join(' ') ||
     model.checkedOut !== baseline.checkedOut ||
     model.dueDate !== baseline.dueDate ||
     model.inspectionDate !== baseline.inspectionDate ||

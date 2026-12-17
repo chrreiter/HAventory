@@ -45,9 +45,10 @@ class LoadReport:
     #: no loaded location, which a lossy load drops. The load makes it a root, with
     #: its subtree and items, and the user moves it back.
     locations_missing_parent: tuple[tuple[str, str], ...] = ()
-    #: ``(item id, location id)`` for each item whose ``location_id`` names no
-    #: loaded location. The store keeps no path to show instead, so the item is
-    #: loaded unplaced, and what the location was is the user's to decide.
+    #: ``(item id, location or container id)`` for each item whose ``location_id``
+    #: names no loaded location, or whose ``container_id`` breaks its chain of
+    #: containers. The store keeps no path to show instead, so the item is loaded
+    #: unplaced, and where it was is the user's to decide.
     items_missing_location: tuple[tuple[str, str], ...] = ()
 
     @property

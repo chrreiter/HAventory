@@ -55,6 +55,9 @@ counters that knows nothing about where a thing is. HAventory is neither.
   shown on `calendar.haventory`. HAventory sends no notifications itself: your automations
   decide who hears about what.
 - **Photos and PDF manuals** on each item.
+- **Items that belong together.** Link the vacuum cleaner to its spare bags, wherever each
+  is kept, and open one from the other. Put the multimeter in the toolbox, and when the
+  toolbox goes to the garage, everything in it goes along.
 - **Bulk edits and tidying up.** Move, retag, check out or delete a whole selection. Rename
   or merge locations, categories, tags and statuses in one place. Statuses are your own:
   *OK*, *Missing* and *Needs repair* to begin with.

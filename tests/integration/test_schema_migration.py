@@ -217,12 +217,11 @@ async def test_a_schema_1_store_drops_its_saved_item_paths_and_reads_them_off_th
     assert await listed_paths() == {"Bohrer": "Keller / Regal", "Zange": ""}
 
 
-async def test_a_schema_2_store_loads_with_no_area_and_is_saved_as_schema_3(
+async def test_a_schema_2_store_loads_with_no_area_and_is_saved_as_the_current_schema(
     hass_storage: dict, setup_entry, ws_connect
 ) -> None:
     """Schema 3 adds the item's `area_id`; the stamp is what keeps a schema-2 build out."""
 
-    assert CURRENT_SCHEMA_VERSION == 3  # noqa: PLR2004 - the stamp this feature introduced
     hass_storage[STORAGE_KEY] = {
         "version": 1,
         "key": STORAGE_KEY,
@@ -235,8 +234,37 @@ async def test_a_schema_2_store_loads_with_no_area_and_is_saved_as_schema_3(
     listed = (await ws.send("haventory/item/list"))["result"]["items"]
     assert [(item["name"], item["area_id"]) for item in listed] == [("Hammer", None)]
     data = hass_storage[STORAGE_KEY]["data"]
-    assert data["schema_version"] == 3  # noqa: PLR2004
+    assert data["schema_version"] == CURRENT_SCHEMA_VERSION
     assert data["items"][ITEM_ID]["area_id"] is None
+
+
+async def test_a_schema_3_store_loads_with_no_containers_or_links_and_saves_none(
+    hass_storage: dict, setup_entry, ws_connect
+) -> None:
+    """Schema 4 adds `container_id` and `related_ids`, saved only when set.
+
+    The stamp is what keeps a schema-3 build, which would drop both on its
+    first save, out of the store.
+    """
+
+    assert CURRENT_SCHEMA_VERSION == 4  # noqa: PLR2004 - the stamp this feature introduced
+    hass_storage[STORAGE_KEY] = {
+        "version": 1,
+        "key": STORAGE_KEY,
+        "data": {**_store_data(3), "items": {ITEM_ID: {"id": ITEM_ID, "name": "Hammer"}}},
+    }
+
+    await setup_entry()
+    ws = await ws_connect()
+
+    listed = (await ws.send("haventory/item/list"))["result"]["items"]
+    assert [(i["name"], i["container_id"], i["related_ids"]) for i in listed] == [
+        ("Hammer", None, [])
+    ]
+    await ws.send("haventory/item/update", item_id=ITEM_ID, quantity=2)
+    data = hass_storage[STORAGE_KEY]["data"]
+    assert data["schema_version"] == 4  # noqa: PLR2004
+    assert not {"container_id", "related_ids"} & set(data["items"][ITEM_ID])
 
 
 async def test_a_store_written_before_the_status_field_reads_every_item_as_ok(

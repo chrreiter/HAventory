@@ -27,7 +27,11 @@ def migrate(payload: dict[str, Any], *, from_version: int, to_version: int) -> d
     is the backup taken before the upgrade. Schema 3 adds the item's ``area_id``,
     which a row without one reads as ``None``; the stamp makes a build that knows
     only schema 2 refuse the store instead of loading every item without its area
-    and saving that back. Going backwards
+    and saving that back. Schema 4 adds the item's ``container_id`` and
+    ``related_ids``, each saved only when set and read as unset when absent; the
+    stamp makes a build that knows only schema 3 refuse the store instead of
+    loading it without them and erasing every container and link with its first
+    save. Going backwards
     raises ``SchemaDowngradeError``, since stamping ``to_version`` on a newer
     payload would relabel data this build cannot read.
     """

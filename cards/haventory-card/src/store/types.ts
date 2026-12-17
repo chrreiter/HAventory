@@ -108,22 +108,36 @@ export interface Item {
   reminder_date: string | null;
   reminder_anchor: string | null;
   reminder_interval: ReminderInterval | null;
-  /** An item has a location or an area of its own, never both. */
+  /** An item has at most one of a location, an area and a container of its own. */
   location_id: string | null;
   /** The area an item stands in directly; null while it has a location, which carries the area. */
   area_id: string | null;
+  /** The item this one sits inside. Its place, path and area are read from the outermost one. */
+  container_id: string | null;
   tags: string[];
   category: string | null;
   low_stock_threshold: number | null;
   custom_fields: Record<string, ScalarValue>;
+  /** Linked items, sorted; a link is saved on both items. */
+  related_ids: string[];
   created_at: string;
   updated_at: string;
   version: number;
   /** The location tree's area, or the item's own `area_id` when it has no location. */
   effective_area_id: string | null;
+  /** For an item inside another, the outermost container's path. */
   location_path: LocationPath;
+  /** The containers around the item, outermost first; empty when it is in none. */
+  container_path: ContainerRef[];
+  /** How many items sit directly inside this one. */
+  content_count: number;
   /** Written only by the attachment commands, never by an item save. */
   attachments: Attachment[];
+}
+
+export interface ContainerRef {
+  id: string;
+  name: string;
 }
 
 export interface ItemCreate {
@@ -137,12 +151,14 @@ export interface ItemCreate {
   reminder_date?: string | null;
   reminder_interval?: ReminderInterval | null;
   location_id?: string | null;
-  /** Naming one placement field non-null clears the other; naming both is refused. */
+  /** Naming one placement field non-null clears the others; naming two is refused. */
   area_id?: string | null;
+  container_id?: string | null;
   tags?: string[];
   category?: string | null;
   low_stock_threshold?: number | null;
   custom_fields?: Record<string, ScalarValue>;
+  related_ids?: string[];
 }
 
 export interface ItemUpdate {
@@ -157,13 +173,17 @@ export interface ItemUpdate {
   reminder_date?: string | null;
   reminder_interval?: ReminderInterval | null;
   location_id?: string | null;
-  /** Naming one placement field non-null clears the other; naming both is refused. */
+  /** Naming one placement field non-null clears the others; naming two is refused. */
   area_id?: string | null;
+  container_id?: string | null;
   tags?: string[] | null;
   category?: string | null;
   low_stock_threshold?: number | null;
   custom_fields_set?: Record<string, ScalarValue>;
   custom_fields_unset?: string[];
+  /** Links to add and to take away; the other item is edited too. */
+  related_add?: string[];
+  related_remove?: string[];
 }
 
 export interface ItemFilter {
@@ -193,6 +213,10 @@ export interface ItemFilter {
   location_ids?: string[];
   area_id?: string;
   include_subtree?: boolean;
+  /** The items directly inside that item. */
+  container_id?: string;
+  /** The items linked to that item. */
+  related_to?: string;
   updated_after?: string;
   created_after?: string;
   updated_before?: string;
@@ -607,8 +631,13 @@ export type LiveUpdateState = 'live' | 'retrying' | 'paused';
 /** `unavailable`: no config entry owns the data, so every command is refused too. */
 export type LiveUpdatePause = 'unavailable';
 
+/** What `item/delete` does with what a container holds. */
+export type ContentsOnDelete = 'release' | 'delete';
+
 export interface StoreState {
   items: Item[];
+  /** Items opened from a link while the list does not hold them, kept current by events. */
+  peeked: Item[];
   cursor: string | null;
   /** Items matching the active filter across all pages. */
   total: number | null;

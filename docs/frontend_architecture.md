@@ -274,8 +274,15 @@ haventory-card                     Lovelace element; store owner
     │                              validation, save and cancel, and the grid
     │       ├── hv-chip-input      tag chips with suggestions
     │       ├── hv-editor-category the category combobox
-    │       ├── hv-editor-location the location picker and its first-run create
+    │       ├── hv-editor-location the location picker and its first-run create, and
+    │       │   │                  the "Inside an item" search above the tree
+    │       │   ├── hv-item-search one debounced item search, shared by every picker
+    │       │   │                  that offers an item: box, link, put inside, bulk move
     │       │   └── hv-location-tree
+    │       ├── hv-editor-related  the item's links: one text button until it has any
+    │       │   └── hv-item-search
+    │       ├── hv-item-relations  what a box holds, only where the form is the item's
+    │       │                      one view (wide screens); the sheet shows its own
     │       ├── hv-editor-dates    check-out with its due date, inspection, reminder
     │       │   └── hv-checkout-popover
     │       └── hv-editor-attachments  photo and document pickers, cover/reorder
@@ -286,6 +293,8 @@ haventory-card                     Lovelace element; store owner
     │   │                          view alike: read + edit in one sheet (a save that
     │   │                          lands returns it to read), photo gallery strip and
     │   │                          the Documents list; drawn in an hv-bottom-sheet
+    │   ├── hv-item-relations      what the item holds and what it links to; a row opens
+    │   │                          that item in the sheet's place, with one step back
     │   ├── hv-item-editor
     │   ├── hv-lightbox            photos full-size, with arrows and a counter
     │   └── hv-checkout-popover    inline due-date step
@@ -323,7 +332,8 @@ haventory-card                     Lovelace element; store owner
         ├── hv-checkout-popover    due-date step for a row
         └── hv-full-bulk           a run over the selection: its progress, the failures
             │                      it keeps and retries, built only while selecting
-            ├── hv-bulk-bar        bulk actions, progress, per-operation results
+            ├── hv-bulk-bar        bulk actions, progress, per-operation results; the
+            │                      move picker takes a box as well as a place
             ├── hv-confirm         the delete question
             └── hv-checkout-popover  one due date for the whole selection
 ```
@@ -740,7 +750,7 @@ list, then books the tally and tree re-reads).
 |---|---|---|
 | `ConnectionHealth` | `connection-health.ts` | `run()`, the grace period on a closed socket, `degraded` and `connected` |
 | `LiveSubscriptions` | `live-subscriptions.ts` | The four topic subscriptions as one round, the retry ladder, the area-registry watch |
-| `ItemList` | `item-list.ts` | The loaded page, its cursor and total, the filters and selection, optimistic writes, removed ids |
+| `ItemList` | `item-list.ts` | The loaded page, its cursor and total, the filters and selection, optimistic writes, removed ids, and the few items opened from a link that the page does not hold (`peeked`) |
 | `Facets` | `facets.ts` | The category and tag tallies, and the values named on the card before any item carries them |
 | `ReferenceData` | `reference-data.ts` | Counts, areas, the location tree and flat list, config, statuses, and the writes to locations and statuses |
 | `ErrorQueue` | `error-queue.ts` | The banners' failures, and the rule that tells a transport failure from a refusal |
@@ -905,6 +915,13 @@ Any other key in that record is ignored, so an older or newer payload never brea
   property and pass it on to the form they host. The phone sheets are part of this:
   `hv-bottom-sheet` reports a scrim tap or a swipe-down and leaves the closing to its host,
   which is what lets `hv-detail-sheet` answer for the form inside it.
+- **A linked item opens without joining the list.** A box's contents and an item's links
+  are read with `container_id` and `related_to` filters when the item opens, not kept on the
+  page. Following one to an item the filtered page does not hold fetches it into the store's
+  `peeked` side list (a handful, newest first), which item events keep current and which
+  `store.itemById` reads after the page. The list the user filtered never grows a row they
+  did not ask for. On a phone the reached item takes the read sheet's place with one step
+  back; on a wide screen it opens in the form, behind the same discard question as a row.
 - **A phone sheet stands on the visual viewport, not only the page.** Android's Chrome
   shrinks only the visual viewport for the on-screen keyboard, and the Home Assistant app's
   WebView sometimes misses shrinking the page when it opens. A sheet fixed to the page's

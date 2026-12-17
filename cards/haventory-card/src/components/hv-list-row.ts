@@ -12,6 +12,7 @@ import { formatDate, isDue, isOverdue } from '../ui/relative-time';
 import { statusLabel } from '../ui/status';
 import {
   isLowStock,
+  renderContentsBadge,
   renderNameChips,
   renderRowThumb,
   rowChrome,
@@ -438,6 +439,7 @@ export class HVListRow extends LitElement {
         <span class="names">
           <span class="name-line">
             <span class="name" data-testid="row-name" title=${item.name}>${item.name}</span>
+            ${renderContentsBadge(item, 'row')}
             ${
               manuals(item.attachments).length
                 ? html`<span

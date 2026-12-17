@@ -47,6 +47,8 @@ import type {
 import './hv-bottom-sheet';
 import './hv-checkout-popover';
 import './hv-item-editor';
+import './hv-item-relations';
+import type { RelationBindings } from '../ui/relations';
 import { emitter } from '../events';
 import type { HvEvent } from '../events';
 import type { HVBottomSheet } from './hv-bottom-sheet';
@@ -121,6 +123,18 @@ export class HVDetailSheet extends LitElement {
         display: inline-grid;
         place-items: center;
         border-radius: 50%;
+      }
+      .bar .back {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        max-width: 45%;
+        padding: 0 8px 0 4px;
+      }
+      .bar .back-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .bar .text-action {
         border: none;
@@ -460,6 +474,10 @@ export class HVDetailSheet extends LitElement {
   @property({ attribute: false }) media: MediaBindings | null = null;
   /** Attachment caps and accepted types, forwarded to the editor's picker. */
   @property({ attribute: false }) mediaConfig: MediaConfig | null = null;
+  /** Lookups for the items around this one, and the form's pickers; null shows none. */
+  @property({ attribute: false }) relations: RelationBindings | null = null;
+  /** The item this sheet was opened from by a link; its ✕ becomes a way back to it. */
+  @property({ attribute: false }) backTo: { id: string; name: string } | null = null;
 
   @state() private _mode: 'read' | 'edit' = 'read';
   /** The check-out date step, shown inline in the sheet rather than as a popup. */
@@ -648,6 +666,47 @@ export class HVDetailSheet extends LitElement {
     </div>`;
   }
 
+  /** Where an item inside another is: the nearest container, which opens in the sheet's place. */
+  private _renderContainerFact(item: Item) {
+    const refs = item.container_path ?? [];
+    const nearest = refs[refs.length - 1];
+    if (!nearest) return null;
+    return html`<div class="fact" data-testid="sheet-fact" data-key="container">
+      <span>${t('hv.relations.inside')}</span>
+      <button
+        class="text-action value"
+        data-testid="sheet-container"
+        @click=${() => this._send('open-related', { itemId: nearest.id })}
+      >
+        ${icon('box', 15)} ${nearest.name}
+      </button>
+    </div>`;
+  }
+
+  /** ✕, or after following a link, a way back to the item it was followed from. */
+  private _renderCloseOrBack() {
+    const back = this.backTo;
+    if (back && this.item) {
+      const itemId = this.item.id;
+      return html`<button
+        class="text-action back"
+        data-testid="sheet-back-to"
+        aria-label=${t('hv.relations.backTo', { name: back.name })}
+        @click=${() => this._send('back', { itemId })}
+      >
+        ${icon('chevronLeft', 20)}<span class="back-name">${back.name}</span>
+      </button>`;
+    }
+    return html`<button
+      class="tap"
+      data-testid="sheet-close"
+      aria-label=${t('hv.action.close')}
+      @click=${() => this._leaveEdit('close')}
+    >
+      ${icon('close', 22)}
+    </button>`;
+  }
+
   private _renderRead(item: Item) {
     const low = isLowStock(item);
     const overdue = isOverdue(item.due_date);
@@ -659,14 +718,7 @@ export class HVDetailSheet extends LitElement {
 
     return html`
       <div class="bar">
-        <button
-          class="tap"
-          data-testid="sheet-close"
-          aria-label=${t('hv.action.close')}
-          @click=${() => this._leaveEdit('close')}
-        >
-          ${icon('close', 22)}
-        </button>
+        ${this._renderCloseOrBack()}
         <span class="crumb hv-chip-line" data-testid="sheet-path" title=${pathTitle(parts)}
           >${renderAreaChip(areaMarkName(parts.areaName, parts.path))}<span class="hv-chip-line-text"
             >${parts.path || (parts.areaName ? '' : t('hv.term.noLocation'))}</span
@@ -760,6 +812,29 @@ export class HVDetailSheet extends LitElement {
           : null
       }
 
+      <hv-item-relations
+        data-testid="sheet-relations"
+        .item=${item}
+        .relations=${this.relations}
+        .areas=${this.areas}
+        @open-item=${(e: HvEvent<'hv-item-relations', 'open-item'>) => {
+          e.stopPropagation();
+          this._send('open-related', { itemId: e.detail.itemId });
+        }}
+        @link=${(e: HvEvent<'hv-item-relations', 'link'>) => {
+          e.stopPropagation();
+          this._send('link', { itemId: item.id, other: e.detail.item });
+        }}
+        @put-inside=${(e: HvEvent<'hv-item-relations', 'put-inside'>) => {
+          e.stopPropagation();
+          this._send('put-inside', { itemId: item.id, other: e.detail.item });
+        }}
+        @add-inside=${(e: HvEvent<'hv-item-relations', 'add-inside'>) => {
+          e.stopPropagation();
+          this._send('add-inside', { itemId: item.id });
+        }}
+      ></hv-item-relations>
+
       <div class="facts">
         <div class="fact location" data-testid="sheet-fact" data-key="location">
           <span>${t('hv.field.location')}</span>
@@ -774,6 +849,7 @@ export class HVDetailSheet extends LitElement {
             ></span
           >
         </div>
+        ${this._renderContainerFact(item)}
         ${this._renderDateFact('due', t('hv.field.dueShort'), item.due_date, overdue)}
         ${this._renderDateFact('inspection', t('hv.field.inspection_date'), item.inspection_date, inspectionDue)}
         <div class="fact" data-testid="sheet-fact" data-key="reminder">
@@ -906,6 +982,7 @@ export class HVDetailSheet extends LitElement {
         .areas=${this.areas}
         .media=${this.media}
         .mediaConfig=${this.mediaConfig}
+        .relations=${this.relations}
         data-testid="sheet-editor"
         mobile
         noHeader

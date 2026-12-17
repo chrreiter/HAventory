@@ -25,11 +25,20 @@ export interface PathParts {
   path: string;
 }
 
-/** An item's area (resolved per item by the backend) and path, empty when filed nowhere. */
+/**
+ * An item's area (resolved per item by the backend) and path, empty when filed
+ * nowhere. An item inside others ends its path with them, nearest last, which
+ * `elidePath` keeps when it drops the middle.
+ */
 export function itemPathParts(item: Item, areas: readonly AreaRef[]): PathParts {
+  // Joined as names, not through `prettyPath`: a "/" in an item's name is not a separator.
+  const segments = [
+    prettyPath(item.location_path?.display_path ?? ''),
+    ...(item.container_path ?? []).map((c) => c.name),
+  ];
   return {
     areaName: areaNameById(areas, item.effective_area_id),
-    path: prettyPath(item.location_path?.display_path ?? ''),
+    path: segments.filter(Boolean).join(PATH_SEPARATOR),
   };
 }
 

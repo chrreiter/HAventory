@@ -3,6 +3,7 @@ import type {
   AttachmentKind,
   BulkOperation,
   BulkOutcome,
+  ContentsOnDelete,
   ExportDocument,
   HassLike,
   ImportPolicy,
@@ -35,6 +36,9 @@ import { defaultFilters, sameStrings, toWireFilter } from './filters';
 import { LiveSubscriptions } from './live-subscriptions';
 import { combineSlices } from './slice';
 import type { Observable } from './slice';
+
+/** Matches a picker lists for a search: enough to find a box, few enough to scan. */
+export const ITEM_SEARCH_LIMIT = 8;
 
 export interface StoreOptions {
   /** Base backoff for the re-subscribe ladder; set to 0 in tests. */
@@ -404,8 +408,35 @@ export class Store {
     return this.list.updateItem(itemId, changes, expectedVersion);
   }
 
-  async deleteItem(itemId: string, expectedVersion?: number) {
-    return this.list.deleteItem(itemId, expectedVersion);
+  async deleteItem(itemId: string, expectedVersion?: number, contents?: ContentsOnDelete) {
+    return this.list.deleteItem(itemId, expectedVersion, contents);
+  }
+
+  /** A loaded row, or an item opened from a link while off the list. */
+  itemById(itemId: string): Item | undefined {
+    return this.list.find(itemId);
+  }
+
+  /** Fetch an item and keep it within reach of a sheet, without adding it to the list. */
+  async peekItem(itemId: string): Promise<Item | null> {
+    const known = this.list.find(itemId);
+    if (known) return known;
+    try {
+      const item = await this.ws.getItem(itemId);
+      this.list.peek(item);
+      return item;
+    } catch (err) {
+      this.pushError(err);
+      return null;
+    }
+  }
+
+  /** The items whose name or path matches `q`, by name, for a picker; the list is left alone. */
+  async searchItems(q: string, limit = ITEM_SEARCH_LIMIT): Promise<Item[]> {
+    const query = q.trim();
+    if (!query) return [];
+    const res = await this.ws.listItems({ q: query }, { field: 'name', order: 'asc' }, limit);
+    return res.items;
   }
 
   async adjustQuantity(itemId: string, delta: number, expectedVersion?: number) {

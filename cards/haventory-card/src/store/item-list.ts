@@ -5,6 +5,7 @@ import type { Run } from './connection-health';
 import type { ErrorDetails } from './error-queue';
 import type {
   AttachmentKind,
+  ContentsOnDelete,
   Item,
   ItemCreate,
   ItemFilter,
@@ -21,7 +22,13 @@ const PAGE_LIMIT = 50;
 /** Removed item ids kept for `wasRemoved`: enough to outlive a bulk delete. */
 const REMOVED_ID_MEMORY = 200;
 
-export type ListSlice = Pick<StoreState, 'items' | 'cursor' | 'total' | 'loading' | 'filters' | 'selection'>;
+export type ListSlice = Pick<
+  StoreState,
+  'items' | 'cursor' | 'total' | 'loading' | 'filters' | 'selection' | 'peeked'
+>;
+
+/** Items opened from a link while off the list: enough for a sheet and the one it came from. */
+const PEEKED_MAX = 8;
 
 /**
  * The loaded rows and their paging, the filters and the selection, the
@@ -35,6 +42,7 @@ export class ItemList {
     loading: true,
     filters: defaultFilters(),
     selection: new Set<string>(),
+    peeked: [],
   });
   private inflight: Map<string, Promise<unknown>> = new Map();
   /**
@@ -72,8 +80,37 @@ export class ItemList {
     this.slice.set({ filters: next, cursor: null, loading: true, selection: new Set<string>() });
   }
 
+  /** A loaded row, or an item opened from a link while off the list. */
+  find(itemId: string): Item | undefined {
+    const { items, peeked } = this.slice.value;
+    return items.find((i) => i.id === itemId) ?? peeked.find((i) => i.id === itemId);
+  }
+
+  /**
+   * Keep an item the list does not hold within reach, so a sheet can open it
+   * from a link without adding it to a list its filter may not match.
+   */
+  peek(item: Item) {
+    if (this.slice.value.items.some((i) => i.id === item.id)) return;
+    const peeked = [item, ...this.slice.value.peeked.filter((i) => i.id !== item.id)].slice(0, PEEKED_MAX);
+    this.slice.set({ peeked });
+  }
+
+  /** The peeked copy of `item` replaced, or dropped once deleted; false when it is not peeked. */
+  private updatePeeked(item: Item, deleted = false): boolean {
+    const { peeked } = this.slice.value;
+    if (!peeked.some((i) => i.id === item.id)) return false;
+    this.slice.set({
+      peeked: deleted
+        ? peeked.filter((i) => i.id !== item.id)
+        : peeked.map((i) => (i.id === item.id ? item : i)),
+    });
+    return true;
+  }
+
   /** Fold one items event into the loaded rows, the total and the removed-id memory. */
   applyItemsEvent(evt: ItemsEventPayload, item: Item) {
+    this.updatePeeked(item, evt.action === 'deleted');
     const items = this.slice.value.items.slice();
     const loadedBefore = items.length;
     const idx = items.findIndex((x) => x.id === item.id);
@@ -261,7 +298,7 @@ export class ItemList {
     call: () => Promise<Item>,
     details?: { itemId?: string; changes?: ItemUpdate },
   ): Promise<boolean> {
-    const before = patch ? this.slice.value.items.find((i) => i.id === itemId) : undefined;
+    const before = patch ? this.find(itemId) : undefined;
     if (patch && before) this.applyOptimistic({ ...before, ...patch(before) } as Item);
     try {
       this.applyOptimistic(await this.run(call));
@@ -292,11 +329,12 @@ export class ItemList {
     );
   }
 
-  async deleteItem(itemId: string, expectedVersion?: number) {
+  /** `contents` says what becomes of what the item holds; the backend refuses a box without it. */
+  async deleteItem(itemId: string, expectedVersion?: number, contents?: ContentsOnDelete) {
     const before = this.slice.value.items.find((i) => i.id === itemId);
     if (before) this.removeById(itemId);
     try {
-      await this.run(() => this.ws.deleteItem(itemId, expectedVersion));
+      await this.run(() => this.ws.deleteItem(itemId, expectedVersion, contents));
     } catch (err) {
       this.pushError(err);
       if (before) this.applyOptimistic(before);
@@ -397,6 +435,7 @@ export class ItemList {
   }
 
   applyOptimistic(item: Item) {
+    if (!this.slice.value.items.some((x) => x.id === item.id) && this.updatePeeked(item)) return;
     const items = this.slice.value.items.slice();
     const idx = items.findIndex((x) => x.id === item.id);
     if (idx >= 0) items[idx] = item;

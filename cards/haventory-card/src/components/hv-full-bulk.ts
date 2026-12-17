@@ -73,8 +73,12 @@ export class HVFullBulk extends LitElement {
         (i) =>
           makeBulkOp('item_move', {
             item_id: i.id,
-            // A move names one placement: the target area, or the target location (null: nowhere).
-            ...(detail.areaId ? { area_id: detail.areaId } : { location_id: detail.locationId ?? null }),
+            // A move names one placement: a box, an area, or a location (null: nowhere).
+            ...(detail.containerId
+              ? { container_id: detail.containerId }
+              : detail.areaId
+                ? { area_id: detail.areaId }
+                : { location_id: detail.locationId ?? null }),
             ...version(i),
           }),
       ],
@@ -96,10 +100,27 @@ export class HVFullBulk extends LitElement {
         (i) => makeBulkOp('item_check_out', { item_id: i.id, due_date: detail.dueDate ?? null }),
       ],
       'check-in': ['hv.bulk.label.checkIn', (i) => makeBulkOp('item_check_in', { item_id: i.id })],
-      delete: ['hv.bulk.label.delete', (i) => makeBulkOp('item_delete', { item_id: i.id, ...version(i) })],
+      delete: [
+        'hv.bulk.label.delete',
+        (i) =>
+          makeBulkOp('item_delete', {
+            item_id: i.id,
+            ...(i.content_count > 0 ? { contents: detail.contents ?? 'release' } : {}),
+            // Deleting an item takes its links off the items it was linked to,
+            // which bumps their version, so an earlier row of this batch can
+            // move a linked item's version past the one selected.
+            ...(i.related_ids.length ? {} : version(i)),
+          }),
+      ],
     };
     const [label, op] = table[detail.action];
-    return { label: t(label), ops: items.map(op) };
+    // Innermost first, so a selected item inside a selected box is deleted on
+    // its own row rather than released or deleted by the box's.
+    const ordered =
+      detail.action === 'delete'
+        ? [...items].sort((a, b) => (b.container_path?.length ?? 0) - (a.container_path?.length ?? 0))
+        : items;
+    return { label: t(label), ops: ordered.map(op) };
   }
 
   private _onBulkRun = (e: HvEvent<'hv-bulk-bar', 'run'>) => {
@@ -142,6 +163,11 @@ export class HVFullBulk extends LitElement {
     this.store?.setSelected(outcome.failed.map((f) => f.itemId).filter((id): id is string => !!id));
   }
 
+  /** How many selected items hold others, so the delete asks what becomes of them. */
+  private get _holdingCount(): number {
+    return this._selectedItems.filter((i) => i.content_count > 0).length;
+  }
+
   /** Extra warning for a bulk delete that would remove checked-out items. */
   private get _checkedOutWarning(): string | null {
     const out = this._selectedItems.filter((i) => i.checked_out).length;
@@ -152,6 +178,7 @@ export class HVFullBulk extends LitElement {
   override render() {
     const st = this._view.state;
     const size = (st?.selection ?? new Set<string>()).size;
+    const holding = this._pendingDelete ? this._holdingCount : 0;
     return html`
       <hv-bulk-bar
         data-testid="full-bulk-bar"
@@ -161,6 +188,7 @@ export class HVFullBulk extends LitElement {
         .locationTree=${st?.locationTreeCache ?? []}
         .areaItemCounts=${st?.areaItemCountsCache ?? []}
         .distinct=${st?.distinctValuesCache ?? null}
+        .searchItems=${(q: string) => this.store.searchItems(q)}
         .progress=${this._bulkProgress}
         .result=${this._bulkResult}
         @run=${this._onBulkRun}
@@ -186,13 +214,22 @@ export class HVFullBulk extends LitElement {
         ?open=${this._pendingDelete}
         ?mobile=${this.mobile}
         .heading=${t('hv.fullView.deleteHeading', { items: counted(size, 'item') })}
-        .message=${t('hv.fullView.deleteMessage')}
+        .message=${holding ? tn('hv.fullView.deleteHolds', holding) : t('hv.fullView.deleteMessage')}
         .warning=${this._checkedOutWarning}
+        .choices=${
+          holding
+            ? [
+                { value: 'release', label: t('hv.surfaces.delete.release') },
+                { value: 'delete', label: t('hv.surfaces.delete.withContents') },
+              ]
+            : null
+        }
         .confirmLabel=${t('hv.fullView.deleteConfirm', { count: size })}
         destructive
-        @confirm=${() => {
+        @confirm=${(e: HvEvent<'hv-confirm', 'confirm'>) => {
           this._pendingDelete = false;
-          void this._execute(this._opsFor({ action: 'delete' }, this._selectedItems));
+          const contents = e.detail?.choice === 'delete' ? 'delete' : 'release';
+          void this._execute(this._opsFor({ action: 'delete', contents }, this._selectedItems));
         }}
         @cancel=${() => {
           this._pendingDelete = false;

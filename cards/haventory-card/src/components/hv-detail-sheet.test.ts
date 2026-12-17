@@ -1490,3 +1490,33 @@ describe('hv-detail-sheet: the edit form belongs to an item id', () => {
     expect(inEditor<HTMLInputElement>(next, 'editor-name').value).toBe('B');
   });
 });
+
+describe('hv-detail-sheet: items inside others and linked items', () => {
+  it('names the box an item is in, and opens the box from it', async () => {
+    const el = await mount({
+      id: 'meter',
+      container_id: 'box',
+      container_path: [{ id: 'box', name: 'Toolbox' }],
+    });
+    const seen: string[] = [];
+    el.addEventListener('open-related', (e) => seen.push((e as CustomEvent<{ itemId: string }>).detail.itemId));
+    const button = defined(
+      q<HTMLButtonElement>(el, '[data-testid="sheet-container"]') ?? undefined,
+      'container fact',
+    );
+    expect(button.textContent).toContain('Toolbox');
+    button.click();
+    expect(seen).toEqual(['box']);
+  });
+
+  it('trades the close button for a way back after following a link', async () => {
+    const el = await mount({ id: 'bags' }, { backTo: makeItem({ id: 'vacuum', name: 'Vacuum' }) });
+    expect(q(el, '[data-testid="sheet-close"]')).toBe(null);
+    const seen: string[] = [];
+    el.addEventListener('back', (e) => seen.push((e as CustomEvent<{ itemId: string }>).detail.itemId));
+    const back = defined(q<HTMLButtonElement>(el, '[data-testid="sheet-back-to"]') ?? undefined, 'back button');
+    expect(back.textContent).toContain('Vacuum');
+    back.click();
+    expect(seen).toEqual(['bags']);
+  });
+});

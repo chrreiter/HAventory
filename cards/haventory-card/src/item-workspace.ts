@@ -11,6 +11,9 @@ import { HostState } from './ui/host-state';
 import { icon } from './ui/icons';
 import type { ConfirmDiscard } from './ui/discard';
 import type { MediaBindings } from './ui/media';
+import type { RelationBindings } from './ui/relations';
+import { containerPick } from './ui/item-form';
+import type { ContainerPick } from './ui/item-form';
 import type { Store } from './store/store';
 import type { CreateLocation, ErrorEntry, Item, StoreState } from './store/types';
 import type { HVBanner } from './components/hv-banner';
@@ -56,6 +59,8 @@ interface WorkspaceState {
   newLocationId: string | null;
   /** The area it files its item in directly, when it was opened from an area. */
   newAreaId: string | null;
+  /** The container it files its item in, when it was opened from one. */
+  newContainer: ContainerPick | null;
   editorBusy: boolean;
   /**
    * A refused save, shown inside the form: the store queues failures rather
@@ -76,6 +81,8 @@ interface WorkspaceState {
   pinnedItem: Item | null;
   /** Item shown in the read sheet, which is the phone's read surface. */
   detailItemId: string | null;
+  /** The item the sheet came from by a link, which its back button returns to. */
+  detailBack: { id: string; name: string } | null;
   /** Item whose check-out / due-date step is open, with where to anchor it. */
   checkout: Checkout | null;
   /**
@@ -100,6 +107,8 @@ export class ItemWorkspace implements ReactiveController {
   private subscribedTo?: Store;
   private mediaFor?: Store;
   private mediaBindings: MediaBindings | null = null;
+  private relationsFor?: Store;
+  private relationBindings: RelationBindings | null = null;
   /** The read sheet, whose open form's typing a host cannot see into. */
   private readonly sheet = createRef<HVDetailSheet>();
   private readonly notice = createRef<HVBanner>();
@@ -118,11 +127,13 @@ export class ItemWorkspace implements ReactiveController {
       editing: null,
       newLocationId: null,
       newAreaId: null,
+      newContainer: null,
       editorBusy: false,
       editorError: null,
       deletedElsewhere: null,
       pinnedItem: null,
       detailItemId: null,
+      detailBack: null,
       checkout: null,
       formResets: {},
     });
@@ -192,8 +203,26 @@ export class ItemWorkspace implements ReactiveController {
     return this.getStore()?.state.value ?? null;
   }
 
+  /** A listed item, or one the sheet opened from a link while the list does not hold it. */
   private itemById(itemId: string | null | undefined): Item | undefined {
-    return this.st?.items.find((i) => i.id === itemId);
+    if (!itemId) return undefined;
+    return this.getStore()?.itemById(itemId);
+  }
+
+  /** The relation lookups, built once per store like `media`. */
+  get relations(): RelationBindings | null {
+    const store = this.getStore();
+    if (!store) return null;
+    if (this.relationsFor !== store) {
+      this.relationsFor = store;
+      this.relationBindings = {
+        search: (q) => store.searchItems(q),
+        related: (itemId) => store.listAllMatching({ related_to: itemId }),
+        contents: (itemId) => store.listAllMatching({ container_id: itemId }),
+        get: (itemId) => store.peekItem(itemId),
+      };
+    }
+    return this.relationBindings;
   }
 
   /** Picture access, built once per store: a fresh object would re-render every row. */
@@ -266,15 +295,19 @@ export class ItemWorkspace implements ReactiveController {
     next: string | 'new' | null,
     newLocationId: string | null = null,
     newAreaId: string | null = null,
+    newContainer: ContainerPick | null = null,
   ): void {
     const { ui } = this;
     if (
       this.editing === next &&
-      (next !== 'new' || (ui.value.newLocationId === newLocationId && ui.value.newAreaId === newAreaId))
+      (next !== 'new' ||
+        (ui.value.newLocationId === newLocationId &&
+          ui.value.newAreaId === newAreaId &&
+          ui.value.newContainer?.id === newContainer?.id))
     ) {
       return;
     }
-    this.leave(() => this.setEditing(next, newLocationId, newAreaId));
+    this.leave(() => this.setEditing(next, newLocationId, newAreaId, newContainer));
   }
 
   /** Leave the open form for `go`, asking first if there is typing to lose. */
@@ -292,22 +325,56 @@ export class ItemWorkspace implements ReactiveController {
     next: string | 'new' | null,
     newLocationId: string | null = null,
     newAreaId: string | null = null,
+    newContainer: ContainerPick | null = null,
   ): void {
     this.ui.set({
       editing: next,
       newLocationId: next === 'new' ? newLocationId : null,
       newAreaId: next === 'new' ? newAreaId : null,
+      newContainer: next === 'new' ? newContainer : null,
       editorError: null,
       deletedElsewhere: null,
     });
   }
 
   openDetail(itemId: string): void {
-    this.ui.set({ detailItemId: itemId, deletedElsewhere: null });
+    this.ui.set({ detailItemId: itemId, detailBack: null, deletedElsewhere: null });
   }
 
   closeDetail(): void {
-    this.ui.set({ detailItemId: null, editorError: null, deletedElsewhere: null });
+    this.ui.set({ detailItemId: null, detailBack: null, editorError: null, deletedElsewhere: null });
+  }
+
+  /**
+   * Show an item reached by a link, a container or an item inside, fetching it
+   * when the list does not hold it. In the read sheet it takes the sheet's place
+   * and remembers one step back; elsewhere it opens as a row does.
+   */
+  async openRelated(itemId: string): Promise<void> {
+    const store = this.getStore();
+    const target = await store?.peekItem(itemId);
+    if (!target) return;
+    const { detailItemId } = this.ui.value;
+    const from = detailItemId ? this.itemById(detailItemId) : undefined;
+    if (from && this.hooks.drawsSheet()) {
+      this.ui.set({ detailItemId: target.id, detailBack: { id: from.id, name: from.name } });
+      return;
+    }
+    this.hooks.openItem(target.id);
+  }
+
+  /** The sheet's back button: the item it came from, with no further step back. */
+  private backFromRelated(): void {
+    const back = this.ui.value.detailBack;
+    if (back) this.ui.set({ detailItemId: back.id, detailBack: null });
+  }
+
+  /** A new item filed inside `boxId`, from the box's own sheet. */
+  startCreateInside(boxId: string): void {
+    const box = this.itemById(boxId);
+    if (!box) return;
+    if (this.hooks.drawsSheet()) this.closeDetail();
+    this.startEdit('new', null, null, containerPick(box));
   }
 
   /**
@@ -458,8 +525,11 @@ export class ItemWorkspace implements ReactiveController {
     const item = this.editorItem;
     const newLocationId = item ? null : this.ui.value.newLocationId;
     const newAreaId = item ? null : this.ui.value.newAreaId;
+    const newContainer = item ? null : this.ui.value.newContainer;
     return keyed(
-      item ? `${item.id}:${this.formGeneration(item.id)}` : `new:${newLocationId ?? ''}:${newAreaId ?? ''}`,
+      item
+        ? `${item.id}:${this.formGeneration(item.id)}`
+        : `new:${newLocationId ?? ''}:${newAreaId ?? ''}:${newContainer?.id ?? ''}`,
       html`<hv-item-editor
       .statuses=${st?.statuses ?? null}
       data-testid=${opts.testid}
@@ -470,6 +540,8 @@ export class ItemWorkspace implements ReactiveController {
       .item=${item}
       .newLocationId=${newLocationId}
       .newAreaId=${newAreaId}
+      .newContainer=${newContainer}
+      .relations=${this.relations}
       .locations=${st?.locationsFlatCache ?? null}
       .locationTree=${st?.locationTreeCache ?? []}
       .areaItemCounts=${st?.areaItemCountsCache ?? []}
@@ -479,10 +551,14 @@ export class ItemWorkspace implements ReactiveController {
       .createLocation=${this.createLocationForEditor}
       .confirmDiscard=${this.hooks.confirmDiscard()}
       ?mobile=${opts.mobile}
+      ?soleView=${!opts.mobile}
       .busy=${this.editorBusy}
       .errorMessage=${this.editorError}
       @save=${this.onEditorSave}
       @delete-item=${(e: HvEvent<'hv-item-editor', 'delete-item'>) => this.hooks.requestDelete(e.detail)}
+      @open-related=${(e: HvEvent<'hv-item-editor', 'open-related'>) => void this.openRelated(e.detail.itemId)}
+      @put-inside=${(e: HvEvent<'hv-item-editor', 'put-inside'>) => this.onPutInside(e.detail.itemId, e.detail.other)}
+      @add-inside=${(e: HvEvent<'hv-item-editor', 'add-inside'>) => this.startCreateInside(e.detail.itemId)}
       @cancel=${() => this.setEditing(null)}
     ></hv-item-editor>`,
     );
@@ -552,6 +628,8 @@ export class ItemWorkspace implements ReactiveController {
       .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
       .media=${this.media}
       .mediaConfig=${st?.mediaConfig ?? null}
+      .relations=${this.relations}
+      .backTo=${this.ui.value.detailBack}
       ?open=${detailItemId !== null}
       .item=${detailItemId ? (this.itemById(detailItemId) ?? null) : null}
       .locations=${st?.locationsFlatCache ?? null}
@@ -574,6 +652,12 @@ export class ItemWorkspace implements ReactiveController {
       @check-out-confirmed=${(e: HvEvent<'hv-detail-sheet', 'check-out-confirmed'>) => this.onCheckOut(e)}
       @set-due-date=${(e: HvEvent<'hv-detail-sheet', 'set-due-date'>) => this.onSetDueDate(e)}
       @save=${this.onEditorSave}
+      @open-related=${(e: HvEvent<'hv-detail-sheet', 'open-related'>) => void this.openRelated(e.detail.itemId)}
+      @back=${() => this.backFromRelated()}
+      @link=${(e: HvEvent<'hv-detail-sheet', 'link'>) => this.onLink(e.detail.itemId, e.detail.other)}
+      @put-inside=${(e: HvEvent<'hv-detail-sheet', 'put-inside'>) =>
+        this.onPutInside(e.detail.itemId, e.detail.other)}
+      @add-inside=${(e: HvEvent<'hv-detail-sheet', 'add-inside'>) => this.startCreateInside(e.detail.itemId)}
     >
       ${
         conflicts.length
@@ -609,6 +693,17 @@ export class ItemWorkspace implements ReactiveController {
       }}
       @cancel=${close}
     ></hv-checkout-popover>`;
+  }
+
+  /** Link `other` to `itemId` from the sheet, at once, as the quantity stepper writes. */
+  private onLink(itemId: string, other: Item): void {
+    const item = this.itemById(itemId);
+    if (item) void this.getStore()?.updateItem(item.id, { related_add: [other.id] }, item.version);
+  }
+
+  /** Put `other` inside `boxId`, checked against the version the search found it at. */
+  private onPutInside(boxId: string, other: Item): void {
+    void this.getStore()?.updateItem(other.id, { container_id: boxId }, other.version);
   }
 
   private onCheckOut(

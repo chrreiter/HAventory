@@ -1,0 +1,358 @@
+import { t, tn } from '../i18n';
+import { LitElement, css, html } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import { tokens, base } from '../ui/tokens';
+import { chip } from '../ui/chip';
+import { icon } from '../ui/icons';
+import { isLowStock } from '../ui/row-chrome';
+import { itemPathParts, pathLabel } from '../ui/location-path';
+import { isOrInside } from '../ui/relations';
+import type { RelationBindings } from '../ui/relations';
+import { emitter } from '../events';
+import type { HvEvent } from '../events';
+import type { AreaRef, Item } from '../store/types';
+import './hv-item-search';
+
+/**
+ * The read sheet's view of the items around one item: the container it sits
+ * in when that one is checked out, what it holds, and what it is linked to.
+ * Each part draws only when there is something in it, so an item that uses
+ * neither relation shows nothing here at all.
+ *
+ * - **Out**: `open-item` with the item to show; `link` with the item to link;
+ *   `put-inside` with the item to move in; `add-inside` for a new item inside.
+ *   The host writes, and the next `item` it hands in is the answer.
+ */
+@customElement('hv-item-relations')
+export class HVItemRelations extends LitElement {
+  static override styles = [
+    tokens,
+    base,
+    chip,
+    css`
+      :host {
+        display: block;
+      }
+      section {
+        padding: 4px 18px 12px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 36px;
+      }
+      h3 {
+        flex: 1;
+        margin: 0;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--hv-text-secondary);
+      }
+      .text-action {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border: none;
+        background: none;
+        min-height: 44px;
+        padding: 0 8px;
+        margin-right: -8px;
+        color: var(--hv-primary-dark);
+        font: 500 13.5px var(--hv-font);
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1px;
+        background: var(--hv-row-divider);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      li > button {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 52px;
+        padding: 8px 12px;
+        border: none;
+        background: var(--hv-surface);
+        color: var(--hv-text);
+        text-align: left;
+        font: 400 13.5px var(--hv-font);
+      }
+      .text {
+        flex: 1;
+        min-width: 0;
+      }
+      .name,
+      .path {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .path {
+        font-size: 11.5px;
+        color: var(--hv-text-secondary);
+      }
+      .qty {
+        flex: none;
+        font-size: 13px;
+        color: var(--hv-text-secondary);
+      }
+      .qty.low {
+        color: var(--hv-warn);
+        font-weight: 500;
+      }
+      .add-menu {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0 0 8px;
+      }
+      .add-menu button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 40px;
+        padding: 0 14px;
+        border: 1px solid var(--hv-input-border);
+        border-radius: var(--hv-radius-chip);
+        background: none;
+        color: var(--hv-text);
+        font: 500 13px var(--hv-font);
+      }
+      hv-item-search {
+        margin-bottom: 8px;
+      }
+      .hint {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 14px 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--hv-warn-bg, var(--hv-surface-raised));
+        color: var(--hv-text);
+        font-size: 13.5px;
+      }
+      .hint svg {
+        color: var(--hv-warn);
+        flex: none;
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) item: Item | null = null;
+  @property({ attribute: false }) relations: RelationBindings | null = null;
+  @property({ attribute: false }) areas: AreaRef[] = [];
+  /** Only what the item holds, where a form already lists its links. */
+  @property({ type: Boolean }) contentsOnly = false;
+
+  @state() private _related: Item[] = [];
+  @state() private _contents: Item[] = [];
+  /** The nearest container that is checked out, whose contents went with it. */
+  @state() private _outWith: Item | null = null;
+  /** Which search is open: linking, or putting an item inside. */
+  @state() private _searching: 'link' | 'put' | null = null;
+  @state() private _addOpen = false;
+
+  /** What the last load was for; a changed key loads again. */
+  private _loadedKey = '';
+  /** Each load's number; an answer for an older one is dropped. */
+  private _asked = 0;
+  private readonly _emit = emitter<'hv-item-relations'>(this);
+
+  /**
+   * Another item, a link made or lost, or a count that moved. A related
+   * item's own edits do not reload the list: it is read when the sheet opens.
+   */
+  private _keyFor(item: Item): string {
+    const containers = (item.container_path ?? []).map((c) => c.id).join(',');
+    return `${item.id}|${item.related_ids.join(',')}|${item.content_count}|${containers}`;
+  }
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    const item = this.item;
+    if (changed.has('item') && item?.id !== (changed.get('item') as Item | null | undefined)?.id) {
+      this._searching = null;
+      this._addOpen = false;
+    }
+    if (!item || !this.relations) return;
+    const key = this._keyFor(item);
+    if (key === this._loadedKey) return;
+    this._loadedKey = key;
+    void this._load(item, this.relations);
+  }
+
+  private async _load(item: Item, relations: RelationBindings): Promise<void> {
+    const asked = ++this._asked;
+    const [related, contents, outWith] = await Promise.all([
+      item.related_ids.length && !this.contentsOnly
+        ? relations.related(item.id).catch(() => [])
+        : Promise.resolve([]),
+      item.content_count > 0 ? relations.contents(item.id).catch(() => []) : Promise.resolve([]),
+      this._checkedOutContainer(item, relations),
+    ]);
+    if (asked !== this._asked) return;
+    this._related = related;
+    this._contents = contents;
+    this._outWith = outWith;
+  }
+
+  /** Nearest first: the box the item is in tells the most. */
+  private async _checkedOutContainer(item: Item, relations: RelationBindings): Promise<Item | null> {
+    for (const ref of [...(item.container_path ?? [])].reverse()) {
+      const box = await relations.get(ref.id).catch(() => null);
+      if (box?.checked_out) return box;
+    }
+    return null;
+  }
+
+  private _open(itemId: string) {
+    this._emit('open-item', { itemId });
+  }
+
+  /**
+   * A linked item says where it is, which is what a link is for; an item
+   * inside is where the box is, so it says what it holds instead.
+   */
+  private _renderRow(it: Item, kind: 'related' | 'content') {
+    const low = isLowStock(it);
+    const line =
+      kind === 'related'
+        ? pathLabel(itemPathParts(it, this.areas))
+        : it.content_count > 0
+          ? tn('hv.relations.holds', it.content_count)
+          : '';
+    return html`<li>
+      <button type="button" data-testid=${`relation-${kind}`} data-id=${it.id} @click=${() => this._open(it.id)}>
+        ${icon(kind === 'related' ? 'link' : 'box', 18)}
+        <span class="text">
+          <span class="name">${it.name}</span>
+          ${line ? html`<span class="path">${line}</span>` : null}
+        </span>
+        <span class="qty ${low ? 'low' : ''}">${
+          it.checked_out
+            ? t('hv.term.checkedOut')
+            : low
+              ? t('hv.relations.left', { count: it.quantity })
+              : it.quantity
+        }</span>
+        ${icon('chevronRight', 16)}
+      </button>
+    </li>`;
+  }
+
+  private _renderSearch(item: Item) {
+    const link = this._searching === 'link';
+    return html`<hv-item-search
+      data-testid=${link ? 'relation-link-search' : 'relation-put-search'}
+      .search=${this.relations?.search ?? null}
+      .exclude=${new Set(link ? [item.id, ...item.related_ids] : this._contents.map((c) => c.id))}
+      .excludeWhere=${link ? null : (candidate: Item) => this._cannotGoInside(candidate, item)}
+      .areas=${this.areas}
+      placeholder=${t(link ? 'hv.relations.linkSearch' : 'hv.relations.putSearch')}
+      @pick=${(e: HvEvent<'hv-item-search', 'pick'>) => {
+        e.stopPropagation();
+        if (link) this._emit('link', { item: e.detail.item });
+        else this._emit('put-inside', { item: e.detail.item });
+        this._searching = null;
+      }}
+    ></hv-item-search>`;
+  }
+
+  /** The box itself, anything holding it (a loop), or anything already directly in it. */
+  private _cannotGoInside(candidate: Item, box: Item): boolean {
+    return candidate.container_id === box.id || isOrInside(box, candidate.id);
+  }
+
+  private async _startSearch(kind: 'link' | 'put') {
+    this._addOpen = false;
+    this._searching = kind;
+    await this.updateComplete;
+    this.shadowRoot?.querySelector('hv-item-search')?.focus();
+  }
+
+  private _renderContents(item: Item) {
+    if (item.content_count <= 0) return null;
+    return html`<section data-testid="relation-contents">
+      <header>
+        <h3>${t('hv.relations.inside')} · ${item.content_count}</h3>
+        <button
+          type="button"
+          class="text-action"
+          data-testid="relation-add"
+          aria-expanded=${String(this._addOpen)}
+          @click=${() => {
+            this._addOpen = !this._addOpen;
+            this._searching = null;
+          }}
+        >
+          ${icon('plus', 16)}${t('hv.relations.add')}
+        </button>
+      </header>
+      ${
+        this._addOpen
+          ? html`<div class="add-menu">
+            <button type="button" data-testid="relation-add-new" @click=${() => this._emit('add-inside')}>
+              ${icon('plus', 16)}${t('hv.relations.newInside')}
+            </button>
+            <button type="button" data-testid="relation-add-existing" @click=${() => void this._startSearch('put')}>
+              ${icon('box', 16)}${t('hv.relations.putInside')}
+            </button>
+          </div>`
+          : null
+      }
+      ${this._searching === 'put' ? this._renderSearch(item) : null}
+      <ul>
+        ${this._contents.map((it) => this._renderRow(it, 'content'))}
+      </ul>
+    </section>`;
+  }
+
+  private _renderRelated(item: Item) {
+    if (!item.related_ids.length) return null;
+    return html`<section data-testid="relation-related-section">
+      <header>
+        <h3>${t('hv.relations.related')}</h3>
+        <button type="button" class="text-action" data-testid="relation-link" @click=${() => void this._startSearch('link')}>
+          ${icon('plus', 16)}${t('hv.relations.link')}
+        </button>
+      </header>
+      ${this._searching === 'link' ? this._renderSearch(item) : null}
+      <ul>
+        ${this._related.map((it) => this._renderRow(it, 'related'))}
+      </ul>
+    </section>`;
+  }
+
+  override render() {
+    const item = this.item;
+    if (!item || !this.relations) return null;
+    const out = this._outWith;
+    return html`
+      ${
+        out
+          ? html`<p class="hint" data-testid="relation-out-with">
+            ${icon('alert', 18)}${t('hv.relations.outWith', { name: out.name })}
+          </p>`
+          : null
+      }
+      ${this._renderContents(item)} ${this.contentsOnly ? null : this._renderRelated(item)}
+    `;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'hv-item-relations': HVItemRelations;
+  }
+}
