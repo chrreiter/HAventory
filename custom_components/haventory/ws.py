@@ -455,7 +455,7 @@ async def ws_item_update(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     {
         vol.Required("item_id"): object,
         vol.Optional("expected_version"): int,
-        vol.Optional("release_contents"): bool,
+        vol.Optional("contents"): object,
     },
     ("item_id", "expected_version"),
 )

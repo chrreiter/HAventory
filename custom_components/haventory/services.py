@@ -79,7 +79,7 @@ SCHEMA_ITEM_UPDATE = vol.Schema(
 SCHEMA_ITEM_DELETE = vol.Schema(
     {
         vol.Required("item_id"): str,
-        vol.Optional("release_contents"): bool,
+        vol.Optional("contents"): str,
         vol.Optional("expected_version"): int,
     }
 )

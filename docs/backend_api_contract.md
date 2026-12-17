@@ -318,7 +318,7 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
 | `haventory/item/create` | any subset of `ItemCreate`, `name` required; no `item_id` | `created` |
 | `haventory/item/get` | none; read-only | none |
 | `haventory/item/update` | any subset of `ItemUpdate` | `moved` when the payload carries `location_id`, `area_id` or `container_id`, otherwise `updated` |
-| `haventory/item/delete` | `release_contents?: boolean` | `deleted` |
+| `haventory/item/delete` | `contents?: "release"\|"delete"` | `deleted` |
 | `haventory/item/adjust_quantity` | `delta: number` | `quantity_changed` |
 | `haventory/item/set_quantity` | `quantity: number` | `quantity_changed` |
 | `haventory/item/check_out` | `due_date?: YYYY-MM-DD\|null` | `checked_out` |
@@ -362,9 +362,11 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
 - `item/delete` answers `null`. The item's attachment files are deleted after the save; a
   write that fails leaves every file where it was. The item's links are taken off the items
   it was linked to, each an `updated` edit. An item that holds others is refused with
-  `item_has_contents` (placeholder `count`) unless `release_contents` is `true`: then what it
-  held directly takes its place, each as a saved edit, and keeps whatever it holds in turn.
-  The service `haventory.item_delete` takes the same `release_contents`.
+  `item_has_contents` (placeholder `count`) unless `contents` says what becomes of them:
+  `"release"` puts what it held directly in its place, each as a saved edit that keeps
+  whatever it holds in turn and emits `moved`; `"delete"` deletes everything inside it, at
+  any depth, in the same write, each with its own `deleted` event and its files freed. The
+  service `haventory.item_delete` takes the same `contents`.
 - `item/check_out` takes an optional `due_date`: omitting it (or sending `null`) checks the
   item out with none. The `haventory.item_check_out` service requires one.
 - `add_tags` / `remove_tags` normalize the tags (trimmed, casefolded, deduped) before

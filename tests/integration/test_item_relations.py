@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from custom_components.haventory import media
 from custom_components.haventory.const import EVENT_ITEM_CHANGED
 from pytest_homeassistant_custom_component.common import async_capture_events
 
@@ -87,11 +88,40 @@ async def test_a_box_is_deleted_only_with_its_contents_released(hass, setup_entr
     assert refused["error"]["translation_key"] == "item_has_contents", refused
 
     await ws.subscribe("items")
-    await _ok(ws, "haventory/item/delete", item_id=box["id"], release_contents=True)
+    await _ok(ws, "haventory/item/delete", item_id=box["id"], contents="release")
 
     assert _item_events(ws) == [("deleted", "Toolbox"), ("moved", "Meter")]
     released = await _ok(ws, "haventory/item/get", item_id=meter["id"])
     assert (released["location_id"], released["container_id"]) == (garage["id"], None)
+
+
+async def test_a_box_deleted_with_its_contents_frees_their_files_and_fires_for_each(
+    hass, setup_entry, ws_connect, monkeypatch
+):
+    freed: list[str] = []
+
+    async def record(_hass, items):
+        freed.extend(it["name"] for it in items)
+
+    monkeypatch.setattr(media, "async_delete_item_files", record)
+    await setup_entry()
+    ws = await ws_connect()
+    box = await _ok(ws, "haventory/item/create", name="Toolbox")
+    case = await _ok(ws, "haventory/item/create", name="Case", container_id=box["id"])
+    await _ok(ws, "haventory/item/create", name="Crimper", container_id=case["id"])
+    changed = async_capture_events(hass, EVENT_ITEM_CHANGED)
+
+    await _ok(ws, "haventory/item/delete", item_id=box["id"], contents="delete")
+    await hass.async_block_till_done()
+
+    assert sorted(freed) == ["Case", "Crimper", "Toolbox"]
+    assert sorted(e.data["name"] for e in changed if e.data["action"] == "deleted") == [
+        "Case",
+        "Crimper",
+        "Toolbox",
+    ]
+    listed = await _ok(ws, "haventory/item/list")
+    assert listed["items"] == []
 
 
 async def test_the_services_move_into_a_box_and_release_its_contents(
@@ -105,7 +135,7 @@ async def test_the_services_move_into_a_box_and_release_its_contents(
     await call_service("item_move", item_id=meter["id"], new_container_id=box["id"])
     assert (await _ok(ws, "haventory/item/get", item_id=meter["id"]))["container_id"] == box["id"]
 
-    await call_service("item_delete", item_id=box["id"], release_contents=True)
+    await call_service("item_delete", item_id=box["id"], contents="release")
     assert (await _ok(ws, "haventory/item/get", item_id=meter["id"]))["container_id"] is None
 
 

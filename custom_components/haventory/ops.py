@@ -210,20 +210,26 @@ def _op_item_delete(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     item = repo.get_item(item_id)
     before = _item(hass, item, "deleted")
     held = repo.contents_below(item.id)
+    bodies = {key: _item(hass, repo.get_item(key), "deleted").entity for key in held}
     direct = {key for key in held if repo.get_item(key).container_id == item.id}
-    repo.delete_item(
-        item_id,
-        expected_version=payload.get("expected_version"),
-        release_contents=payload.get("release_contents") is True,
+    linked = {str(r) for key in [str(item.id), *held] for r in repo.get_item(key).related_ids}
+    deleted = set(
+        repo.delete_item(
+            item_id,
+            expected_version=payload.get("expected_version"),
+            contents=payload.get("contents"),
+        )
     )
-    carried = [
-        ("updated", serialize_item(hass, repo.get_item(str(key))), True)
-        for key in sorted(str(r) for r in item.related_ids)
+    carried: list[tuple[str, dict[str, Any], bool]] = [
+        ("updated", serialize_item(hass, repo.get_item(key)), True)
+        for key in sorted(linked - deleted - {str(item.id)})
     ]
-    # What it held directly was saved in its place; what those hold moved with them.
-    carried.extend(
-        ("moved", serialize_item(hass, repo.get_item(key)), key in direct) for key in held
-    )
+    for key in held:
+        if key in deleted:
+            carried.append(("deleted", bodies[key], True))
+        else:
+            # What it held directly was saved in its place; what those hold moved with them.
+            carried.append(("moved", serialize_item(hass, repo.get_item(key)), key in direct))
     return replace(before, carried=tuple(carried)) if carried else before
 
 
@@ -640,6 +646,7 @@ async def _free_files(hass: HomeAssistant, writes: Sequence[Written]) -> None:
     """After the save: delete the bytes nothing saved points at any more."""
 
     deleted = [w.entity for w in writes if w.noun == "item" and w.action == "deleted"]
+    deleted += [body for w in writes for action, body, _ in w.carried if action == "deleted"]
     if deleted:
         await media_mod.async_delete_item_files(hass, deleted)
     detached = [pair for w in writes for pair in w.detached]

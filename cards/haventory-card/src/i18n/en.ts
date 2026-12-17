@@ -511,7 +511,7 @@ export const en = {
   'hv.serverError.container_cycle': 'An item cannot be put inside itself or inside an item it holds.',
   'hv.serverError.container_too_deep': 'Items can be nested at most {max} containers deep.',
   'hv.serverError.item_has_contents':
-    'This item holds {count} item(s). Take them out first, or delete it with release_contents to leave them where it was.',
+    'This item holds {count} item(s). Take them out first, or choose whether to leave them where it was or delete them too.',
   'hv.serverError.related_not_found': 'A related item does not exist.',
   'hv.serverError.related_self': 'An item cannot be related to itself.',
   'hv.serverError.related_too_many': 'An item can have at most {max} related items.',

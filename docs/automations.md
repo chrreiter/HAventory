@@ -136,7 +136,7 @@ the same way an edit in the card does.
 |---|---|---|
 | `haventory.item_create` | `name` | Creates an item. Every other field is optional; photos and manuals are added in the card. |
 | `haventory.item_update` | `item_id` | Changes only the fields you pass. `null` empties an optional field. |
-| `haventory.item_delete` | `item_id` | Deletes an item and its photos and manuals. An item that holds others is refused unless `release_contents` is true; then what it held takes its place. |
+| `haventory.item_delete` | `item_id` | Deletes an item and its photos and manuals. An item that holds others is refused unless `contents` is `release` (what it held takes its place) or `delete` (deleted with it). |
 | `haventory.item_move` | `item_id` | Moves an item to `new_location_id`, straight into the area `new_area_id`, or inside the item `new_container_id`, or out of every place if all three are left out. |
 | `haventory.item_adjust_quantity` | `item_id`, `delta` | Adds `delta` to the quantity (negative to take away). |
 | `haventory.item_set_quantity` | `item_id`, `quantity` | Sets the quantity. |

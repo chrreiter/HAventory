@@ -46,6 +46,8 @@ RELATED_MAX_COUNT = 50
 #: Containers an item may sit inside, counted from the item outwards: a bit in
 #: a pouch in a toolbox is two levels deep. Bounds every walk up a container chain.
 CONTAINER_MAX_DEPTH = 5
+#: What ``item/delete`` may do with the items inside the one it deletes.
+CONTENTS_ON_DELETE = ("release", "delete")
 
 
 # Calendar units, so "every 3 months" stays on its day of the month.

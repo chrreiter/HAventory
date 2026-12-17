@@ -63,6 +63,7 @@ from .query import (
 from .timestamps import monotonic_timestamp_after, today_local_date
 from .validation import (
     CONTAINER_MAX_DEPTH,
+    CONTENTS_ON_DELETE,
     RELATED_MAX_COUNT,
     parse_uuid4,
     parse_uuid4_list,
@@ -821,47 +822,71 @@ class Repository:
         item_id: str | uuid.UUID,
         *,
         expected_version: int | None = None,
-        release_contents: bool = False,
-    ) -> None:
+        contents: object = None,
+    ) -> list[str]:
         """Delete an item, dropping its links from the items it was linked to.
 
-        An item that holds others is refused unless ``release_contents``: then
-        what it held directly takes its place, as an edit of each, and keeps
-        whatever it holds in turn.
+        An item that holds others is refused unless ``contents`` says what
+        becomes of them. ``"release"``: what it held directly takes its place,
+        as an edit of each, and keeps whatever it holds in turn. ``"delete"``:
+        everything inside it, at any depth, is deleted with it. Returns the ids
+        of the contents deleted with it.
         """
 
+        if contents not in (None, *CONTENTS_ON_DELETE):
+            raise ValidationError(f"contents must be one of: {', '.join(CONTENTS_ON_DELETE)}")
         item = self._item_at_version(item_id, expected_version)
         key = str(item.id)
-        contents = sorted(self._contents_by_container_id.get(key, ()))
-        if contents and not release_contents:
+        direct = sorted(self._contents_by_container_id.get(key, ()))
+        if direct and contents is None:
             raise ValidationError(
-                "this item holds other items; move them out first or release them",
+                "this item holds other items; move them out first, or release or delete them",
                 key="item_has_contents",
-                placeholders={"count": len(contents)},
+                placeholders={"count": len(direct)},
             )
-        self._unindex_item(item)
-        self._relink(key, added=(), removed=[str(r) for r in item.related_ids])
-        for content_key in contents:
-            held = self._items_by_id[content_key]
-            released = replace(
-                held,
-                location_id=item.location_id,
-                area_id=item.area_id,
-                container_id=item.container_id,
-                location_path=(
-                    item.location_path if item.location_id is not None else EMPTY_LOCATION_PATH
-                ),
-                updated_at=monotonic_timestamp_after(held.updated_at),
-                version=held.version + 1,
-            )
+        gone = [key, *self.contents_below(key)] if contents == "delete" else [key]
+        gone_items = [self._items_by_id[k] for k in gone]
+        gone_ids = {it.id for it in gone_items}
+        # Innermost first, so no item is unindexed while it still holds one.
+        for gone_item in reversed(gone_items):
+            self._unindex_item(gone_item)
+        partners = {str(r) for it in gone_items for r in it.related_ids} - set(gone)
+        # One edit per item left behind, however many of the deleted items it linked to.
+        for partner_key in sorted(partners):
+            partner = self._items_by_id[partner_key]
+            kept = sorted_ids(r for r in partner.related_ids if r not in gone_ids)
             self._reindex_item_replacement(
-                held, self._derive_containment(released, self._items_by_id)
+                partner,
+                replace(
+                    partner,
+                    related_ids=kept,
+                    updated_at=monotonic_timestamp_after(partner.updated_at),
+                    version=partner.version + 1,
+                ),
             )
-            self._refresh_contents(content_key)
+        if contents == "release":
+            for content_key in direct:
+                held = self._items_by_id[content_key]
+                released = replace(
+                    held,
+                    location_id=item.location_id,
+                    area_id=item.area_id,
+                    container_id=item.container_id,
+                    location_path=(
+                        item.location_path if item.location_id is not None else EMPTY_LOCATION_PATH
+                    ),
+                    updated_at=monotonic_timestamp_after(held.updated_at),
+                    version=held.version + 1,
+                )
+                self._reindex_item_replacement(
+                    held, self._derive_containment(released, self._items_by_id)
+                )
+                self._refresh_contents(content_key)
         LOGGER.debug(
             "Item deleted",
-            extra={"op": "delete_item", "item_id": str(item_id)},
+            extra={"op": "delete_item", "item_id": str(item_id), "with_contents": len(gone) - 1},
         )
+        return gone[1:]
 
     def adjust_quantity(
         self, item_id: str | uuid.UUID, delta: object, *, expected_version: int | None = None

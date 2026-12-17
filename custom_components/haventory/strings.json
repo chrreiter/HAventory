@@ -91,6 +91,12 @@
         "reminder_due": "Reminder due",
         "checked_out": "Checked out"
       }
+    },
+    "delete_contents": {
+      "options": {
+        "release": "Leave them where it was",
+        "delete": "Delete them too"
+      }
     }
   },
   "services": {
@@ -246,9 +252,9 @@
           "name": "Item ID",
           "description": "The id of the item to delete."
         },
-        "release_contents": {
-          "name": "Release contents",
-          "description": "For an item that holds other items: leave them where it was instead of refusing the delete. Items inside those stay inside them."
+        "contents": {
+          "name": "Contents",
+          "description": "For an item that holds other items, what becomes of them. Release leaves them where it was; delete deletes them with it. Left out, such a delete is refused."
         },
         "expected_version": {
           "name": "Expected version",
@@ -485,7 +491,7 @@
       "message": "Items can be nested at most {max} containers deep."
     },
     "item_has_contents": {
-      "message": "This item holds {count} item(s). Take them out first, or delete it with release_contents to leave them where it was."
+      "message": "This item holds {count} item(s). Take them out first, or choose whether to leave them where it was or delete them too."
     },
     "related_not_found": {
       "message": "A related item does not exist."

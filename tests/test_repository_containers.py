@@ -219,7 +219,7 @@ def test_deleting_a_container_is_refused_until_its_contents_are_released() -> No
     assert refused.value.translation_placeholders == {"count": "2"}
 
     meter_version = repo.get_item(t["meter"]).version
-    repo.delete_item(t["box"], release_contents=True)
+    repo.delete_item(t["box"], contents="release")
 
     meter = repo.get_item(t["meter"])
     assert meter.location_id == t["shelf"]
@@ -271,3 +271,26 @@ def test_a_load_cuts_a_broken_chain_and_reports_the_item_it_cut(damage) -> None:
     if cut is not None:
         assert str(cut) in {item_id for item_id, _ in report.items_missing_location}
         assert reloaded.get_item(cut).container_id is None
+
+
+def test_deleting_a_box_with_its_contents_deletes_everything_inside_it() -> None:
+    repo, t = _workshop()
+    outside = repo.create_item(ItemCreate(name="Manual", related_ids=[str(t["crimper"])]))
+    before = repo.get_item(outside.id).version
+
+    deleted = repo.delete_item(t["box"], contents="delete")
+
+    assert set(deleted) == {str(t["meter"]), str(t["case"]), str(t["crimper"])}
+    assert [it.name for it in repo.iter_items()] == ["Manual"]
+    # A link to an item deleted with the box is taken off the item left behind.
+    assert repo.get_item(outside.id).related_ids == ()
+    assert repo.get_item(outside.id).version == before + 1
+
+
+def test_a_delete_naming_an_unknown_fate_for_the_contents_is_refused() -> None:
+    repo, t = _workshop()
+
+    with pytest.raises(ValidationError):
+        repo.delete_item(t["box"], contents="keep")
+
+    assert repo.content_count(t["box"]) == 2  # noqa: PLR2004 - the meter and the case

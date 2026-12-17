@@ -193,11 +193,15 @@ item_delete:
       example: "uuid-of-item"
       selector:
         text:
-    release_contents:
+    contents:
       required: false
-      example: true
+      example: "release"
       selector:
-        boolean:
+        select:
+          translation_key: delete_contents
+          options:
+            - "release"
+            - "delete"
     expected_version:
       required: false
       example: 2

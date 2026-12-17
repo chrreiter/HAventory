@@ -440,7 +440,7 @@ export const de: CompleteDictionary = {
     'Ein Gegenstand kann nicht in sich selbst oder in einen Gegenstand gelegt werden, den er enthält.',
   'hv.serverError.container_too_deep': 'Gegenstände können höchstens {max} Behälter tief ineinander liegen.',
   'hv.serverError.item_has_contents':
-    'In diesem Gegenstand liegen noch {count} Gegenstände. Nimm sie zuerst heraus, oder lösche ihn mit release_contents, damit sie dort bleiben, wo er war.',
+    'In diesem Gegenstand liegen noch {count} Gegenstände. Nimm sie zuerst heraus, oder wähle, ob sie dort bleiben, wo er war, oder mitgelöscht werden.',
   'hv.serverError.related_not_found': 'Ein zugehöriger Gegenstand existiert nicht.',
   'hv.serverError.related_self': 'Ein Gegenstand kann nicht mit sich selbst verknüpft werden.',
   'hv.serverError.related_too_many': 'Ein Gegenstand kann höchstens {max} zugehörige Gegenstände haben.',

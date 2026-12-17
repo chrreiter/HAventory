@@ -91,6 +91,12 @@
         "reminder_due": "Erinnerung fällig",
         "checked_out": "Ausgeliehen"
       }
+    },
+    "delete_contents": {
+      "options": {
+        "release": "Dort lassen, wo er war",
+        "delete": "Mitlöschen"
+      }
     }
   },
   "services": {
@@ -246,9 +252,9 @@
           "name": "Gegenstands-ID",
           "description": "Die ID des Gegenstands, der gelöscht werden soll."
         },
-        "release_contents": {
-          "name": "Inhalt freigeben",
-          "description": "Für einen Gegenstand, in dem andere liegen: sie dort lassen, wo er war, statt das Löschen abzulehnen. Was in ihnen liegt, bleibt darin."
+        "contents": {
+          "name": "Inhalt",
+          "description": "Für einen Gegenstand, in dem andere liegen: was mit ihnen geschieht. Freigeben lässt sie dort, wo er war; löschen löscht sie mit. Fehlt das Feld, wird so ein Löschen abgelehnt."
         },
         "expected_version": {
           "name": "Erwartete Version",
@@ -485,7 +491,7 @@
       "message": "Gegenstände können höchstens {max} Behälter tief ineinander liegen."
     },
     "item_has_contents": {
-      "message": "In diesem Gegenstand liegen noch {count} Gegenstände. Nimm sie zuerst heraus, oder lösche ihn mit release_contents, damit sie dort bleiben, wo er war."
+      "message": "In diesem Gegenstand liegen noch {count} Gegenstände. Nimm sie zuerst heraus, oder wähle, ob sie dort bleiben, wo er war, oder mitgelöscht werden."
     },
     "related_not_found": {
       "message": "Ein zugehöriger Gegenstand existiert nicht."
