@@ -8,10 +8,12 @@ interval, falls inside the window somebody asked about.
 
 from __future__ import annotations
 
+import re
 from calendar import monthrange
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from operator import attrgetter
 from types import MappingProxyType
 
 from .logs import context_logger
@@ -28,15 +30,21 @@ KIND_DUE = "due"
 KIND_INSPECTION = "inspection"
 KIND_REMINDER = "reminder"
 
-# English defaults; `calendar.py` passes the translated patterns in. `{name}` is
-# a placeholder so a translation can put the noun where its language puts it.
+# English defaults; `calendar.py` passes the translated patterns in. `{name}` and
+# `{note}` are placeholders so a translation can put them where its language does.
+# The `_note` pattern is the one for an item whose function carries a note.
 SUMMARY_PATTERNS: Mapping[str, str] = MappingProxyType(
     {
         KIND_DUE: "{name} due back",
         KIND_INSPECTION: "{name} inspection",
         KIND_REMINDER: "{name} reminder",
+        f"{KIND_DUE}_note": "{name} due back: {note}",
+        f"{KIND_INSPECTION}_note": "{name} inspection: {note}",
+        f"{KIND_REMINDER}_note": "{name} reminder: {note}",
     }
 )
+
+_PLACEHOLDER = re.compile(r"\{name\}|\{note\}")
 
 # What one item's reminder may contribute to one window.
 MAX_REMINDER_OCCURRENCES = 500
@@ -139,11 +147,27 @@ def _iter_events(
         yield from _item_events(item, start, end, limit=limit, wording=wording)
 
 
-def _summary(wording: _Wording, kind: str, item: Item) -> str:
-    """One event's title. Substituted, not `str.format`ted: a name may hold braces."""
+_NOTE_OF_KIND: Mapping[str, Callable[[Item], str | None]] = MappingProxyType(
+    {
+        KIND_DUE: attrgetter("checkout_note"),
+        KIND_INSPECTION: attrgetter("inspection_note"),
+        KIND_REMINDER: attrgetter("reminder_note"),
+    }
+)
 
-    pattern = wording.summaries.get(kind) or SUMMARY_PATTERNS[kind]
-    return pattern.replace("{name}", item.name)
+
+def _summary(wording: _Wording, kind: str, item: Item) -> str:
+    """One event's title. Substituted, not `str.format`ted: a name may hold braces.
+
+    One pass over both placeholders, so a name holding `{note}` or a note holding
+    `{name}` stays as written.
+    """
+
+    note = _NOTE_OF_KIND[kind](item)
+    pattern_kind = f"{kind}_note" if note else kind
+    pattern = wording.summaries.get(pattern_kind) or SUMMARY_PATTERNS[pattern_kind]
+    values = {"{name}": item.name, "{note}": note or ""}
+    return _PLACEHOLDER.sub(lambda match: values[match.group()], pattern)
 
 
 def _item_events(

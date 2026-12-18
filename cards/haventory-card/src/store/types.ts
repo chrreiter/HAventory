@@ -99,7 +99,10 @@ export interface Item {
   status: ItemStatus;
   checked_out: boolean;
   due_date: string | null;
+  /** One line each, present only while the function is in use (checked out, a date set). */
+  checkout_note: string | null;
   inspection_date: string | null;
+  inspection_note: string | null;
   /**
    * `reminder_date` alone is a one-off; with an interval it is the next
    * occurrence of a series. `reminder_anchor` is what the series is measured
@@ -108,6 +111,7 @@ export interface Item {
   reminder_date: string | null;
   reminder_anchor: string | null;
   reminder_interval: ReminderInterval | null;
+  reminder_note: string | null;
   /** An item has at most one of a location, an area and a container of its own. */
   location_id: string | null;
   /** The area an item stands in directly; null while it has a location, which carries the area. */
@@ -147,9 +151,12 @@ export interface ItemCreate {
   status?: ItemStatus;
   checked_out?: boolean;
   due_date?: string | null;
+  checkout_note?: string | null;
   inspection_date?: string | null;
+  inspection_note?: string | null;
   reminder_date?: string | null;
   reminder_interval?: ReminderInterval | null;
+  reminder_note?: string | null;
   location_id?: string | null;
   /** Naming one placement field non-null clears the others; naming two is refused. */
   area_id?: string | null;
@@ -169,9 +176,12 @@ export interface ItemUpdate {
   status?: ItemStatus;
   checked_out?: boolean;
   due_date?: string | null;
+  checkout_note?: string | null;
   inspection_date?: string | null;
+  inspection_note?: string | null;
   reminder_date?: string | null;
   reminder_interval?: ReminderInterval | null;
+  reminder_note?: string | null;
   location_id?: string | null;
   /** Naming one placement field non-null clears the others; naming two is refused. */
   area_id?: string | null;

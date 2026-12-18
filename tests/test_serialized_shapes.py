@@ -41,10 +41,13 @@ EXPORTED_ITEM_KEYS = (
     "status",
     "checked_out",
     "due_date",
+    "checkout_note",
     "inspection_date",
+    "inspection_note",
     "reminder_date",
     "reminder_anchor",
     "reminder_interval",
+    "reminder_note",
     "location_id",
     "area_id",
     "container_id",
@@ -61,6 +64,7 @@ EXPORTED_ITEM_KEYS = (
 )
 #: What the store saves of an item: the path is derived from the location rows.
 STORED_ITEM_KEYS = tuple(key for key in EXPORTED_ITEM_KEYS if key != "location_path")
+NOTE_KEYS = ("checkout_note", "inspection_note", "reminder_note")
 STORED_LOCATION_KEYS = ("id", "name", "parent_id", "area_id", "path")
 
 
@@ -106,12 +110,17 @@ def test_a_schema_1_store_saves_as_the_golden_document() -> None:
     """
     repo = Repository.from_state(json.loads(GOLDEN_SCHEMA_1.read_text(encoding="utf-8")))
 
-    assert dumped(repo.export_state()) == golden_text()
+    # Schema 1 saved no notes, so the golden's are the one thing it cannot give back.
+    golden = golden_payload()
+    for row in golden["items"].values():
+        for note in NOTE_KEYS:
+            row.pop(note, None)
+    assert dumped(repo.export_state()) == dumped(golden)
     document = build_export_document(repo, schema_version=CURRENT_SCHEMA_VERSION)
     schema_1 = json.loads(GOLDEN_SCHEMA_1.read_text(encoding="utf-8"))
-    # Schema 1 saved no `area_id`, `container_id` or `related_ids`: an older row
-    # reads as in no area, in no container and linked to nothing.
-    later = {"area_id", "container_id", "related_ids"}
+    # Schema 1 saved no `area_id`, `container_id`, `related_ids` or notes: an older
+    # row reads as in no area, in no container, linked to nothing and with no notes.
+    later = {"area_id", "container_id", "related_ids", *NOTE_KEYS}
     assert {
         entry["id"]: {key: value for key, value in entry.items() if key not in later}
         for entry in document["items"]

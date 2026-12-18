@@ -2,7 +2,10 @@
   "common": {
     "calendar_due": "{name} due back",
     "calendar_inspection": "{name} inspection",
-    "calendar_reminder": "{name} reminder"
+    "calendar_reminder": "{name} reminder",
+    "calendar_due_note": "{name} due back: {note}",
+    "calendar_inspection_note": "{name} inspection: {note}",
+    "calendar_reminder_note": "{name} reminder: {note}"
   },
   "config": {
     "step": {
@@ -128,9 +131,17 @@
           "name": "Due date",
           "description": "When the item is due back, as YYYY-MM-DD. Only accepted while it is checked out."
         },
+        "checkout_note": {
+          "name": "Check-out note",
+          "description": "A short note on the check-out, such as who has the item. One line, at most 200 characters. Only accepted while the item is checked out."
+        },
         "inspection_date": {
           "name": "Next inspection",
           "description": "When the item is next due for inspection, as YYYY-MM-DD. A date before today is overdue."
+        },
+        "inspection_note": {
+          "name": "Inspection note",
+          "description": "A short note on the inspection, such as which one. One line, at most 200 characters. Only accepted while an inspection date is set."
         },
         "reminder_date": {
           "name": "Reminder date",
@@ -139,6 +150,10 @@
         "reminder_interval": {
           "name": "Reminder repeat",
           "description": "How often the reminder comes round, as unit and count — for example unit months, count 3. The unit is days, weeks or months, and a repeat needs a reminder date to count from."
+        },
+        "reminder_note": {
+          "name": "Reminder note",
+          "description": "A short note on the reminder, such as what is due. One line, at most 200 characters. Only accepted while a reminder date is set."
         },
         "location_id": {
           "name": "Location ID",
@@ -202,9 +217,17 @@
           "name": "Due date",
           "description": "When the item is due back, as YYYY-MM-DD. Only accepted while it is checked out; null clears it."
         },
+        "checkout_note": {
+          "name": "Check-out note",
+          "description": "A short note on the check-out, such as who has the item. One line, at most 200 characters. Only accepted while the item is checked out; null clears it."
+        },
         "inspection_date": {
           "name": "Next inspection",
           "description": "When the item is next due for inspection, as YYYY-MM-DD. Null clears it."
+        },
+        "inspection_note": {
+          "name": "Inspection note",
+          "description": "A short note on the inspection, such as which one. One line, at most 200 characters. Only accepted while an inspection date is set; null clears it."
         },
         "reminder_date": {
           "name": "Reminder date",
@@ -213,6 +236,10 @@
         "reminder_interval": {
           "name": "Reminder repeat",
           "description": "How often the reminder comes round, as unit and count — for example unit months, count 3. Null makes it a one-off."
+        },
+        "reminder_note": {
+          "name": "Reminder note",
+          "description": "A short note on the reminder, such as what is due. One line, at most 200 characters. Only accepted while a reminder date is set; null clears it."
         },
         "location_id": {
           "name": "Location ID",
@@ -335,6 +362,10 @@
         "due_date": {
           "name": "Due date",
           "description": "When the item is due back, as YYYY-MM-DD."
+        },
+        "checkout_note": {
+          "name": "Check-out note",
+          "description": "A short note on the check-out, such as who has the item. One line, at most 200 characters. Without one, the check-out carries no note."
         },
         "expected_version": {
           "name": "Expected version",
@@ -552,6 +583,18 @@
     },
     "due_date_not_checked_out": {
       "message": "A due date can only be set on an item that is checked out."
+    },
+    "note_line_break": {
+      "message": "{field} must be a single line."
+    },
+    "checkout_note_not_checked_out": {
+      "message": "A check-out note can only be set on an item that is checked out."
+    },
+    "inspection_note_without_date": {
+      "message": "An inspection note needs an inspection date."
+    },
+    "reminder_note_without_date": {
+      "message": "A reminder note needs a reminder date."
     },
     "status_unknown": {
       "message": "This status does not exist. Available: {statuses}."

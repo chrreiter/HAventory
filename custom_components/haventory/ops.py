@@ -287,6 +287,7 @@ def _op_item_check_out(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     updated = repo.check_out(
         _payload_item_id(payload),
         due_date=payload.get("due_date"),
+        checkout_note=payload.get("checkout_note"),
         expected_version=payload.get("expected_version"),
     )
     return _item(hass, updated, "checked_out")
@@ -357,12 +358,13 @@ def _reminder_update(hass: HomeAssistant, payload: dict[str, Any], update: ItemU
 
 def _op_reminder_set(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     # The command names the whole reminder, so an omitted interval means a
-    # one-off rather than "keep the stored one".
+    # one-off and an omitted note no note, rather than "keep the stored one".
     update = cast(
         "ItemUpdate",
         {
             "reminder_date": payload["reminder_date"],
             "reminder_interval": payload.get("reminder_interval"),
+            "reminder_note": payload.get("reminder_note"),
         },
     )
     return _reminder_update(hass, payload, update)

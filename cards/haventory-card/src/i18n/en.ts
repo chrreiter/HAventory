@@ -541,6 +541,11 @@ export const en = {
   'hv.serverError.date_format': '{field} must be a date written as YYYY-MM-DD.',
   'hv.serverError.date_invalid': '{field} is not a real calendar date.',
   'hv.serverError.due_date_not_checked_out': 'A due date can only be set on an item that is checked out.',
+  'hv.serverError.note_line_break': '{field} must be a single line.',
+  'hv.serverError.checkout_note_not_checked_out':
+    'A check-out note can only be set on an item that is checked out.',
+  'hv.serverError.inspection_note_without_date': 'An inspection note needs an inspection date.',
+  'hv.serverError.reminder_note_without_date': 'A reminder note needs a reminder date.',
   'hv.serverError.status_unknown': 'This status does not exist. Available: {statuses}.',
   'hv.serverError.status_label_required': 'A status needs a label.',
   'hv.serverError.status_label_too_long': 'A status label can be at most {max} characters long.',

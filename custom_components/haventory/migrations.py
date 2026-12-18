@@ -30,7 +30,10 @@ def migrate(payload: dict[str, Any], *, from_version: int, to_version: int) -> d
     and saving that back. Schema 4 adds the item's ``container_id`` and
     ``related_ids``, read as unset when absent; the stamp makes a build that
     knows only schema 3 refuse the store instead of loading it without them and
-    erasing every container and link with its first save. From schema 4 a row
+    erasing every container and link with its first save. Schema 5 adds the item's
+    ``checkout_note``, ``inspection_note`` and ``reminder_note``, read as unset when absent;
+    the stamp makes a build that knows only schema 4 refuse the store instead of loading it
+    without the notes and erasing them with its first save. From schema 4 a row
     also leaves out every key at the value its absence loads as
     (``models.ITEM_ROW_TEMPLATE``). A schema-3 build reads such a row unchanged,
     so that needs no stamp of its own. Going backwards raises

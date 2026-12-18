@@ -35,6 +35,7 @@ LOCATION_NAME = "Kellerregal hinter der Heizung"
 CUSTOM_STATUS = "lent_to_alice"
 TODO_LIST = "todo.alices_einkaufsliste"
 FIELD_VALUE = "Rechnung 44-2019"
+NOTES = ("an Frau Brandt verliehen", "DGUV V3 Prüfplakette", "jährliche Wartung")
 
 
 def _store_data() -> dict:
@@ -48,6 +49,12 @@ def _store_data() -> dict:
                 "location_id": LOCATION_ID,
                 "status": CUSTOM_STATUS,
                 "custom_fields": {"invoice": FIELD_VALUE},
+                "checked_out": True,
+                "checkout_note": NOTES[0],
+                "inspection_date": "2026-12-24",
+                "inspection_note": NOTES[1],
+                "reminder_date": "2027-01-15",
+                "reminder_note": NOTES[2],
             }
         },
         "locations": {LOCATION_ID: {"id": LOCATION_ID, "name": LOCATION_NAME}},
@@ -100,7 +107,15 @@ async def test_the_download_reports_shape_and_never_content(
     assert {CONF_CARD_TITLE, CONF_TODO_ENTITY_ID} <= set(payload["options"])
 
     document = json.dumps(payload)
-    for secret in (ITEM_NAME, LOCATION_NAME, CARD_TITLE, CUSTOM_STATUS, TODO_LIST, FIELD_VALUE):
+    for secret in (
+        ITEM_NAME,
+        LOCATION_NAME,
+        CARD_TITLE,
+        CUSTOM_STATUS,
+        TODO_LIST,
+        FIELD_VALUE,
+        *NOTES,
+    ):
         assert secret not in document, secret
 
 

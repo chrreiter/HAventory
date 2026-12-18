@@ -51,6 +51,7 @@ from .validation import (
     REMINDER_UNITS,
     ScalarValue,
     parse_uuid4,
+    validate_note,
     validate_optional_date,
     validate_required_name,
     validate_status_color,
@@ -266,7 +267,11 @@ class Item:
     status: ItemStatus = DEFAULT_ITEM_STATUS
     checked_out: bool = False
     due_date: str | None = None  # YYYY-MM-DD
+    # One line each, and only while the function they belong to is in use
+    # (checked out, an inspection date, a reminder date).
+    checkout_note: str | None = None
     inspection_date: str | None = None  # YYYY-MM-DD
+    inspection_note: str | None = None
     # `reminder_date` is the next occurrence nobody has marked done, and what a
     # bump advances. `reminder_anchor` is what the series is counted from, and a
     # bump leaves it alone, so a series anchored on the 31st returns to the 31st
@@ -274,6 +279,7 @@ class Item:
     reminder_date: str | None = None  # YYYY-MM-DD
     reminder_anchor: str | None = None  # YYYY-MM-DD
     reminder_interval: ReminderInterval | None = None
+    reminder_note: str | None = None
     location_id: uuid.UUID | None = None
     # An item sits in a location, directly in an area, inside another item, or
     # nowhere: one at a time. In a location its area is the location tree's, so
@@ -385,8 +391,8 @@ class Item:
     def search_text(self) -> str:
         """The folded text a ``q`` query is matched against, built once per record.
 
-        Name, description, category, location path, container names and tags,
-        folded the way
+        Name, description, category, location path, container names, tags and
+        the three function notes, folded the way
         ``normalize_text_for_sort`` folds the query.
         """
 
@@ -401,6 +407,9 @@ class Item:
                         self.location_path.display_path or "",
                         " ".join(ref.name for ref in self.container_path),
                         " ".join(self.tags),
+                        self.checkout_note or "",
+                        self.inspection_note or "",
+                        self.reminder_note or "",
                     ]
                 )
             )
@@ -446,10 +455,13 @@ class Item:
             "status": self.status,
             "checked_out": bool(self.checked_out),
             "due_date": self.due_date,
+            "checkout_note": self.checkout_note,
             "inspection_date": self.inspection_date,
+            "inspection_note": self.inspection_note,
             "reminder_date": self.reminder_date,
             "reminder_anchor": self.reminder_anchor,
             "reminder_interval": serialize_reminder_interval(self.reminder_interval),
+            "reminder_note": self.reminder_note,
             "location_id": str(self.location_id) if self.location_id is not None else None,
             "area_id": self.area_id,
             "container_id": str(self.container_id) if self.container_id is not None else None,
@@ -520,6 +532,7 @@ class Item:
         if sum(v is not None for v in (location_id, raw_area_id, container_id)) > 1:
             raise ValueError("item has more than one of location_id, area_id and container_id")
         created_at = _coerce_canonical_ts(data.get("created_at"))
+        checked_out = bool(data.get("checked_out", False))
         return cls(
             id=parse_uuid4(str(data.get("id", fallback_id)), field_name="item.id"),
             name=validate_required_name(data.get("name")),
@@ -528,14 +541,21 @@ class Item:
             status=validate_item_status(
                 data.get("status"), known_statuses=known_statuses, default=DEFAULT_ITEM_STATUS
             ),
-            checked_out=bool(data.get("checked_out", False)),
+            checked_out=checked_out,
             due_date=data.get("due_date"),
+            checkout_note=load_note(data.get("checkout_note"), in_use=checked_out),
             inspection_date=data.get("inspection_date"),
+            inspection_note=load_note(
+                data.get("inspection_note"), in_use=data.get("inspection_date") is not None
+            ),
             reminder_date=data.get("reminder_date"),
             reminder_anchor=load_reminder_anchor(
                 data.get("reminder_anchor"), reminder_date=data.get("reminder_date")
             ),
             reminder_interval=load_reminder_interval(data.get("reminder_interval")),
+            reminder_note=load_note(
+                data.get("reminder_note"), in_use=data.get("reminder_date") is not None
+            ),
             location_id=location_id,
             area_id=raw_area_id,
             container_id=container_id,
@@ -566,10 +586,13 @@ ITEM_ROW_TEMPLATE: Final[Mapping[str, Any]] = MappingProxyType(
         "status": DEFAULT_ITEM_STATUS,
         "checked_out": False,
         "due_date": None,
+        "checkout_note": None,
         "inspection_date": None,
+        "inspection_note": None,
         "reminder_date": None,
         "reminder_anchor": None,
         "reminder_interval": None,
+        "reminder_note": None,
         "location_id": None,
         "area_id": None,
         "container_id": None,
@@ -865,6 +888,23 @@ def load_reminder_anchor(value: object, *, reminder_date: str | None) -> str | N
         return validate_optional_date(value, field_name="reminder_anchor")
     except ValidationError:
         return reminder_date
+
+
+def load_note(value: object, *, in_use: bool) -> str | None:
+    """Read a stored note; one no write could have left reads as none.
+
+    That is a note on a function the item does not use, and one the note rule
+    refuses. Dropping the note keeps the row, unlike a malformed link or
+    attachment, whose loss would take something else with it.
+    """
+
+    if not in_use:
+        return None
+    try:
+        note = validate_note(value, field_name="note")
+    except ValidationError:
+        return None
+    return note if note == value else None
 
 
 def serialize_reminder_interval(interval: ReminderInterval | None) -> dict[str, Any] | None:

@@ -471,6 +471,11 @@ export const de: CompleteDictionary = {
   'hv.serverError.date_invalid': '{field} ist kein gültiges Kalenderdatum.',
   'hv.serverError.due_date_not_checked_out':
     'Ein Rückgabedatum kann nur bei einem ausgeliehenen Gegenstand gesetzt werden.',
+  'hv.serverError.note_line_break': '{field} muss aus einer einzigen Zeile bestehen.',
+  'hv.serverError.checkout_note_not_checked_out':
+    'Eine Notiz zur Ausleihe kann nur bei einem ausgeliehenen Gegenstand gesetzt werden.',
+  'hv.serverError.inspection_note_without_date': 'Eine Notiz zur Prüfung braucht ein Prüfdatum.',
+  'hv.serverError.reminder_note_without_date': 'Eine Notiz zur Erinnerung braucht ein Erinnerungsdatum.',
   'hv.serverError.status_unknown': 'Diesen Status gibt es nicht. Verfügbar: {statuses}.',
   'hv.serverError.status_label_required': 'Ein Status braucht eine Bezeichnung.',
   'hv.serverError.status_label_too_long':

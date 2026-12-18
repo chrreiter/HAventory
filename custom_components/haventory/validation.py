@@ -31,6 +31,9 @@ STATUS_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 NAME_MAX_LENGTH = 120
 ATTACHMENT_TITLE_MAX_LENGTH = 200
+#: A check-out, inspection or reminder note: one line in a list row and in a
+#: calendar summary.
+NOTE_MAX_LENGTH = 200
 
 # The store is one JSON document rewritten in full on every mutation, so every
 # free-text and collection field is bounded.
@@ -291,6 +294,35 @@ def validate_due_date_rules(*, checked_out: bool, due_date: str | None) -> str |
             "due_date is only valid when checked_out is true", key="due_date_not_checked_out"
         )
     return validate_optional_date(due_date, field_name="due_date")
+
+
+def validate_note(value: object, *, field_name: str) -> str | None:
+    """A function's note: trimmed, empty reads as none, one line, within its cap.
+
+    A break is anything ``str.splitlines`` splits on, so a vertical tab or a
+    Unicode line separator cannot split a calendar summary either.
+    """
+
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValidationError(f"{field_name} must be a string or null")
+    text = value.strip()
+    if not text:
+        return None
+    if len(text.splitlines()) > 1:
+        raise ValidationError(
+            f"{field_name} must be a single line",
+            key="note_line_break",
+            placeholders={"field": field_name},
+        )
+    if len(text) > NOTE_MAX_LENGTH:
+        raise ValidationError(
+            f"{field_name} must be at most {NOTE_MAX_LENGTH} characters",
+            key="text_too_long",
+            placeholders={"field": field_name, "max": NOTE_MAX_LENGTH},
+        )
+    return text
 
 
 def validate_status_slug(value: object) -> str:

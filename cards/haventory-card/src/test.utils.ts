@@ -536,6 +536,9 @@ export function makeMockHass(initial?: MockConfig): MockHass {
             reminder_date: null,
             reminder_anchor: null,
             reminder_interval: null,
+            checkout_note: null,
+            inspection_note: null,
+            reminder_note: null,
             effective_area_id: (msg as any).area_id ?? null,
             attachments: [],
             container_id: (msg as any).container_id ?? null,
@@ -1048,6 +1051,9 @@ export function makeItem(partial?: Partial<Item>): Item {
     reminder_date: partial?.reminder_date ?? null,
     reminder_anchor: partial?.reminder_anchor ?? null,
     reminder_interval: partial?.reminder_interval ?? null,
+    checkout_note: partial?.checkout_note ?? null,
+    inspection_note: partial?.inspection_note ?? null,
+    reminder_note: partial?.reminder_note ?? null,
   };
 }
 

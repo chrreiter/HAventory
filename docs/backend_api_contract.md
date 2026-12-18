@@ -321,7 +321,7 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
 | `haventory/item/delete` | `contents?: "release"\|"delete"` | `deleted` |
 | `haventory/item/adjust_quantity` | `delta: number` | `quantity_changed` |
 | `haventory/item/set_quantity` | `quantity: number` | `quantity_changed` |
-| `haventory/item/check_out` | `due_date?: YYYY-MM-DD\|null` | `checked_out` |
+| `haventory/item/check_out` | `due_date?: YYYY-MM-DD\|null`, `checkout_note?: string\|null` | `checked_out` |
 | `haventory/item/check_in` | none | `checked_in` |
 | `haventory/item/move` | `location_id?: string\|null`, `area_id?: string\|null`, `container_id?: string\|null` | `moved` |
 | `haventory/item/add_tags` | `tags: string[]` | `updated` |
@@ -371,17 +371,21 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
   service `haventory.item_delete` takes the same `contents`.
 - `item/check_out` takes an optional `due_date`: omitting it (or sending `null`) checks the
   item out with none. The `haventory.item_check_out` service requires one.
+- `item/check_out` also takes an optional `checkout_note` (`data_shapes.md` → "Notes"). The
+  command names the whole check-out, so an omitted or `null` note means none, also on an item
+  that is already out. A bulk `item_check_out` row names it per row. `item/check_in` clears
+  the note.
 - `add_tags` / `remove_tags` normalize the tags (trimmed, casefolded, deduped) before
   comparing.
 
 #### Reminders
 
 - `haventory/reminder/set`
-  - Payload: `{item_id, reminder_date: YYYY-MM-DD, reminder_interval?: {unit, count}|null, expected_version?}`
+  - Payload: `{item_id, reminder_date: YYYY-MM-DD, reminder_interval?: {unit, count}|null, reminder_note?: string|null, expected_version?}`
   - Result: `<Item>`; emits `items/updated` and `stats/counts`.
   - The command names the **whole** reminder, so an omitted `reminder_interval` means "no
-    recurrence" and clears a stored one.
-  - `reminder_date` and `reminder_interval` are also writable through `item/update`, which
+    recurrence" and clears a stored one; an omitted `reminder_note` likewise means no note.
+  - `reminder_date`, `reminder_interval` and `reminder_note` are also writable through `item/update`, which
     is how the card's editor saves them. These commands serve callers with no form.
 
 - `haventory/reminder/clear`

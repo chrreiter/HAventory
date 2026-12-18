@@ -53,10 +53,13 @@ from `haventory/areas/list`. An id Home Assistant no longer has stays on the ite
   "status": "slug (a status definition's slug; built-ins: ok|missing|needs_repair)",
   "checked_out": false,
   "due_date": "YYYY-MM-DD|null",
+  "checkout_note": "string|null",
   "inspection_date": "YYYY-MM-DD|null",
+  "inspection_note": "string|null",
   "reminder_date": "YYYY-MM-DD|null",
   "reminder_anchor": "YYYY-MM-DD|null",
   "reminder_interval": {"unit": "days|weeks|months", "count": 1},
+  "reminder_note": "string|null",
   "location_id": "uuid-v4|null",
   "area_id": "string|null",
   "container_id": "uuid-v4|null",
@@ -92,6 +95,8 @@ from `haventory/areas/list`. An id Home Assistant no longer has stays on the ite
 - `inspection_date` is **forward-looking**: when the item is next due for inspection. It is
   independent of `checked_out` and `due_date`. Before today it is overdue; on or before today
   it is due.
+- `checkout_note`, `inspection_note` and `reminder_note` are one short line each, such as who
+  has the item or which inspection it is. See "Notes" below.
 - `status` is exactly one slug from the store's `statuses` collection. It is non-nullable:
   setting `ok` is how a flagged state clears. It is independent of `checked_out` and
   `quantity`. A stored item with no status, or one the collection does not define, loads as
@@ -102,6 +107,32 @@ from `haventory/areas/list`. An id Home Assistant no longer has stays on the ite
   attachment commands write it, so an ordinary item save cannot rewrite it. Unlike the
   derived path, attaching or detaching a file *is* an item edit and bumps `version` and
   `updated_at`. A stored item with no list loads with an empty one.
+
+#### Notes
+
+Each of the check-out, the inspection and the reminder can carry a note, stored as
+`checkout_note`, `inspection_note` and `reminder_note`: `string|null`, `null` by default and
+left out of the stored row while `null`.
+
+- A note is trimmed, and one that is empty after trimming is `null`. It is at most 200
+  characters (see "Input caps") and one line: a line break of any kind is `validation_error`
+  `note_line_break`.
+- A note exists only while its function does: `checkout_note` while `checked_out` is true,
+  `inspection_note` while `inspection_date` is set, `reminder_note` while `reminder_date`
+  is set. A write that leaves a note on an unused function is `validation_error` with the key
+  `checkout_note_not_checked_out`, `inspection_note_without_date` or
+  `reminder_note_without_date`.
+- A write that ends a function and does not name its note clears the note and is not
+  refused: checking in (`item/check_in`, or `item/update` with `checked_out: false`), setting
+  `inspection_date` to `null`, and clearing the reminder (`reminder/clear`, or `item/update`
+  with `reminder_date: null`). `reminder/bump` keeps the note, because the series goes on.
+  `due_date` is unlike this: `checked_out: false` while a due date is stored is still refused.
+- A note edit is an item edit: `version` and `updated_at` move.
+- The three notes are matched by `ItemFilter.q`, and shown in the calendar event's summary
+  (`docs/automations.md` → "The calendar"). The `haventory_item_changed` event does not carry
+  them.
+- A stored note no write could have left (on an unused function, over a line, or not
+  trimmed) loads as `null` and the row is kept.
 
 #### Reminders
 
@@ -138,9 +169,12 @@ and the anchor equal to the date.
 - `status?: <status slug>` (default `ok`; checked against the live set)
 - `checked_out?: boolean`
 - `due_date?: YYYY-MM-DD|null` (only valid when `checked_out` is true)
+- `checkout_note?: string|null` (only valid while the item is checked out)
 - `inspection_date?: YYYY-MM-DD|null`
+- `inspection_note?: string|null` (only valid with an `inspection_date`)
 - `reminder_date?: YYYY-MM-DD|null` (also sets `reminder_anchor`)
 - `reminder_interval?: {unit, count}|null` (requires `reminder_date`)
+- `reminder_note?: string|null` (only valid with a `reminder_date`)
 - `location_id?: uuid-v4|null`
 - `area_id?: string|null` (checked against Home Assistant's areas only when it changes)
 - `container_id?: uuid-v4|null`: the item to put this one inside. One placement with
@@ -284,8 +318,8 @@ keeps.
 `ItemFilter`:
 
 - `q?: string`: case- and accent-insensitive substring match, mid-word included. Every word
-  of the query must appear in one of name, description, category, tags or the location
-  display path. The fold works in every script: only combining marks are dropped, so `é`
+  of the query must appear in one of name, description, category, tags, the location
+  display path or the check-out, inspection and reminder notes. The fold works in every script: only combining marks are dropped, so `é`
   matches `e` and `й` matches `и`, while Cyrillic, Greek, Arabic, Hebrew and CJK text is
   matched on its own letters. The Latin letters that carry no separable mark are folded by
   name: `ø`→`o`, `ł`→`l`, `đ`/`ð`→`d`, `ħ`→`h`, `ı`→`i`, `þ`→`th`, `æ`→`ae`, `œ`→`oe`,
@@ -432,7 +466,7 @@ browser views and custom-field key suggestions:
 ```json
 {
   "haventory_export_version": 1,
-  "schema_version": 4,
+  "schema_version": 5,
   "exported_at": "YYYY-MM-DDTHH:MM:SSZ",
   "integration_version": "X.Y.Z",
   "items": [ <Item>, ... ],
@@ -449,7 +483,8 @@ browser views and custom-field key suggestions:
   the two. The stamp exists so a build that knows only schema 2 refuses the store instead of
   loading it, dropping every `area_id` and saving that back. Schema 4 added `container_id`
   and `related_ids`, on the same terms: an older row reads as in no container and linked to
-  nothing.
+  nothing. Schema 5 added `checkout_note`, `inspection_note` and `reminder_note`, likewise: an
+  older row reads as carrying no note.
 - A container must be an item of the import's result, and its chain must neither loop nor
   run more than five deep; either is an error. A link to an item the result does not hold
   is dropped, and a link either side names is kept on both. On `merge`, a document that
@@ -475,7 +510,7 @@ browser views and custom-field key suggestions:
   "warnings": [ <ImportWarning>, ... ],
   "policy": "merge",
   "document": {
-    "haventory_export_version": 1, "schema_version": 4,
+    "haventory_export_version": 1, "schema_version": 5,
     "exported_at": "…", "integration_version": "…"
   },
   "items":     { "add": ["uuid"], "update": [], "conflict": [], "unchanged": [] },
@@ -502,7 +537,9 @@ browser views and custom-field key suggestions:
   `location_id` naming no location) all land here.
 - A document is held to what the store's own load accepts, not to the write path's input
   caps: the 120-character name limit, UUID v4 ids, canonical timestamps, real calendar
-  dates, `due_date` only on a checked-out item, the `reminder_interval` shape (a misspelled
+  dates, `due_date` only on a checked-out item, notes held to the rule of "Notes" (the only
+  free-text field checked against its cap, because no store holds a note that rule refuses), the
+  `reminder_interval` shape (a misspelled
   unit is a refused row, not a silent loss) and its need for a date, and statuses the
   document can name. The free-text and collection caps are not applied, because an export of
   a store holding over-cap data must import back.
@@ -620,7 +657,7 @@ WebSocket shapes; there is no service-only shape:
   `location_*` ones return `{"location": <Location>}`.
 - `item_move` takes `new_location_id`; every other surface calls that field `location_id`.
 - Reminders need no services of their own: `item_create` and `item_update` carry
-  `reminder_date` and `reminder_interval` (`null` clears either), and `reminder_bump`
+  `reminder_date`, `reminder_interval` and `reminder_note` (`null` clears each), and `reminder_bump`
   answers the item as the bump left it, so a script can read the new `reminder_date` from
   the response. The rule is `Repository.bump_reminder`, which the WebSocket command reaches
   through the same `ops.py` entry.
@@ -685,6 +722,7 @@ rewritten in full on every mutation. Over a cap is `validation_error`; at a cap 
 | `name` (item and location) | 120 characters |
 | status `label` | 120 characters |
 | attachment `title` | 200 characters |
+| `checkout_note`, `inspection_note`, `reminder_note` | 200 characters, one line |
 | `description` | 4000 characters |
 | `category` | 120 characters |
 | each entry of `tags` | 64 characters |
