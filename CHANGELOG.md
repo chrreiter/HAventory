@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.13.0](https://github.com/chrreiter/HAventory/compare/v0.12.0...v0.13.0) (2026-12-18)
+
+
+### Features
+
+* optional note on a check-out, an inspection and a reminder ([#992](https://github.com/chrreiter/HAventory/issues/992)) ([c972f53](https://github.com/chrreiter/HAventory/commit/c972f5378f710e046be485dd6fa32160322643b8))
+
+
+### Bug Fixes
+
+* **card:** let a location merge into an area ([ec7c279](https://github.com/chrreiter/HAventory/commit/ec7c279894073466a38546941b946e6db4c88dc4))
+* **card:** list only the date facts an item uses on the detail sheet ([#991](https://github.com/chrreiter/HAventory/issues/991)) ([81b1570](https://github.com/chrreiter/HAventory/commit/81b15705f26a7dbee5d31532361369c9ac50fd16)), closes [#989](https://github.com/chrreiter/HAventory/issues/989)
+* **card:** mark the items in an item's path with a box ([4f083c9](https://github.com/chrreiter/HAventory/commit/4f083c99b123b6601d673a3c6ba52030a51d4083))
+* **card:** offer a first item inside and a first link on an empty item ([2a5b052](https://github.com/chrreiter/HAventory/commit/2a5b0529b6d3cb1c9b6004c50f8010bf6ccad57f))
+* **card:** open the editor's check-out, inspection and reminder only when used ([fc5e5af](https://github.com/chrreiter/HAventory/commit/fc5e5af20183a2d73a41d2b0aadaa8aca5b76d91)), closes [#987](https://github.com/chrreiter/HAventory/issues/987)
+* **card:** put the editor's link and put-inside offers on one aligned line ([#993](https://github.com/chrreiter/HAventory/issues/993)) ([d8a22a6](https://github.com/chrreiter/HAventory/commit/d8a22a6878d668ea2194f5807fb316583d92a702))
+
 ## [0.12.0](https://github.com/chrreiter/HAventory/compare/v0.11.0...v0.12.0) (2026-12-17)
 
 
