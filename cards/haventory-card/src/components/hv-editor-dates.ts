@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { LitElement, css, html } from 'lit';
-import { customElement, property, query, state } from 'lit/decorators.js';
+import type { PropertyValues } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
 import { emitter } from '../events';
 import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
@@ -9,18 +10,24 @@ import { icon } from '../ui/icons';
 import { DEFAULT_CUSTOM_DAYS } from '../ui/relative-time';
 import { dayOffsets, renderDayOffsets } from '../ui/day-offsets';
 import { onDayChange } from '../ui/day-clock';
-import { REMINDER_UNITS } from '../ui/item-form';
+import { DEFAULT_REMINDER_UNIT, REMINDER_UNITS } from '../ui/item-form';
 import type { ItemFormModel } from '../ui/item-form';
 import type { Item, ReminderUnit } from '../store/types';
 import './hv-checkout-popover';
 
 /**
  * The item editor's dates: the check-out with its due date (live only while
- * out), the unrelated inspection date, and the reminder. Checking out writes
- * `checkedOut` into the form model rather than sending the command, since a
- * new item has no id yet. It owns the check-out dialog's open state and the
- * inspection field's "+X days" row; the values are the editor's, which this
- * element hears back as `.model` after each `change`.
+ * out), the unrelated inspection date, and the reminder. A function that is in
+ * use shows as a section; an unused one is a button in the row below the
+ * sections. Checking out writes `checkedOut` into the form model rather than
+ * sending the command, since a new item has no id yet. It owns the check-out
+ * dialog's open state and the inspection field's "+X days" row; the values are
+ * the editor's, which this element hears back as `.model` after each `change`.
+ *
+ * An inspection or reminder section the user opened but has not filled exists
+ * only here. The editor renders this element keyed by item id, so a different
+ * item, a fresh create form or a reopened item starts with every empty section
+ * closed.
  *
  * The day offsets are computed from today, so it re-renders at midnight.
  */
@@ -32,8 +39,7 @@ export class HVEditorDates extends LitElement {
     editorFields,
     dayOffsets,
     css`
-      /* Check-out with its due date, and the unrelated inspection date, as two
-         boxes of equal height so they read as two things, not three peers. */
+      /* The open sections, in a grid of two; the button row and the reminder take the whole width. */
       .state {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -42,9 +48,16 @@ export class HVEditorDates extends LitElement {
       :host([mobile]) .state {
         grid-template-columns: 1fr;
       }
-      /* Three controls, so the reminder takes the whole row. */
-      .state .reminder {
+      /* The reminder has three controls, and the button row and the inline dialog sit under everything. */
+      .state .reminder,
+      .add-row,
+      hv-checkout-popover {
         grid-column: 1 / -1;
+      }
+      .add-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
       }
       .repeat {
         display: grid;
@@ -68,7 +81,15 @@ export class HVEditorDates extends LitElement {
         border-radius: var(--hv-radius-input);
         padding: 9px 11px 11px;
       }
+      /* The caption and the section's one way out. */
+      .group-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
       .group-caption {
+        flex: 1;
+        min-width: 0;
         display: flex;
         align-items: center;
         gap: 5px;
@@ -77,54 +98,22 @@ export class HVEditorDates extends LitElement {
         flex: none;
         opacity: 0.8;
       }
+      .head-action {
+        border: none;
+        background: none;
+        min-height: var(--hv-tap-min, auto);
+        padding: 0 6px;
+        font: 500 12.5px var(--hv-font);
+        color: var(--hv-primary-dark);
+      }
       .group-body {
         display: grid;
         gap: 12px;
         min-width: 0;
       }
-      /* The date and its clear button on one line, no taller than the input. */
-      .inspection-row {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) var(--hv-tap-min, 34px);
-        align-items: center;
-        gap: 8px;
-      }
       /* Shut, it would still take a grid row and a gap. */
       hv-checkout-popover:not([open]) {
         display: none;
-      }
-      /* The button and the due date share a row by construction: the label row
-         leaves column 1 empty because the button has no label. */
-      .checkout-body {
-        grid-template-columns: 1fr 1fr;
-        grid-template-areas:
-          '. label'
-          'action field'
-          'hint hint';
-        gap: 4px 12px;
-      }
-      .due-label {
-        grid-area: label;
-      }
-      .due-input {
-        grid-area: field;
-      }
-      .checkout-body .group-hint {
-        grid-area: hint;
-      }
-      /* The gap and the weight are .field-button's, from editorFields. */
-      .checkout-action {
-        grid-area: action;
-        justify-content: center;
-        min-height: var(--hv-tap-min, auto);
-        cursor: pointer;
-      }
-      .checkout-action:hover {
-        background: var(--hv-row-hover);
-      }
-      .checkout-action .hv-icon {
-        flex: none;
-        opacity: 0.85;
       }
       .group-hint {
         font-size: var(--hv-editor-note);
@@ -141,18 +130,6 @@ export class HVEditorDates extends LitElement {
         width: 88px;
         font-size: var(--hv-input-font, 14.5px);
       }
-      /* A native date input clips its placeholder below ~140px, so a phone stacks. */
-      :host([mobile]) .checkout-body {
-        grid-template-columns: 1fr;
-        grid-template-areas:
-          'action'
-          'label'
-          'field'
-          'hint';
-      }
-      :host([mobile]) .checkout-action {
-        margin-bottom: 8px;
-      }
     `,
   ];
 
@@ -168,11 +145,18 @@ export class HVEditorDates extends LitElement {
   /** The inspection field's "+X days" row is showing, and owns the date. */
   @state() private _inspectionCustomOpen = false;
   @state() private _inspectionCustomDays = DEFAULT_CUSTOM_DAYS;
+  /**
+   * Sections shown. Once the model has shown a date, or the user asked for the
+   * section, it stays until removed, so emptying its date with the native
+   * input does not close it under the finger. Check-out is read off the model.
+   */
+  @state() private _inspectionOpen = false;
+  @state() private _reminderOpen = false;
+  /** The test id to focus once the next render has drawn it. */
+  private _pendingFocus: string | null = null;
 
   private readonly _emit = emitter<'hv-editor-dates'>(this);
   private _dayUnsub?: () => void;
-
-  @query('#editor-inspection') private _inspectionInput!: HTMLInputElement | null;
 
   /** Whether the check-out dialog is showing, for the editor deciding what Escape takes back. */
   get checkoutOpen(): boolean {
@@ -195,6 +179,31 @@ export class HVEditorDates extends LitElement {
     this._dayUnsub = undefined;
   }
 
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has('model')) return;
+    if (this.model.inspectionDate) this._inspectionOpen = true;
+    if (this.model.reminderDate) this._reminderOpen = true;
+  }
+
+  protected override updated(): void {
+    const testid = this._pendingFocus;
+    if (!testid) return;
+    const target = this.renderRoot.querySelector<HTMLElement>(`[data-testid="${testid}"]`);
+    if (!target) return;
+    this._pendingFocus = null;
+    target.focus();
+  }
+
+  /**
+   * Focus a control once it is drawn. A removed section's button comes back
+   * only after the editor has handed this element the emptied model, so the
+   * request waits for the render that has it.
+   */
+  private _focusWhenDrawn(testid: string) {
+    this._pendingFocus = testid;
+    this.requestUpdate();
+  }
+
   /**
    * A date that comes round again, with an optional repeat (blank is a one-off).
    * Saved with the rest of the form, not through `haventory/reminder/set`.
@@ -202,9 +211,19 @@ export class HVEditorDates extends LitElement {
   private _renderReminderFields() {
     const model = this.model;
     return html`<div class="group reminder" role="group" aria-labelledby="editor-reminder-caption">
-      <span class="hv-label group-caption" id="editor-reminder-caption" data-testid="editor-reminder-caption">
-        ${icon('clock', 14)} ${t('hv.field.reminder_date')}
-      </span>
+      <div class="group-head">
+        <span class="hv-label group-caption" id="editor-reminder-caption" data-testid="editor-reminder-caption">
+          ${icon('clock', 14)} ${t('hv.field.reminder_date')}
+        </span>
+        <button
+          class="hv-icon-button"
+          data-testid="editor-reminder-remove"
+          aria-label=${t('hv.editor.removeReminder')}
+          @click=${this._removeReminder}
+        >
+          ${icon('close', 16)}
+        </button>
+      </div>
       <div class="group-body">
         <input
           id="editor-reminder-date"
@@ -289,110 +308,154 @@ export class HVEditorDates extends LitElement {
     );
   }
 
-  /**
-   * Clear the inspection date and its custom row. Focus moves to the field,
-   * since the button disables itself and would drop focus to the page body.
-   */
-  private _clearInspection = () => {
+  private _removeInspection = () => {
     this._inspectionCustomOpen = false;
+    this._inspectionOpen = false;
     this._emit('change', { inspectionDate: '' });
-    this._inspectionInput?.focus();
+    this._focusWhenDrawn('editor-add-inspection');
   };
 
-  private _onCheckoutPressed = (e: Event) => {
-    if (this.model.checkedOut) {
-      this._emit('change', { checkedOut: false });
-      return;
-    }
+  private _removeReminder = () => {
+    this._reminderOpen = false;
+    this._emit('change', { reminderDate: '', reminderCount: null, reminderUnit: DEFAULT_REMINDER_UNIT });
+    this._focusWhenDrawn('editor-add-reminder');
+  };
+
+  private _checkIn = () => {
+    this._emit('change', { checkedOut: false, dueDate: '' });
+    this._focusWhenDrawn('editor-checked-out');
+  };
+
+  private _openCheckout = (e: Event) => {
     this._checkoutAnchor = (e.currentTarget as HTMLElement).getBoundingClientRect();
     this._checkoutOpen = true;
   };
 
-  override render() {
-    const model = this.model;
-    return html`<div class="state">
-      <div class="group" role="group" aria-labelledby="editor-checkout-caption">
+  /** One check-out, drawn from what it is passed rather than from the model, so a second would be a second call. */
+  private _renderCheckout(checkout: { dueDate: string }) {
+    return html`<div class="group" role="group" aria-labelledby="editor-checkout-caption">
+      <div class="group-head">
         <span class="hv-label group-caption" id="editor-checkout-caption" data-testid="editor-checkout-caption">
           ${icon('account', 14)} ${t('hv.editor.checkOutCaption')}
         </span>
-        <div class="group-body checkout-body">
-          <button
-            class="field-button checkout-action"
-            data-testid="editor-checked-out"
-            @click=${this._onCheckoutPressed}
-          >
-            ${icon(model.checkedOut ? 'check' : 'account', 16)}
-            <span>${model.checkedOut ? t('hv.action.checkIn') : t('hv.action.checkOutEllipsis')}</span>
-          </button>
-          <label class="hv-label due-label ${model.checkedOut ? '' : 'muted'}" for="editor-due">
-            ${t('hv.field.due_date')}
-          </label>
-          <input
-            id="editor-due"
-            class="hv-input due-input"
-            type="date"
-            data-testid="editor-due-date"
-            ?disabled=${!model.checkedOut}
-            title=${model.checkedOut ? '' : t('hv.editor.dueDateHint')}
-            .value=${model.dueDate}
-            @input=${(e: Event) => this._emit('change', { dueDate: (e.target as HTMLInputElement).value })}
-          />
-          ${
-            model.checkedOut
-              ? null
-              : html`<span class="group-hint" data-testid="editor-due-hint">${t('hv.editor.dueDateHint')}</span>`
-          }
-        </div>
-        <hv-checkout-popover
-          data-testid="editor-checkout"
-          .item=${this.item}
-          .itemName=${model.name.trim() || t('hv.editor.thisItem')}
-          .anchor=${this._checkoutAnchor}
-          ?inline=${this.mobile}
-          ?touch=${this.mobile}
-          ?open=${this._checkoutOpen}
-          @check-out=${(e: HvEvent<'hv-checkout-popover', 'check-out'>) => {
-            // A form event only: the shell would send the real command.
-            e.stopPropagation();
-            const { dueDate } = e.detail;
-            this._emit('change', { checkedOut: true, dueDate: dueDate ?? '' });
-            this._checkoutOpen = false;
-          }}
-          @cancel=${(e: HvEvent<'hv-checkout-popover', 'cancel'>) => {
-            e.stopPropagation();
-            this._checkoutOpen = false;
-          }}
-        ></hv-checkout-popover>
+        <button class="head-action" data-testid="editor-check-in" @click=${this._checkIn}>
+          ${t('hv.action.checkIn')}
+        </button>
       </div>
-      <div class="group">
+      <div class="group-body">
+        <label class="hv-label" for="editor-due">${t('hv.field.due_date')}</label>
+        <input
+          id="editor-due"
+          class="hv-input"
+          type="date"
+          data-testid="editor-due-date"
+          .value=${checkout.dueDate}
+          @input=${(e: Event) => this._emit('change', { dueDate: (e.target as HTMLInputElement).value })}
+        />
+      </div>
+    </div>`;
+  }
+
+  private _renderInspection(date: string) {
+    return html`<div class="group">
+      <div class="group-head">
         <label class="hv-label group-caption" for="editor-inspection" data-testid="editor-inspection-caption">
           ${icon('calendar', 14)} ${t('hv.field.inspection_date')}
         </label>
-        <div class="group-body">
-          <div class="inspection-row">
-            <input
-              id="editor-inspection"
-              class="hv-input"
-              type="date"
-              data-testid="editor-inspection-date"
-              .value=${model.inspectionDate}
-              @input=${(e: Event) =>
-                this._emit('change', { inspectionDate: (e.target as HTMLInputElement).value })}
-            />
-            <button
-              class="hv-icon-button"
-              data-testid="editor-inspection-clear"
-              aria-label=${t('hv.editor.clearInspectionDate')}
-              ?disabled=${!model.inspectionDate}
-              @click=${this._clearInspection}
-            >
-              ${icon('close', 16)}
-            </button>
-          </div>
-          ${this._renderInspectionOffsets(model.inspectionDate)}
-        </div>
+        <button
+          class="hv-icon-button"
+          data-testid="editor-inspection-remove"
+          aria-label=${t('hv.editor.removeInspection')}
+          @click=${this._removeInspection}
+        >
+          ${icon('close', 16)}
+        </button>
       </div>
-      ${this._renderReminderFields()}
+      <div class="group-body">
+        <input
+          id="editor-inspection"
+          class="hv-input"
+          type="date"
+          data-testid="editor-inspection-date"
+          .value=${date}
+          @input=${(e: Event) => this._emit('change', { inspectionDate: (e.target as HTMLInputElement).value })}
+        />
+        ${this._renderInspectionOffsets(date)}
+      </div>
+    </div>`;
+  }
+
+  /** The unused functions, one button each, in the fixed order. */
+  private _renderAddRow(checkedOut: boolean) {
+    if (checkedOut && this._inspectionOpen && this._reminderOpen) return null;
+    return html`<div class="add-row">
+      ${
+        checkedOut
+          ? null
+          : html`<button class="cf-add" data-testid="editor-checked-out" @click=${this._openCheckout}>
+            ${icon('account', 15)}${t('hv.action.checkOutEllipsis')}
+          </button>`
+      }
+      ${
+        this._inspectionOpen
+          ? null
+          : html`<button
+            class="cf-add"
+            data-testid="editor-add-inspection"
+            @click=${() => {
+              this._inspectionOpen = true;
+              this._focusWhenDrawn('editor-inspection-date');
+            }}
+          >
+            ${icon('plus', 15)}${t('hv.field.inspection_date')}
+          </button>`
+      }
+      ${
+        this._reminderOpen
+          ? null
+          : html`<button
+            class="cf-add"
+            data-testid="editor-add-reminder"
+            @click=${() => {
+              this._reminderOpen = true;
+              this._focusWhenDrawn('editor-reminder-date');
+            }}
+          >
+            ${icon('plus', 15)}${t('hv.field.reminder_date')}
+          </button>`
+      }
+    </div>`;
+  }
+
+  override render() {
+    const model = this.model;
+    return html`<div class="state">
+      ${model.checkedOut ? this._renderCheckout({ dueDate: model.dueDate }) : null}
+      ${this._inspectionOpen ? this._renderInspection(model.inspectionDate) : null}
+      ${this._reminderOpen ? this._renderReminderFields() : null}
+      ${this._renderAddRow(model.checkedOut)}
+      <hv-checkout-popover
+        data-testid="editor-checkout"
+        .item=${this.item}
+        .itemName=${model.name.trim() || t('hv.editor.thisItem')}
+        .anchor=${this._checkoutAnchor}
+        ?inline=${this.mobile}
+        ?touch=${this.mobile}
+        ?open=${this._checkoutOpen}
+        @check-out=${(e: HvEvent<'hv-checkout-popover', 'check-out'>) => {
+          // A form event only: the shell would send the real command.
+          e.stopPropagation();
+          const { dueDate } = e.detail;
+          this._emit('change', { checkedOut: true, dueDate: dueDate ?? '' });
+          this._checkoutOpen = false;
+          // The dialog hands focus back to its opener, which this check-out removes from the row.
+          this._focusWhenDrawn('editor-due-date');
+        }}
+        @cancel=${(e: HvEvent<'hv-checkout-popover', 'cancel'>) => {
+          e.stopPropagation();
+          this._checkoutOpen = false;
+        }}
+      ></hv-checkout-popover>
     </div>`;
   }
 }

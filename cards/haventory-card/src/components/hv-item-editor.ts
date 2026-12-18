@@ -258,19 +258,6 @@ export class HVItemEditor extends LitElement {
       .cf-remove:hover {
         background: var(--hv-hover-overlay);
       }
-      .cf-add {
-        justify-self: start;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        min-height: var(--hv-tap-min, auto);
-        border: 1px dashed var(--hv-primary-tint-border);
-        background: none;
-        color: var(--hv-primary-dark);
-        border-radius: var(--hv-radius-input);
-        padding: 8px 13px;
-        font: 500 12.5px var(--hv-font);
-      }
       /* A note inside a label steps out of its uppercase treatment. */
       .label-note {
         text-transform: none;

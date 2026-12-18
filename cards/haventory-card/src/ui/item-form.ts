@@ -71,6 +71,8 @@ export function containerPick(item: Item): ContainerPick {
 }
 
 export const REMINDER_UNITS: readonly ReminderUnit[] = ['days', 'weeks', 'months'];
+/** The unit a form shows before the item has a repeat. */
+export const DEFAULT_REMINDER_UNIT: ReminderUnit = 'months';
 
 /** `REMINDER_COUNT_MAX` in `models.py`, held equal to it by the test named below. */
 const REMINDER_COUNT_MAX = 1000;
@@ -146,7 +148,7 @@ export function formFromItem(
     reminderDate: item?.reminder_date ?? '',
     reminderCount: item?.reminder_interval?.count ?? null,
     // A one-off has no unit; the picker opens on the most common one.
-    reminderUnit: item?.reminder_interval?.unit ?? 'months',
+    reminderUnit: item?.reminder_interval?.unit ?? DEFAULT_REMINDER_UNIT,
     customFields: Object.entries(item?.custom_fields ?? {}).map(([key, value]) =>
       newCustomFieldRow({ key, type: inferType(value), value: valueToString(value) }),
     ),
