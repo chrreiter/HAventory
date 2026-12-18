@@ -145,6 +145,13 @@ export class HVItemRelations extends LitElement {
       section.offers {
         padding-top: 0;
       }
+      /* In the editor the form's grid is the gutter, and the offer is one line beside the link offer. */
+      :host([contentsonly]) section {
+        padding: 0;
+      }
+      :host([contentsonly]) .offer-actions {
+        margin-bottom: 0;
+      }
       /* The first action's padding sits in the gutter, so its glyph lines up with the headings. */
       .offer-actions {
         display: flex;
@@ -177,7 +184,7 @@ export class HVItemRelations extends LitElement {
   @property({ attribute: false }) relations: RelationBindings | null = null;
   @property({ attribute: false }) areas: AreaRef[] = [];
   /** Only what the item holds, where a form already lists its links. */
-  @property({ type: Boolean }) contentsOnly = false;
+  @property({ type: Boolean, reflect: true }) contentsOnly = false;
 
   @state() private _related: Item[] = [];
   @state() private _contents: Item[] = [];
@@ -261,6 +268,24 @@ export class HVItemRelations extends LitElement {
       this._refresh = null;
       if (this.item && this.relations) void this._load(this.item, this.relations);
     }, REFRESH_MS);
+  }
+
+  /**
+   * `offer` while all the host shows is the one-line offer, so a form can set
+   * it beside another and give it the full width once it opens.
+   */
+  protected override updated(): void {
+    const item = this.item;
+    this.toggleAttribute(
+      'offer',
+      !!item &&
+        !!this.relations &&
+        item.content_count <= 0 &&
+        (this.contentsOnly || !item.related_ids.length) &&
+        !this._addOpen &&
+        this._searching === null &&
+        this._outWith === null,
+    );
   }
 
   private async _load(item: Item, relations: RelationBindings): Promise<void> {

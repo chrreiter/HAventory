@@ -104,6 +104,11 @@ export class HVEditorRelated extends LitElement {
       .catch(() => undefined);
   }
 
+  /** `offer` while the host is only its one-line button, as hv-item-relations sets it. */
+  protected override updated(): void {
+    this.toggleAttribute('offer', !!this.relations && !this.value.length && !this._open);
+  }
+
   private _remember(items: readonly Item[]) {
     const known = new Map(this._known);
     for (const it of items) known.set(it.id, it);

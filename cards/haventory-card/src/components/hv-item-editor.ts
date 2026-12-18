@@ -127,6 +127,20 @@ export class HVItemEditor extends LitElement {
       :host([mobile]) .attachments {
         gap: 14px;
       }
+      /* The link and put-inside offers share a line; one that opens takes the row. */
+      .cell.relation-offers {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 24px;
+      }
+      .relation-offers > * {
+        flex: 1 1 100%;
+        min-width: 0;
+      }
+      .relation-offers > [offer] {
+        flex: 0 1 auto;
+      }
       .cell.span2 {
         grid-column: span 2;
       }
@@ -782,7 +796,6 @@ export class HVItemEditor extends LitElement {
     const item = this.item;
     if (!this.soleView || !item) return null;
     return html`<hv-item-relations
-      class="cell span3"
       data-testid="editor-contents"
       contentsOnly
       .item=${item}
@@ -916,8 +929,8 @@ export class HVItemEditor extends LitElement {
               @change=${(e: HvEvent<'hv-chip-input', 'change'>) => this._patch({ tags: e.detail.values })}
             ></hv-chip-input>
           </div>
+          <div class="cell span3 relation-offers">
           <hv-editor-related
-            class="cell span3"
             ?mobile=${this.mobile}
             .value=${model.related}
             .itemId=${this.item?.id ?? null}
@@ -931,6 +944,7 @@ export class HVItemEditor extends LitElement {
             }}
           ></hv-editor-related>
           ${this._renderContents()}
+          </div>
           ${this._renderAttachments()} ${this._renderCreateAttachmentHint()}
           ${this.mobile ? this._renderDescriptionField() : null}
           <hv-editor-dates
