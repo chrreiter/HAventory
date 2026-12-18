@@ -40,10 +40,13 @@ SCHEMA_ITEM_CREATE = vol.Schema(
         vol.Optional("status"): str,
         vol.Optional("checked_out", default=False): bool,
         vol.Optional("due_date"): str,
+        vol.Optional("checkout_note"): vol.Any(str, None),
         vol.Optional("inspection_date"): str,
+        vol.Optional("inspection_note"): vol.Any(str, None),
         # Permissive on purpose: `validate_reminder_rules` names what is wrong.
         vol.Optional("reminder_date"): vol.Any(str, None),
         vol.Optional("reminder_interval"): vol.Any(dict, None),
+        vol.Optional("reminder_note"): vol.Any(str, None),
         vol.Optional("location_id"): vol.Any(str, None),
         vol.Optional("area_id"): vol.Any(str, None),
         vol.Optional("tags", default=[]): [str],
@@ -63,9 +66,12 @@ SCHEMA_ITEM_UPDATE = vol.Schema(
         vol.Optional("status"): str,
         vol.Optional("checked_out"): bool,
         vol.Optional("due_date"): vol.Any(str, None),
+        vol.Optional("checkout_note"): vol.Any(str, None),
         vol.Optional("inspection_date"): vol.Any(str, None),
+        vol.Optional("inspection_note"): vol.Any(str, None),
         vol.Optional("reminder_date"): vol.Any(str, None),
         vol.Optional("reminder_interval"): vol.Any(dict, None),
+        vol.Optional("reminder_note"): vol.Any(str, None),
         vol.Optional("location_id"): vol.Any(str, None),
         vol.Optional("area_id"): vol.Any(str, None),
         vol.Optional("tags"): vol.Any([str], None),
@@ -114,6 +120,7 @@ SCHEMA_ITEM_CHECK_OUT = vol.Schema(
     {
         vol.Required("item_id"): str,
         vol.Required("due_date"): str,
+        vol.Optional("checkout_note"): vol.Any(str, None),
         vol.Optional("expected_version"): int,
     }
 )

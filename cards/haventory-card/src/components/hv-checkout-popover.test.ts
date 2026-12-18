@@ -113,6 +113,31 @@ describe('hv-checkout-popover: check-out', () => {
     expect(cancels).toBe(0);
   });
 
+  // The note is typed at the moment of lending, so it rides on either way out.
+  it('hands the trimmed note back with the check-out, and none when it is empty', async () => {
+    const el = await mount({ id: 'item-1' });
+    const details: { note?: string }[] = [];
+    el.addEventListener('check-out', (e) => details.push((e as CustomEvent).detail));
+    const note = q(el, '[data-testid="checkout-note"]') as HTMLInputElement;
+    expect(note.getAttribute('maxlength')).toBe('200');
+    expect(note.placeholder).toBe('e.g. lent to Tom');
+
+    note.value = '  lent to Tom ';
+    note.dispatchEvent(new Event('input'));
+    await el.updateComplete;
+    (q(el, '[data-testid="checkout-no-date"]') as HTMLButtonElement).click();
+    expect(details[0]).toEqual({ itemId: 'item-1', dueDate: null, note: 'lent to Tom' });
+
+    // Reopened, the field starts empty; a blank note is left off.
+    el.open = false;
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    expect((q(el, '[data-testid="checkout-note"]') as HTMLInputElement).value).toBe('');
+    (q(el, '[data-testid="checkout-confirm"]') as HTMLButtonElement).click();
+    expect(details[1]).toEqual({ itemId: 'item-1', dueDate: addDays(7) });
+  });
+
   it('accepts a hand-typed date', async () => {
     const el = await mount({ id: 'item-1' });
     let detail: { dueDate?: string | null } = {};
@@ -160,6 +185,8 @@ describe('hv-checkout-popover: setting a due date on an item already out', () =>
 
     expect(q(el, '[data-testid="checkout-title"]')?.textContent).toContain('Set a due date');
     expect(q(el, '[data-testid="checkout-no-date"]')?.textContent).toContain('Clear due date');
+    // The note belongs to the check-out, which is already made.
+    expect(q(el, '[data-testid="checkout-note"]')).toBe(null);
 
     (q(el, '[data-testid="checkout-confirm"]') as HTMLButtonElement).click();
     expect(detail.dueDate).toBe(addDays(7));

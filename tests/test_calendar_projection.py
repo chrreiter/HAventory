@@ -516,3 +516,61 @@ def test_braces_in_an_item_name_survive_the_substitution() -> None:
     events = build_events([_item("Fuse {spare}", due="2026-08-10")], WINDOW_START, WINDOW_END)
 
     assert [e.summary for e in events] == ["Fuse {spare} due back"]
+
+
+NOTE_GERMAN = {
+    **GERMAN,
+    f"{KIND_DUE}_note": "Rückgabe: {name} \u2013 {note}",
+    f"{KIND_INSPECTION}_note": "Prüfung: {name} \u2013 {note}",
+    f"{KIND_REMINDER}_note": "Erinnerung: {name} \u2013 {note}",
+}
+
+
+def test_a_note_selects_the_note_pattern_of_its_own_kind() -> None:
+    """No note keeps today's summary; a note adds its text, in the language's own order."""
+
+    ladder = dataclasses.replace(_item("Ladder", due="2026-08-10"), checkout_note="lent to Tom")
+    extinguisher = dataclasses.replace(
+        _item("Extinguisher", inspection="2026-08-20"), inspection_note="DGUV V3"
+    )
+    filter_change = _reminder("HVAC filter", anchor="2026-08-25", reminder_note="yearly")
+    plain = _item("Plain", due="2026-08-11")
+
+    events = build_events([ladder, extinguisher, filter_change, plain], WINDOW_START, WINDOW_END)
+    german = build_events(
+        [ladder, extinguisher, filter_change, plain],
+        WINDOW_START,
+        WINDOW_END,
+        summaries=NOTE_GERMAN,
+    )
+
+    assert [e.summary for e in events] == [
+        "Ladder due back: lent to Tom",
+        "Plain due back",
+        "Extinguisher inspection: DGUV V3",
+        "HVAC filter reminder: yearly",
+    ]
+    assert [e.summary for e in german] == [
+        "Rückgabe: Ladder \u2013 lent to Tom",
+        "Rückgabe: Plain",
+        "Prüfung: Extinguisher \u2013 DGUV V3",
+        "Erinnerung: HVAC filter \u2013 yearly",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "note", "summary"),
+    [
+        pytest.param("{note}", "Tom", "{note} due back: Tom", id="note_placeholder_in_name"),
+        pytest.param("Drill", "{name}", "Drill due back: {name}", id="name_placeholder_in_note"),
+        pytest.param("{name}", "{note}", "{name} due back: {note}", id="both"),
+    ],
+)
+def test_a_placeholder_inside_a_value_is_not_substituted_again(
+    name: str, note: str, summary: str
+) -> None:
+    """One pass over the pattern: a value is never part of it."""
+
+    item = dataclasses.replace(_item(name, due="2026-08-10"), checkout_note=note)
+
+    assert [e.summary for e in build_events([item], WINDOW_START, WINDOW_END)] == [summary]

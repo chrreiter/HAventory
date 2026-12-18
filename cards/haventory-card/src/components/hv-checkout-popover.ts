@@ -9,6 +9,7 @@ import { dayOffsets, renderDayOffsets } from '../ui/day-offsets';
 import { nextZBase } from '../utils/zindex';
 import { DialogFocus } from '../ui/dialog-focus';
 import { emitter } from '../events';
+import { NOTE_MAX_LENGTH } from '../ui/item-form';
 import type { Item } from '../store/types';
 
 /** Offset the popover pre-selects when it opens. */
@@ -108,6 +109,14 @@ export class HVCheckoutPopover extends LitElement {
         font: inherit;
         color: inherit;
       }
+      .note {
+        display: grid;
+        gap: 4px;
+      }
+      :host([touch]) .note input {
+        min-height: 48px;
+        font-size: var(--hv-input-font, 14.5px);
+      }
       .date.none {
         border-color: var(--hv-divider);
         color: var(--hv-text-tertiary);
@@ -174,6 +183,8 @@ export class HVCheckoutPopover extends LitElement {
   @property({ type: String }) itemName = '';
 
   @state() private _due: string | null = null;
+  /** The check-out's note as typed; a due-date change has none. */
+  @state() private _note = '';
   @state() private _zBase = 0;
   /** The +X days field is showing, and owns the date instead of a preset. */
   @state() private _customOpen = false;
@@ -196,15 +207,19 @@ export class HVCheckoutPopover extends LitElement {
       this._due = this.item?.due_date || addDays(DEFAULT_OFFSET);
       this._customOpen = false;
       this._customDays = DEFAULT_CUSTOM_DAYS;
+      this._note = '';
     }
   }
 
   private _commit(dueDate: string | null) {
     this.open = false;
-    this._emit(this.mode === 'set-due-date' ? 'set-due-date' : 'check-out', {
-      itemId: this.item?.id ?? null,
-      dueDate,
-    });
+    const itemId = this.item?.id ?? null;
+    if (this.mode === 'set-due-date') {
+      this._emit('set-due-date', { itemId, dueDate });
+      return;
+    }
+    const note = this._note.trim();
+    this._emit('check-out', { itemId, dueDate, ...(note ? { note } : {}) });
   }
 
   private _cancel = () => {
@@ -220,7 +235,7 @@ export class HVCheckoutPopover extends LitElement {
     const left = Math.max(8, Math.min(this.anchor.left, window.innerWidth - width - 8));
     // Roughly the card's height; it hangs above the anchor when that much room
     // is not left below.
-    const height = 300;
+    const height = 370;
     const below = viewportHeight - this.anchor.bottom - gap;
     const above = this.anchor.top - gap;
     if (below < height && above > below) {
@@ -289,6 +304,25 @@ export class HVCheckoutPopover extends LitElement {
               >${this._due ? formatDate(this._due) : t('hv.checkout.noDueDate')}</span
             >
           </label>
+          ${
+            settingOnly
+              ? null
+              : html`<div class="note">
+                <label class="hv-label" for="checkout-note">${t('hv.field.note')}</label>
+                <input
+                  id="checkout-note"
+                  class="hv-input"
+                  type="text"
+                  maxlength=${NOTE_MAX_LENGTH}
+                  placeholder=${t('hv.editor.notePlaceholder.checkout')}
+                  data-testid="checkout-note"
+                  .value=${this._note}
+                  @input=${(e: Event) => {
+                    this._note = (e.target as HTMLInputElement).value;
+                  }}
+                />
+              </div>`
+          }
         </div>
         <div class="actions">
           <button

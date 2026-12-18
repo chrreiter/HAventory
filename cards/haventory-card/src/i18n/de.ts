@@ -254,6 +254,9 @@ export const de: CompleteDictionary = {
     'Keine vorhandene Kategorie passt zu „{typed}“ – beim Speichern wird sie neu angelegt.',
   'hv.editor.locationCreateFailed': 'Der Ort konnte nicht angelegt werden.',
   'hv.editor.checkOutCaption': 'Ausleihe',
+  'hv.editor.notePlaceholder.checkout': 'z. B. an Tom verliehen',
+  'hv.editor.notePlaceholder.inspection': 'z. B. DGUV V3',
+  'hv.editor.notePlaceholder.reminder': 'z. B. jährliche Wartung',
   'hv.editor.thisItem': 'diesen Gegenstand',
   'hv.editor.removeInspection': 'Nächste Prüfung entfernen',
   'hv.editor.removeReminder': 'Erinnerung entfernen',
@@ -409,6 +412,7 @@ export const de: CompleteDictionary = {
   'hv.field.created_at': 'Erstellt',
   'hv.field.quantityShort': 'Menge',
   'hv.field.dueShort': 'Rückgabe',
+  'hv.field.note': 'Notiz',
   'hv.field.locations': 'Orte',
   'hv.field.categories': 'Kategorien',
   'hv.field.statuses': 'Status',
@@ -471,6 +475,11 @@ export const de: CompleteDictionary = {
   'hv.serverError.date_invalid': '{field} ist kein gültiges Kalenderdatum.',
   'hv.serverError.due_date_not_checked_out':
     'Ein Rückgabedatum kann nur bei einem ausgeliehenen Gegenstand gesetzt werden.',
+  'hv.serverError.note_line_break': '{field} muss aus einer einzigen Zeile bestehen.',
+  'hv.serverError.checkout_note_not_checked_out':
+    'Eine Notiz zur Ausleihe kann nur bei einem ausgeliehenen Gegenstand gesetzt werden.',
+  'hv.serverError.inspection_note_without_date': 'Eine Notiz zur Prüfung braucht ein Prüfdatum.',
+  'hv.serverError.reminder_note_without_date': 'Eine Notiz zur Erinnerung braucht ein Erinnerungsdatum.',
   'hv.serverError.status_unknown': 'Diesen Status gibt es nicht. Verfügbar: {statuses}.',
   'hv.serverError.status_label_required': 'Ein Status braucht eine Bezeichnung.',
   'hv.serverError.status_label_too_long':
@@ -826,6 +835,7 @@ export const de: CompleteDictionary = {
   'hv.relations.insideSearch': 'Kiste, Tasche oder Koffer suchen …',
   'hv.relations.insideValue': 'In {name}',
   'hv.relations.outWith': '{name} ist ausgeliehen, und dieser Gegenstand liegt darin.',
+  'hv.relations.outWithNote': '{name} ist ausgeliehen ({note}), und dieser Gegenstand liegt darin.',
   'hv.relations.backTo': 'Zurück zu {name}',
   'hv.relations.left': 'noch {count}',
   'hv.relations.holds.one': 'Enthält {count} Gegenstand',

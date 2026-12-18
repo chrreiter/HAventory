@@ -66,6 +66,7 @@ from .validation import (
     validate_area_id,
     validate_due_date_rules,
     validate_low_stock_threshold,
+    validate_note,
     validate_optional_date,
     validate_optional_text,
     validate_quantity,
@@ -86,10 +87,13 @@ _ITEM_SOURCE_FIELDS: tuple[str, ...] = (
     "status",
     "checked_out",
     "due_date",
+    "checkout_note",
     "inspection_date",
+    "inspection_note",
     "reminder_date",
     "reminder_anchor",
     "reminder_interval",
+    "reminder_note",
     "location_id",
     "area_id",
     "container_id",
@@ -103,6 +107,13 @@ _ITEM_SOURCE_FIELDS: tuple[str, ...] = (
     "version",
     "attachments",
 )
+# Each note, and the key whose value says the function it belongs to is in use.
+_NOTE_FUNCTIONS: tuple[tuple[str, str], ...] = (
+    ("checkout_note", "checked_out"),
+    ("inspection_note", "inspection_date"),
+    ("reminder_note", "reminder_date"),
+)
+_NOTE_KEYS: frozenset[str] = frozenset(note for note, _ in _NOTE_FUNCTIONS)
 _LOCATION_SOURCE_FIELDS: tuple[str, ...] = ("name", "parent_id", "area_id")
 # What every write moves on its own; a merge compares the content without them.
 _BOOKKEEPING_FIELDS: frozenset[str] = frozenset({"created_at", "updated_at", "version"})
@@ -403,7 +414,26 @@ def _validate_item_doc(
         field_name="inspection_date",
     )
     _validate_reminder_doc(base, doc, errors)
+    _validate_notes_doc(base, doc, errors)
     return iid
+
+
+def _validate_notes_doc(base: str, doc: dict[str, Any], errors: list[dict[str, Any]]) -> None:
+    """Hold an imported note to the rule a write enforces: one line, and only while
+    its function is in use."""
+
+    for note_field, function_key in _NOTE_FUNCTIONS:
+        note = _collect(
+            errors,
+            f"{base}.{note_field}",
+            validate_note,
+            doc.get(note_field),
+            field_name=note_field,
+        )
+        if note is not None and not doc.get(function_key):
+            errors.append(
+                _err(f"{base}.{note_field}", f"{note_field} needs its function to be in use")
+            )
 
 
 def _validate_reminder_doc(base: str, doc: dict[str, Any], errors: list[dict[str, Any]]) -> None:
@@ -463,6 +493,22 @@ def _validate_reminder_doc(base: str, doc: dict[str, Any], errors: list[dict[str
     )
 
 
+def _drop_notes_of_unused_functions(row: dict[str, Any]) -> None:
+    """A note goes with its function, as it does on a write."""
+
+    for note_field, function_key in _NOTE_FUNCTIONS:
+        if not row.get(function_key):
+            row[note_field] = None
+
+
+def _with_trimmed_notes(doc: dict[str, Any]) -> dict[str, Any]:
+    row = dict(doc)
+    for note_field in _NOTE_KEYS:
+        if isinstance(row.get(note_field), str):
+            row[note_field] = row[note_field].strip() or None
+    return row
+
+
 def _canonical_item(doc: dict[str, Any]) -> dict[str, Any]:
     """An item document's source-of-truth fields, absent ones read as a load would."""
 
@@ -479,6 +525,9 @@ def _canonical_item(doc: dict[str, Any]) -> dict[str, Any]:
             out[f] = area.strip() if isinstance(area, str) else area
         elif f == "status":
             out[f] = doc.get("status", DEFAULT_ITEM_STATUS)
+        elif f in _NOTE_KEYS:
+            note = doc.get(f)
+            out[f] = (note.strip() or None) if isinstance(note, str) else note
         elif f == "attachments":
             out[f] = [dict(a) for a in (doc.get("attachments") or []) if isinstance(a, dict)]
         elif f == "related_ids":
@@ -536,6 +585,7 @@ def _merge_item(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str,
             merged["attachments"] = attachments
         elif f in incoming:
             merged[f] = incoming[f]
+    _drop_notes_of_unused_functions(merged)
     merged["id"] = existing["id"]
     # A merge that changes the item is a write to the stored item: the backup's
     # older version would let an editor still holding it save over the result.
@@ -840,6 +890,8 @@ def plan_import(
 
     if errors:
         return report, None
+    # A note is stored trimmed, and a load drops one that is not.
+    items_in = [_with_trimmed_notes(d) for d in items_in]
 
     existing = repo.export_state()
     # A stored row leaves out keys at their defaults; a document compared or

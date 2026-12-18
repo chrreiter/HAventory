@@ -915,13 +915,13 @@ class Repository:
         item_id: str | uuid.UUID,
         *,
         due_date: str | None,
+        checkout_note: str | None = None,
         expected_version: int | None = None,
     ) -> Item:
-        return self.update_item(
-            item_id,
-            ItemUpdate(checked_out=True, due_date=due_date),
-            expected_version=expected_version,
-        )
+        # A check-out names the whole check-out, so one without a note leaves none, also on an
+        # item that is already out.
+        update = ItemUpdate(checked_out=True, due_date=due_date, checkout_note=checkout_note)
+        return self.update_item(item_id, update, expected_version=expected_version)
 
     def check_in(self, item_id: str | uuid.UUID, *, expected_version: int | None = None) -> Item:
         return self.update_item(

@@ -248,7 +248,6 @@ async def test_a_schema_3_store_loads_with_no_containers_or_links_and_saves_none
     first save, out of the store.
     """
 
-    assert CURRENT_SCHEMA_VERSION == 4  # noqa: PLR2004 - the stamp this feature introduced
     hass_storage[STORAGE_KEY] = {
         "version": 1,
         "key": STORAGE_KEY,
@@ -264,8 +263,39 @@ async def test_a_schema_3_store_loads_with_no_containers_or_links_and_saves_none
     ]
     await ws.send("haventory/item/update", item_id=ITEM_ID, quantity=2)
     data = hass_storage[STORAGE_KEY]["data"]
-    assert data["schema_version"] == 4  # noqa: PLR2004
+    assert data["schema_version"] == CURRENT_SCHEMA_VERSION
     assert not {"container_id", "related_ids"} & set(data["items"][ITEM_ID])
+
+
+async def test_a_schema_4_store_loads_with_no_notes_and_is_stamped_5(
+    hass_storage: dict, setup_entry, ws_connect
+) -> None:
+    """Schema 5 adds the three function notes, left out of a row while unset.
+
+    The stamp keeps a schema-4 build, which would drop them on its first save, out.
+    """
+
+    assert CURRENT_SCHEMA_VERSION == 5  # noqa: PLR2004 - the stamp the notes introduced
+    hass_storage[STORAGE_KEY] = {
+        "version": 1,
+        "key": STORAGE_KEY,
+        "data": {
+            **_store_data(4),
+            "items": {ITEM_ID: {"id": ITEM_ID, "name": "Hammer", "checked_out": True}},
+        },
+    }
+
+    await setup_entry()
+    ws = await ws_connect()
+
+    listed = (await ws.send("haventory/item/list"))["result"]["items"]
+    assert [(i["checkout_note"], i["inspection_note"], i["reminder_note"]) for i in listed] == [
+        (None, None, None)
+    ]
+    await ws.send("haventory/item/update", item_id=ITEM_ID, quantity=2)
+    data = hass_storage[STORAGE_KEY]["data"]
+    assert data["schema_version"] == CURRENT_SCHEMA_VERSION
+    assert not {"checkout_note", "inspection_note", "reminder_note"} & set(data["items"][ITEM_ID])
 
 
 async def test_a_store_written_before_the_status_field_reads_every_item_as_ok(

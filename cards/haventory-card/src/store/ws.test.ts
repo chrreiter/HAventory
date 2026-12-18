@@ -73,9 +73,15 @@ describe('WSClient payload shaping', () => {
 
     await ws.checkOut('i1', null, 3);
     await ws.checkOut('i2');
+    await ws.checkOut('i3', undefined, undefined, 'lent to Tom');
+    await ws.checkOut('i4', undefined, undefined, '');
 
     expect(hass.sent[0]).toHaveProperty('due_date', null);
     expect(hass.sent[1]).not.toHaveProperty('due_date');
+    // A note is sent only when there is one.
+    expect(hass.sent[0]).not.toHaveProperty('checkout_note');
+    expect(hass.sent[2]).toHaveProperty('checkout_note', 'lent to Tom');
+    expect(hass.sent[3]).not.toHaveProperty('checkout_note');
   });
 
   it('omits every optional list key when it was not asked for', async () => {

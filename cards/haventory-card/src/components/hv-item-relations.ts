@@ -4,7 +4,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
 import { icon } from '../ui/icons';
-import { isLowStock } from '../ui/row-chrome';
+import { checkedOutText, isLowStock } from '../ui/row-chrome';
 import { itemPathParts, pathLabel } from '../ui/location-path';
 import { isOrInside } from '../ui/relations';
 import type { RelationBindings } from '../ui/relations';
@@ -106,8 +106,14 @@ export class HVItemRelations extends LitElement {
         font-size: 11.5px;
         color: var(--hv-text-secondary);
       }
+      /* A check-out's note can be long; the label shrinks and elides rather than push the name out. */
       .qty {
-        flex: none;
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 45%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         font-size: 13px;
         color: var(--hv-text-secondary);
       }
@@ -306,7 +312,7 @@ export class HVItemRelations extends LitElement {
         </span>
         <span class="qty ${low ? 'low' : ''}">${
           it.checked_out
-            ? t('hv.term.checkedOut')
+            ? checkedOutText(it, { overdue: false })
             : low
               ? t('hv.relations.left', { count: it.quantity })
               : it.quantity
@@ -448,7 +454,11 @@ export class HVItemRelations extends LitElement {
       ${
         out
           ? html`<p class="hint" data-testid="relation-out-with">
-            ${icon('alert', 18)}${t('hv.relations.outWith', { name: out.name })}
+            ${icon('alert', 18)}${
+              out.checkout_note
+                ? t('hv.relations.outWithNote', { name: out.name, note: out.checkout_note })
+                : t('hv.relations.outWith', { name: out.name })
+            }
           </p>`
           : null
       }

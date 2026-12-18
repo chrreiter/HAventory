@@ -390,19 +390,24 @@ export class ItemList {
     );
   }
 
-  async checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number) {
+  async checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number, note?: string) {
     await this.optimisticWrite(
       itemId,
-      // No date named keeps the one the item has.
-      (before) => ({ checked_out: true, due_date: dueDate ?? before.due_date }),
-      () => this.ws.checkOut(itemId, dueDate, expectedVersion),
+      // No date named keeps the one the item has. The server writes the note typed or none, also
+      // on an item that is already out.
+      (before) => ({
+        checked_out: true,
+        due_date: dueDate ?? before.due_date,
+        checkout_note: note || null,
+      }),
+      () => this.ws.checkOut(itemId, dueDate, expectedVersion, note),
     );
   }
 
   async markCheckedIn(itemId: string, expectedVersion?: number) {
     await this.optimisticWrite(
       itemId,
-      () => ({ checked_out: false }),
+      () => ({ checked_out: false, checkout_note: null }),
       () => this.ws.markCheckedIn(itemId, expectedVersion),
     );
   }

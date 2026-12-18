@@ -231,7 +231,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
           return counts as unknown as T;
         }
         case 'haventory/version': {
-          return { integration_version: '0.0.1', schema_version: 4 } as unknown as T;
+          return { integration_version: '0.0.1', schema_version: 5 } as unknown as T;
         }
         case 'haventory/config': {
           return {
@@ -246,7 +246,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
         case 'haventory/export': {
           const doc: ExportDocument = {
             haventory_export_version: 1,
-            schema_version: 4,
+            schema_version: 5,
             exported_at: new Date().toISOString(),
             integration_version: '0.0.1',
             items: items.map((i) => ({ ...i })),
@@ -273,7 +273,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
             policy: policy as ImportPreview['policy'],
             document: {
               haventory_export_version: 1,
-              schema_version: 4,
+              schema_version: 5,
               exported_at: null,
               integration_version: null,
             },
@@ -536,6 +536,9 @@ export function makeMockHass(initial?: MockConfig): MockHass {
             reminder_date: null,
             reminder_anchor: null,
             reminder_interval: null,
+            checkout_note: null,
+            inspection_note: null,
+            reminder_note: null,
             effective_area_id: (msg as any).area_id ?? null,
             attachments: [],
             container_id: (msg as any).container_id ?? null,
@@ -578,12 +581,18 @@ export function makeMockHass(initial?: MockConfig): MockHass {
             ...it,
             checked_out: true,
             due_date: ((msg as any).due_date ?? null) as string | null,
+            checkout_note: ((msg as any).checkout_note ?? null) as string | null,
           }) as unknown as T;
         }
         case 'haventory/item/check_in': {
           const it = findItem(msg);
-          // Checking in clears the due date — it only exists while an item is out.
-          return replaceItem({ ...it, checked_out: false, due_date: null }) as unknown as T;
+          // Checking in clears the due date and the note — they only exist while an item is out.
+          return replaceItem({
+            ...it,
+            checked_out: false,
+            due_date: null,
+            checkout_note: null,
+          }) as unknown as T;
         }
         case 'haventory/reminder/bump': {
           const it = findItem(msg);
@@ -1048,6 +1057,9 @@ export function makeItem(partial?: Partial<Item>): Item {
     reminder_date: partial?.reminder_date ?? null,
     reminder_anchor: partial?.reminder_anchor ?? null,
     reminder_interval: partial?.reminder_interval ?? null,
+    checkout_note: partial?.checkout_note ?? null,
+    inspection_note: partial?.inspection_note ?? null,
+    reminder_note: partial?.reminder_note ?? null,
   };
 }
 

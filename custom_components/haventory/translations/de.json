@@ -2,7 +2,10 @@
   "common": {
     "calendar_due": "Rückgabe: {name}",
     "calendar_inspection": "Prüfung: {name}",
-    "calendar_reminder": "Erinnerung: {name}"
+    "calendar_reminder": "Erinnerung: {name}",
+    "calendar_due_note": "Rückgabe: {name} – {note}",
+    "calendar_inspection_note": "Prüfung: {name} – {note}",
+    "calendar_reminder_note": "Erinnerung: {name} – {note}"
   },
   "config": {
     "step": {
@@ -128,9 +131,17 @@
           "name": "Rückgabedatum",
           "description": "Wann der Gegenstand zurück soll, als JJJJ-MM-TT. Nur zulässig, solange er ausgeliehen ist."
         },
+        "checkout_note": {
+          "name": "Notiz zur Ausleihe",
+          "description": "Eine kurze Notiz zur Ausleihe, zum Beispiel wer den Gegenstand hat. Eine Zeile, höchstens 200 Zeichen. Nur zulässig, solange der Gegenstand ausgeliehen ist."
+        },
         "inspection_date": {
           "name": "Nächste Prüfung",
           "description": "Wann der Gegenstand das nächste Mal geprüft werden soll, als JJJJ-MM-TT. Ein Datum vor heute ist überfällig."
+        },
+        "inspection_note": {
+          "name": "Notiz zur Prüfung",
+          "description": "Eine kurze Notiz zur Prüfung, zum Beispiel welche es ist. Eine Zeile, höchstens 200 Zeichen. Nur zulässig, solange ein Prüfdatum gesetzt ist."
         },
         "reminder_date": {
           "name": "Erinnerungsdatum",
@@ -139,6 +150,10 @@
         "reminder_interval": {
           "name": "Wiederholung der Erinnerung",
           "description": "Wie oft die Erinnerung wiederkehrt, als unit und count – zum Beispiel unit months, count 3. Als unit sind days, weeks und months erlaubt, und eine Wiederholung braucht ein Erinnerungsdatum, ab dem sie zählt."
+        },
+        "reminder_note": {
+          "name": "Notiz zur Erinnerung",
+          "description": "Eine kurze Notiz zur Erinnerung, zum Beispiel was ansteht. Eine Zeile, höchstens 200 Zeichen. Nur zulässig, solange ein Erinnerungsdatum gesetzt ist."
         },
         "location_id": {
           "name": "Orts-ID",
@@ -202,9 +217,17 @@
           "name": "Rückgabedatum",
           "description": "Wann der Gegenstand zurück soll, als JJJJ-MM-TT. Nur zulässig, solange er ausgeliehen ist; null löscht das Datum."
         },
+        "checkout_note": {
+          "name": "Notiz zur Ausleihe",
+          "description": "Eine kurze Notiz zur Ausleihe, zum Beispiel wer den Gegenstand hat. Eine Zeile, höchstens 200 Zeichen. Nur zulässig, solange der Gegenstand ausgeliehen ist; null löscht die Notiz."
+        },
         "inspection_date": {
           "name": "Nächste Prüfung",
           "description": "Wann der Gegenstand das nächste Mal geprüft werden soll, als JJJJ-MM-TT. Null löscht das Datum."
+        },
+        "inspection_note": {
+          "name": "Notiz zur Prüfung",
+          "description": "Eine kurze Notiz zur Prüfung, zum Beispiel welche es ist. Eine Zeile, höchstens 200 Zeichen. Nur zulässig, solange ein Prüfdatum gesetzt ist; null löscht die Notiz."
         },
         "reminder_date": {
           "name": "Erinnerungsdatum",
@@ -213,6 +236,10 @@
         "reminder_interval": {
           "name": "Wiederholung der Erinnerung",
           "description": "Wie oft die Erinnerung wiederkehrt, als unit und count – zum Beispiel unit months, count 3. Null macht daraus einen einmaligen Termin."
+        },
+        "reminder_note": {
+          "name": "Notiz zur Erinnerung",
+          "description": "Eine kurze Notiz zur Erinnerung, zum Beispiel was ansteht. Eine Zeile, höchstens 200 Zeichen. Nur zulässig, solange ein Erinnerungsdatum gesetzt ist; null löscht die Notiz."
         },
         "location_id": {
           "name": "Orts-ID",
@@ -335,6 +362,10 @@
         "due_date": {
           "name": "Rückgabedatum",
           "description": "Wann der Gegenstand zurück soll, als JJJJ-MM-TT."
+        },
+        "checkout_note": {
+          "name": "Notiz zur Ausleihe",
+          "description": "Eine kurze Notiz zur Ausleihe, zum Beispiel wer den Gegenstand hat. Eine Zeile, höchstens 200 Zeichen. Ohne Angabe trägt die Ausleihe keine Notiz."
         },
         "expected_version": {
           "name": "Erwartete Version",
@@ -552,6 +583,18 @@
     },
     "due_date_not_checked_out": {
       "message": "Ein Rückgabedatum kann nur bei einem ausgeliehenen Gegenstand gesetzt werden."
+    },
+    "note_line_break": {
+      "message": "{field} muss aus einer einzigen Zeile bestehen."
+    },
+    "checkout_note_not_checked_out": {
+      "message": "Eine Notiz zur Ausleihe kann nur bei einem ausgeliehenen Gegenstand gesetzt werden."
+    },
+    "inspection_note_without_date": {
+      "message": "Eine Notiz zur Prüfung braucht ein Prüfdatum."
+    },
+    "reminder_note_without_date": {
+      "message": "Eine Notiz zur Erinnerung braucht ein Erinnerungsdatum."
     },
     "status_unknown": {
       "message": "Diesen Status gibt es nicht. Verfügbar: {statuses}."

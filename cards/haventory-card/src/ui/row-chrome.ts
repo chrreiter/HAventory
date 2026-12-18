@@ -1,5 +1,6 @@
 import { css, html, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { t, tn } from '../i18n';
 import { icon } from './icons';
 import { formatDate, isOverdue } from './relative-time';
@@ -18,6 +19,20 @@ import type { OverflowMenuEntry } from '../components/hv-overflow-menu';
 /** True when an item is at or under its low-stock threshold. */
 export function isLowStock(item: Item): boolean {
   return typeof item.low_stock_threshold === 'number' && item.quantity <= item.low_stock_threshold;
+}
+
+/**
+ * The words a checked-out item's chip, line or label carries: `head`, which
+ * defaults to "Checked out" or "Overdue", then the note, then the due date when
+ * `withDue` asks for it. A part that is absent takes its separator along.
+ */
+export function checkedOutText(
+  item: Item,
+  opts: { overdue: boolean; withDue?: boolean; head?: string },
+): string {
+  const head = opts.head ?? (opts.overdue ? t('hv.term.overdue') : t('hv.term.checkedOut'));
+  const due = opts.withDue && item.due_date ? t('hv.term.due', { date: formatDate(item.due_date) }) : null;
+  return [head, item.checkout_note, due].filter(Boolean).join(' · ');
 }
 
 /** What a row's ⋮ offers, with one set of ids on both surfaces. */
@@ -158,6 +173,21 @@ export interface NameChipOptions {
   overdueText: 'overdue' | 'overdueOn';
 }
 
+function renderCheckedOutChip(item: Item, overdue: boolean, opts: NameChipOptions): TemplateResult {
+  const head = overdue
+    ? opts.overdueText === 'overdueOn'
+      ? t('hv.term.overdueOn', { date: formatDate(item.due_date) })
+      : t('hv.term.overdue')
+    : t('hv.term.checkedOut');
+  const text = checkedOutText(item, { overdue, head });
+  return html`<span
+    class="hv-chip ${overdue ? 'error' : 'state'} ${item.checkout_note ? 'elide' : ''}"
+    data-testid=${`${opts.prefix}-checked-out`}
+    title=${ifDefined(item.checkout_note ? text : undefined)}
+    >${text}</span
+  >`;
+}
+
 /** The chips that qualify an item's name, in one order: low stock, status, loan. */
 export function renderNameChips(
   item: Item,
@@ -179,19 +209,5 @@ export function renderNameChips(
     opts.statusChip !== false && status !== DEFAULT_STATUS
       ? renderStatusChip(status, statuses, { testid: `${opts.prefix}-status` })
       : null
-  }${
-    item.checked_out
-      ? html`<span
-        class="hv-chip ${overdue ? 'error' : 'state'}"
-        data-testid=${`${opts.prefix}-checked-out`}
-        >${
-          overdue
-            ? opts.overdueText === 'overdueOn'
-              ? t('hv.term.overdueOn', { date: formatDate(item.due_date) })
-              : t('hv.term.overdue')
-            : t('hv.term.checkedOut')
-        }</span
-      >`
-      : null
-  }`;
+  }${item.checked_out ? renderCheckedOutChip(item, overdue, opts) : null}`;
 }

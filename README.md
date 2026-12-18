@@ -50,7 +50,8 @@ counters that knows nothing about where a thing is. HAventory is neither.
 - **Low stock.** Give an item a threshold and HAventory can write it onto any Home
   Assistant to-do list when it runs low, and take it off again when you restock.
 - **Check-outs.** Lend something out with a due date; it is marked overdue once the date
-  passes.
+  passes. A check-out, an inspection and a reminder can each carry a short note ("lent to
+  Tom", "DGUV V3", "yearly maintenance").
 - **Inspection dates and repeating reminders** ("change the filter every three months"),
   shown on `calendar.haventory`. HAventory sends no notifications itself: your automations
   decide who hears about what.

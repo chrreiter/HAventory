@@ -163,7 +163,7 @@ class HaventoryCalendar(CalendarEntity):
 
 
 async def _async_summaries(hass: HomeAssistant) -> Mapping[str, str]:
-    """The three summary patterns, in the language the server runs in.
+    """The summary patterns, in the language the server runs in.
 
     The server's language, because a summary is also the entity's `message`
     attribute. Resolved once, because `CalendarEntity.event` is a synchronous

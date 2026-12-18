@@ -298,6 +298,9 @@ export const en = {
   'hv.editor.categoryEmpty': 'No existing category matches “{typed}” — saving adds it as a new one.',
   'hv.editor.locationCreateFailed': 'The location could not be created.',
   'hv.editor.checkOutCaption': 'Check out',
+  'hv.editor.notePlaceholder.checkout': 'e.g. lent to Tom',
+  'hv.editor.notePlaceholder.inspection': 'e.g. DGUV V3',
+  'hv.editor.notePlaceholder.reminder': 'e.g. yearly maintenance',
   'hv.editor.thisItem': 'this item',
   'hv.editor.removeInspection': 'Remove next inspection',
   'hv.editor.removeReminder': 'Remove reminder',
@@ -472,6 +475,7 @@ export const en = {
   // table columns on a fixed track, and the detail sheet's fact rows.
   'hv.field.quantityShort': 'Qty',
   'hv.field.dueShort': 'Due',
+  'hv.field.note': 'Note',
   // A whole set of one field's values, which is what a tab, a sidebar section
   // and the import preview's tables name.
   'hv.field.locations': 'Locations',
@@ -541,6 +545,11 @@ export const en = {
   'hv.serverError.date_format': '{field} must be a date written as YYYY-MM-DD.',
   'hv.serverError.date_invalid': '{field} is not a real calendar date.',
   'hv.serverError.due_date_not_checked_out': 'A due date can only be set on an item that is checked out.',
+  'hv.serverError.note_line_break': '{field} must be a single line.',
+  'hv.serverError.checkout_note_not_checked_out':
+    'A check-out note can only be set on an item that is checked out.',
+  'hv.serverError.inspection_note_without_date': 'An inspection note needs an inspection date.',
+  'hv.serverError.reminder_note_without_date': 'A reminder note needs a reminder date.',
   'hv.serverError.status_unknown': 'This status does not exist. Available: {statuses}.',
   'hv.serverError.status_label_required': 'A status needs a label.',
   'hv.serverError.status_label_too_long': 'A status label can be at most {max} characters long.',
@@ -899,6 +908,7 @@ export const en = {
   'hv.relations.insideSearch': 'Find a box, bag or case…',
   'hv.relations.insideValue': 'Inside {name}',
   'hv.relations.outWith': '{name} is checked out, and this item is inside it.',
+  'hv.relations.outWithNote': '{name} is checked out ({note}), and this item is inside it.',
   'hv.relations.backTo': 'Back to {name}',
   'hv.relations.left': '{count} left',
   'hv.relations.holds.one': 'Holds {count} item',

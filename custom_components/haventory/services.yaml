@@ -37,11 +37,21 @@ item_create:
       example: "2025-01-01"
       selector:
         date:
+    checkout_note:
+      required: false
+      example: "lent to Tom"
+      selector:
+        text:
     inspection_date:
       required: false
       example: "2025-06-01"
       selector:
         date:
+    inspection_note:
+      required: false
+      example: "DGUV V3"
+      selector:
+        text:
     reminder_date:
       required: false
       example: "2025-09-01"
@@ -54,6 +64,11 @@ item_create:
       example: {"unit": "months", "count": 3}
       selector:
         object:
+    reminder_note:
+      required: false
+      example: "yearly maintenance"
+      selector:
+        text:
     location_id:
       required: false
       example: "uuid-of-location"
@@ -135,11 +150,21 @@ item_update:
       example: "2025-01-01"
       selector:
         date:
+    checkout_note:
+      required: false
+      example: "lent to Tom"
+      selector:
+        text:
     inspection_date:
       required: false
       example: "2025-06-01"
       selector:
         date:
+    inspection_note:
+      required: false
+      example: "DGUV V3"
+      selector:
+        text:
     reminder_date:
       required: false
       example: "2025-09-01"
@@ -150,6 +175,11 @@ item_update:
       example: {"unit": "months", "count": 3}
       selector:
         object:
+    reminder_note:
+      required: false
+      example: "yearly maintenance"
+      selector:
+        text:
     location_id:
       required: false
       example: "uuid-of-location"
@@ -284,6 +314,11 @@ item_check_out:
       example: "2025-01-01"
       selector:
         date:
+    checkout_note:
+      required: false
+      example: "lent to Tom"
+      selector:
+        text:
     expected_version:
       required: false
       example: 2

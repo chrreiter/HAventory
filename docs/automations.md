@@ -41,6 +41,10 @@ Home Assistant is set to, and rolls over at its midnight.
 | *Extinguisher inspection* | an item's next inspection date |
 | *HVAC filter reminder* | an item's [reminder](#reminders), and every repeat of it |
 
+An item whose check-out, inspection or reminder has a note shows it after the name:
+*Ladder due back: lent to Tom*, *Extinguisher inspection: DGUV V3*, *HVAC filter reminder:
+yearly maintenance*. Without a note the title is as above.
+
 Each is an all-day event, with the item's location as its description. The titles are
 written in the language Home Assistant itself runs in (**Settings → System → General**),
 not the reading user's, so an automation that uses them gets the same text for everyone.
@@ -140,7 +144,7 @@ the same way an edit in the card does.
 | `haventory.item_move` | `item_id` | Moves an item to `new_location_id`, straight into the area `new_area_id`, or inside the item `new_container_id`, or out of every place if all three are left out. |
 | `haventory.item_adjust_quantity` | `item_id`, `delta` | Adds `delta` to the quantity (negative to take away). |
 | `haventory.item_set_quantity` | `item_id`, `quantity` | Sets the quantity. |
-| `haventory.item_check_out` | `item_id`, `due_date` | Checks an item out until `due_date`. |
+| `haventory.item_check_out` | `item_id`, `due_date` | Checks an item out until `due_date`. `checkout_note` says who has it. |
 | `haventory.item_check_in` | `item_id` | Marks it back. |
 | `haventory.reminder_bump` | `item_id` | Marks the item's reminder done. See [Reminders](#reminders). |
 | `haventory.location_create` | `name` | Creates a location, inside `parent_id` if given. |
@@ -236,7 +240,8 @@ automation:
 
 To set or clear a reminder from an automation, write the fields with
 `haventory.item_create` or `haventory.item_update`. `reminder_date: null` clears the
-reminder, and `reminder_interval: null` makes it a one-off.
+reminder, and `reminder_interval: null` makes it a one-off. `reminder_note` says what is
+due; clearing the reminder takes the note with it.
 
 ```yaml
       - action: haventory.item_update

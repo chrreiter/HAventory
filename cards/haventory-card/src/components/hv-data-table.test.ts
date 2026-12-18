@@ -488,6 +488,16 @@ describe('hv-data-table: the checked-out chip names an overdue loan', () => {
     expect(chip?.classList.contains('state')).toBe(true);
   });
 
+  it('carries the check-out note, cut off with an ellipsis rather than wrapped', async () => {
+    const el = await mount([
+      { id: '1', checked_out: true, due_date: addDays(3), checkout_note: 'lent to Tom' },
+    ]);
+    const chip = q(el, '[data-testid="table-checked-out"]');
+    expect(chip?.textContent?.trim()).toBe('Checked out · lent to Tom');
+    expect(chip?.classList.contains('elide')).toBe(true);
+    expect(chip?.getAttribute('title')).toBe('Checked out · lent to Tom');
+  });
+
   // A loan with no return date agreed cannot be late, and neither can an item
   // nobody has taken — the chip only exists for the first of those.
   it('leaves a dateless loan calm, and draws nothing for an item on the shelf', async () => {

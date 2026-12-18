@@ -20,7 +20,7 @@ function preview(patch: Partial<ImportPreview> = {}): ImportPreview {
     policy: 'merge',
     document: {
       haventory_export_version: 1,
-      schema_version: 4,
+      schema_version: 5,
       exported_at: null,
       integration_version: null,
     },

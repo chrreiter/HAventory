@@ -1,13 +1,15 @@
 import { t } from '../i18n';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { emitter } from '../events';
 import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { editorFields, selectChevron } from '../ui/editor-fields';
 import { chip } from '../ui/chip';
 import { icon } from '../ui/icons';
-import { formatDate, isOverdue, relativeTime } from '../ui/relative-time';
+import { isOverdue, relativeTime } from '../ui/relative-time';
+import { checkedOutText } from '../ui/row-chrome';
 import { onDayChange } from '../ui/day-clock';
 import { saveShortcutLabel } from '../ui/keyboard';
 import { counted } from '../ui/plural';
@@ -827,12 +829,16 @@ export class HVItemEditor extends LitElement {
               </span>
               ${
                 this.item?.checked_out
-                  ? html`<span class="hv-chip ${overdue ? 'error' : 'state'}" data-testid="editor-out-chip">
-                    ${overdue ? t('hv.term.overdue') : t('hv.term.checkedOut')}${
-                      this.item?.due_date
-                        ? ` · ${t('hv.term.due', { date: formatDate(this.item.due_date) })}`
-                        : ''
-                    }
+                  ? html`<span
+                    class="hv-chip ${overdue ? 'error' : 'state'} ${this.item.checkout_note ? 'elide' : ''}"
+                    data-testid="editor-out-chip"
+                    title=${ifDefined(
+                      this.item.checkout_note
+                        ? checkedOutText(this.item, { overdue, withDue: true })
+                        : undefined,
+                    )}
+                  >
+                    ${checkedOutText(this.item, { overdue, withDue: true })}
                   </span>`
                   : null
               }

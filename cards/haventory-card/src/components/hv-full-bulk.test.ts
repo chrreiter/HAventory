@@ -230,14 +230,17 @@ describe('hv-full-bulk: running an action over the selection', () => {
       const date = popover.shadowRoot?.querySelector('[data-testid="checkout-date"] input') as HTMLInputElement;
       date.value = '2031-04-05';
       date.dispatchEvent(new Event('input', { bubbles: true }));
+      const note = popover.shadowRoot?.querySelector('[data-testid="checkout-note"]') as HTMLInputElement;
+      note.value = 'workshop loan';
+      note.dispatchEvent(new Event('input', { bubbles: true }));
       await settle(el);
       (popover.shadowRoot?.querySelector('[data-testid="checkout-confirm"]') as HTMLButtonElement).click();
       await settle(el);
       await settle(el);
 
-      expect(store.state.value.items.map((i) => [i.checked_out, i.due_date])).toEqual([
-        [true, '2031-04-05'],
-        [true, '2031-04-05'],
+      expect(store.state.value.items.map((i) => [i.checked_out, i.due_date, i.checkout_note])).toEqual([
+        [true, '2031-04-05', 'workshop loan'],
+        [true, '2031-04-05', 'workshop loan'],
       ]);
     });
 

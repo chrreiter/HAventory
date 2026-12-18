@@ -45,6 +45,7 @@ from .validation import (
     validate_custom_fields,
     validate_due_date_rules,
     validate_low_stock_threshold,
+    validate_note,
     validate_optional_date,
     validate_optional_text,
     validate_quantity,
@@ -62,9 +63,12 @@ class ItemCreate(TypedDict, total=False):
     status: ItemStatus
     checked_out: bool
     due_date: str | None
+    checkout_note: str | None
     inspection_date: str | None
+    inspection_note: str | None
     reminder_date: str | None
     reminder_interval: dict[str, Any] | None
+    reminder_note: str | None
     location_id: str | None
     area_id: str | None
     container_id: str | None
@@ -84,9 +88,12 @@ class ItemUpdate(TypedDict, total=False):
     status: ItemStatus
     checked_out: bool
     due_date: str | None
+    checkout_note: str | None
     inspection_date: str | None
+    inspection_note: str | None
     reminder_date: str | None
     reminder_interval: dict[str, Any] | None
+    reminder_note: str | None
     location_id: str | None
     area_id: str | None
     container_id: str | None
@@ -115,10 +122,13 @@ class _ItemDraft:
     status: ItemStatus
     checked_out: bool
     due_date: str | None
+    checkout_note: str | None
     inspection_date: str | None
+    inspection_note: str | None
     reminder_date: str | None
     reminder_anchor: str | None
     reminder_interval: ReminderInterval | None
+    reminder_note: str | None
     location_id: uuid.UUID | None
     area_id: str | None
     container_id: uuid.UUID | None
@@ -137,10 +147,13 @@ class _ItemDraft:
             status=item.status,
             checked_out=item.checked_out,
             due_date=item.due_date,
+            checkout_note=item.checkout_note,
             inspection_date=item.inspection_date,
+            inspection_note=item.inspection_note,
             reminder_date=item.reminder_date,
             reminder_anchor=item.reminder_anchor,
             reminder_interval=item.reminder_interval,
+            reminder_note=item.reminder_note,
             location_id=item.location_id,
             area_id=item.area_id,
             container_id=item.container_id,
@@ -162,10 +175,13 @@ class _ItemDraft:
             status=self.status,
             checked_out=self.checked_out,
             due_date=self.due_date,
+            checkout_note=self.checkout_note,
             inspection_date=self.inspection_date,
+            inspection_note=self.inspection_note,
             reminder_date=self.reminder_date,
             reminder_anchor=self.reminder_anchor,
             reminder_interval=self.reminder_interval,
+            reminder_note=self.reminder_note,
             location_id=self.location_id,
             area_id=self.area_id,
             container_id=self.container_id,
@@ -279,6 +295,55 @@ def _write_reminder(write: _ItemWrite) -> None:
         draft.reminder_anchor = None
 
 
+#: Each note, a factory for the refusal of one left on an unused function, and
+#: whether the drafted item uses that function.
+_NOTE_RULES: Final[
+    tuple[tuple[str, Callable[[], ValidationError], Callable[[_ItemDraft], bool]], ...]
+] = (
+    (
+        "checkout_note",
+        lambda: ValidationError(
+            "checkout_note needs the item to be checked out", key="checkout_note_not_checked_out"
+        ),
+        lambda draft: draft.checked_out,
+    ),
+    (
+        "inspection_note",
+        lambda: ValidationError(
+            "inspection_note needs an inspection_date", key="inspection_note_without_date"
+        ),
+        lambda draft: draft.inspection_date is not None,
+    ),
+    (
+        "reminder_note",
+        lambda: ValidationError(
+            "reminder_note needs a reminder_date", key="reminder_note_without_date"
+        ),
+        lambda draft: draft.reminder_date is not None,
+    ),
+)
+
+
+def _write_notes(write: _ItemWrite) -> None:
+    """The three notes, judged on the function each one belongs to.
+
+    Runs after the rules that decide the functions, and reads the draft: a write
+    can end a function without naming any of its keys (``_write_reminder`` returns
+    early then). A note the write does not name goes with its function; one it
+    names while the function is unused is refused.
+    """
+
+    draft = write.draft
+    for name, refusal, in_use in _NOTE_RULES:
+        used = in_use(draft)
+        if name in write.payload:
+            setattr(draft, name, validate_note(write.payload[name], field_name=name))
+        elif not used:
+            setattr(draft, name, None)
+        if getattr(draft, name) is not None and not used:
+            raise refusal()
+
+
 def _write_location(write: _ItemWrite) -> None:
     """Place the item in a location, in an area, inside another item, or nowhere.
 
@@ -390,6 +455,7 @@ _ITEM_FIELD_RULES: Final[tuple[Callable[[_ItemWrite], None], ...]] = (
     _write_checkout,
     _write_inspection_date,
     _write_reminder,
+    _write_notes,
     _write_location,
     _write_tags,
     _write_category,
