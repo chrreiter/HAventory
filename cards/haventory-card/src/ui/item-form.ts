@@ -39,12 +39,16 @@ export interface ItemFormModel {
   related: string[];
   checkedOut: boolean;
   dueDate: string;
+  /** One line each; a note lives and dies with its function, so it is empty while that function is unused. */
+  checkoutNote: string;
   inspectionDate: string;
+  inspectionNote: string;
   /** The reminder anchor. Empty means no reminder, whatever the interval says. */
   reminderDate: string;
   /** Empty means the reminder is a one-off; the unit only matters beside a count. */
   reminderCount: number | null;
   reminderUnit: ReminderUnit;
+  reminderNote: string;
   customFields: CustomFieldRow[];
 }
 
@@ -98,6 +102,9 @@ const TAGS_MAX_COUNT = 50;
 const CUSTOM_FIELDS_MAX_KEYS = 50;
 const CUSTOM_FIELD_KEY_MAX_LENGTH = 64;
 const CUSTOM_FIELD_VALUE_MAX_LENGTH = 1000;
+const NOTE_MAX_LENGTH = 200;
+/** What a note field's `maxlength` takes; a longer note is one the editor cannot type. */
+export { NOTE_MAX_LENGTH };
 
 let rowSeq = 0;
 
@@ -144,11 +151,14 @@ export function formFromItem(
     related: [...(item?.related_ids ?? [])],
     checkedOut: !!item?.checked_out,
     dueDate: item?.due_date ?? '',
+    checkoutNote: item?.checkout_note ?? '',
     inspectionDate: item?.inspection_date ?? '',
+    inspectionNote: item?.inspection_note ?? '',
     reminderDate: item?.reminder_date ?? '',
     reminderCount: item?.reminder_interval?.count ?? null,
     // A one-off has no unit; the picker opens on the most common one.
     reminderUnit: item?.reminder_interval?.unit ?? DEFAULT_REMINDER_UNIT,
+    reminderNote: item?.reminder_note ?? '',
     customFields: Object.entries(item?.custom_fields ?? {}).map(([key, value]) =>
       newCustomFieldRow({ key, type: inferType(value), value: valueToString(value) }),
     ),
@@ -313,8 +323,12 @@ function commonFields(model: ItemFormModel) {
     checked_out: model.checkedOut,
     // A due date is only meaningful while an item is out; checking in clears it.
     due_date: model.checkedOut ? model.dueDate || null : null,
+    // A note goes only with its function, so the backend's refusal of a stray one never fires from here.
+    checkout_note: model.checkedOut ? model.checkoutNote.trim() || null : null,
     inspection_date: model.inspectionDate || null,
+    inspection_note: model.inspectionDate ? model.inspectionNote.trim() || null : null,
     reminder_date: model.reminderDate || null,
+    reminder_note: model.reminderDate ? model.reminderNote.trim() || null : null,
     // The backend refuses an interval without a date, so clearing one clears both.
     reminder_interval: reminderIntervalFrom(model),
   };
@@ -401,8 +415,11 @@ export function isDirty(
     [...model.related].sort().join(' ') !== [...baseline.related].sort().join(' ') ||
     model.checkedOut !== baseline.checkedOut ||
     model.dueDate !== baseline.dueDate ||
+    model.checkoutNote !== baseline.checkoutNote ||
     model.inspectionDate !== baseline.inspectionDate ||
+    model.inspectionNote !== baseline.inspectionNote ||
     model.reminderDate !== baseline.reminderDate ||
+    model.reminderNote !== baseline.reminderNote ||
     // Through the built interval: a unit changed without a count is still a one-off.
     JSON.stringify(reminderIntervalFrom(model)) !== JSON.stringify(reminderIntervalFrom(baseline))
   ) {

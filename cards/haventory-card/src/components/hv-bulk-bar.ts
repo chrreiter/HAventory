@@ -39,6 +39,8 @@ export interface BulkRunDetail {
   category?: string | null;
   delta?: number;
   dueDate?: string | null;
+  /** A check-out's note, given to every row. */
+  note?: string;
 }
 
 export interface BulkProgress {

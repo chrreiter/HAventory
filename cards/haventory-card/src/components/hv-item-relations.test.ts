@@ -119,6 +119,14 @@ describe('hv-item-relations', () => {
     });
     const { sr } = await mount(meter, bindings({ byId: [box] }));
     expect(one(sr, '[data-testid="relation-out-with"]').textContent).toContain('Toolbox');
+    expect(one(sr, '[data-testid="relation-out-with"]').textContent).not.toContain('(');
+
+    // The note says who has it.
+    const lent = { ...box, checkout_note: 'lent to Tom' };
+    const noted = await mount(meter, bindings({ byId: [lent] }));
+    expect(one(noted.sr, '[data-testid="relation-out-with"]').textContent).toContain(
+      'Toolbox is checked out (lent to Tom)',
+    );
   });
 
   it('follows its container going out and coming back while the open item stays the same', async () => {

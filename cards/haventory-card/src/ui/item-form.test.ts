@@ -319,8 +319,11 @@ describe('toCreatePayload', () => {
       location_id: 'shelf-a',
       checked_out: false,
       due_date: null,
+      checkout_note: null,
       inspection_date: null,
+      inspection_note: null,
       reminder_date: null,
+      reminder_note: null,
       reminder_interval: null,
       custom_fields: { supplier: 'Acme' },
     });
@@ -338,6 +341,61 @@ describe('toCreatePayload', () => {
 
     const out = toCreatePayload({ ...base(), name: 'A', checkedOut: true, dueDate: '2026-07-31' });
     expect(out.due_date).toBe('2026-07-31');
+  });
+});
+
+describe('a note on a check-out, an inspection and a reminder', () => {
+  const functions = [
+    ['check-out', { checkedOut: true }, { checkoutNote: ' lent to Tom ' }, 'checkout_note', 'lent to Tom'],
+    [
+      'inspection',
+      { inspectionDate: '2027-01-12' },
+      { inspectionNote: ' DGUV V3 ' },
+      'inspection_note',
+      'DGUV V3',
+    ],
+    [
+      'reminder',
+      { reminderDate: '2027-01-12' },
+      { reminderNote: ' yearly maintenance ' },
+      'reminder_note',
+      'yearly maintenance',
+    ],
+  ] as const;
+
+  it.each(functions)('goes with its function only: %s', (_name, on, note, wire, trimmed) => {
+    const withFunction = toCreatePayload({ ...base(), name: 'A', ...on, ...note });
+    expect(withFunction).toHaveProperty(wire, trimmed);
+
+    // A note left on a function that is off never reaches the backend, which refuses it.
+    const without = toCreatePayload({ ...base(), name: 'A', ...note });
+    expect(without).toHaveProperty(wire, null);
+
+    const blank = Object.fromEntries(Object.keys(note).map((key) => [key, '  ']));
+    expect(toCreatePayload({ ...base(), name: 'A', ...on, ...blank })).toHaveProperty(wire, null);
+  });
+
+  it.each(functions)('reads %s back off the item and sees an edit', (_name, on, note, wire) => {
+    const field = Object.keys(note)[0] as keyof ItemFormModel;
+    const item = makeItem({
+      checked_out: 'checkedOut' in on,
+      inspection_date: 'inspectionDate' in on ? '2027-01-12' : null,
+      reminder_date: 'reminderDate' in on ? '2027-01-12' : null,
+      [wire]: 'kept',
+    });
+    const form = formFromItem(item);
+    expect(form[field]).toBe('kept');
+    expect(isDirty(form, item)).toBe(false);
+    // An unchanged note stays out of the update; an edited one goes alone.
+    expect(toUpdatePayload(form, item)).toEqual({});
+    expect(isDirty({ ...form, [field]: 'kept longer' }, item)).toBe(true);
+    expect(toUpdatePayload({ ...form, [field]: 'kept longer' }, item)).toEqual({ [wire]: 'kept longer' });
+  });
+
+  it('is cleared with the function it belonged to', () => {
+    const item = makeItem({ checked_out: true, checkout_note: 'lent to Tom' });
+    const model = { ...formFromItem(item), checkedOut: false, checkoutNote: '' };
+    expect(toUpdatePayload(model, item)).toEqual({ checked_out: false, checkout_note: null });
   });
 });
 

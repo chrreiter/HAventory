@@ -193,6 +193,13 @@ describe('hv-item-editor: field parity', () => {
 
     const late = await mount(makeItem({ id: '2', checked_out: true, due_date: '2020-01-01' }));
     expect(q(late, '[data-testid="editor-out-chip"]')?.textContent).toContain('Overdue');
+
+    const lent = await mount(
+      makeItem({ id: '3', checked_out: true, due_date: '2099-07-31', checkout_note: 'lent to Tom' }),
+    );
+    expect(q(lent, '[data-testid="editor-out-chip"]')?.textContent?.trim()).toMatch(
+      /^Checked out · lent to Tom · due /,
+    );
   });
 
   it('opens empty as the add-item expander', async () => {

@@ -10,7 +10,7 @@ import { icon } from '../ui/icons';
 import { DEFAULT_CUSTOM_DAYS } from '../ui/relative-time';
 import { dayOffsets, renderDayOffsets } from '../ui/day-offsets';
 import { onDayChange } from '../ui/day-clock';
-import { DEFAULT_REMINDER_UNIT, REMINDER_UNITS } from '../ui/item-form';
+import { DEFAULT_REMINDER_UNIT, NOTE_MAX_LENGTH, REMINDER_UNITS } from '../ui/item-form';
 import type { ItemFormModel } from '../ui/item-form';
 import type { Item, ReminderUnit } from '../store/types';
 import './hv-checkout-popover';
@@ -111,6 +111,11 @@ export class HVEditorDates extends LitElement {
         gap: 12px;
         min-width: 0;
       }
+      .note-field {
+        display: grid;
+        gap: 4px;
+        min-width: 0;
+      }
       /* Shut, it would still take a grid row and a gap. */
       hv-checkout-popover:not([open]) {
         display: none;
@@ -205,6 +210,34 @@ export class HVEditorDates extends LitElement {
   }
 
   /**
+   * A section's one-line note. Without its date an inspection or reminder
+   * drops the note on save, so the field waits for the date.
+   */
+  private _renderNote(
+    kind: 'checkout' | 'inspection' | 'reminder',
+    value: string,
+    field: 'checkoutNote' | 'inspectionNote' | 'reminderNote',
+    placeholder: string,
+    disabled = false,
+  ) {
+    const id = `editor-${kind}-note`;
+    return html`<div class="note-field">
+      <label class="hv-label ${disabled ? 'muted' : ''}" for=${id}>${t('hv.field.note')}</label>
+      <input
+        id=${id}
+        class="hv-input"
+        type="text"
+        maxlength=${NOTE_MAX_LENGTH}
+        placeholder=${placeholder}
+        data-testid=${id}
+        ?disabled=${disabled}
+        .value=${value}
+        @input=${(e: Event) => this._emit('change', { [field]: (e.target as HTMLInputElement).value })}
+      />
+    </div>`;
+  }
+
+  /**
    * A date that comes round again, with an optional repeat (blank is a one-off).
    * Saved with the rest of the form, not through `haventory/reminder/set`.
    */
@@ -273,6 +306,13 @@ export class HVEditorDates extends LitElement {
             ${selectChevron()}
           </span>
         </div>
+        ${this._renderNote(
+          'reminder',
+          model.reminderNote,
+          'reminderNote',
+          t('hv.editor.notePlaceholder.reminder'),
+          !model.reminderDate,
+        )}
         ${
           model.reminderDate
             ? null
@@ -311,18 +351,23 @@ export class HVEditorDates extends LitElement {
   private _removeInspection = () => {
     this._inspectionCustomOpen = false;
     this._inspectionOpen = false;
-    this._emit('change', { inspectionDate: '' });
+    this._emit('change', { inspectionDate: '', inspectionNote: '' });
     this._focusWhenDrawn('editor-add-inspection');
   };
 
   private _removeReminder = () => {
     this._reminderOpen = false;
-    this._emit('change', { reminderDate: '', reminderCount: null, reminderUnit: DEFAULT_REMINDER_UNIT });
+    this._emit('change', {
+      reminderDate: '',
+      reminderCount: null,
+      reminderUnit: DEFAULT_REMINDER_UNIT,
+      reminderNote: '',
+    });
     this._focusWhenDrawn('editor-add-reminder');
   };
 
   private _checkIn = () => {
-    this._emit('change', { checkedOut: false, dueDate: '' });
+    this._emit('change', { checkedOut: false, dueDate: '', checkoutNote: '' });
     this._focusWhenDrawn('editor-checked-out');
   };
 
@@ -332,7 +377,7 @@ export class HVEditorDates extends LitElement {
   };
 
   /** One check-out, drawn from what it is passed rather than from the model, so a second would be a second call. */
-  private _renderCheckout(checkout: { dueDate: string }) {
+  private _renderCheckout(checkout: { dueDate: string; note: string }) {
     return html`<div class="group" role="group" aria-labelledby="editor-checkout-caption">
       <div class="group-head">
         <span class="hv-label group-caption" id="editor-checkout-caption" data-testid="editor-checkout-caption">
@@ -352,11 +397,12 @@ export class HVEditorDates extends LitElement {
           .value=${checkout.dueDate}
           @input=${(e: Event) => this._emit('change', { dueDate: (e.target as HTMLInputElement).value })}
         />
+        ${this._renderNote('checkout', checkout.note, 'checkoutNote', t('hv.editor.notePlaceholder.checkout'))}
       </div>
     </div>`;
   }
 
-  private _renderInspection(date: string) {
+  private _renderInspection(date: string, note: string) {
     return html`<div class="group">
       <div class="group-head">
         <label class="hv-label group-caption" for="editor-inspection" data-testid="editor-inspection-caption">
@@ -381,6 +427,7 @@ export class HVEditorDates extends LitElement {
           @input=${(e: Event) => this._emit('change', { inspectionDate: (e.target as HTMLInputElement).value })}
         />
         ${this._renderInspectionOffsets(date)}
+        ${this._renderNote('inspection', note, 'inspectionNote', t('hv.editor.notePlaceholder.inspection'), !date)}
       </div>
     </div>`;
   }
@@ -430,8 +477,8 @@ export class HVEditorDates extends LitElement {
   override render() {
     const model = this.model;
     return html`<div class="state">
-      ${model.checkedOut ? this._renderCheckout({ dueDate: model.dueDate }) : null}
-      ${this._inspectionOpen ? this._renderInspection(model.inspectionDate) : null}
+      ${model.checkedOut ? this._renderCheckout({ dueDate: model.dueDate, note: model.checkoutNote }) : null}
+      ${this._inspectionOpen ? this._renderInspection(model.inspectionDate, model.inspectionNote) : null}
       ${this._reminderOpen ? this._renderReminderFields() : null}
       ${this._renderAddRow(model.checkedOut)}
       <hv-checkout-popover
@@ -445,8 +492,8 @@ export class HVEditorDates extends LitElement {
         @check-out=${(e: HvEvent<'hv-checkout-popover', 'check-out'>) => {
           // A form event only: the shell would send the real command.
           e.stopPropagation();
-          const { dueDate } = e.detail;
-          this._emit('change', { checkedOut: true, dueDate: dueDate ?? '' });
+          const { dueDate, note } = e.detail;
+          this._emit('change', { checkedOut: true, dueDate: dueDate ?? '', checkoutNote: note ?? '' });
           this._checkoutOpen = false;
           // The dialog hands focus back to its opener, which this check-out removes from the row.
           this._focusWhenDrawn('editor-due-date');

@@ -460,8 +460,8 @@ export class Store {
     return this.list.adjustQuantity(itemId, delta, expectedVersion);
   }
 
-  async checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number) {
-    return this.list.checkOut(itemId, dueDate, expectedVersion);
+  async checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number, note?: string) {
+    return this.list.checkOut(itemId, dueDate, expectedVersion, note);
   }
 
   async markCheckedIn(itemId: string, expectedVersion?: number) {

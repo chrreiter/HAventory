@@ -3,7 +3,7 @@ import { makeItem, mountStore } from '../test.utils';
 
 /** An export document as an import receives it. */
 function incomingDocument(items: ReturnType<typeof makeItem>[]) {
-  return { haventory_export_version: 1, schema_version: 4, items, locations: [] };
+  return { haventory_export_version: 1, schema_version: 5, items, locations: [] };
 }
 
 describe('Store import/export', () => {

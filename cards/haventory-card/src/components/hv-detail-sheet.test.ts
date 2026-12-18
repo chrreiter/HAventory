@@ -403,6 +403,33 @@ describe('hv-detail-sheet: read view', () => {
     expect(await keys(unused)).not.toContain(key);
   });
 
+  // One line under the fact it belongs to, cut off by CSS and read whole from the tooltip.
+  it('shows each note under its own fact, and the check-out note on the chip', async () => {
+    const el = await mount({
+      checked_out: true,
+      due_date: '2099-07-31',
+      checkout_note: 'lent to Tom',
+      inspection_date: '2099-03-04',
+      inspection_note: 'DGUV V3',
+      reminder_date: '2099-09-01',
+      reminder_note: 'yearly maintenance',
+    });
+    const noteOf = (key: string) =>
+      all(el, '[data-testid="sheet-fact"]')
+        .find((f) => f.dataset.key === key)
+        ?.querySelector('[data-testid="sheet-note"]');
+    expect(noteOf('due')?.textContent).toBe('lent to Tom');
+    expect(noteOf('inspection')?.textContent).toBe('DGUV V3');
+    expect(noteOf('reminder')?.textContent).toBe('yearly maintenance');
+    expect(noteOf('reminder')?.getAttribute('title')).toBe('yearly maintenance');
+    expect(q(el, '[data-testid="sheet-out"]')?.textContent?.trim()).toBe(
+      'Checked out · lent to Tom · due Jul 31, 2099',
+    );
+
+    const bare = await mount({ checked_out: true, inspection_date: '2099-03-04', reminder_date: '2099-09-01' });
+    expect(q(bare, '[data-testid="sheet-note"]')).toBe(null);
+  });
+
   it('gives a check-out without a due date a fact that says so', async () => {
     const el = await mount({ checked_out: true, due_date: null });
     const fact = all(el, '[data-testid="sheet-fact"]').find((f) => f.dataset.key === 'due');
@@ -488,9 +515,16 @@ describe('hv-detail-sheet: read view', () => {
     expect(q(el, '[data-testid="sheet-checkout"]')).toBeTruthy();
 
     const step = q(el, '[data-testid="sheet-checkout"]') as HTMLElement;
+    const details: unknown[] = [];
+    el.addEventListener('check-out-confirmed', (e) => details.push((e as CustomEvent).detail));
+    const note = step.shadowRoot?.querySelector('[data-testid="checkout-note"]') as HTMLInputElement;
+    note.value = 'lent to Tom';
+    note.dispatchEvent(new Event('input'));
+    await settle(el);
     (step.shadowRoot?.querySelector('[data-testid="checkout-no-date"]') as HTMLButtonElement).click();
     await settle(el);
     expect(seen).toEqual(['request-delete', 'check-out-confirmed']);
+    expect(details).toEqual([{ itemId: 'item-1', dueDate: null, note: 'lent to Tom' }]);
     expect(q(el, '[data-testid="sheet-checkout"]')).toBe(null);
   });
 

@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
@@ -11,7 +12,7 @@ import { customFieldLabel } from '../ui/field-label';
 import { canBumpReminder, hasReminder, isReminderDue, reminderSummary } from '../ui/reminder';
 import { inferType } from '../ui/item-form';
 import { DEFAULT_STATUS, renderStatusChip } from '../ui/status';
-import { isLowStock } from '../ui/row-chrome';
+import { checkedOutText, isLowStock } from '../ui/row-chrome';
 import {
   areaMarkName,
   itemPathParts,
@@ -236,6 +237,20 @@ export class HVDetailSheet extends LitElement {
         background: var(--hv-surface);
         font-size: 13.5px;
         color: var(--hv-text-secondary);
+      }
+      /* The note takes a line of its own under the fact, cut off rather than wrapped. */
+      .fact.has-note {
+        flex-wrap: wrap;
+        row-gap: 2px;
+      }
+      .fact-note {
+        flex: 1 0 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12.5px;
+        color: var(--hv-text-tertiary);
       }
       .fact .value {
         margin-left: auto;
@@ -549,8 +564,10 @@ export class HVDetailSheet extends LitElement {
     if (this.item) this._send(name, { itemId: this.item.id });
   }
 
-  private _emitDueDate(name: 'check-out-confirmed' | 'set-due-date', dueDate: string | null) {
-    if (this.item) this._send(name, { itemId: this.item.id, dueDate });
+  private _emitDueDate(name: 'check-out-confirmed' | 'set-due-date', dueDate: string | null, note?: string) {
+    if (!this.item) return;
+    if (name === 'check-out-confirmed') this._send(name, { itemId: this.item.id, dueDate, note });
+    else this._send(name, { itemId: this.item.id, dueDate });
   }
 
   private _edit = () => {
@@ -601,20 +618,27 @@ export class HVDetailSheet extends LitElement {
    * A fact that reads as a date, marked late once the day has passed. A fact
    * with no date is not listed, so the caller decides whether there is one.
    */
-  private _renderDateFact(key: string, label: string, date: string, late: boolean) {
-    return html`<div class="fact" data-testid="sheet-fact" data-key=${key}>
+  private _renderDateFact(key: string, label: string, date: string, late: boolean, note: string | null) {
+    return html`<div class="fact ${note ? 'has-note' : ''}" data-testid="sheet-fact" data-key=${key}>
       <span>${label}</span>
       <span class="value ${late ? 'late' : ''}">${formatDate(date)}</span>
+      ${this._renderNote(note)}
     </div>`;
+  }
+
+  /** A function's note, one line under its fact; the whole text is the tooltip. */
+  private _renderNote(note: string | null) {
+    return note ? html`<span class="fact-note" data-testid="sheet-note" title=${note}>${note}</span>` : nothing;
   }
 
   /** The check-out fact: its due date, or a plain "no due date" when it has none. */
   private _renderCheckoutFact(item: Item, late: boolean) {
-    return html`<div class="fact" data-testid="sheet-fact" data-key="due">
+    return html`<div class="fact ${item.checkout_note ? 'has-note' : ''}" data-testid="sheet-fact" data-key="due">
       <span>${t('hv.field.dueShort')}</span>
       <span class="value ${item.due_date ? '' : 'unset'} ${late ? 'late' : ''}"
         >${item.due_date ? formatDate(item.due_date) : t('hv.checkout.noDueDate')}</span
       >
+      ${this._renderNote(item.checkout_note)}
     </div>`;
   }
 
@@ -762,12 +786,11 @@ export class HVDetailSheet extends LitElement {
           ${
             item.checked_out
               ? html`<span
-                class="hv-chip ${overdue ? 'error' : 'state'}"
+                class="hv-chip ${overdue ? 'error' : 'state'} ${item.checkout_note ? 'elide' : ''}"
                 data-testid="sheet-out"
+                title=${ifDefined(item.checkout_note ? checkedOutText(item, { overdue, withDue: true }) : undefined)}
               >
-                ${overdue ? t('hv.term.overdue') : t('hv.term.checkedOut')}${
-                  item.due_date ? ` · ${t('hv.term.due', { date: formatDate(item.due_date) })}` : ''
-                }
+                ${checkedOutText(item, { overdue, withDue: true })}
               </span>`
               : null
           }
@@ -870,12 +893,17 @@ export class HVDetailSheet extends LitElement {
                 t('hv.field.inspection_date'),
                 item.inspection_date,
                 inspectionDue,
+                item.inspection_note,
               )
             : nothing
         }
         ${
           hasReminder(item)
-            ? html`<div class="fact" data-testid="sheet-fact" data-key="reminder">
+            ? html`<div
+                class="fact ${item.reminder_note ? 'has-note' : ''}"
+                data-testid="sheet-fact"
+                data-key="reminder"
+              >
                 <span>${t('hv.field.reminder_date')}</span>
                 <span class="value ${isReminderDue(item) ? 'late' : ''}" data-testid="sheet-reminder"
                   >${reminderSummary(item)}</span
@@ -893,6 +921,7 @@ export class HVDetailSheet extends LitElement {
                     </button>`
                     : null
                 }
+                ${this._renderNote(item.reminder_note)}
               </div>`
             : nothing
         }
@@ -940,7 +969,7 @@ export class HVDetailSheet extends LitElement {
               .mode=${item.checked_out ? 'set-due-date' : 'check-out'}
               @check-out=${(e: HvEvent<'hv-checkout-popover', 'check-out'>) => {
                 this._checkoutOpen = false;
-                this._emitDueDate('check-out-confirmed', e.detail.dueDate);
+                this._emitDueDate('check-out-confirmed', e.detail.dueDate, e.detail.note);
               }}
               @set-due-date=${(e: HvEvent<'hv-checkout-popover', 'set-due-date'>) => {
                 this._checkoutOpen = false;

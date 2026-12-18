@@ -11,7 +11,7 @@ import {
 } from '../test.utils';
 import { MEDIA_NAME_TOKEN_PARAM, MEDIA_SIZE_PARAM, attachmentNameToken } from '../ui/media';
 import { rowMenuEntries } from '../ui/row-chrome';
-import { addDays, toIsoDate } from '../ui/relative-time';
+import { addDays, formatDate, toIsoDate } from '../ui/relative-time';
 import type { HVListRow } from './hv-list-row';
 import type { Item } from '../store/types';
 
@@ -145,6 +145,19 @@ describe('hv-list-row: content', () => {
     const secondary = q(el, '[data-testid="row-secondary"]');
     expect(secondary?.textContent).toContain('Checked out');
     expect(secondary?.textContent).not.toContain('Inspection due');
+  });
+
+  it('puts the check-out note between the state and the due date on the phone line', async () => {
+    const el = await mount(
+      { checked_out: true, due_date: '2099-01-01', checkout_note: 'lent to Tom' },
+      { mobile: true },
+    );
+    expect(q(el, '[data-testid="row-lead"]')?.textContent?.trim()).toBe(
+      `Checked out · lent to Tom · due ${formatDate('2099-01-01')}`,
+    );
+
+    const dateless = await mount({ checked_out: true, checkout_note: 'lent to Tom' }, { mobile: true });
+    expect(q(dateless, '[data-testid="row-lead"]')?.textContent?.trim()).toBe('Checked out · lent to Tom');
   });
 
   // An inspection date names the day the item is next due to be inspected, so

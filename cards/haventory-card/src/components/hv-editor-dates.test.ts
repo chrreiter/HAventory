@@ -168,26 +168,83 @@ describe('hv-editor-dates', () => {
         inspection_date: '2027-03-01',
         reminder_date: '2026-09-01',
         reminder_interval: { unit: 'weeks', count: 2 },
+        checkout_note: 'lent to Tom',
+        inspection_note: 'DGUV V3',
+        reminder_note: 'yearly maintenance',
       }),
     );
     const focused = () => (el.shadowRoot?.activeElement as HTMLElement | null)?.dataset.testid;
 
     await press(el, 'editor-check-in');
-    expect(changes.at(-1)).toEqual({ checkedOut: false, dueDate: '' });
+    expect(changes.at(-1)).toEqual({ checkedOut: false, dueDate: '', checkoutNote: '' });
     expect(q(el, '[data-testid="editor-due-date"]')).toBe(null);
     expect(focused()).toBe('editor-checked-out');
 
     await press(el, 'editor-inspection-remove');
-    expect(changes.at(-1)).toEqual({ inspectionDate: '' });
+    expect(changes.at(-1)).toEqual({ inspectionDate: '', inspectionNote: '' });
     expect(q(el, '[data-testid="editor-inspection-date"]')).toBe(null);
     expect(focused()).toBe('editor-add-inspection');
 
     expect(q(el, '[data-testid="editor-reminder-remove"]')?.getAttribute('aria-label')).toBe('Remove reminder');
     await press(el, 'editor-reminder-remove');
-    expect(changes.at(-1)).toEqual({ reminderDate: '', reminderCount: null, reminderUnit: 'months' });
+    expect(changes.at(-1)).toEqual({
+      reminderDate: '',
+      reminderCount: null,
+      reminderUnit: 'months',
+      reminderNote: '',
+    });
     expect(q(el, '[data-testid="editor-reminder-date"]')).toBe(null);
     expect(focused()).toBe('editor-add-reminder');
     expect(buttons(el)).toEqual(['editor-checked-out', 'editor-add-inspection', 'editor-add-reminder']);
+  });
+
+  it('gives each open section a one-line note, and holds the note back until its date is set', async () => {
+    const { el, changes } = await mount(
+      makeItem({
+        id: '1',
+        checked_out: true,
+        due_date: '2099-01-01',
+        inspection_date: '2027-03-01',
+        reminder_date: '2026-09-01',
+      }),
+    );
+    const cases = [
+      ['checkout', 'checkoutNote', 'e.g. lent to Tom'],
+      ['inspection', 'inspectionNote', 'e.g. DGUV V3'],
+      ['reminder', 'reminderNote', 'e.g. yearly maintenance'],
+    ] as const;
+    for (const [kind, field, placeholder] of cases) {
+      const input = q(el, `[data-testid="editor-${kind}-note"]`) as HTMLInputElement;
+      expect(input.getAttribute('maxlength')).toBe('200');
+      expect(input.placeholder).toBe(placeholder);
+      expect(input.closest('.group')).toBeTruthy();
+      await type(el, `editor-${kind}-note`, `${kind} words`);
+      expect(changes.at(-1)).toEqual({ [field]: `${kind} words` });
+    }
+
+    // Without its date the note would be dropped on save, so it cannot be typed.
+    await type(el, 'editor-inspection-date', '');
+    await type(el, 'editor-reminder-date', '');
+    expect((q(el, '[data-testid="editor-inspection-note"]') as HTMLInputElement).disabled).toBe(true);
+    expect((q(el, '[data-testid="editor-reminder-note"]') as HTMLInputElement).disabled).toBe(true);
+    expect((q(el, '[data-testid="editor-checkout-note"]') as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it("writes the dialog's note into the form", async () => {
+    const { el, changes } = await mount(makeItem({ id: '1' }));
+    (q(el, '[data-testid="editor-checked-out"]') as HTMLButtonElement).click();
+    await el.updateComplete;
+    const popover = q(el, '[data-testid="editor-checkout"]') as Popover;
+    await popover.updateComplete;
+    const note = popover.shadowRoot?.querySelector('[data-testid="checkout-note"]') as HTMLInputElement;
+    note.value = ' lent to Tom ';
+    note.dispatchEvent(new Event('input'));
+    await popover.updateComplete;
+    (popover.shadowRoot?.querySelector('[data-testid="checkout-confirm"]') as HTMLButtonElement).click();
+    await el.updateComplete;
+
+    expect(changes.at(-1)).toEqual({ checkedOut: true, dueDate: addDays(7), checkoutNote: 'lent to Tom' });
+    expect((q(el, '[data-testid="editor-checkout-note"]') as HTMLInputElement).value).toBe('lent to Tom');
   });
 
   it('opens a section on its button and focuses the date', async () => {
@@ -396,7 +453,7 @@ describe('hv-editor-dates', () => {
 
       await checkOut(el);
 
-      expect(changes).toEqual([{ checkedOut: true, dueDate: addDays(7) }]);
+      expect(changes).toEqual([{ checkedOut: true, dueDate: addDays(7), checkoutNote: '' }]);
       expect(host).toEqual([]);
       expect(el.checkoutOpen).toBe(false);
     });

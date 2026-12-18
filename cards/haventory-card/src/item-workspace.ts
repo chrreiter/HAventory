@@ -710,9 +710,9 @@ export class ItemWorkspace implements ReactiveController {
   private onCheckOut(
     e: HvEvent<'hv-checkout-popover', 'check-out'> | HvEvent<'hv-detail-sheet', 'check-out-confirmed'>,
   ): void {
-    const { itemId, dueDate } = e.detail;
+    const { itemId, dueDate, note } = e.detail;
     const item = this.itemById(itemId);
-    if (item) void this.getStore()?.checkOut(item.id, dueDate, item.version);
+    if (item) void this.getStore()?.checkOut(item.id, dueDate, item.version, note);
   }
 
   /** A due date only exists while an item is out, so this is a plain update. */

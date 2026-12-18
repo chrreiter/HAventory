@@ -50,6 +50,22 @@ export const chip = css`
   }
 
   /*
+   * A chip that carries the household's own words (a check-out's note) takes
+   * only the room its row's name leaves, up to its own width, and elides there:
+   * shrinking alongside the name would break the name first. It keeps a few
+   * letters so the chip never vanishes. It is a block box, since text-overflow
+   * does not act on an inline-flex one.
+   */
+  .hv-chip.elide {
+    display: inline-block;
+    flex: 1 1 0;
+    min-width: 4.5em;
+    max-width: max-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /*
    * Pressable: an empty outline until hued or applied. The hue variants must
    * come after this rule, since source order settles the equal specificity.
    */

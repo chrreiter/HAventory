@@ -97,7 +97,14 @@ export class HVFullBulk extends LitElement {
       ],
       'check-out': [
         'hv.bulk.label.checkOut',
-        (i) => makeBulkOp('item_check_out', { item_id: i.id, due_date: detail.dueDate ?? null }),
+        // Every row is checked out anew, one already out included: the due date and the note
+        // typed replace its own, and none typed leaves none, as a single check-out does.
+        (i) =>
+          makeBulkOp('item_check_out', {
+            item_id: i.id,
+            due_date: detail.dueDate ?? null,
+            checkout_note: detail.note || null,
+          }),
       ],
       'check-in': ['hv.bulk.label.checkIn', (i) => makeBulkOp('item_check_in', { item_id: i.id })],
       delete: [
@@ -249,9 +256,9 @@ export class HVFullBulk extends LitElement {
         ?touch=${this.mobile}
         .itemName=${counted(size, 'item')}
         @check-out=${(e: HvEvent<'hv-checkout-popover', 'check-out'>) => {
-          const { dueDate } = e.detail;
+          const { dueDate, note } = e.detail;
           this._pendingBulkCheckout = false;
-          void this._execute(this._opsFor({ action: 'check-out', dueDate }, this._selectedItems));
+          void this._execute(this._opsFor({ action: 'check-out', dueDate, note }, this._selectedItems));
         }}
         @cancel=${() => {
           this._pendingBulkCheckout = false;

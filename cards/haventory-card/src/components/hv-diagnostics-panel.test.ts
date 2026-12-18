@@ -31,7 +31,7 @@ async function mount(props: Partial<HVDiagnosticsPanel> = {}) {
   const { el } = await mountComponent<HVDiagnosticsPanel>('hv-diagnostics-panel', {
     open: true,
     counts,
-    version: { integration_version: '0.0.1', schema_version: 4 },
+    version: { integration_version: '0.0.1', schema_version: 5 },
     degraded: { ...NO_DEGRADATION },
     connected: { items: true, stats: true },
     loadedItems: 50,

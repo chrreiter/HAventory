@@ -125,17 +125,22 @@ describe('Store', () => {
     const { store } = await mountStore({ items: [item] });
 
     // Check out optimistically
-    const checkOutPromise = store.checkOut('1', '2025-12-31');
+    const checkOutPromise = store.checkOut('1', '2025-12-31', undefined, 'lent to Tom');
     const checkedOut = store.state.value.items.find((i) => i.id === '1');
     expect(checkedOut?.checked_out).toBe(true);
     expect(checkedOut?.due_date).toBe('2025-12-31');
+    expect(checkedOut?.checkout_note).toBe('lent to Tom');
     await checkOutPromise;
+    // The server's answer carries the note the command sent.
+    expect(store.state.value.items.find((i) => i.id === '1')?.checkout_note).toBe('lent to Tom');
 
     // Check in optimistically
     const checkInPromise = store.markCheckedIn('1');
     const checkedIn = store.state.value.items.find((i) => i.id === '1');
     expect(checkedIn?.checked_out).toBe(false);
+    expect(checkedIn?.checkout_note).toBe(null);
     await checkInPromise;
+    expect(store.state.value.items.find((i) => i.id === '1')?.checkout_note).toBe(null);
   });
 
   // Two disappearances look identical from the item list: a row that fell off

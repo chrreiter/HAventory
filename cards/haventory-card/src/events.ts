@@ -63,6 +63,13 @@ export interface DueDateDetail {
 export interface CheckoutDetail {
   itemId: string | null;
   dueDate: string | null;
+  /** The check-out's note, trimmed; empty when none was typed. Only a check-out carries one. */
+  note?: string;
+}
+
+/** A check-out confirmed in the detail sheet. */
+export interface SheetCheckoutDetail extends DueDateDetail {
+  note?: string;
 }
 
 /** A pick in the location tree; clearing the pick sends both as `null`. */
@@ -124,7 +131,7 @@ export interface HvEventMap {
   };
   'hv-detail-sheet': Pick<RowEvents, 'increment' | 'decrement' | 'check-in' | 'request-delete'> & {
     'reminder-bump': RowEventDetail;
-    'check-out-confirmed': DueDateDetail;
+    'check-out-confirmed': SheetCheckoutDetail;
     'set-due-date': DueDateDetail;
     /** From the form inside the sheet. */
     save: SaveDetail;

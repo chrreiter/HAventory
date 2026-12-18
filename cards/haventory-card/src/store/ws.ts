@@ -106,9 +106,12 @@ export class WSClient {
     return this.itemCommand('item/adjust_quantity', itemId, { delta }, expectedVersion);
   }
 
-  /** An explicit null due date clears it; `undefined` leaves the key off. */
-  checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number) {
-    const fields = dueDate !== undefined ? { due_date: dueDate } : {};
+  /** An explicit null due date clears it; `undefined` leaves the key off, as it does for an empty note. */
+  checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number, note?: string) {
+    const fields = {
+      ...(dueDate !== undefined ? { due_date: dueDate } : {}),
+      ...(note ? { checkout_note: note } : {}),
+    };
     return this.itemCommand('item/check_out', itemId, fields, expectedVersion);
   }
 

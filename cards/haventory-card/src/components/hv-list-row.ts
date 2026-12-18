@@ -19,6 +19,7 @@ import { onDayChange } from '../ui/day-clock';
 import { formatDate, isDue, isOverdue } from '../ui/relative-time';
 import { statusLabel } from '../ui/status';
 import {
+  checkedOutText,
   isLowStock,
   renderContentsBadge,
   renderNameChips,
@@ -479,9 +480,7 @@ export class HVListRow extends LitElement {
             ${
               this.mobile && item.checked_out
                 ? this._mobileSecondary(
-                    html`${overdue ? t('hv.term.overdue') : t('hv.term.checkedOut')}${
-                      item.due_date ? ` · ${t('hv.term.due', { date: formatDate(item.due_date) })}` : ''
-                    }`,
+                    html`${checkedOutText(item, { overdue, withDue: true })}`,
                     mobileLead.area,
                     mobileTail,
                   )
