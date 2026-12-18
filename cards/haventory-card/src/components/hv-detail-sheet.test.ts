@@ -314,21 +314,14 @@ describe('hv-detail-sheet: read view', () => {
     expect(keys).not.toContain('Purchase price');
   });
 
-  // An item with little filled in reads as a full list rather than a truncated
-  // one: a field with nothing in it says so instead of leaving the list short.
-  it('says "Not set" rather than hiding an empty field', async () => {
-    const el = await mount({
-      due_date: null,
-      inspection_date: null,
-      reminder_date: null,
-      low_stock_threshold: null,
-    });
+  // Location and the low-stock threshold hold their row whether or not they are
+  // set, and say so; the date facts are covered by the table further down.
+  it('says "No location" and "Not set" rather than hiding an empty field', async () => {
+    const el = await mount({ low_stock_threshold: null });
     const fact = (key: string) => all(el, '[data-testid="sheet-fact"]').find((f) => f.dataset.key === key);
 
-    for (const key of ['due', 'inspection', 'reminder', 'threshold']) {
-      expect(fact(key)?.textContent, key).toContain('Not set');
-      expect(fact(key)?.querySelector('.value')?.classList.contains('unset'), key).toBe(true);
-    }
+    expect(fact('threshold')?.textContent).toContain('Not set');
+    expect(fact('threshold')?.querySelector('.value')?.classList.contains('unset')).toBe(true);
     expect(fact('location')?.textContent).toContain('No location');
   });
 
@@ -374,7 +367,13 @@ describe('hv-detail-sheet: read view', () => {
   // Location leads because it is the fact the crumb truncates, and the id
   // trails because it is the one row that is not about the item itself.
   it('lists every fact in one order, location first and the id last', async () => {
-    const el = await mount({ custom_fields: { serial: '44210-887' } });
+    const el = await mount({
+      checked_out: true,
+      due_date: '2099-07-31',
+      inspection_date: '2099-03-04',
+      reminder_date: '2099-08-31',
+      custom_fields: { serial: '44210-887' },
+    });
     expect(all(el, '[data-testid="sheet-fact"]').map((f) => f.dataset.key)).toEqual([
       'location',
       'due',
@@ -385,6 +384,29 @@ describe('hv-detail-sheet: read view', () => {
       'updated',
       'id',
     ]);
+  });
+
+  // A date fact is listed only while the item uses it: three rows of "Not set"
+  // on every item bury the facts that carry information.
+  it.each([
+    ['due', { checked_out: true, due_date: '2099-07-31' }, { checked_out: false, due_date: null }],
+    ['inspection', { inspection_date: '2099-03-04' }, { inspection_date: null }],
+    ['reminder', { reminder_date: '2099-08-31' }, { reminder_date: null }],
+  ])('lists the %s fact only while the item uses it', async (key, used, unused) => {
+    const keys = async (patch: Partial<Item>) => {
+      const el = await mount(patch);
+      const found = all(el, '[data-testid="sheet-fact"]').map((f) => f.dataset.key);
+      el.remove();
+      return found;
+    };
+    expect(await keys(used)).toContain(key);
+    expect(await keys(unused)).not.toContain(key);
+  });
+
+  it('gives a check-out without a due date a fact that says so', async () => {
+    const el = await mount({ checked_out: true, due_date: null });
+    const fact = all(el, '[data-testid="sheet-fact"]').find((f) => f.dataset.key === 'due');
+    expect(fact?.textContent).toContain('No due date');
   });
 
   // The stored date is the next inspection due, and the row names it the way
@@ -419,7 +441,7 @@ describe('hv-detail-sheet: read view', () => {
 
   it('leaves a Due date still ahead of today, and an unset one, unmarked', async () => {
     for (const due_date of ['2099-01-01', null]) {
-      const el = await mount({ checked_out: due_date !== null, due_date });
+      const el = await mount({ checked_out: true, due_date });
       const due = all(el, '[data-testid="sheet-fact"]').find((f) => f.dataset.key === 'due');
       expect(due?.querySelector('.value')?.classList.contains('late'), String(due_date)).toBe(false);
       el.remove();
@@ -1311,14 +1333,6 @@ describe('hv-detail-sheet: documents', () => {
   // read it back, so a household could not see which of its things had one.
   describe('the reminder row', () => {
     const MONTHLY = { unit: 'months' as const, count: 3 };
-
-    // The row holds its place whether or not there is a reminder; the action
-    // does not, because a bump has nowhere to go without one.
-    it('reads "Not set" when the item carries no reminder, and offers no Mark done', async () => {
-      const el = await mount({ reminder_date: null });
-      expect(q(el, '[data-testid="sheet-reminder"]')?.textContent?.trim()).toBe('Not set');
-      expect(q(el, '[data-testid="sheet-reminder-bump"]')).toBe(null);
-    });
 
     // The date alone cannot tell a series from a one-off, and the difference is
     // what Mark done means.

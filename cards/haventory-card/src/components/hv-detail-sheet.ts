@@ -597,12 +597,23 @@ export class HVDetailSheet extends LitElement {
     </div>`;
   }
 
-  /** A date fact, marked late once the day has passed. */
-  private _renderDateFact(key: string, label: string, date: string | null, late: boolean) {
+  /**
+   * A fact that reads as a date, marked late once the day has passed. A fact
+   * with no date is not listed, so the caller decides whether there is one.
+   */
+  private _renderDateFact(key: string, label: string, date: string, late: boolean) {
     return html`<div class="fact" data-testid="sheet-fact" data-key=${key}>
       <span>${label}</span>
-      <span class="value ${date ? '' : 'unset'} ${late ? 'late' : ''}"
-        >${date ? formatDate(date) : t('hv.term.notSet')}</span
+      <span class="value ${late ? 'late' : ''}">${formatDate(date)}</span>
+    </div>`;
+  }
+
+  /** The check-out fact: its due date, or a plain "no due date" when it has none. */
+  private _renderCheckoutFact(item: Item, late: boolean) {
+    return html`<div class="fact" data-testid="sheet-fact" data-key="due">
+      <span>${t('hv.field.dueShort')}</span>
+      <span class="value ${item.due_date ? '' : 'unset'} ${late ? 'late' : ''}"
+        >${item.due_date ? formatDate(item.due_date) : t('hv.checkout.noDueDate')}</span
       >
     </div>`;
   }
@@ -851,29 +862,40 @@ export class HVDetailSheet extends LitElement {
           >
         </div>
         ${this._renderContainerFact(item)}
-        ${this._renderDateFact('due', t('hv.field.dueShort'), item.due_date, overdue)}
-        ${this._renderDateFact('inspection', t('hv.field.inspection_date'), item.inspection_date, inspectionDue)}
-        <div class="fact" data-testid="sheet-fact" data-key="reminder">
-          <span>${t('hv.field.reminder_date')}</span>
-          <span
-            class="value ${hasReminder(item) ? '' : 'unset'} ${isReminderDue(item) ? 'late' : ''}"
-            data-testid="sheet-reminder"
-            >${reminderSummary(item) ?? t('hv.term.notSet')}</span
-          >
-          ${
-            canBumpReminder(item)
-              ? html`<button
-                class="text-action"
-                data-testid="sheet-reminder-bump"
-                title=${t('hv.sheet.markDoneTitle')}
-                ?disabled=${this.busy}
-                @click=${() => this._emit('reminder-bump')}
-              >
-                ${t('hv.sheet.markDone')}
-              </button>`
-              : null
-          }
-        </div>
+        ${item.checked_out ? this._renderCheckoutFact(item, overdue) : nothing}
+        ${
+          item.inspection_date
+            ? this._renderDateFact(
+                'inspection',
+                t('hv.field.inspection_date'),
+                item.inspection_date,
+                inspectionDue,
+              )
+            : nothing
+        }
+        ${
+          hasReminder(item)
+            ? html`<div class="fact" data-testid="sheet-fact" data-key="reminder">
+                <span>${t('hv.field.reminder_date')}</span>
+                <span class="value ${isReminderDue(item) ? 'late' : ''}" data-testid="sheet-reminder"
+                  >${reminderSummary(item)}</span
+                >
+                ${
+                  canBumpReminder(item)
+                    ? html`<button
+                      class="text-action"
+                      data-testid="sheet-reminder-bump"
+                      title=${t('hv.sheet.markDoneTitle')}
+                      ?disabled=${this.busy}
+                      @click=${() => this._emit('reminder-bump')}
+                    >
+                      ${t('hv.sheet.markDone')}
+                    </button>`
+                    : null
+                }
+              </div>`
+            : nothing
+        }
         <div class="fact" data-testid="sheet-fact" data-key="threshold">
           <span>${t('hv.field.lowStock')}</span>
           <span
