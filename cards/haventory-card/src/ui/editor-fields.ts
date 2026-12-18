@@ -89,6 +89,20 @@ export const editorFields = css`
   .hv-select select:disabled + .chevron {
     color: var(--hv-text-tertiary);
   }
+  /* The dashed button that adds something optional: a custom field, a date function. */
+  .cf-add {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--hv-tap-min, auto);
+    border: 1px dashed var(--hv-primary-tint-border);
+    background: none;
+    color: var(--hv-primary-dark);
+    border-radius: var(--hv-radius-input);
+    padding: 8px 13px;
+    font: 500 12.5px var(--hv-font);
+  }
   .field-button .value {
     flex: 1;
     min-width: 0;

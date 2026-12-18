@@ -167,8 +167,8 @@ describe('hv-item-editor: field parity', () => {
       'editor-tags',
       'editor-location',
       'editor-checked-out',
-      'editor-due-date',
-      'editor-inspection-date',
+      'editor-add-inspection',
+      'editor-add-reminder',
       'editor-cf-add',
     ]) {
       expect(field(el, testid), testid).toBeTruthy();
@@ -206,6 +206,8 @@ describe('hv-item-editor: field parity', () => {
     const el = await mount(makeItem({ id: 'item-1', inspection_date: null, version: 3 }));
     const saves = onSave(el);
 
+    (field(el, 'editor-add-inspection') as HTMLButtonElement).click();
+    await settle(el);
     (
       all(
         q(el, 'hv-editor-dates') as HTMLElement,
@@ -220,22 +222,37 @@ describe('hv-item-editor: field parity', () => {
 
   // Every other way in is drawn on the box; the way back out was emptying the
   // field with the keyboard, which nobody finds by looking at it.
-  it('takes the inspection date off again from a button beside the field', async () => {
+  it('takes the inspection date off again from the section header', async () => {
     const el = await mount(makeItem({ id: 'item-1', inspection_date: '2027-03-01', version: 3 }));
     const saves = onSave(el);
-    const dateInput = () => field(el, 'editor-inspection-date') as HTMLInputElement;
-    expect(dateInput().value).toBe('2027-03-01');
+    expect((field(el, 'editor-inspection-date') as HTMLInputElement).value).toBe('2027-03-01');
 
-    const clear = field(el, 'editor-inspection-clear') as HTMLButtonElement;
-    expect(clear.getAttribute('aria-label')).toBe('Clear inspection date');
-    clear.click();
-    await el.updateComplete;
+    const remove = field(el, 'editor-inspection-remove') as HTMLButtonElement;
+    expect(remove.getAttribute('aria-label')).toBe('Remove next inspection');
+    remove.click();
+    await settle(el);
 
-    expect(dateInput().value).toBe('');
+    expect(field(el, 'editor-inspection-date')).toBe(null);
     expect(el.dirty).toBe(true);
 
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
     expect(saves[0]?.changes?.inspection_date).toBe(null);
+  });
+
+  // The open section is the editor's own state: no form field, no write.
+  it('sends nothing for a section opened and left empty, and is not dirty for it', async () => {
+    const el = await mount(makeItem({ id: 'item-1', version: 3 }));
+    const saves = onSave(el);
+
+    (field(el, 'editor-add-inspection') as HTMLButtonElement).click();
+    (field(el, 'editor-add-reminder') as HTMLButtonElement).click();
+    await settle(el);
+    expect(field(el, 'editor-inspection-date')).toBeTruthy();
+    expect(field(el, 'editor-reminder-date')).toBeTruthy();
+
+    expect(el.dirty).toBe(false);
+    (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
+    expect(saves[0]?.changes).toEqual({});
   });
 });
 
@@ -699,9 +716,9 @@ describe('hv-item-editor: mobile layout', () => {
       'editor-name',
       'editor-tags',
       'editor-description',
-      'editor-due-date',
-      'editor-inspection-date',
-      'editor-reminder-date',
+      'editor-checked-out',
+      'editor-add-inspection',
+      'editor-add-reminder',
       'editor-cf-add',
     ]) {
       expect(field(el, testid), testid).toBeTruthy();
@@ -716,7 +733,7 @@ describe('hv-item-editor: mobile layout', () => {
     const el = await mount(null, { mobile: true });
 
     expect(q(el, '[data-testid="editor-description"]')).toBeTruthy();
-    expect(field(el, 'editor-inspection-date')).toBeTruthy();
+    expect(field(el, 'editor-add-inspection')).toBeTruthy();
     expect(q(el, '[data-testid="editor-cf-add"]')).toBeTruthy();
   });
 
@@ -725,8 +742,8 @@ describe('hv-item-editor: mobile layout', () => {
   it('keeps the rarely-touched fields below the rest, in their order', async () => {
     const el = await mount(makeItem({ id: '1', name: 'A' }), { mobile: true });
 
-    // The inspection date is drawn inside the dates element, so its host stands
-    // for it among the editor's own fields.
+    // The date sections are drawn inside the dates element, so its host stands
+    // for them among the editor's own fields.
     const order = all(
       el,
       [
@@ -738,8 +755,8 @@ describe('hv-item-editor: mobile layout', () => {
     ).map((node) => node.dataset.testid ?? node.localName);
 
     expect(order).toEqual(['editor-name', 'editor-description', 'hv-editor-dates', 'editor-cf-add']);
-    expect(field(el, 'editor-inspection-date')).toBe(
-      q(q(el, 'hv-editor-dates') as HTMLElement, '[data-testid="editor-inspection-date"]'),
+    expect(field(el, 'editor-add-inspection')).toBe(
+      q(q(el, 'hv-editor-dates') as HTMLElement, '[data-testid="editor-add-inspection"]'),
     );
   });
 
@@ -1468,6 +1485,8 @@ describe('hv-item-editor: reminders', () => {
     const el = await mount(makeItem({ id: 'item-1', version: 3 }));
     const saves = onSave(el);
 
+    (field(el, 'editor-add-reminder') as HTMLButtonElement).click();
+    await settle(el);
     await type(el, 'editor-reminder-date', '2026-09-01');
     await type(el, 'editor-reminder-count', '3');
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
@@ -1480,6 +1499,8 @@ describe('hv-item-editor: reminders', () => {
     const el = await mount(makeItem({ id: 'item-1', version: 3 }));
     const saves = onSave(el);
 
+    (field(el, 'editor-add-reminder') as HTMLButtonElement).click();
+    await settle(el);
     await type(el, 'editor-reminder-date', '2026-09-01');
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
 

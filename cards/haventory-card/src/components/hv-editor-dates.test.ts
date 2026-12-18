@@ -50,13 +50,56 @@ async function checkOut(el: HVEditorDates) {
   return popover;
 }
 
-describe('hv-editor-dates', () => {
-  it('only allows a due date while the item is checked out', async () => {
-    const { el } = await mount(makeItem({ id: '1' }));
-    expect((q(el, '[data-testid="editor-due-date"]') as HTMLInputElement).disabled).toBe(true);
+const press = async (el: HVEditorDates, testid: string) => {
+  (q(el, `[data-testid="${testid}"]`) as HTMLButtonElement).click();
+  await el.updateComplete;
+};
 
-    await checkOut(el);
-    expect((q(el, '[data-testid="editor-due-date"]') as HTMLInputElement).disabled).toBe(false);
+/** Open the inspection or reminder section the way a person does. */
+const openSection = (el: HVEditorDates, which: 'inspection' | 'reminder') => press(el, `editor-add-${which}`);
+
+const buttons = (el: HVEditorDates) => all(el, '.add-row button').map((b) => b.dataset.testid);
+
+describe('hv-editor-dates', () => {
+  it('draws only buttons for an item that uses none of the three', async () => {
+    const { el } = await mount(makeItem({ id: '1' }));
+
+    expect(buttons(el)).toEqual(['editor-checked-out', 'editor-add-inspection', 'editor-add-reminder']);
+    expect(all(el, '.add-row button').map((b) => b.textContent?.trim())).toEqual([
+      'Check out…',
+      'Next inspection',
+      'Reminder',
+    ]);
+    expect(all(el, 'input')).toEqual([]);
+    expect(all(el, '.group')).toEqual([]);
+  });
+
+  it('opens the sections an item uses, in the fixed order, and leaves the rest as buttons', async () => {
+    const { el } = await mount(
+      makeItem({ id: '1', checked_out: true, due_date: '2099-01-01', reminder_date: '2026-09-01' }),
+    );
+
+    expect(all(el, '.group').map((g) => g.getAttribute('aria-labelledby'))).toEqual([
+      'editor-checkout-caption',
+      'editor-reminder-caption',
+    ]);
+    expect((q(el, '[data-testid="editor-due-date"]') as HTMLInputElement).value).toBe('2099-01-01');
+    expect(buttons(el)).toEqual(['editor-add-inspection']);
+
+    const inspection = await mount(makeItem({ id: '2', inspection_date: '2027-03-01' }));
+    expect(all(inspection.el, '.group')).toHaveLength(1);
+    expect(q(inspection.el, '[data-testid="editor-inspection-date"]')).toBeTruthy();
+    expect(buttons(inspection.el)).toEqual(['editor-checked-out', 'editor-add-reminder']);
+
+    const all3 = await mount(
+      makeItem({
+        id: '3',
+        checked_out: true,
+        inspection_date: '2027-03-01',
+        reminder_date: '2026-09-01',
+      }),
+    );
+    expect(q(all3.el, '.add-row')).toBe(null);
   });
 
   // The mobile sheet has asked for a due date, with quick offsets and a way to
@@ -64,9 +107,12 @@ describe('hv-editor-dates', () => {
   // find the date field yourself. Same component, both widths.
   it('asks for a due date through the same dialog the sheet uses', async () => {
     const { el } = await mount(makeItem({ id: '1', name: 'Multimeter', checked_out: false }));
-    expect(q(el, '[data-testid="editor-checked-out"]')?.textContent?.trim()).toBe('Check out…');
+    const button = q(el, '[data-testid="editor-checked-out"]') as HTMLButtonElement;
+    expect(button.tagName).toBe('BUTTON');
+    // The ellipsis is the card's own mark for "this opens something".
+    expect(button.textContent?.trim()).toBe('Check out…');
 
-    (q(el, '[data-testid="editor-checked-out"]') as HTMLButtonElement).click();
+    button.click();
     await el.updateComplete;
     const popover = q(el, '[data-testid="editor-checkout"]') as Popover;
     await popover.updateComplete;
@@ -74,13 +120,17 @@ describe('hv-editor-dates', () => {
     expect(popover.shadowRoot?.querySelector('[data-testid="checkout-title"]')?.textContent).toContain(
       'Check out Multimeter',
     );
+    // Nothing is checked out until the dialog is confirmed.
+    expect(q(el, '[data-testid="editor-due-date"]')).toBe(null);
 
     // Confirming writes the form model, not the item — the same button also
     // has to work while creating an item that has no id to check out yet.
     (popover.shadowRoot?.querySelector('[data-testid="checkout-confirm"]') as HTMLButtonElement).click();
     await el.updateComplete;
-    expect(q(el, '[data-testid="editor-checked-out"]')?.textContent?.trim()).toBe('Check in');
+    expect(q(el, '[data-testid="editor-checked-out"]')).toBe(null);
     expect((q(el, '[data-testid="editor-due-date"]') as HTMLInputElement).value).toBe(addDays(7));
+    // The button that opened the dialog is gone, so focus goes to what took its place.
+    expect(el.shadowRoot?.activeElement).toBe(q(el, '[data-testid="editor-due-date"]'));
   });
 
   it('checks out an item that does not exist yet', async () => {
@@ -103,63 +153,85 @@ describe('hv-editor-dates', () => {
     (popover.shadowRoot?.querySelector('[data-testid="checkout-no-date"]') as HTMLButtonElement).click();
     await el.updateComplete;
 
-    expect(q(el, '[data-testid="editor-checked-out"]')?.textContent?.trim()).toBe('Check in');
+    expect(q(el, '[data-testid="editor-check-in"]')).toBeTruthy();
     expect((q(el, '[data-testid="editor-due-date"]') as HTMLInputElement).value).toBe('');
   });
 
-  it('checks back in without asking anything', async () => {
-    const { el } = await mount(makeItem({ id: '1', checked_out: true, due_date: '2099-01-01' }));
-    (q(el, '[data-testid="editor-checked-out"]') as HTMLButtonElement).click();
-    await el.updateComplete;
-    expect(q(el, '[data-testid="editor-checked-out"]')?.textContent?.trim()).toBe('Check out…');
+  // A section has one way out, in its header, and it clears what the section
+  // holds, closes it and hands focus to the button that comes back.
+  it('removes each section from its header, clearing it and focusing the button that returns', async () => {
+    const { el, changes } = await mount(
+      makeItem({
+        id: '1',
+        checked_out: true,
+        due_date: '2099-01-01',
+        inspection_date: '2027-03-01',
+        reminder_date: '2026-09-01',
+        reminder_interval: { unit: 'weeks', count: 2 },
+      }),
+    );
+    const focused = () => (el.shadowRoot?.activeElement as HTMLElement | null)?.dataset.testid;
+
+    await press(el, 'editor-check-in');
+    expect(changes.at(-1)).toEqual({ checkedOut: false, dueDate: '' });
+    expect(q(el, '[data-testid="editor-due-date"]')).toBe(null);
+    expect(focused()).toBe('editor-checked-out');
+
+    await press(el, 'editor-inspection-remove');
+    expect(changes.at(-1)).toEqual({ inspectionDate: '' });
+    expect(q(el, '[data-testid="editor-inspection-date"]')).toBe(null);
+    expect(focused()).toBe('editor-add-inspection');
+
+    expect(q(el, '[data-testid="editor-reminder-remove"]')?.getAttribute('aria-label')).toBe('Remove reminder');
+    await press(el, 'editor-reminder-remove');
+    expect(changes.at(-1)).toEqual({ reminderDate: '', reminderCount: null, reminderUnit: 'months' });
+    expect(q(el, '[data-testid="editor-reminder-date"]')).toBe(null);
+    expect(focused()).toBe('editor-add-reminder');
+    expect(buttons(el)).toEqual(['editor-checked-out', 'editor-add-inspection', 'editor-add-reminder']);
   });
 
-  // The field was already disabled, but a disabled date input keeps the
-  // browser's own colour — against a dark HA theme it looked live, and the
-  // `title` explaining it never reaches a phone.
-  it('greys the due date out, and says why, while the item is not checked out', async () => {
-    const { el } = await mount(makeItem({ id: '1', checked_out: false }));
-    expect(q(el, '.due-label')?.classList).toContain('muted');
-    expect(q(el, '[data-testid="editor-due-hint"]')?.textContent?.trim()).toBe(
-      'A due date applies while the item is checked out.',
-    );
-    expect(q(el, '[data-testid="editor-due-date"]')?.getAttribute('title')).toBe(
-      'A due date applies while the item is checked out.',
-    );
+  it('opens a section on its button and focuses the date', async () => {
+    const { el, changes } = await mount(makeItem({ id: '1' }));
 
-    await checkOut(el);
-    expect(q(el, '.due-label')?.classList).not.toContain('muted');
-    expect(q(el, '[data-testid="editor-due-hint"]')).toBe(null);
+    await openSection(el, 'inspection');
+    expect(el.shadowRoot?.activeElement).toBe(q(el, '[data-testid="editor-inspection-date"]'));
+    expect(buttons(el)).toEqual(['editor-checked-out', 'editor-add-reminder']);
 
-    const css = componentCss('hv-editor-dates');
-    expect(css).toMatch(/\.hv-input:disabled \{[^}]*color: var\(--hv-text-tertiary\)/);
-    expect(css).toMatch(/\.hv-input:disabled \{[^}]*-webkit-text-fill-color/);
+    await openSection(el, 'reminder');
+    expect(el.shadowRoot?.activeElement).toBe(q(el, '[data-testid="editor-reminder-date"]'));
+    // Opening is the editor's own state: the form hears nothing.
+    expect(changes).toEqual([]);
+  });
+
+  // The model says "in use" only while a date is set, so a section that
+  // followed it would close when the native input is emptied.
+  it('keeps a section open after its date is emptied, until it is removed', async () => {
+    const { el } = await mount(makeItem({ id: '1', inspection_date: '2027-03-01' }));
+
+    await type(el, 'editor-inspection-date', '');
+    expect(q(el, '[data-testid="editor-inspection-date"]')).toBeTruthy();
+    expect(buttons(el)).not.toContain('editor-add-inspection');
   });
 
   // A switch says "this is a property, set it either way". Checking something
   // out is an act, and the detail sheet has always said so — same words, same
   // icons, so the two surfaces cannot teach different things.
   it('offers checking out as an action, in the same words the sheet uses', async () => {
-    const { el } = await mount(makeItem({ id: '1', checked_out: false }));
-    const button = q(el, '[data-testid="editor-checked-out"]') as HTMLButtonElement;
-    expect(button.tagName).toBe('BUTTON');
-    expect(button.getAttribute('role')).toBe(null);
-    // The ellipsis is the card's own mark for "this opens something".
-    expect(button.textContent?.trim()).toBe('Check out…');
-
-    await checkOut(el);
-    expect(q(el, '[data-testid="editor-checked-out"]')?.textContent?.trim()).toBe('Check in');
+    const { el } = await mount(makeItem({ id: '1', checked_out: true, due_date: '2099-01-01' }));
+    expect(q(el, '[data-testid="editor-check-in"]')?.textContent?.trim()).toBe('Check in');
+    expect(q(el, '[data-testid="editor-checkout-caption"]')?.textContent?.trim()).toBe('Check out');
   });
 
-  // Three equal thirds of one row read as three settings of the same kind. Two
-  // of them are not: the due date is half of the checkout — disabled without
-  // one, nulled on save — while the inspection date is its own fact.
+  // The due date is half of the checkout — nulled on save without one — while
+  // the inspection date is its own fact.
   it('keeps the due date inside the checkout and the inspection date outside it', async () => {
-    const { el } = await mount(makeItem({ id: '1' }));
+    const { el } = await mount(
+      makeItem({ id: '1', checked_out: true, due_date: '2099-01-01', inspection_date: '2027-03-01' }),
+    );
 
     const checkout = q(el, '[data-testid="editor-checkout-caption"]')?.closest('.group');
     expect(checkout).toBeTruthy();
-    expect(checkout?.querySelector('[data-testid="editor-checked-out"]')).toBeTruthy();
+    expect(checkout?.querySelector('[data-testid="editor-check-in"]')).toBeTruthy();
     expect(checkout?.querySelector('[data-testid="editor-due-date"]')).toBeTruthy();
     expect(checkout?.querySelector('[data-testid="editor-inspection-date"]')).toBe(null);
 
@@ -176,7 +248,7 @@ describe('hv-editor-dates', () => {
   // The field is when the item is next due for inspection, so the caption says
   // that rather than leaving "Inspection date" to be read either way.
   it('captions the inspection field for the date it holds', async () => {
-    const { el } = await mount(makeItem({ id: '1' }));
+    const { el } = await mount(makeItem({ id: '1', inspection_date: '2027-03-01' }));
     const caption = q(el, '[data-testid="editor-inspection-caption"]')?.textContent?.trim();
     expect(caption).toBe('Next inspection');
   });
@@ -185,6 +257,7 @@ describe('hv-editor-dates', () => {
   // arithmetic. Same jumps as the check-out popover, since it is one gesture.
   it('offers the same quick offsets the check-out popover does', async () => {
     const { el } = await mount(makeItem({ id: '1', inspection_date: null }));
+    await openSection(el, 'inspection');
     expect(all(el, '[data-testid="editor-inspection-offset"]').map((b) => b.dataset.days)).toEqual([
       '7',
       '30',
@@ -205,6 +278,7 @@ describe('hv-editor-dates', () => {
 
   it('takes an interval of your own behind +X days', async () => {
     const { el } = await mount(makeItem({ id: '1', inspection_date: null }));
+    await openSection(el, 'inspection');
     expect(q(el, '[data-testid="editor-inspection-custom"]')).toBe(null);
 
     (q(el, '[data-testid="editor-inspection-offset-custom"]') as HTMLButtonElement).click();
@@ -229,96 +303,46 @@ describe('hv-editor-dates', () => {
     expect(dateInput().value).toBe('');
   });
 
-  // Disabled rather than absent, on the terms the due date and the repeat are:
-  // a control that would do nothing keeps its place, so pressing it is not a
-  // race against the row resizing under the pointer.
-  it('leaves the remove button dead until there is a date to remove', async () => {
-    const { el } = await mount(makeItem({ id: '1', inspection_date: null }));
-    const clear = () => q(el, '[data-testid="editor-inspection-clear"]') as HTMLButtonElement;
-    expect(clear().disabled).toBe(true);
-
-    (all(el, '[data-testid="editor-inspection-offset"]')[0] as HTMLButtonElement).click();
-    await el.updateComplete;
-    expect(clear().disabled).toBe(false);
-  });
-
   // The custom row is open because an interval of somebody's own is in force.
-  // Over an emptied field its chip would still be lit as the one that set the
-  // date, which is the state the presets are never left in.
-  it('shuts the +X days row when the date that row wrote is removed', async () => {
+  // Reopened after a removal, its chip would still be lit as the one that set
+  // the date, which is the state the presets are never left in.
+  it('shuts the +X days row when the section is removed', async () => {
     const { el } = await mount(makeItem({ id: '1', inspection_date: null }));
+    await openSection(el, 'inspection');
     (q(el, '[data-testid="editor-inspection-offset-custom"]') as HTMLButtonElement).click();
     await el.updateComplete;
     expect(q(el, '[data-testid="editor-inspection-custom"]')).toBeTruthy();
 
-    (q(el, '[data-testid="editor-inspection-clear"]') as HTMLButtonElement).click();
-    await el.updateComplete;
+    await press(el, 'editor-inspection-remove');
+    await openSection(el, 'inspection');
 
     expect((q(el, '[data-testid="editor-inspection-date"]') as HTMLInputElement).value).toBe('');
     expect(q(el, '[data-testid="editor-inspection-custom"]')).toBe(null);
     expect(q(el, '[data-testid="editor-inspection-offset-custom"]')?.classList.contains('on')).toBe(false);
   });
 
-  // The button disables itself on the empty field it has just made, and a
-  // disabled control leaves its focus on the page body — where Escape no longer
-  // reaches this form and the next Tab starts over from the top.
-  it('hands focus to the field it emptied rather than to the page', async () => {
-    const { el } = await mount(makeItem({ id: '1', inspection_date: '2027-03-01' }));
-
-    (q(el, '[data-testid="editor-inspection-clear"]') as HTMLButtonElement).click();
-    await el.updateComplete;
-
-    expect(el.shadowRoot?.activeElement).toBe(q(el, '[data-testid="editor-inspection-date"]'));
-  });
-
-  /*
-   * The check-out box holds two controls side by side and one of them has no
-   * label, which is what put them on different lines: packed to the top of
-   * their own cells, the button landed level with the *label* opposite it and
-   * the date input a label's height lower, with dead air under the button.
-   *
-   * jsdom lays out nothing, so what can be pinned here is the structure the
-   * alignment rests on — one grid, four children, named rows — rather than the
-   * two edges lining up. The measurement is in the PR body.
-   */
-  it('puts the button and the due date in one grid rather than two stacks', async () => {
-    const { el } = await mount(makeItem({ id: '1', checked_out: false }));
-    const body = q(el, '.checkout-body') as HTMLElement;
-    const children = [...body.children].map((c) => c.className.split(' ').filter(Boolean));
-
-    expect(children).toEqual([
-      ['field-button', 'checkout-action'],
-      ['hv-label', 'due-label', 'muted'],
-      ['hv-input', 'due-input'],
-      ['group-hint'],
-    ]);
-    // No per-half wrapper left to pack its own contents to the top.
-    expect(body.querySelector('.cell')).toBe(null);
-  });
-
-  // Checked out, the note goes and the grid is three children — the hint area
-  // collapses rather than leaving a row behind.
-  it('drops the note once the item is checked out', async () => {
-    const { el } = await mount(makeItem({ id: '1', checked_out: true, due_date: '2099-01-01' }));
-    const body = q(el, '.checkout-body') as HTMLElement;
-    expect([...body.children].map((c) => c.getAttribute('data-testid'))).toEqual([
-      'editor-checked-out',
-      null,
-      'editor-due-date',
-    ]);
-  });
-
-  // The element's top level is the grid, so the editor's cell is the only box around it.
-  it('draws the two boxes and the reminder as one grid', async () => {
-    const { el } = await mount(makeItem({ id: '1' }));
+  // The open sections are one grid, and the popover and the button row sit
+  // below them rather than inside a box.
+  it('draws the open sections as one grid with the buttons and the dialog below', async () => {
+    const { el } = await mount(
+      makeItem({ id: '1', checked_out: true, inspection_date: '2027-03-01', reminder_date: '2026-09-01' }),
+    );
     const grid = q(el, '.state') as HTMLElement;
 
     expect([...grid.children].map((c) => c.className.split(' ').filter(Boolean))).toEqual([
       ['group'],
       ['group'],
       ['group', 'reminder'],
+      [],
     ]);
     expect([...(el.shadowRoot?.children ?? [])].filter((c) => c.tagName !== 'STYLE')).toEqual([grid]);
+
+    const sparse = await mount(makeItem({ id: '2' }));
+    expect([...(q(sparse.el, '.state') as HTMLElement).children].map((c) => c.localName)).toEqual([
+      'div',
+      'hv-checkout-popover',
+    ]);
+    expect(componentCss('hv-editor-dates')).toMatch(/\.add-row \{[^}]*flex-wrap: wrap/);
   });
 
   it('stacks the boxes on a phone and gives the dialog the phone flags', async () => {
@@ -377,7 +401,7 @@ describe('hv-editor-dates', () => {
       expect(el.checkoutOpen).toBe(false);
     });
 
-    it('closes on its own cancel without letting the event out', async () => {
+    it('closes on its own cancel without letting the event out, and changes nothing', async () => {
       const { el, changes } = await mount(makeItem({ id: '1' }));
       const seen: string[] = [];
       document.body.addEventListener('cancel', () => seen.push('cancel'));
@@ -392,23 +416,19 @@ describe('hv-editor-dates', () => {
       expect(el.checkoutOpen).toBe(false);
       expect(seen).toEqual([]);
       expect(changes).toEqual([]);
+      expect(buttons(el)).toContain('editor-checked-out');
     });
   });
 
-  it('sends the inspection date it cleared and the reminder halves it was typed', async () => {
-    const { el, changes } = await mount(makeItem({ id: '1', inspection_date: '2027-03-01' }));
+  it('sends the reminder halves as they are typed', async () => {
+    const { el, changes } = await mount(makeItem({ id: '1' }));
 
-    (q(el, '[data-testid="editor-inspection-clear"]') as HTMLButtonElement).click();
+    await openSection(el, 'reminder');
     await type(el, 'editor-reminder-date', '2026-09-01');
     await type(el, 'editor-reminder-count', '3');
     await type(el, 'editor-reminder-count', '');
 
-    expect(changes).toEqual([
-      { inspectionDate: '' },
-      { reminderDate: '2026-09-01' },
-      { reminderCount: 3 },
-      { reminderCount: null },
-    ]);
+    expect(changes).toEqual([{ reminderDate: '2026-09-01' }, { reminderCount: 3 }, { reminderCount: null }]);
   });
 });
 
@@ -432,6 +452,7 @@ describe('hv-editor-dates: reminders', () => {
 
   it('leaves the repeat blank and dead until a date is picked', async () => {
     const { el } = await mount(makeItem({ id: '1' }));
+    await openSection(el, 'reminder');
     expect(count(el).value).toBe('');
     expect(count(el).disabled).toBe(true);
     expect(unit(el).disabled).toBe(true);
@@ -448,6 +469,7 @@ describe('hv-editor-dates: reminders', () => {
   // and the grid column the select used to take is now the wrapper's.
   it('draws its own chevron on the unit, enabled or not', async () => {
     const { el } = await mount(makeItem({ id: '1' }));
+    await openSection(el, 'reminder');
     const chevron = () =>
       unit(el).parentElement?.querySelector(':scope > .chevron > svg[data-icon="chevronDown"]');
 
@@ -459,21 +481,6 @@ describe('hv-editor-dates: reminders', () => {
     await type(el, 'editor-reminder-date', '2026-09-01');
     expect(unit(el).disabled).toBe(false);
     expect(chevron()).toBeTruthy();
-  });
-});
-
-describe('hv-editor-dates: geometry and type', () => {
-  it('drops the hint once there is a check-out to be due', async () => {
-    const { el } = await mount(makeItem({ id: '1', checked_out: true }));
-    expect(q(el, '[data-testid="editor-due-hint"]')).toBe(null);
-  });
-});
-
-describe('hv-editor-dates: one verb for checking out', () => {
-  it('heads the box with the verb its own button uses', async () => {
-    const { el } = await mount(makeItem({ id: '1' }));
-    expect(q(el, '[data-testid="editor-checkout-caption"]')?.textContent?.trim()).toBe('Check out');
-    expect(q(el, '[data-testid="editor-checked-out"]')?.textContent).toContain('Check out');
   });
 });
 
