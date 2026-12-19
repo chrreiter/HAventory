@@ -141,13 +141,13 @@ export class HVFilterPanel extends LitElement {
         border-style: dashed;
       }
       .hint {
-        font-size: 11px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
       }
       /* The chips' size, not the card's 16px input size: these hold a select
          or a date, which no browser zooms into. */
       .field {
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
       }
       /* On a desk a field sits in a row of chips, so it takes their height
          rather than the 36px of a form; a phone keeps the 48px field. */
@@ -156,7 +156,7 @@ export class HVFilterPanel extends LitElement {
       }
       :host([mobile]) .field {
         width: 100%;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
       }
       /* Except a free-text box: 16px stops iOS zooming the page on focus. */
       :host([mobile]) .field input[type='search'] {
@@ -276,7 +276,7 @@ export class HVFilterPanel extends LitElement {
         justify-content: space-between;
         border-top: 1px solid var(--hv-row-divider);
         padding-top: 10px;
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
       }
       .tree-holder {

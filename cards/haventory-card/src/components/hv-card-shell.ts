@@ -127,7 +127,7 @@ export class HVCardShell extends LitElement {
       :host([mobile]) .badge {
         min-height: var(--hv-tap-min, auto);
         padding: 0 14px;
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
       }
       .search-row {
         display: flex;
@@ -189,7 +189,7 @@ export class HVCardShell extends LitElement {
         gap: 8px;
         padding: 9px var(--hv-gutter);
         border-top: 1px solid var(--hv-row-divider);
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       .sheet-footer {

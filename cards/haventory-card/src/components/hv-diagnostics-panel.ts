@@ -55,7 +55,7 @@ export class HVDiagnosticsPanel extends LitElement {
         gap: 9px;
         padding: 11px 13px;
         border-radius: var(--hv-radius-input);
-        font-size: 13px;
+        font-size: var(--hv-font-body);
         line-height: 1.45;
       }
       .status.ok {
@@ -84,7 +84,7 @@ export class HVDiagnosticsPanel extends LitElement {
         padding: 11px 13px;
       }
       .tile .value {
-        font-size: 21px;
+        font-size: var(--hv-font-heading);
         font-weight: 500;
       }
       .tile .value.bad {
@@ -94,7 +94,7 @@ export class HVDiagnosticsPanel extends LitElement {
         color: var(--hv-warn);
       }
       .tile .label {
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-secondary);
       }
       .facts {
@@ -109,7 +109,7 @@ export class HVDiagnosticsPanel extends LitElement {
         display: flex;
         padding: 9px 12px;
         background: var(--hv-surface);
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
       }
       .fact .value {
@@ -125,7 +125,7 @@ export class HVDiagnosticsPanel extends LitElement {
         font-weight: 500;
       }
       .note {
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
         line-height: 1.5;
       }

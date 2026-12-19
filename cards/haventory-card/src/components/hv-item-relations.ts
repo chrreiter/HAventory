@@ -72,7 +72,7 @@ export class HVItemRelations extends LitElement {
         background: var(--hv-surface);
         color: var(--hv-text);
         text-align: left;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
       }
       .text {
         flex: 1;
@@ -86,7 +86,7 @@ export class HVItemRelations extends LitElement {
         white-space: nowrap;
       }
       .path {
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-secondary);
       }
       /* A check-out's note can be long; the label shrinks and elides rather than push the name out. */
@@ -97,7 +97,7 @@ export class HVItemRelations extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-size: 13px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text-secondary);
       }
       .qty.low {
@@ -139,7 +139,7 @@ export class HVItemRelations extends LitElement {
         border-radius: var(--hv-radius-box);
         background: var(--hv-warn-bg, var(--hv-surface-raised));
         color: var(--hv-text);
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
       }
       .hint svg {
         color: var(--hv-warn);

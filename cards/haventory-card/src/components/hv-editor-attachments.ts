@@ -183,7 +183,7 @@ export class HVEditorAttachments extends LitElement {
         border: 1px dashed var(--hv-input-border);
         border-radius: 8px;
         color: var(--hv-text-secondary);
-        font-size: 11px;
+        font-size: var(--hv-font-caption);
         text-align: center;
         cursor: pointer;
       }

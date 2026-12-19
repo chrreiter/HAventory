@@ -30,7 +30,7 @@ export class HVConfirm extends LitElement {
       }
       .message {
         padding: 0 var(--hv-gutter) 14px;
-        font-size: 13px;
+        font-size: var(--hv-font-body);
         line-height: 1.5;
         color: var(--hv-text-secondary);
       }
@@ -49,7 +49,7 @@ export class HVConfirm extends LitElement {
         align-items: center;
         gap: 10px;
         min-height: 40px;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
       }
       .actions {
         display: flex;

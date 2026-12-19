@@ -56,7 +56,7 @@ export class HVOrganizeValues extends LitElement {
     organizeTab,
     css`
       .draft-note {
-        font: 400 12px var(--hv-font);
+        font: 400 var(--hv-font-meta) var(--hv-font);
         color: var(--hv-text-tertiary);
         font-style: italic;
       }
@@ -73,14 +73,14 @@ export class HVOrganizeValues extends LitElement {
         border: none;
         background: none;
         text-align: left;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text);
         padding: 7px 12px;
         border-radius: var(--hv-radius-input);
       }
       :host([mobile]) .option {
         min-height: var(--hv-tap-min, 44px);
-        font-size: 15px;
+        font-size: var(--hv-font-body-lg);
       }
       .option .label {
         flex: 1;
@@ -99,14 +99,14 @@ export class HVOrganizeValues extends LitElement {
       }
       .option-empty {
         padding: 8px 12px;
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       .empty {
         padding: 24px 10px;
         text-align: center;
         color: var(--hv-text-tertiary);
-        font-size: 13px;
+        font-size: var(--hv-font-body);
       }
     `,
   ];

@@ -70,12 +70,12 @@ export class HVFullAppBar extends LitElement {
         --hv-bar-ink: var(--hv-on-primary-strong);
       }
       .appbar .count {
-        font: 500 18px var(--hv-font);
+        font: 500 var(--hv-font-title) var(--hv-font);
       }
       /* White on the selection bar's fill is 4.8:1 and no more: a fade on this
          12.5px text, or a white wash under the button below, takes it under 4.5. */
       .appbar .subcount {
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
       }
       .appbar .ghost {
         flex: none;
@@ -84,7 +84,7 @@ export class HVFullAppBar extends LitElement {
         color: var(--hv-bar-ink);
         border-radius: var(--hv-radius-chip);
         padding: 5px 13px;
-        font: 500 12.5px var(--hv-font);
+        font: 500 var(--hv-font-meta) var(--hv-font);
       }
       .appbar .ghost.plain {
         border-color: color-mix(in srgb, var(--hv-bar-ink) 45%, transparent);
@@ -92,7 +92,7 @@ export class HVFullAppBar extends LitElement {
       }
       .appbar h2 {
         margin: 0;
-        font-size: 18px;
+        font-size: var(--hv-font-title);
         font-weight: 500;
         white-space: nowrap;
       }
@@ -219,7 +219,7 @@ export class HVFullAppBar extends LitElement {
         /* Matches the table row (hv-data-table .row). The one control that opts
            out of the 16px iOS no-zoom size: a filter box, not a form field. */
         .appbar .search input {
-          font-size: 13.5px;
+          font-size: var(--hv-font-body);
           min-height: 34px;
         }
         .appbar h2 {
@@ -227,7 +227,7 @@ export class HVFullAppBar extends LitElement {
           min-width: 0;
           overflow: hidden;
           text-overflow: ellipsis;
-          font-size: 17px;
+          font-size: var(--hv-font-title);
         }
         /* Second row: the search alone, so the pills stay together beneath it. */
         .appbar .search {

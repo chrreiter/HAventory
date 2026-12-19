@@ -29,7 +29,7 @@ export class HVColumnPicker extends LitElement {
       h2 {
         margin: 0 0 6px;
         padding: 0 4px;
-        font-size: 15px;
+        font-size: var(--hv-font-body-lg);
         font-weight: 500;
       }
       ul {
@@ -54,7 +54,7 @@ export class HVColumnPicker extends LitElement {
         border: none;
         background: none;
         text-align: left;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text);
         padding: 4px 6px;
         border-radius: var(--hv-radius-input);

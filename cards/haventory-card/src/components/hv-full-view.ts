@@ -115,7 +115,7 @@ export class HVFullView extends LitElement {
       .honesty {
         padding: 10px var(--hv-gutter-page);
         border-bottom: 1px solid var(--hv-row-divider);
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       .spacer {
@@ -173,7 +173,7 @@ export class HVFullView extends LitElement {
         margin-left: auto;
       }
       .crumb {
-        font-size: 13px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text-secondary);
         min-width: 0;
       }
@@ -193,10 +193,10 @@ export class HVFullView extends LitElement {
         padding: 12px var(--hv-gutter) 24px;
         text-align: center;
         color: var(--hv-text-secondary);
-        font-size: 13px;
+        font-size: var(--hv-font-body);
       }
       .empty .headline {
-        font-size: 14px;
+        font-size: var(--hv-font-body-lg);
         font-weight: 500;
         color: var(--hv-text);
       }
@@ -254,7 +254,7 @@ export class HVFullView extends LitElement {
       .footer {
         padding: 10px var(--hv-gutter-page);
         border-top: 1px solid var(--hv-row-divider);
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       .sentinel {
@@ -278,7 +278,7 @@ export class HVFullView extends LitElement {
       .pinned-hint {
         margin: 0;
         padding: 6px var(--hv-gutter);
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
       }
     `,

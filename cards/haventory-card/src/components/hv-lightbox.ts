@@ -50,7 +50,7 @@ export class HVLightbox extends LitElement {
         gap: 12px;
         padding: 24px;
         color: #fff;
-        font: 500 15px var(--hv-font);
+        font: 500 var(--hv-font-body-lg) var(--hv-font);
       }
       .lightbox .close {
         position: absolute;
@@ -93,7 +93,7 @@ export class HVLightbox extends LitElement {
         border-radius: var(--hv-radius-chip);
         background: var(--hv-lightbox-scrim);
         color: #fff;
-        font: 500 13px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
       }
     `,
   ];

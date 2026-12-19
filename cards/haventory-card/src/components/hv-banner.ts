@@ -32,7 +32,7 @@ export class HVBanner extends LitElement {
         gap: 10px;
         padding: 11px 13px;
         border-radius: var(--hv-radius-input);
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         line-height: 1.5;
       }
       .banner.warning {

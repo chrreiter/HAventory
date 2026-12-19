@@ -92,7 +92,7 @@ export class HVFullSidebar extends LitElement {
       .section-tally {
         flex: none;
         margin-left: auto;
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
       }
       /* Reserves the action's room so the tallies line up as one column. */
@@ -106,7 +106,7 @@ export class HVFullSidebar extends LitElement {
          empty note lines up with a row's name. */
       .section-empty {
         padding: 2px 16px 8px 38px;
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       /* The tree's own empty note takes the same indent. */
@@ -119,7 +119,7 @@ export class HVFullSidebar extends LitElement {
         border-radius: var(--hv-radius-input);
         background: var(--hv-warn-bg);
         color: var(--hv-warn-deep);
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
       }
       .new-location {
         display: flex;

@@ -68,7 +68,7 @@ export class HAventoryPanel extends StoreHostElement {
       .placeholder-title {
         min-width: 0;
         margin: 0;
-        font-size: 18px;
+        font-size: var(--hv-font-title);
         font-weight: 500;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -97,7 +97,7 @@ export class HAventoryPanel extends StoreHostElement {
           padding: 8px 12px;
         }
         .placeholder-title {
-          font-size: 17px;
+          font-size: var(--hv-font-title);
         }
         .placeholder-menu {
           width: 44px;

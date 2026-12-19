@@ -140,7 +140,7 @@ export class HVDataTable extends LitElement {
         /* The containing block of the focus ring below. */
         position: relative;
         border-bottom: 1px solid var(--hv-row-divider);
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text);
         /* A role=row div is the target, and gets no pointer from the button rule. */
         cursor: pointer;
@@ -302,7 +302,7 @@ export class HVDataTable extends LitElement {
         font-weight: 500;
       }
       .cell.updated {
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       /* Chips wrap and the row grows, rather than cutting a chip in half. */
@@ -349,7 +349,7 @@ export class HVDataTable extends LitElement {
         padding: 32px var(--hv-gutter-page);
         text-align: center;
         color: var(--hv-text-secondary);
-        font-size: 13px;
+        font-size: var(--hv-font-body);
       }
     `,
   ];

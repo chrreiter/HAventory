@@ -74,7 +74,7 @@ export class HVCheckoutPopover extends LitElement {
       :host([touch]) .offset {
         min-height: 40px;
         padding: 0 15px;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
       }
       :host([touch]) .day-box input {
         min-height: 44px;
@@ -88,7 +88,7 @@ export class HVCheckoutPopover extends LitElement {
         padding: 10px 12px;
         border: 1px solid var(--hv-primary);
         border-radius: var(--hv-radius-input);
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
       }
       :host([touch]) .date {
         min-height: 48px;
@@ -143,11 +143,11 @@ export class HVCheckoutPopover extends LitElement {
         background: var(--hv-primary);
         color: var(--hv-text-on-primary);
         padding: 8px var(--hv-gutter);
-        font: 500 13px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
       }
       :host([touch]) .confirm {
         min-height: 50px;
-        font-size: 15px;
+        font-size: var(--hv-font-body-lg);
       }
       :host([touch]) .none-button {
         min-height: 48px;
@@ -155,7 +155,7 @@ export class HVCheckoutPopover extends LitElement {
         background: none;
         color: var(--hv-chip-text);
         border-radius: var(--hv-radius-chip);
-        font: 400 14px var(--hv-font);
+        font: 400 var(--hv-font-body-lg) var(--hv-font);
       }
     `,
   ];

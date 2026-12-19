@@ -95,7 +95,7 @@ export class HVDetailSheet extends LitElement {
       .bar .crumb {
         flex: 1;
         min-width: 0;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text-secondary);
         overflow: hidden;
       }
@@ -157,7 +157,7 @@ export class HVDetailSheet extends LitElement {
         flex: 0 0 100%;
         margin: 0;
         text-align: center;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
         line-height: 1.4;
         color: var(--hv-text-secondary);
       }
@@ -189,7 +189,7 @@ export class HVDetailSheet extends LitElement {
       }
       .hero .qty {
         /* The item name's size: the biggest number without out-shouting it. */
-        font-size: 22px;
+        font-size: var(--hv-font-heading);
         font-weight: 500;
         line-height: 1;
       }
@@ -198,7 +198,7 @@ export class HVDetailSheet extends LitElement {
       }
       .description {
         padding: 0 var(--hv-gutter) 12px;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
         line-height: 1.55;
         color: var(--hv-text-secondary);
       }
@@ -216,7 +216,7 @@ export class HVDetailSheet extends LitElement {
         min-height: 48px;
         padding: 8px var(--hv-gutter);
         background: var(--hv-surface);
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text-secondary);
       }
       /* The note takes a line of its own under the fact, cut off rather than wrapped. */
@@ -230,7 +230,7 @@ export class HVDetailSheet extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       .fact .value {
@@ -274,7 +274,7 @@ export class HVDetailSheet extends LitElement {
          when HA over plain http:// has no clipboard API. */
       .fact .value.id {
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         overflow-wrap: anywhere;
         -webkit-user-select: all;
         user-select: all;
@@ -370,7 +370,7 @@ export class HVDetailSheet extends LitElement {
       }
       .documents .doc-title {
         display: block;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text);
         overflow: hidden;
         text-overflow: ellipsis;
@@ -378,7 +378,7 @@ export class HVDetailSheet extends LitElement {
       }
       .documents .doc-meta {
         display: block;
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-secondary);
         overflow: hidden;
         text-overflow: ellipsis;
@@ -394,7 +394,7 @@ export class HVDetailSheet extends LitElement {
         border-radius: var(--hv-radius-chip);
         color: var(--hv-primary-dark);
         text-decoration: none;
-        font: 500 13px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
       }
       .documents li.missing .doc-title {
         color: var(--hv-text-secondary);

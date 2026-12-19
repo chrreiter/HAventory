@@ -106,7 +106,7 @@ export class HVOverflowMenu extends LitElement {
         border: none;
         background: none;
         text-align: left;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text);
       }
       .entry:hover:not([disabled]) {
@@ -131,13 +131,13 @@ export class HVOverflowMenu extends LitElement {
       .sub,
       .meta {
         display: block;
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
         margin-top: 1px;
       }
       .badge {
         flex: none;
-        font: 500 11px var(--hv-font);
+        font: 500 var(--hv-font-caption) var(--hv-font);
         color: var(--hv-warn);
         background: var(--hv-warn-bg);
         border-radius: var(--hv-radius-chip);
@@ -187,7 +187,7 @@ export class HVOverflowMenu extends LitElement {
         .entry {
           min-height: 48px;
           padding: 10px 18px;
-          font-size: 15px;
+          font-size: var(--hv-font-body-lg);
         }
         .caption {
           padding: 8px 18px 4px;

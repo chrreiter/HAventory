@@ -56,7 +56,7 @@ export class HVItemSearch extends LitElement {
         background: var(--hv-surface);
         color: var(--hv-text);
         text-align: left;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
       }
       li > button:hover,
       li > button:focus-visible {
@@ -74,12 +74,12 @@ export class HVItemSearch extends LitElement {
         white-space: nowrap;
       }
       .path {
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-secondary);
       }
       .note {
         margin: 6px 2px 0;
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
     `,

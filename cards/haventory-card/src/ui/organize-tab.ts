@@ -51,7 +51,7 @@ export const organizeTab = css`
   .toolbar-count {
     flex: none;
     white-space: nowrap;
-    font-size: 12.5px;
+    font-size: var(--hv-font-meta);
     color: var(--hv-text-secondary);
   }
   /* A phone row is too narrow for three parts: the field takes a row. */
@@ -84,7 +84,7 @@ export const organizeTab = css`
     border: none;
     background: none;
     color: var(--hv-primary-dark);
-    font: 400 12px var(--hv-font);
+    font: 400 var(--hv-font-meta) var(--hv-font);
     padding: 0;
     white-space: nowrap;
     flex: none;
@@ -133,7 +133,7 @@ export const organizeTab = css`
     border: 1px solid var(--hv-input-border);
     border-radius: var(--hv-radius-input);
     padding: 9px 11px;
-    font: 400 13.5px var(--hv-font);
+    font: 400 var(--hv-font-body) var(--hv-font);
     color: var(--hv-text);
     text-align: left;
     display: flex;
@@ -142,7 +142,7 @@ export const organizeTab = css`
   }
   :host([mobile]) .control {
     min-height: 46px;
-    font-size: 15px;
+    font-size: var(--hv-font-body-lg);
   }
   .control.grow {
     flex: 1;
@@ -207,7 +207,7 @@ export const organizeTab = css`
     border-radius: var(--hv-radius-input);
     background: var(--hv-warn-bg);
     color: var(--hv-warn-deep);
-    font-size: 12.5px;
+    font-size: var(--hv-font-meta);
     line-height: 1.5;
   }
   .guard-mark {
@@ -232,10 +232,10 @@ export const organizeTab = css`
     border-radius: var(--hv-radius-input);
     background: var(--hv-error-bg);
     color: var(--hv-error-deep);
-    font-size: 12.5px;
+    font-size: var(--hv-font-meta);
   }
   .note {
-    font-size: 11.5px;
+    font-size: var(--hv-font-caption);
     color: var(--hv-text-tertiary);
     line-height: 1.5;
   }
@@ -251,7 +251,7 @@ export const organizeTab = css`
     background: none;
     color: var(--hv-text);
     padding: 13px 4px;
-    font: 400 14.5px var(--hv-font);
+    font: 400 var(--hv-font-body-lg) var(--hv-font);
     text-align: left;
   }
   .sheet-actions button.danger {

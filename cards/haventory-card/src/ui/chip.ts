@@ -61,12 +61,12 @@ export const chip = css`
   .hv-chip.lg {
     gap: 5px;
     padding: 5px 12px;
-    font-size: 12.5px;
+    font-size: var(--hv-font-meta);
   }
   :host([mobile]) .hv-chip.lg {
     min-height: var(--hv-tap-min, 36px);
     padding: 0 14px;
-    font-size: 13.5px;
+    font-size: var(--hv-font-body);
   }
   .hv-chip.elide {
     display: inline-block;

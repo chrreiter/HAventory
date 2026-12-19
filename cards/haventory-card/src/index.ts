@@ -100,7 +100,7 @@ export class HAventoryCard extends StoreHostElement {
       .placeholder-title {
         min-width: 0;
         margin: 0;
-        font-size: 20px;
+        font-size: var(--hv-font-heading);
         font-weight: 400;
         overflow: hidden;
         text-overflow: ellipsis;

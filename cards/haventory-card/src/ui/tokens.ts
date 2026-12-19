@@ -5,8 +5,8 @@ import { hostTokens } from './host-tokens';
  * Design tokens. Each binds the HA theme variable first, with a fallback; those
  * with no HA equivalent carry a `light-dark()` pair, resolved by the
  * `color-scheme` the host publishes (`ui/theme.ts`), not by the OS preference.
- * The surface, text, divider, primary, the ink on it, card radius and font are
- * `hostTokens`.
+ * The surface, text, divider, primary, the ink on it, card radius, font, type
+ * scale and gutters are `hostTokens`.
  *
  * Usage: `static styles = [tokens, css\`...\`]`; it only declares `:host` properties.
  */
@@ -104,28 +104,6 @@ export const tokens = css`
     /* Interaction */
     --hv-hover-overlay: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.08));
 
-    /*
-     * Spacing. A sheet, dialog, popover or panel insets its content by
-     * --hv-gutter, so what opens from one view lines up with what opened
-     * before it; the full view's page and table, which fill a window, take
-     * --hv-gutter-page.
-     */
-    --hv-gutter: 16px;
-    --hv-gutter-page: 20px;
-
-    /*
-     * Type: six sizes. Caption for section labels, tallies and hints; meta for
-     * secondary lines; body for content; body-lg for a phone's primary lines
-     * and prominent values; title for a sheet's or dialog's heading; heading
-     * for the card's and an item's name.
-     */
-    --hv-font-caption: 11px;
-    --hv-font-meta: 12.5px;
-    --hv-font-body: 13.5px;
-    --hv-font-body-lg: 14.5px;
-    --hv-font-title: 17px;
-    --hv-font-heading: 20px;
-
     /* Shape */
     --hv-radius-panel: 12px;
     --hv-radius-dialog: 14px;
@@ -133,7 +111,7 @@ export const tokens = css`
     /* A box inset in a sheet or panel: a grouped list, a menu, a hint. */
     --hv-radius-box: 10px;
     --hv-radius-chip: 999px;
-    --hv-chip-font-size: 11.5px;
+    --hv-chip-font-size: var(--hv-font-caption);
     --hv-chip-padding: 2px 8px;
     --hv-radius-sheet: 20px;
     /* Roughly HA's own more-info dialog. */
@@ -220,7 +198,7 @@ export const base = css`
     border-radius: var(--hv-radius-chip);
     border: 1px solid transparent;
     padding: 0 14px;
-    font: 500 13px var(--hv-font);
+    font: 500 var(--hv-font-body) var(--hv-font);
     white-space: nowrap;
     background: var(--hv-primary);
     color: var(--hv-text-on-primary);
@@ -274,7 +252,7 @@ export const base = css`
   .hv-pill.large {
     min-height: 48px;
     padding: 0 20px;
-    font-size: 14.5px;
+    font-size: var(--hv-font-body-lg);
   }
 
   /* Dashed: adds something optional that is not there yet. */
@@ -290,7 +268,7 @@ export const base = css`
     color: var(--hv-primary-dark);
     border-radius: var(--hv-radius-input);
     padding: 0 12px;
-    font: 500 12.5px var(--hv-font);
+    font: 500 var(--hv-font-meta) var(--hv-font);
   }
   .hv-dashed:hover {
     background: var(--hv-hover-overlay);
@@ -307,7 +285,7 @@ export const base = css`
     background: none;
     border: none;
     color: var(--hv-primary-dark);
-    font: 500 13.5px var(--hv-font);
+    font: 500 var(--hv-font-body) var(--hv-font);
     padding: 0 12px;
     border-radius: var(--hv-radius-input);
     white-space: nowrap;
@@ -325,7 +303,7 @@ export const base = css`
   /* Stacked under .hv-pill.large on a phone sheet, at its height. */
   .hv-text-button.large {
     min-height: 48px;
-    font-size: 14.5px;
+    font-size: var(--hv-font-body-lg);
   }
   /* In line with text or a field's edge: the padding moves into the gutter, so
      the words align with what is above and below. */
@@ -338,7 +316,7 @@ export const base = css`
     min-height: 0;
     padding: 0;
     gap: 4px;
-    font-size: 12.5px;
+    font-size: var(--hv-font-meta);
   }
   .hv-text-button.compact:hover {
     background: none;
@@ -405,7 +383,7 @@ export const base = css`
     background: none;
     color: var(--hv-chip-text);
     padding: 4px 12px;
-    font: 400 11.5px var(--hv-font);
+    font: 400 var(--hv-font-caption) var(--hv-font);
     min-height: var(--hv-tap-min, auto);
   }
   .hv-segmented button.on {
@@ -494,7 +472,7 @@ export const base = css`
   /* A facet's count, dimmed by opacity so it keeps the ink around it, a status tone included. */
   .hv-tally {
     flex: none;
-    font-size: 11.5px;
+    font-size: var(--hv-font-caption);
     opacity: 0.65;
   }
 

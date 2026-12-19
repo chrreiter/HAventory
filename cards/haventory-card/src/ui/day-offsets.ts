@@ -21,7 +21,7 @@ export const dayOffsets = css`
     color: var(--hv-chip-text);
     border-radius: var(--hv-radius-chip);
     padding: 6px 13px;
-    font: 400 12.5px var(--hv-font);
+    font: 400 var(--hv-font-meta) var(--hv-font);
     cursor: pointer;
   }
   .offset.on {
@@ -37,7 +37,7 @@ export const dayOffsets = css`
     padding: 8px 12px;
     border: 1px solid var(--hv-divider);
     border-radius: var(--hv-radius-input);
-    font-size: 13px;
+    font-size: var(--hv-font-body);
     color: var(--hv-text-secondary);
   }
   .day-box input {
@@ -48,7 +48,7 @@ export const dayOffsets = css`
     background: var(--hv-surface);
     color: var(--hv-text);
     padding: 5px 8px;
-    font: 400 13.5px var(--hv-font);
+    font: 400 var(--hv-font-body) var(--hv-font);
   }
 `;
 

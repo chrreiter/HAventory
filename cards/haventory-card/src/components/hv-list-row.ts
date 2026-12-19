@@ -103,18 +103,18 @@ export class HVListRow extends LitElement {
       .name {
         display: block;
         min-width: 0;
-        font-size: 14px;
+        font-size: var(--hv-font-body-lg);
         font-weight: 500;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
       :host([mobile]) .name {
-        font-size: 14.5px;
+        font-size: var(--hv-font-body-lg);
       }
       .secondary {
         display: block;
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
         overflow: hidden;
         text-overflow: ellipsis;
@@ -234,11 +234,11 @@ export class HVListRow extends LitElement {
       .qty {
         min-width: 26px;
         text-align: center;
-        font: 500 13px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
       }
       :host([mobile]) .qty {
         min-width: 24px;
-        font-size: 14px;
+        font-size: var(--hv-font-body-lg);
       }
       .qty.low {
         color: var(--hv-warn);
@@ -252,7 +252,7 @@ export class HVListRow extends LitElement {
         border-radius: var(--hv-radius-chip);
         min-height: 30px;
         padding: 0 12px;
-        font: 500 13px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
       }
       .check-in:hover {
         background: var(--hv-hover-overlay);
@@ -261,7 +261,7 @@ export class HVListRow extends LitElement {
       :host([mobile]) .check-in {
         min-height: calc(var(--hv-row-step) + 2px);
         padding: 0 18px;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
       }
     `,
   ];

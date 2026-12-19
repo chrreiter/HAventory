@@ -92,7 +92,7 @@ export class HVItemEditor extends LitElement {
         padding: 12px var(--hv-gutter) 4px;
       }
       .head .name {
-        font-size: 15px;
+        font-size: var(--hv-font-body-lg);
         font-weight: 500;
         color: var(--hv-primary-darker);
         overflow: hidden;
@@ -182,7 +182,7 @@ export class HVItemEditor extends LitElement {
         border: none;
         background: none;
         padding: 9px 0;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text);
       }
       .switch {
@@ -343,7 +343,7 @@ export class HVItemEditor extends LitElement {
         background: var(--hv-primary);
         color: var(--hv-text-on-primary);
         padding: 8px 20px;
-        font: 500 13px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
       }
       .save[disabled] {
         opacity: 0.5;

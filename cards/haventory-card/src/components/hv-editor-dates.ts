@@ -103,7 +103,7 @@ export class HVEditorDates extends LitElement {
         background: none;
         min-height: var(--hv-tap-min, auto);
         padding: 0 6px;
-        font: 500 12.5px var(--hv-font);
+        font: 500 var(--hv-font-meta) var(--hv-font);
         color: var(--hv-primary-dark);
       }
       .group-body {
@@ -128,7 +128,7 @@ export class HVEditorDates extends LitElement {
       :host([mobile]) .offset {
         min-height: var(--hv-tap-min, auto);
         padding: 0 15px;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
       }
       :host([mobile]) .day-box input {
         min-height: 44px;

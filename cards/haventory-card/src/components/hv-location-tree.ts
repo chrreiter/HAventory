@@ -113,7 +113,7 @@ export class HVLocationTree extends LitElement {
       }
       .count {
         flex: none;
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
       }
       .row.selected .count {
@@ -124,7 +124,7 @@ export class HVLocationTree extends LitElement {
         border: none;
         background: none;
         padding: 0 2px;
-        font: 400 12px var(--hv-font);
+        font: 400 var(--hv-font-meta) var(--hv-font);
         color: var(--hv-primary-dark);
         /* WCAG 2.2's 24px pointer target. */
         display: inline-flex;
@@ -202,7 +202,7 @@ export class HVLocationTree extends LitElement {
       /* A host whose empty lists sit deeper than 12px sets --hv-tree-empty-indent. */
       .empty {
         padding: 10px 12px 10px var(--hv-tree-empty-indent, 12px);
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       /* The empty tree's offer to create a first location. */

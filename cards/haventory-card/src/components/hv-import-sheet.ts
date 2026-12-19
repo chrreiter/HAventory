@@ -142,7 +142,7 @@ export class HVImportSheet extends LitElement {
         border: none;
         background: none;
         padding: 0 4px 7px;
-        font: 400 13px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text-secondary);
         border-bottom: 2px solid transparent;
       }
@@ -195,10 +195,10 @@ export class HVImportSheet extends LitElement {
         background: var(--hv-surface);
       }
       .policy .title {
-        font: 500 13.5px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
       }
       .policy .desc {
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
         line-height: 1.45;
       }
@@ -230,7 +230,7 @@ export class HVImportSheet extends LitElement {
         display: flex;
         padding: 8px 12px;
         background: var(--hv-surface);
-        font-size: 13px;
+        font-size: var(--hv-font-body);
       }
       .table .r span:last-child {
         margin-left: auto;
@@ -256,7 +256,7 @@ export class HVImportSheet extends LitElement {
         gap: 9px;
         padding: 11px 13px;
         border-radius: var(--hv-radius-input);
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         line-height: 1.5;
       }
       .alert.warn {
@@ -276,7 +276,7 @@ export class HVImportSheet extends LitElement {
         padding-inline-start: 18px;
       }
       .fine {
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
         line-height: 1.5;
       }
@@ -293,11 +293,11 @@ export class HVImportSheet extends LitElement {
         background: var(--hv-surface);
       }
       .error .path {
-        font: 400 11.5px ui-monospace, Menlo, monospace;
+        font: 400 var(--hv-font-caption) ui-monospace, Menlo, monospace;
         color: var(--hv-primary-darker);
       }
       .error .msg {
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-error);
         line-height: 1.45;
       }
@@ -308,7 +308,7 @@ export class HVImportSheet extends LitElement {
         padding: 0 var(--hv-gutter) 16px;
       }
       .foot .hint {
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
         margin-right: auto;
       }

@@ -72,7 +72,7 @@ export class HVOrganizeDialog extends LitElement {
         border: none;
         background: none;
         padding: 8px 16px 10px;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text-secondary);
         border-bottom: 2px solid transparent;
       }

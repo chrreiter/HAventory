@@ -52,7 +52,7 @@ export class HVChipInput extends LitElement {
         flex-wrap: wrap;
         gap: 8px;
         margin-top: 5px;
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
       }
       .suggestion {

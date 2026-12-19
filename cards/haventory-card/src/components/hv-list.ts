@@ -151,7 +151,7 @@ export class HVList extends LitElement {
       .pinned-hint {
         margin: 0;
         padding: 6px var(--hv-gutter);
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
         border-top: 1px solid var(--hv-row-divider);
       }
@@ -168,10 +168,10 @@ export class HVList extends LitElement {
         padding: 32px var(--hv-gutter);
         text-align: center;
         color: var(--hv-text-secondary);
-        font-size: 13px;
+        font-size: var(--hv-font-body);
       }
       .empty .headline {
-        font-size: 14px;
+        font-size: var(--hv-font-body-lg);
         font-weight: 500;
         color: var(--hv-text);
       }

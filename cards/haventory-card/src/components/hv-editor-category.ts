@@ -60,7 +60,7 @@ export class HVEditorCategory extends LitElement {
         border: none;
         background: none;
         text-align: left;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text);
         padding: 7px 12px;
         border-radius: var(--hv-radius-input);

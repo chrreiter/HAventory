@@ -24,7 +24,7 @@ export const loadFailureStyles = css`
     text-align: center;
   }
   .load-failed-headline {
-    font-size: 14px;
+    font-size: var(--hv-font-body-lg);
     font-weight: 500;
   }
   .load-failed-reload {
@@ -35,7 +35,7 @@ export const loadFailureStyles = css`
     background: var(--hv-primary);
     color: var(--hv-text-on-primary);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--hv-font-body);
     font-weight: 500;
     cursor: pointer;
   }

@@ -98,7 +98,7 @@ export class HVOrganizeStatuses extends LitElement {
       }
       /* The stored slug, muted; a title attribute carries one that elides. */
       .status-slug {
-        font: 400 12px var(--hv-font);
+        font: 400 var(--hv-font-meta) var(--hv-font);
         color: var(--hv-text-tertiary);
         white-space: nowrap;
         min-width: 0;
@@ -147,7 +147,7 @@ export class HVOrganizeStatuses extends LitElement {
       }
       /* Stands in for a glyph this bundle does not carry. */
       .swatch .letters {
-        font: 600 12px var(--hv-font);
+        font: 600 var(--hv-font-meta) var(--hv-font);
       }
       .glyph {
         display: inline-grid;
@@ -238,7 +238,7 @@ export class HVOrganizeStatuses extends LitElement {
         border-radius: var(--hv-radius-input);
         background: var(--hv-warn-bg);
         color: var(--hv-warn-deep);
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
       }
     `,
   ];

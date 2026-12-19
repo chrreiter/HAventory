@@ -124,7 +124,7 @@ export class HVBulkBar extends LitElement {
         padding: 12px 16px;
       }
       .bar .lead {
-        font: 500 13px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
         margin-right: 4px;
       }
       /* Mixed from the band's own ink so one colour decision carries the strip. */
@@ -137,7 +137,7 @@ export class HVBulkBar extends LitElement {
         background: color-mix(in srgb, var(--hv-on-selection-bar) 14%, transparent);
         color: var(--hv-on-selection-bar);
         padding: 7px 14px;
-        font: 400 12.5px var(--hv-font);
+        font: 400 var(--hv-font-meta) var(--hv-font);
       }
       .band-button:hover {
         background: color-mix(in srgb, var(--hv-on-selection-bar) 24%, transparent);
@@ -161,7 +161,7 @@ export class HVBulkBar extends LitElement {
         display: flex;
         align-items: center;
         gap: 8px;
-        font: 400 12.5px var(--hv-font);
+        font: 400 var(--hv-font-meta) var(--hv-font);
       }
       .progress .spacer {
         margin-left: auto;
@@ -192,11 +192,11 @@ export class HVBulkBar extends LitElement {
         border-bottom: 1px solid var(--hv-row-divider);
       }
       .result-head .title {
-        font: 500 15px var(--hv-font);
+        font: 500 var(--hv-font-body-lg) var(--hv-font);
         color: var(--hv-text);
       }
       .result-head .sub {
-        font-size: 13px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text-secondary);
         margin-top: 2px;
       }
@@ -220,11 +220,11 @@ export class HVBulkBar extends LitElement {
         margin-top: 1px;
       }
       .failure .name {
-        font: 500 13.5px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text);
       }
       .failure .reason {
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-error);
         line-height: 1.45;
       }
@@ -236,7 +236,7 @@ export class HVBulkBar extends LitElement {
         border-top: 1px solid var(--hv-row-divider);
       }
       .result-foot .hint {
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
         margin-right: auto;
       }
