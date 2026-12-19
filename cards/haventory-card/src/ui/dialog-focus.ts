@@ -66,6 +66,13 @@ export function deepFocusables(root: ParentNode | null | undefined): HTMLElement
   return found;
 }
 
+/** Focus a dialog's panel, where its Escape listener is, making it focusable first. */
+export function focusPanel(el: HTMLElement | null | undefined): void {
+  if (!el) return;
+  if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+  el.focus({ preventScroll: true });
+}
+
 export class DialogFocus {
   /** Where focus came from; also marks "we are currently open". */
   private _returnTo: HTMLElement | null = null;
@@ -86,8 +93,7 @@ export class DialogFocus {
       const el = panel();
       if (!el) return;
       this._active = true;
-      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
-      el.focus({ preventScroll: true });
+      focusPanel(el);
       return;
     }
     if (!this._active) {

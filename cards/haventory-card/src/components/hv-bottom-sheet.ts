@@ -3,7 +3,8 @@ import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { onEscape } from '../ui/keyboard';
-import { nextZBase } from '../utils/zindex';
+import { OverlayLayer } from '../ui/modal';
+import { focusPanel } from '../ui/dialog-focus';
 import { emitter } from '../events';
 
 /**
@@ -103,7 +104,8 @@ export class HVBottomSheet extends LitElement {
   /** Hide the drag handle when the sheet has its own header affordance. */
   @property({ type: Boolean }) noHandle = false;
 
-  @state() private _zBase: number | null = null;
+  /** The sheet's host moves focus into its form, so the layer only stacks. */
+  private readonly _layer = new OverlayLayer(this, { open: () => this.open });
   /** How far the sheet has been dragged down, in px. 0 when not dragging. */
   @state() private _dragY = 0;
 
@@ -122,7 +124,6 @@ export class HVBottomSheet extends LitElement {
 
   protected override willUpdate(changed: Map<string, unknown>) {
     if (changed.has('open')) {
-      if (this.open) this._zBase = nextZBase();
       this._dragFrom = null;
       this._dragY = 0;
       this._followViewport(this.open);
@@ -206,15 +207,12 @@ export class HVBottomSheet extends LitElement {
 
   /** Put focus on the dialog panel, where Escape is bound, rather than the host. */
   focusPanel(): void {
-    const panel = this.renderRoot.querySelector<HTMLElement>('.sheet');
-    if (!panel) return;
-    if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
-    panel.focus({ preventScroll: true });
+    focusPanel(this.renderRoot.querySelector<HTMLElement>('.sheet'));
   }
 
   override render() {
     if (!this.open) return null;
-    const z = this._zBase ?? 9998;
+    const z = this._layer.z;
     // Only while dragging, so the opening animation's transform runs untouched.
     const drag = this._dragY > 0 ? ` transform: translateY(${this._dragY}px); transition: none;` : '';
     const keyboard = this._keyboard

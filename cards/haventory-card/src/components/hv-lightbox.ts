@@ -4,11 +4,10 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { icon } from '../ui/icons';
-import { DialogFocus } from '../ui/dialog-focus';
 import { MediaUrls, PictureFallback, attachmentNameToken, pictureAlt, pictures } from '../ui/media';
 import type { MediaBindings } from '../ui/media';
 import type { Item } from '../store/types';
-import { nextZBase } from '../utils/zindex';
+import { OverlayLayer } from '../ui/modal';
 import { onEscape } from '../ui/keyboard';
 
 /**
@@ -110,18 +109,18 @@ export class HVLightbox extends LitElement {
 
   /** The picture actually shown, which the arrows move and `index` seeds. */
   @state() private _at: number | null = null;
-  @state() private _zBase: number | null = null;
 
   private readonly _urls = new MediaUrls(this);
   private readonly _pictures = new PictureFallback(this, this._urls);
-  private readonly _focus = new DialogFocus();
+  private readonly _layer = new OverlayLayer(this, {
+    open: () => this._at !== null,
+    panel: () => this._dialog,
+    onOpenerGone: () => this.onOpenerGone?.(),
+  });
 
   protected override willUpdate(changed: Map<string, unknown>) {
     this._urls.configure(this.media?.sign ?? null);
-    if (changed.has('index')) {
-      if (this.index !== null && this._at === null) this._zBase = nextZBase();
-      this._at = this.index;
-    }
+    if (changed.has('index')) this._at = this.index;
     if (this._at === null) return;
     // A photo removed from under this must not leave an index past the end.
     const count = pictures(this.item?.attachments).length;
@@ -130,11 +129,6 @@ export class HVLightbox extends LitElement {
 
   protected override updated() {
     const open = this._at !== null;
-    this._focus.sync(
-      open,
-      () => this._dialog,
-      () => this.onOpenerGone?.(),
-    );
     // Announced here whether the user closed it or the last photo went away.
     if (!open && this.index !== null) {
       this._emit('close');
@@ -178,7 +172,7 @@ export class HVLightbox extends LitElement {
       aria-label=${pictureAlt(item.name, index, shots.length)}
       data-testid="lightbox"
       tabindex="-1"
-      style="z-index: ${this._zBase ?? 9998};"
+      style="z-index: ${this._layer.z};"
       @keydown=${(e: KeyboardEvent) => {
         // Stopped, or the surface underneath closes too.
         if (onEscape(() => this._close())(e)) return;

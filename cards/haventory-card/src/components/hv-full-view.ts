@@ -342,6 +342,12 @@ export class HVFullView extends LitElement {
    */
   @property({ attribute: false }) confirmDiscard: ConfirmDiscard | null = null;
 
+  /**
+   * Its own stacking and focus rather than `OverlayLayer`: embedded in the
+   * panel it is no overlay at all, and modal it traps focus between sentinels
+   * and first focuses a control inside the app bar's shadow root once that has
+   * drawn, which a panel-level focus cannot express.
+   */
   @state() private _zBase = 0;
   @state() private _filtersOpen = false;
   /** Every section starts open; collapsing one sticks for the session. */

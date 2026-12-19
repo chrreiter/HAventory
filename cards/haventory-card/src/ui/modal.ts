@@ -99,41 +99,75 @@ export interface ModalHostOptions {
   onOpenerGone?: () => void;
 }
 
+export interface OverlayLayerOptions {
+  /** Whether the surface is on screen. Read on every update. */
+  open: () => boolean;
+  /**
+   * The panel focus moves into on opening and back out of on closing. Omitted,
+   * the host places focus itself (a sheet whose host focuses its form, a menu
+   * that must be placed before it takes focus).
+   */
+  panel?: () => HTMLElement | null | undefined;
+  /** Where stranded focus goes when the opener cannot take it back; see `DialogFocus.sync`. */
+  onOpenerGone?: () => void;
+}
+
 /**
- * The modal plumbing shared by the centred dialogs: one stacking base per
- * opening, focus in and back out, and Escape. A dialog declares it once and
- * calls `render` from its `render()`.
+ * What every overlay does on opening and closing: claim a stacking base, so the
+ * last surface raised sits on top, and move focus into its panel and back.
+ * `z` is the scrim's z-index; the panel takes the next one up.
+ */
+export class OverlayLayer implements ReactiveController {
+  private readonly _opts: OverlayLayerOptions;
+  private readonly _focus = new DialogFocus();
+  private _wasOpen = false;
+  z = 0;
+
+  constructor(host: ReactiveControllerHost, opts: OverlayLayerOptions) {
+    this._opts = opts;
+    host.addController(this);
+  }
+
+  /** Runs after the host's `willUpdate`, so an `open` that settles there counts. */
+  hostUpdate(): void {
+    const open = this._opts.open();
+    if (open && !this._wasOpen) this.z = nextZBase();
+    this._wasOpen = open;
+  }
+
+  /** Runs before the host's `updated`, which may rely on focus having moved. */
+  hostUpdated(): void {
+    const panel = this._opts.panel;
+    if (!panel) return;
+    this._focus.sync(this._opts.open(), panel, () => this._opts.onOpenerGone?.());
+  }
+}
+
+/**
+ * The modal plumbing shared by the centred dialogs: an `OverlayLayer`, the
+ * caret's first place, and Escape. A dialog declares it once and calls `render`
+ * from its `render()`.
  */
 export class Modal implements ReactiveController {
   private readonly _opts: ModalHostOptions;
-  private readonly _focus = new DialogFocus();
+  private readonly _layer: OverlayLayer;
   private _panel: HTMLElement | null = null;
-  /** The backdrop's z-index; the panel takes the next one up. */
-  private _z = 0;
-  private _wasOpen = false;
   /** Whether this opening has already placed the caret. */
   private _landed = false;
 
   constructor(host: ReactiveControllerHost, opts: ModalHostOptions) {
     this._opts = opts;
+    // Added first, so its focus lands on the panel before the caret moves on.
+    this._layer = new OverlayLayer(host, {
+      open: opts.open,
+      panel: () => this._panel,
+      onOpenerGone: () => opts.onOpenerGone?.(),
+    });
     host.addController(this);
   }
 
-  /** Claim a stacking base on opening, so the last surface raised sits on top. */
-  hostUpdate(): void {
-    const open = this._opts.open();
-    if (open && !this._wasOpen) this._z = nextZBase();
-    this._wasOpen = open;
-  }
-
   hostUpdated(): void {
-    const open = this._opts.open();
-    this._focus.sync(
-      open,
-      () => this._panel,
-      () => this._opts.onOpenerGone?.(),
-    );
-    if (!open) {
+    if (!this._opts.open()) {
       this._landed = false;
       return;
     }
@@ -149,7 +183,7 @@ export class Modal implements ReactiveController {
   };
 
   render(opts: ModalOptions, body: unknown): TemplateResult {
-    const z = this._z;
+    const z = this._layer.z;
     return html`
       <div class="backdrop" role="presentation" style="z-index:${z}" @click=${opts.onClose}></div>
       <div class="wrap" role="none" style="z-index:${z + 1}">

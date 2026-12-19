@@ -6,7 +6,7 @@ import { tokens, base } from '../ui/tokens';
 import { onEscape } from '../ui/keyboard';
 import { icon } from '../ui/icons';
 import type { IconName } from '../ui/icons';
-import { nextZBase } from '../utils/zindex';
+import { OverlayLayer } from '../ui/modal';
 import { DialogFocus } from '../ui/dialog-focus';
 
 export interface OverflowMenuItem {
@@ -211,7 +211,8 @@ export class HVOverflowMenu extends LitElement {
   @property({ type: Boolean }) onPrimary = false;
 
   @state() private _open = false;
-  @state() private _zBase = 0;
+  /** Stacking only: the menu is placed before it takes focus, below. */
+  private readonly _layer = new OverlayLayer(this, { open: () => this._open });
 
   /** Opening the menu must put focus in it, or Escape never reaches it. */
   private _dialogFocus = new DialogFocus();
@@ -299,7 +300,6 @@ export class HVOverflowMenu extends LitElement {
       this.close();
       return;
     }
-    this._zBase = nextZBase();
     this._open = true;
     document.addEventListener('pointerdown', this._onDocPointerDown, true);
     this._watchReflow();
@@ -314,7 +314,7 @@ export class HVOverflowMenu extends LitElement {
   override render() {
     // nextZBase() allocates the pair: the backdrop takes the base, the surface
     // over it takes base + 1.
-    const z = this._zBase || 10000;
+    const z = this._layer.z;
     return html`
       <button
         id="trigger"
