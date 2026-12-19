@@ -29,6 +29,7 @@ import type { RewriteKind, RewriteState } from '../ui/organize-tab';
 import type { Store } from '../store/store';
 import type { DistinctValue, StoreState } from '../store/types';
 import './hv-confirm';
+import { onEnter } from '../ui/keyboard';
 
 /** Picker holder, named so `aria-controls` can point at it while closed. */
 const MERGE_VALUE_LIST_ID = 'merge-value-list-holder';
@@ -400,9 +401,7 @@ export class HVOrganizeValues extends LitElement {
             this._newValue = (e.target as HTMLInputElement).value;
             this._newValueError = null;
           }}
-          @keydown=${(e: KeyboardEvent) => {
-            if (e.key === 'Enter') this._createValue();
-          }}
+          @keydown=${onEnter(() => this._createValue())}
         />
       </label>
       ${renderFailure('new-value-error', this._newValueError)}

@@ -24,6 +24,7 @@ import type {
   StatusDefinition,
   StoreFilters,
 } from '../store/types';
+import { onEnter } from '../ui/keyboard';
 
 /** Sort fields the backend supports, in the order the menu lists them. */
 const SORT_FIELDS: readonly SortField[] = [
@@ -604,12 +605,7 @@ export class HVFilterPanel extends LitElement {
               @input=${(e: Event) => {
                 this._tagDraft = (e.target as HTMLInputElement).value;
               }}
-              @keydown=${(e: KeyboardEvent) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  this._commitTagDraft();
-                }
-              }}
+              @keydown=${onEnter(() => this._commitTagDraft())}
               @blur=${() => this._commitTagDraft()}
             />
           </label>

@@ -167,6 +167,7 @@ export class HVEditorCategory extends LitElement {
         break;
       case 'Escape':
         // Dismiss the list only — the editor's own Escape would discard the edit.
+        // Not `onEscape`: with the list closed the key must reach the editor.
         if (this._open) {
           e.preventDefault();
           e.stopPropagation();

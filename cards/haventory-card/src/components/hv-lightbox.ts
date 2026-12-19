@@ -9,6 +9,7 @@ import { MediaUrls, PictureFallback, attachmentNameToken, pictureAlt, pictures }
 import type { MediaBindings } from '../ui/media';
 import type { Item } from '../store/types';
 import { nextZBase } from '../utils/zindex';
+import { onEscape } from '../ui/keyboard';
 
 /**
  * An item's photos at full size, with the arrows, the counter and Escape. The
@@ -179,13 +180,8 @@ export class HVLightbox extends LitElement {
       tabindex="-1"
       style="z-index: ${this._zBase ?? 9998};"
       @keydown=${(e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          // Stopped, or the surface underneath closes too.
-          e.preventDefault();
-          e.stopPropagation();
-          this._close();
-          return;
-        }
+        // Stopped, or the surface underneath closes too.
+        if (onEscape(() => this._close())(e)) return;
         if (!many) return;
         if (e.key === 'ArrowLeft') this._step(-1, shots.length);
         else if (e.key === 'ArrowRight') this._step(1, shots.length);

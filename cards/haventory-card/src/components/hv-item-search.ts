@@ -7,6 +7,7 @@ import { icon } from '../ui/icons';
 import { itemPathParts, pathLabel } from '../ui/location-path';
 import { emitter } from '../events';
 import type { AreaRef, Item } from '../store/types';
+import { onEnter } from '../ui/keyboard';
 
 /** Long enough that typing a word asks once, short enough that the list keeps up. */
 const SEARCH_DEBOUNCE_MS = 200;
@@ -173,12 +174,10 @@ export class HVItemSearch extends LitElement {
         placeholder=${this.placeholder}
         aria-label=${this.label || this.placeholder}
         @input=${this._onInput}
-        @keydown=${(e: KeyboardEvent) => {
-          if (e.key !== 'Enter') return;
-          e.preventDefault();
+        @keydown=${onEnter(() => {
           const first = offered[0];
           if (first) this._pick(first);
-        }}
+        })}
       />
       ${
         offered.length
