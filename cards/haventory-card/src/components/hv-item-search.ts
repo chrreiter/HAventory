@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { Coalesced } from '../store/scheduling';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
@@ -100,7 +101,7 @@ export class HVItemSearch extends LitElement {
 
   @query('input') private _input!: HTMLInputElement | null;
 
-  private _timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly _delay = new Coalesced();
   /** Each search's number; an answer for an older one is dropped. */
   private _asked = 0;
   private readonly _emit = emitter<'hv-item-search'>(this);
@@ -111,19 +112,17 @@ export class HVItemSearch extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    if (this._timer) clearTimeout(this._timer);
+    this._delay.cancel();
   }
 
   private _onInput = (e: Event) => {
     this._query = (e.target as HTMLInputElement).value;
-    if (this._timer) clearTimeout(this._timer);
-    this._timer = setTimeout(() => void this._run(), SEARCH_DEBOUNCE_MS);
+    this._delay.schedule(SEARCH_DEBOUNCE_MS, () => void this._run());
   };
 
   /** Ask for the current query now; a test seam as well as the debounce's end. */
   async run(): Promise<void> {
-    if (this._timer) clearTimeout(this._timer);
-    this._timer = null;
+    this._delay.cancel();
     await this._run();
   }
 
@@ -152,8 +151,7 @@ export class HVItemSearch extends LitElement {
 
   /** The query is cleared so the picked item's own exclusion does not leave a no-match line. */
   private _pick(item: Item) {
-    if (this._timer) clearTimeout(this._timer);
-    this._timer = null;
+    this._delay.cancel();
     this._asked++;
     this._query = '';
     this._matches = [];

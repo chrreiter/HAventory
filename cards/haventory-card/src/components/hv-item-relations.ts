@@ -1,4 +1,5 @@
 import { t, tn } from '../i18n';
+import { Coalesced } from '../store/scheduling';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
@@ -201,7 +202,7 @@ export class HVItemRelations extends LitElement {
   private readonly _emit = emitter<'hv-item-relations'>(this);
   private _watching: RelationBindings | null = null;
   private _unwatch: (() => void) | null = null;
-  private _refresh: ReturnType<typeof setTimeout> | null = null;
+  private readonly _refresh = new Coalesced();
 
   /**
    * Another item, a link made or lost, or a count that moved. An edit to a
@@ -244,8 +245,7 @@ export class HVItemRelations extends LitElement {
     this._unwatch?.();
     this._unwatch = null;
     this._watching = null;
-    if (this._refresh !== null) clearTimeout(this._refresh);
-    this._refresh = null;
+    this._refresh.cancel();
   }
 
   /**
@@ -263,11 +263,9 @@ export class HVItemRelations extends LitElement {
       this._related.some((i) => i.id === id) ||
       this._contents.some((i) => i.id === id);
     if (!shown) return;
-    if (this._refresh !== null) clearTimeout(this._refresh);
-    this._refresh = setTimeout(() => {
-      this._refresh = null;
+    this._refresh.schedule(REFRESH_MS, () => {
       if (this.item && this.relations) void this._load(this.item, this.relations);
-    }, REFRESH_MS);
+    });
   }
 
   /**
