@@ -322,30 +322,6 @@ export class HVDataTable extends LitElement {
       .row:focus-within .actions {
         visibility: visible;
       }
-      .actions button {
-        display: inline-grid;
-        place-items: center;
-        flex: none;
-        width: 26px;
-        height: 26px;
-        border: 1px solid var(--hv-divider);
-        border-radius: 50%;
-        background: none;
-        color: var(--hv-text-secondary);
-        padding: 0;
-      }
-      .actions button:hover:not([disabled]) {
-        background: var(--hv-hover-overlay);
-      }
-      .actions button[disabled] {
-        opacity: 0.35;
-      }
-      /* As on the card's rows: the stepper is outlined, Edit and ⋮ are not. */
-      .actions button.plain {
-        width: 30px;
-        height: 30px;
-        border: none;
-      }
       .box {
         display: inline-grid;
         place-items: center;
@@ -604,10 +580,10 @@ export class HVDataTable extends LitElement {
     label: string,
     glyph: unknown,
     disabled = false,
-    cls = '',
+    cls = 'sm outline',
   ) {
     return html`<button
-      class=${cls}
+      class="hv-icon-button ${cls}"
       data-testid=${`table-${event}`}
       aria-label=${label}
       ?disabled=${disabled}
@@ -739,7 +715,7 @@ export class HVDataTable extends LitElement {
                       t('hv.row.editNamed', { name: item.name }),
                       icon('pencil', 18),
                       false,
-                      'plain',
+                      '',
                     )}
                     <hv-overflow-menu
                       data-testid="table-row-menu"

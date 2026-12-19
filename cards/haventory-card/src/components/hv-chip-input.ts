@@ -24,18 +24,8 @@ export class HVChipInput extends LitElement {
       .field {
         display: flex;
         flex-wrap: wrap;
-        align-items: center;
         gap: 6px;
-        box-sizing: border-box;
         width: 100%;
-        min-width: 0;
-        background: var(--hv-surface);
-        border: 1px solid var(--hv-input-border);
-        border-radius: var(--hv-radius-input);
-        padding: 7px 11px;
-      }
-      .field:focus-within {
-        border-color: var(--hv-primary);
       }
       .chip svg {
         opacity: 0.75;
@@ -53,15 +43,9 @@ export class HVChipInput extends LitElement {
         position: absolute;
         inset: -5px;
       }
-      input {
-        flex: 1;
+      .field input {
         min-width: 90px;
         min-height: var(--hv-tap-min, auto);
-        border: none;
-        outline: none;
-        background: none;
-        font: 400 var(--hv-input-font, 13.5px) var(--hv-font);
-        color: var(--hv-text);
       }
       .suggestions {
         display: flex;
@@ -119,7 +103,7 @@ export class HVChipInput extends LitElement {
   override render() {
     const suggestions = this._visibleSuggestions;
     return html`
-      <div class="field" data-testid="chip-field">
+      <div class="hv-field field" data-testid="chip-field">
         ${this.values.map(
           (tag) => html`<span class="hv-chip tag chip" data-testid="chip" data-value=${tag}>
             ${tagLabel(tag)}

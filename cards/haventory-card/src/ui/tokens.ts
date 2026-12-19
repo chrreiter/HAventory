@@ -139,7 +139,21 @@ export const tokens = css`
 `;
 
 /**
- * Shared primitives: pill, text and icon buttons, inputs, labels, focus ring.
+ * Shared primitives: one definition per control role, each with a small fixed
+ * set of sizes. A component adds placement (margins, flex) and nothing that
+ * changes how the control looks, so a role reads the same on every screen.
+ *
+ * | role         | class                    | sizes                                    |
+ * | ------------ | ------------------------ | ---------------------------------------- |
+ * | filled       | .hv-pill                 | default 32, .large 48                    |
+ * | outlined     | .hv-pill.outline         | default 32, .large 48                    |
+ * | dashed add   | .hv-dashed               | default 32                               |
+ * | text link    | .hv-text-button          | default 36, .large 48, .inline, .compact |
+ * | icon button  | .hv-icon-button          | .sm 28 (fixed), default 36, .lg 44       |
+ * | field        | .hv-input, .hv-field     | default 36, 48 on a phone                |
+ *
+ * Every size is a desktop floor: where a host declares `--hv-tap-min` (44px on
+ * a phone) a control grows to it, so unifying never shrinks a touch target.
  * `--hv-tap-min` and `--hv-input-font` are deliberately not in `tokens`, whose
  * per-`:host` redeclaration would stop one value on the card host inheriting
  * into every nested component.
@@ -155,6 +169,8 @@ export const base = css`
     cursor: pointer;
   }
 
+  /* -1px draws the ring on the control's own edge, so it is never clipped by a
+     scroller and never overlaps a neighbour. */
   button:focus-visible,
   input:focus-visible,
   select:focus-visible,
@@ -164,17 +180,19 @@ export const base = css`
     outline-offset: -1px;
   }
 
+  /* Filled: the one committing action of a surface. */
   .hv-pill {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: var(--hv-tap-min, auto);
+    min-height: max(32px, var(--hv-tap-min, 0px));
     border-radius: var(--hv-radius-chip);
-    border: none;
-    padding: 7px 14px;
-    font-size: 13px;
-    font-weight: 500;
+    border: 1px solid transparent;
+    padding: 0 14px;
+    font: 500 13px var(--hv-font);
+    white-space: nowrap;
     background: var(--hv-primary);
     color: var(--hv-text-on-primary);
   }
@@ -185,20 +203,42 @@ export const base = css`
     opacity: 0.5;
     cursor: default;
   }
+  /* A leading icon sits closer to the pill's rounded end than text does. */
+  .hv-pill.lead {
+    padding-left: 10px;
+  }
 
+  /* Outlined: a secondary action beside a filled one, or on its own. */
   .hv-pill.outline {
     background: transparent;
-    color: var(--hv-primary-darker);
-    border: 1px solid var(--hv-divider);
-    font-weight: 500;
+    color: var(--hv-text);
+    border-color: var(--hv-input-border);
   }
   .hv-pill.outline:hover {
     background: var(--hv-hover-overlay);
     opacity: 1;
   }
+  /* An outlined toggle while it is on. */
+  .hv-pill.outline.on {
+    border-color: var(--hv-primary);
+    background: var(--hv-primary-tint);
+    color: var(--hv-on-primary-tint);
+  }
 
   .hv-pill.danger {
     background: var(--hv-error);
+  }
+  /* Filled on a primary-coloured bar: the ink and the fill trade places. */
+  .hv-pill.inverse {
+    background: var(--hv-text-on-primary);
+    color: var(--hv-primary-strong);
+  }
+  /* The filled action with its words dropped (a phone's header): a circle. */
+  .hv-pill.round {
+    width: max(36px, var(--hv-tap-min, 0px));
+    height: max(36px, var(--hv-tap-min, 0px));
+    padding: 0;
+    border-radius: 50%;
   }
 
   /* A phone's committing action: a thumb target. */
@@ -208,30 +248,81 @@ export const base = css`
     font-size: 14.5px;
   }
 
+  /* Dashed: adds something optional that is not there yet. */
+  .hv-dashed {
+    box-sizing: border-box;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: max(32px, var(--hv-tap-min, 0px));
+    border: 1px dashed var(--hv-primary-tint-border);
+    background: none;
+    color: var(--hv-primary-dark);
+    border-radius: var(--hv-radius-input);
+    padding: 0 12px;
+    font: 500 12.5px var(--hv-font);
+  }
+  .hv-dashed:hover {
+    background: var(--hv-hover-overlay);
+  }
+
+  /* Text link: an action that reads as a word. */
   .hv-text-button {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: var(--hv-tap-min, auto);
+    gap: 6px;
+    min-height: max(36px, var(--hv-tap-min, 0px));
     background: none;
     border: none;
     color: var(--hv-primary-dark);
-    font: 500 13px var(--hv-font);
-    padding: 8px 12px;
+    font: 500 13.5px var(--hv-font);
+    padding: 0 12px;
     border-radius: var(--hv-radius-input);
+    white-space: nowrap;
   }
   .hv-text-button:hover {
     background: var(--hv-hover-overlay);
   }
+  .hv-text-button[disabled] {
+    color: var(--hv-text-tertiary);
+    cursor: default;
+  }
   .hv-text-button.danger {
     color: var(--hv-error-soft);
   }
+  /* Stacked under .hv-pill.large on a phone sheet, at its height. */
+  .hv-text-button.large {
+    min-height: 48px;
+    font-size: 14.5px;
+  }
+  /* In line with text or a field's edge: the padding moves into the gutter, so
+     the words align with what is above and below. */
+  .hv-text-button.inline {
+    padding: 0 8px;
+    margin-inline: -8px;
+  }
+  /* Inside a line of small text (a footer): no tap height of its own. */
+  .hv-text-button.compact {
+    min-height: 0;
+    padding: 0;
+    gap: 4px;
+    font-size: 12.5px;
+  }
+  .hv-text-button.compact:hover {
+    background: none;
+    text-decoration: underline;
+  }
 
+  /* Icon button: a glyph with no words. */
   .hv-icon-button {
+    box-sizing: border-box;
     display: inline-grid;
     place-items: center;
-    width: var(--hv-tap-min, 34px);
-    height: var(--hv-tap-min, 34px);
+    width: max(36px, var(--hv-tap-min, 0px));
+    height: max(36px, var(--hv-tap-min, 0px));
     border-radius: 50%;
     border: none;
     background: transparent;
@@ -239,12 +330,59 @@ export const base = css`
     padding: 0;
     flex: none;
   }
+  /* A row's own actions, which must not make the row taller: fixed, so a
+     touch layout that wants a finger target opts in with --hv-tap-min itself. */
+  .hv-icon-button.sm {
+    width: 28px;
+    height: 28px;
+  }
+  /* A bar's close or back, sized to the bar. */
+  .hv-icon-button.lg {
+    width: 44px;
+    height: 44px;
+  }
   .hv-icon-button:hover {
     background: var(--hv-hover-overlay);
   }
   .hv-icon-button[disabled] {
     opacity: 0.4;
     cursor: default;
+  }
+  /* Outlined beside an outlined pill, so it does not read as decoration. */
+  .hv-icon-button.outline {
+    border: 1px solid var(--hv-input-border);
+  }
+  .hv-icon-button.outline:hover {
+    border-color: var(--hv-primary);
+    color: var(--hv-primary-dark);
+  }
+  /* An outlined toggle while it is on, as .hv-pill.outline.on. */
+  .hv-icon-button.outline.on {
+    border-color: var(--hv-primary);
+    background: var(--hv-primary-tint);
+    color: var(--hv-on-primary-tint);
+  }
+
+  /* Segmented: two or three mutually exclusive options, such as Any/All. */
+  .hv-segmented {
+    display: inline-flex;
+    flex: none;
+    border: 1px solid var(--hv-divider);
+    border-radius: var(--hv-radius-chip);
+    overflow: hidden;
+  }
+  .hv-segmented button {
+    border: none;
+    background: none;
+    color: var(--hv-chip-text);
+    padding: 4px 12px;
+    font: 400 11.5px var(--hv-font);
+    min-height: var(--hv-tap-min, auto);
+  }
+  .hv-segmented button.on {
+    background: var(--hv-primary);
+    color: var(--hv-text-on-primary);
+    font-weight: 500;
   }
 
   .hv-label {
@@ -255,20 +393,48 @@ export const base = css`
     color: var(--hv-text-secondary);
   }
 
-  .hv-input {
+  /* Field: a text input or select (.hv-input), or a box that holds one beside
+     other content, such as chips or a drawn chevron (.hv-field). Both are 36px
+     at the desk and 48px on a phone. */
+  .hv-input,
+  .hv-field {
     box-sizing: border-box;
-    width: 100%;
     min-width: 0;
+    min-height: 36px;
     background: var(--hv-surface);
     color: var(--hv-text);
     border: 1px solid var(--hv-input-border);
     border-radius: var(--hv-radius-input);
-    padding: 9px 11px;
+    padding: 7px 11px;
     font: 400 var(--hv-input-font, 13.5px) var(--hv-font);
   }
-  .hv-input:focus {
+  .hv-input {
+    width: 100%;
+  }
+  .hv-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  :host([mobile]) .hv-input,
+  :host([mobile]) .hv-field {
+    min-height: 48px;
+  }
+  .hv-input:focus,
+  .hv-field:focus-within {
     border-color: var(--hv-primary);
     outline: none;
+  }
+  /* The input inside a .hv-field: the box draws the border and takes the height. */
+  .hv-field input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
   }
 
   /* A facet's count, dimmed by opacity so it keeps the ink around it, a status tone included. */

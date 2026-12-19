@@ -56,6 +56,18 @@ export const chip = css`
    * letters so the chip never vanishes. It is a block box, since text-overflow
    * does not act on an inline-flex one.
    */
+  /* A chip that is itself the control, as in the filter panel: one size up,
+     and the tap minimum where the host declares one. */
+  .hv-chip.lg {
+    gap: 5px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+  }
+  :host([mobile]) .hv-chip.lg {
+    min-height: var(--hv-tap-min, 36px);
+    padding: 0 14px;
+    font-size: 13.5px;
+  }
   .hv-chip.elide {
     display: inline-block;
     flex: 1 1 0;

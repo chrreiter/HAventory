@@ -209,6 +209,8 @@ export class HVOverflowMenu extends LitElement {
   @property({ type: String }) label = t('hv.menu.label');
   /** Use the white-on-primary treatment for the full view's app bar. */
   @property({ type: Boolean }) onPrimary = false;
+  /** A row's ⋮, at the row's own action size. */
+  @property({ type: Boolean }) small = false;
 
   @state() private _open = false;
   /** Stacking only: the menu is placed before it takes focus, below. */
@@ -318,7 +320,7 @@ export class HVOverflowMenu extends LitElement {
     return html`
       <button
         id="trigger"
-        class="hv-icon-button trigger ${this.onPrimary ? 'on-primary' : ''}"
+        class="hv-icon-button trigger ${this.small ? 'sm' : ''} ${this.onPrimary ? 'on-primary' : ''}"
         data-testid="overflow-trigger"
         aria-haspopup="menu"
         aria-expanded=${String(this._open)}

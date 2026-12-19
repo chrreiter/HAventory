@@ -109,26 +109,12 @@ export const organizeTab = css`
   :host(:not([mobile])) .value-row:focus-within .row-actions {
     visibility: visible;
   }
-  .row-actions button {
-    display: inline-grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border: none;
-    border-radius: 50%;
-    background: none;
-    color: var(--hv-text-secondary);
-    padding: 0;
-  }
   :host([mobile]) .row-actions button {
     width: var(--hv-tap-min, 44px);
     height: var(--hv-tap-min, 44px);
   }
   .row-actions button.danger {
     color: var(--hv-error);
-  }
-  .row-actions button:hover {
-    background: var(--hv-hover-overlay);
   }
   .expander {
     background: var(--hv-row-hover);

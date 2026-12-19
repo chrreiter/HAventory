@@ -137,16 +137,6 @@ export class HVFilterPanel extends LitElement {
         align-items: center;
       }
       /* Form values, sized like the selects and date fields beside them. */
-      .chip {
-        gap: 5px;
-        padding: 5px 12px;
-        font-size: 12.5px;
-      }
-      :host([mobile]) .chip {
-        min-height: var(--hv-tap-min, 36px);
-        padding: 0 14px;
-        font-size: 13.5px;
-      }
       .chip.more {
         border-style: dashed;
       }
@@ -154,21 +144,17 @@ export class HVFilterPanel extends LitElement {
         font-size: 11px;
         color: var(--hv-text-tertiary);
       }
+      /* The chips' size, not the card's 16px input size: these hold a select
+         or a date, which no browser zooms into. */
       .field {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        box-sizing: border-box;
-        background: var(--hv-input-bg);
-        border: 1px solid var(--hv-divider);
-        border-radius: var(--hv-radius-input);
-        color: var(--hv-text);
-        padding: 7px 11px;
-        font: 400 12.5px var(--hv-font);
+        font-size: 12.5px;
       }
-      /* The chips' size, not the card's 16px input size. */
+      /* On a desk a field sits in a row of chips, so it takes their height
+         rather than the 36px of a form; a phone keeps the 48px field. */
+      :host(:not([mobile])) .field {
+        min-height: 0;
+      }
       :host([mobile]) .field {
-        min-height: 46px;
         width: 100%;
         font-size: 13.5px;
       }
@@ -227,7 +213,7 @@ export class HVFilterPanel extends LitElement {
       /* The select fills the field, so the drawn chevron on top of it is clickable. */
       .field.select-field {
         position: relative;
-        padding-right: 27px;
+        padding-right: 34px;
       }
       .field.select-field select {
         flex: 1;
@@ -235,33 +221,15 @@ export class HVFilterPanel extends LitElement {
         /* The select is what takes the tap, so it takes the field's height. */
         min-height: var(--hv-tap-min, auto);
       }
+      /* Where .hv-select draws its chevron, so a filter's and an editor's line up. */
       .field .chevron {
         position: absolute;
-        right: 8px;
+        right: 12px;
         top: 50%;
         transform: translateY(-50%);
         display: inline-flex;
         color: var(--hv-text-secondary);
         pointer-events: none;
-      }
-      .segmented {
-        display: inline-flex;
-        border: 1px solid var(--hv-divider);
-        border-radius: var(--hv-radius-chip);
-        overflow: hidden;
-      }
-      .segmented button {
-        border: none;
-        background: none;
-        color: var(--hv-chip-text);
-        padding: 4px 12px;
-        font: 400 11.5px var(--hv-font);
-        min-height: var(--hv-tap-min, auto);
-      }
-      .segmented button.on {
-        background: var(--hv-primary);
-        color: var(--hv-text-on-primary);
-        font-weight: 500;
       }
       /* A "Show only" row is a full-width chip, so the stacked column has one right edge. */
       :host([mobile]) .check {
@@ -423,7 +391,7 @@ export class HVFilterPanel extends LitElement {
   ) {
     // The hue marks the applied state only; tinted at rest it would read as on.
     return html`<button
-      class="hv-chip toggle chip check ${on ? 'on' : ''} ${on && opts.warning ? 'warning' : ''}"
+      class="hv-chip toggle lg chip check ${on ? 'on' : ''} ${on && opts.warning ? 'warning' : ''}"
       aria-pressed=${String(on)}
       data-testid=${opts.testid ?? 'filter-check'}
       @click=${onToggle}
@@ -458,12 +426,12 @@ export class HVFilterPanel extends LitElement {
         <span class="hv-label">${t('hv.filter.where')}</span>
         <div class="chips">
           ${this._location.renderTrigger({
-            triggerClass: `hv-chip toggle chip ${f.locationIds.length ? 'on' : ''}`,
+            triggerClass: `hv-chip toggle lg chip ${f.locationIds.length ? 'on' : ''}`,
             testid: 'filter-location',
             holderId: LOCATION_TREE_ID,
             trigger: html`${icon('mapMarker', 14)}${label}${icon('chevronDown', 14)}`,
           })}
-          <label class="field select-field ${f.areaId ? 'on' : ''}" data-testid="filter-area">
+          <label class="hv-field field select-field ${f.areaId ? 'on' : ''}" data-testid="filter-area">
             <span class="hv-sr-only">${t('hv.filter.area')}</span>
             <select
               .value=${f.areaId ?? ''}
@@ -517,7 +485,7 @@ export class HVFilterPanel extends LitElement {
         <div class="chips">
           ${shown.map(
             (c) => html`<button
-              class="hv-chip toggle chip ${selected.has(c.value) ? 'on' : ''}"
+              class="hv-chip toggle lg chip ${selected.has(c.value) ? 'on' : ''}"
               data-testid="filter-category"
               data-value=${c.value}
               aria-pressed=${String(selected.has(c.value))}
@@ -551,7 +519,7 @@ export class HVFilterPanel extends LitElement {
         <div class="group-head">
           <span class="hv-label">${t('hv.field.tags')}</span>
           <!-- Beside the word it qualifies, as Sort's direction toggle is. -->
-          <span class="segmented" role="radiogroup" aria-label=${t('hv.filter.tagMatchMode')}>
+          <span class="hv-segmented" role="radiogroup" aria-label=${t('hv.filter.tagMatchMode')}>
             ${(['any', 'all'] as const).map(
               (mode) => html`<button
                 class=${f.tagsMode === mode ? 'on' : ''}
@@ -569,7 +537,7 @@ export class HVFilterPanel extends LitElement {
         <div class="chips">
           ${shown.map(
             (t) => html`<button
-              class="hv-chip toggle tag chip ${selected.has(t.value) ? 'on' : ''}"
+              class="hv-chip toggle tag lg chip ${selected.has(t.value) ? 'on' : ''}"
               data-testid="filter-tag"
               data-value=${t.value}
               aria-pressed=${String(selected.has(t.value))}
@@ -581,7 +549,7 @@ export class HVFilterPanel extends LitElement {
           )}
           ${extras.map(
             (t) => html`<button
-              class="hv-chip toggle tag chip on"
+              class="hv-chip toggle tag lg chip on"
               data-testid="filter-tag"
               data-value=${t}
               aria-pressed="true"
@@ -593,7 +561,7 @@ export class HVFilterPanel extends LitElement {
           ${this._renderMore('filter-tag-more', hidden, () => {
             this._showAllTags = true;
           })}
-          <label class="field" data-testid="filter-tag-add">
+          <label class="hv-field field" data-testid="filter-tag-add">
             <span class="hv-sr-only">${t('hv.filter.addTag')}</span>
             <input
               type="search"
@@ -617,7 +585,7 @@ export class HVFilterPanel extends LitElement {
   /** The "More…" chip that expands a cut facet, when the cut hid anything. */
   private _renderMore(testid: string, hidden: number, onClick: () => void) {
     if (hidden <= 0) return null;
-    return html`<button class="hv-chip toggle chip more" data-testid=${testid} @click=${onClick}>
+    return html`<button class="hv-chip toggle lg chip more" data-testid=${testid} @click=${onClick}>
       ${t('hv.filter.more')} <span class="hv-tally">${hidden}</span>
     </button>`;
   }
@@ -636,7 +604,7 @@ export class HVFilterPanel extends LitElement {
             if (this.mobile)
               return this._renderCheckbox(t(label), on, toggle, { warning: !!tone, tally, testid });
             return html`<button
-              class="hv-chip toggle chip ${on ? `on ${tone}` : ''}"
+              class="hv-chip toggle lg chip ${on ? `on ${tone}` : ''}"
               data-testid=${testid}
               aria-pressed=${String(on)}
               @click=${toggle}
@@ -669,7 +637,7 @@ export class HVFilterPanel extends LitElement {
             const tone = on && s !== DEFAULT_STATUS ? statusTone(s, this.statuses) : null;
             const tally = statusCount(c, s);
             return html`<button
-              class="hv-chip toggle chip hv-status-chip ${on ? 'on' : ''} ${tone?.toneClass ?? ''}"
+              class="hv-chip toggle lg chip hv-status-chip ${on ? 'on' : ''} ${tone?.toneClass ?? ''}"
               style=${ifDefined(tone?.toneStyle)}
               data-testid="filter-status"
               data-value=${s}
@@ -706,7 +674,7 @@ export class HVFilterPanel extends LitElement {
     const dateOf = (iso: string | null) => (iso ? iso.slice(0, 10) : '');
     const toIso = (raw: string) => (raw ? `${raw}T00:00:00Z` : null);
 
-    return html`<span class="field ${value ? 'on' : 'muted'}" data-testid=${`filter-${field}-date`}>
+    return html`<span class="hv-field field ${value ? 'on' : 'muted'}" data-testid=${`filter-${field}-date`}>
       ${icon('calendar', 14)}
       <button
         class="direction"
@@ -751,7 +719,7 @@ export class HVFilterPanel extends LitElement {
       <div class="group">
         <span class="hv-label">${t('hv.filter.sort')}</span>
         <div class="chips">
-          <label class="field select-field" data-testid="filter-sort-field">
+          <label class="hv-field field select-field" data-testid="filter-sort-field">
             <span class="hv-sr-only">${t('hv.filter.sortBy')}</span>
             <select
               @change=${(e: Event) =>
@@ -767,7 +735,7 @@ export class HVFilterPanel extends LitElement {
             </select>
             <span class="chevron">${icon('chevronDown', 14)}</span>
           </label>
-          <span class="segmented" role="radiogroup" aria-label=${t('hv.filter.sortDirection')}>
+          <span class="hv-segmented" role="radiogroup" aria-label=${t('hv.filter.sortDirection')}>
             ${(['desc', 'asc'] as const).map(
               (order) => html`<button
                 class=${f.sort.order === order ? 'on' : ''}

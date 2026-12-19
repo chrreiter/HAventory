@@ -116,16 +116,6 @@ export class HVDetailSheet extends LitElement {
         font-size: 16px;
         font-weight: 500;
       }
-      .bar button.tap {
-        min-width: 44px;
-        min-height: 44px;
-        border: none;
-        background: none;
-        color: var(--hv-text-secondary);
-        display: inline-grid;
-        place-items: center;
-        border-radius: 50%;
-      }
       .bar .back {
         display: inline-flex;
         align-items: center;
@@ -137,14 +127,6 @@ export class HVDetailSheet extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-      }
-      .bar .text-action {
-        border: none;
-        background: none;
-        color: var(--hv-primary-dark);
-        min-height: 44px;
-        padding: 0 14px;
-        font: 500 14px var(--hv-font);
       }
       .title {
         padding: 2px 18px 10px;
@@ -296,20 +278,6 @@ export class HVDetailSheet extends LitElement {
         min-width: 0;
         overflow-wrap: anywhere;
       }
-      /* The negative margin puts the tap target's padding in the row's gutter. */
-      .fact .text-action {
-        border: none;
-        background: none;
-        color: var(--hv-primary-dark);
-        min-height: 44px;
-        padding: 0 8px;
-        margin-right: -8px;
-        font: 500 13.5px var(--hv-font);
-        white-space: nowrap;
-      }
-      .fact .text-action[disabled] {
-        color: var(--hv-text-tertiary);
-      }
       /* user-select: all takes the whole id in one tap, the copy route left
          when HA over plain http:// has no clipboard API. */
       .fact .value.id {
@@ -333,26 +301,6 @@ export class HVDetailSheet extends LitElement {
       }
       .actions .pair > button {
         white-space: nowrap;
-      }
-      /* Beside an .hv-pill.large, whose height the stretch grid shares. */
-      .actions .outline {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        min-height: 48px;
-        border: 1px solid var(--hv-input-border);
-        background: none;
-        color: var(--hv-text);
-        border-radius: var(--hv-radius-chip);
-        font: 500 14.5px var(--hv-font);
-      }
-      .actions .danger {
-        min-height: 48px;
-        border: none;
-        background: none;
-        color: var(--hv-error-soft);
-        font: 400 14px var(--hv-font);
       }
       /* One sideways-scrolling row, so the facts below stay within reach. */
       .gallery {
@@ -717,7 +665,7 @@ export class HVDetailSheet extends LitElement {
     return html`<div class="fact" data-testid="sheet-fact" data-key="container">
       <span>${t('hv.relations.inside')}</span>
       <button
-        class="text-action value"
+        class="hv-text-button inline value"
         data-testid="sheet-container"
         @click=${() => this._send('open-related', { itemId: nearest.id })}
       >
@@ -732,7 +680,7 @@ export class HVDetailSheet extends LitElement {
     if (back && this.item) {
       const itemId = this.item.id;
       return html`<button
-        class="text-action back"
+        class="hv-text-button back"
         data-testid="sheet-back-to"
         aria-label=${t('hv.relations.backTo', { name: back.name })}
         @click=${() => this._send('back', { itemId })}
@@ -741,7 +689,7 @@ export class HVDetailSheet extends LitElement {
       </button>`;
     }
     return html`<button
-      class="tap"
+      class="hv-icon-button lg"
       data-testid="sheet-close"
       aria-label=${t('hv.action.close')}
       @click=${() => this._leaveEdit('close')}
@@ -763,7 +711,7 @@ export class HVDetailSheet extends LitElement {
             >${parts.path ? renderPathLine(parts.segments) : parts.areaName ? '' : t('hv.term.noLocation')}</span
           ></span
         >
-        <button class="text-action" data-testid="sheet-edit" @click=${this._edit}>
+        <button class="hv-text-button inline" data-testid="sheet-edit" @click=${this._edit}>
           ${t('hv.action.edit')}
         </button>
       </div>
@@ -914,7 +862,7 @@ export class HVDetailSheet extends LitElement {
                 ${
                   canBumpReminder(item)
                     ? html`<button
-                      class="text-action"
+                      class="hv-text-button inline"
                       data-testid="sheet-reminder-bump"
                       title=${t('hv.sheet.markDoneTitle')}
                       ?disabled=${this.busy}
@@ -951,7 +899,7 @@ export class HVDetailSheet extends LitElement {
           <span>${t('hv.term.id')}</span>
           <code class="value id" data-testid="sheet-id">${item.id}</code>
           <button
-            class="text-action"
+            class="hv-text-button inline"
             data-testid="sheet-copy-id"
             @click=${() => void this._copyFlash.copy(item.id)}
           >
@@ -992,11 +940,11 @@ export class HVDetailSheet extends LitElement {
         <div class="pair">
           ${
             item.checked_out
-              ? html`<button class="outline" data-testid="sheet-check-in" @click=${() => this._emit('check-in')}>
+              ? html`<button class="hv-pill outline large" data-testid="sheet-check-in" @click=${() => this._emit('check-in')}>
                 ${icon('account', 18)}${t('hv.action.checkIn')}
               </button>`
               : html`<button
-                class="outline"
+                class="hv-pill outline large"
                 data-testid="sheet-check-out"
                 @click=${() => {
                   this._checkoutOpen = true;
@@ -1009,7 +957,7 @@ export class HVDetailSheet extends LitElement {
             ${icon('pencil', 18)}${t('hv.sheet.editDetails')}
           </button>
         </div>
-        <button class="danger" data-testid="sheet-delete" @click=${() => this._emit('request-delete')}>
+        <button class="hv-text-button danger large" data-testid="sheet-delete" @click=${() => this._emit('request-delete')}>
           ${t('hv.action.deleteItem')}
         </button>
       </div>
@@ -1020,7 +968,7 @@ export class HVDetailSheet extends LitElement {
     return html`
       <div class="bar edit">
         <button
-          class="tap"
+          class="hv-icon-button lg"
           data-testid="sheet-back"
           aria-label=${t('hv.action.back')}
           @click=${() => this._leaveEdit('read')}

@@ -95,27 +95,6 @@ export class HVFullSidebar extends LitElement {
         font-size: 11.5px;
         color: var(--hv-text-tertiary);
       }
-      /* The filter panel's Any/All control, in this shadow root. */
-      .segmented {
-        display: inline-flex;
-        flex: none;
-        border: 1px solid var(--hv-divider);
-        border-radius: var(--hv-radius-chip);
-        overflow: hidden;
-      }
-      .segmented button {
-        border: none;
-        background: none;
-        color: var(--hv-chip-text);
-        padding: 4px 10px;
-        font: 400 11.5px var(--hv-font);
-        min-height: var(--hv-tap-min, auto);
-      }
-      .segmented button.on {
-        background: var(--hv-primary);
-        color: var(--hv-text-on-primary);
-        font-weight: 500;
-      }
       /* Reserves the action's room so the tallies line up as one column. */
       .head-action {
         flex: none;
@@ -149,14 +128,6 @@ export class HVFullSidebar extends LitElement {
       }
       .new-location input {
         flex: 1;
-        min-width: 0;
-        box-sizing: border-box;
-        background: var(--hv-surface);
-        border: 1px solid var(--hv-input-border);
-        border-radius: var(--hv-radius-input);
-        padding: 7px 10px;
-        font: 400 var(--hv-input-font, 13px) var(--hv-font);
-        color: var(--hv-text);
       }
     `,
   ];
@@ -256,7 +227,7 @@ export class HVFullSidebar extends LitElement {
 
   /** The filter panel's any/all tag mode, shown here so it does not work unseen. */
   private _renderTagsMode(mode: 'any' | 'all') {
-    return html`<span class="segmented" role="radiogroup" aria-label=${t('hv.filter.tagMatchMode')}>
+    return html`<span class="hv-segmented" role="radiogroup" aria-label=${t('hv.filter.tagMatchMode')}>
       ${(['any', 'all'] as const).map(
         (m) => html`<button
           class=${mode === m ? 'on' : ''}
@@ -467,6 +438,7 @@ export class HVFullSidebar extends LitElement {
         this._creatingLocation
           ? html`<div class="new-location">
               <input
+                class="hv-input"
                 id="sidebar-new-location-input"
                 data-testid="sidebar-new-location-name"
                 placeholder=${t('hv.fullView.newLocationName')}

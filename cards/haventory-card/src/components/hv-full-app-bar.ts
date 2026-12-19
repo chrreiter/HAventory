@@ -95,16 +95,7 @@ export class HVFullAppBar extends LitElement {
         white-space: nowrap;
       }
       .appbar .tap {
-        width: var(--hv-tap-min, 36px);
-        height: var(--hv-tap-min, 36px);
-        border: none;
-        border-radius: 50%;
-        background: none;
         color: #fff;
-        display: inline-grid;
-        place-items: center;
-        padding: 0;
-        flex: none;
       }
       .appbar .tap:hover {
         background: rgba(255, 255, 255, 0.16);
@@ -205,7 +196,7 @@ export class HVFullAppBar extends LitElement {
           gap: 8px;
         }
         .appbar.tight .add {
-          padding: 7px 10px;
+          padding: 0 10px;
         }
         /* Second step. */
         .appbar.tighter .search {
@@ -214,15 +205,6 @@ export class HVFullAppBar extends LitElement {
       }
       .appbar .add {
         flex: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        border: none;
-        border-radius: var(--hv-radius-chip);
-        background: #fff;
-        color: var(--hv-primary-strong);
-        padding: 7px 15px;
-        font: 500 13px var(--hv-font);
       }
       /* The full view's own breakpoint: this surface is sized by the viewport,
          not the card, so a media query is the right signal. */
@@ -263,12 +245,8 @@ export class HVFullAppBar extends LitElement {
           min-height: 30px;
           padding: 5px 11px;
         }
-        .appbar .ghost,
-        .appbar .add {
+        .appbar .ghost {
           min-height: var(--hv-tap-min, auto);
-        }
-        .appbar .add {
-          padding: 0 14px;
         }
 
         /* The count is the one item that shrinks, which keeps Clear on the first
@@ -366,7 +344,7 @@ export class HVFullAppBar extends LitElement {
     return html`
       <div class="appbar selecting" data-testid="selection-bar">
         <button
-          class="tap"
+          class="hv-icon-button tap"
           data-testid="exit-selection"
           aria-label=${t('hv.fullView.exitSelection')}
           @click=${() => this._emit('exit-selection')}
@@ -421,7 +399,7 @@ export class HVFullAppBar extends LitElement {
   private _renderMenuButton() {
     if (!this.narrow) return null;
     return html`<button
-      class="tap"
+      class="hv-icon-button tap"
       data-testid="panel-menu"
       aria-label=${t('hv.fullView.openMenu')}
       title=${t('hv.fullView.menu')}
@@ -455,7 +433,7 @@ export class HVFullAppBar extends LitElement {
             this.embedded
               ? this._renderMenuButton()
               : html`<button
-                class="tap"
+                class="hv-icon-button tap"
                 data-testid="expand-toggle"
                 aria-label=${t('hv.fullView.close')}
                 @click=${() => this._emit('request-close')}
@@ -478,7 +456,7 @@ export class HVFullAppBar extends LitElement {
           <!-- A phone's first row only fits the short label, and a tight bar
                draws the icon alone; the accessible name is always the full one. -->
           <button
-            class="add"
+            class="hv-pill inverse lead add"
             data-testid="full-add-item"
             aria-label=${t('hv.card.addItem')}
             title=${t('hv.card.addItem')}
@@ -489,7 +467,7 @@ export class HVFullAppBar extends LitElement {
             >
           </button>
           <button
-            class="tap"
+            class="hv-icon-button tap"
             data-testid="full-organize"
             aria-label=${t('hv.organize.title')}
             title=${t('hv.organize.title')}

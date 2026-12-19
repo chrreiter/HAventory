@@ -440,6 +440,7 @@ export class HVOrganizeStatuses extends LitElement {
                     : null
                 }
                 <button
+                  class="hv-icon-button sm"
                   data-testid="status-edit"
                   aria-label=${t('hv.organize.statusEdit', { label: shown })}
                   title=${t('hv.action.edit')}
@@ -452,7 +453,7 @@ export class HVOrganizeStatuses extends LitElement {
                     ? null
                     : html`
                       <button
-                        class="danger"
+                        class="hv-icon-button sm danger"
                         data-testid="status-remove"
                         aria-label=${t('hv.organize.statusDelete', { label: shown })}
                         title=${t('hv.action.delete')}

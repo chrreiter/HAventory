@@ -98,7 +98,8 @@ describe('haventory-card while its runtime is loading', () => {
   it("takes the shell's header row at the shell's own breakpoint", () => {
     const shell = componentCss('hv-card-shell');
     expect(shell).toMatch(/\.header \{[^}]*padding: 14px 16px 10px;/);
-    expect(shell).toMatch(/\.header \.expand \{[^}]*height: var\(--hv-tap-min, 36px\);/);
+    // The expand toggle is the row's tallest control, at the shared icon button's size.
+    expect(shell).toMatch(/\.hv-icon-button \{[^}]*height: max\(36px, var\(--hv-tap-min, 0px\)\);/);
     expect(shell).toMatch(/:host\(\[mobile\]\) \{[^}]*--hv-tap-min: 44px;/);
     expect(PLACEHOLDER_HEAD_PX).toEqual({ wide: 14 + 36 + 10, mobile: 14 + 44 + 10 });
     expect(PLACEHOLDER_MOBILE_MAX_PX).toBe(MOBILE_BREAKPOINT + 2);

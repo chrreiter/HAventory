@@ -141,9 +141,6 @@ export class HVFullView extends LitElement {
           --hv-tap-min: 44px;
           --hv-input-font: 16px;
         }
-        .filters-button {
-          min-height: var(--hv-tap-min, auto);
-        }
         /*
          * The panel pads its own sides by 16px when mobile, on top of the
          * holder's 20px, which left its content 16px right of the heading and
@@ -187,22 +184,6 @@ export class HVFullView extends LitElement {
       /* The segments and count wrap as one run; the chip sits outside it. */
       .crumb > .hv-chip-line-text {
         flex: 1;
-      }
-      .filters-button {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        border: 1px solid var(--hv-divider);
-        background: none;
-        color: var(--hv-text-secondary);
-        border-radius: var(--hv-radius-chip);
-        padding: 6px 13px;
-        font: 500 12.5px var(--hv-font);
-      }
-      .filters-button.on {
-        border-color: var(--hv-primary);
-        background: var(--hv-primary-tint);
-        color: var(--hv-on-primary-tint);
       }
       /* Slotted into the table, so styled in this tree. */
       .empty {
@@ -589,7 +570,7 @@ export class HVFullView extends LitElement {
               : null
           }
           <button
-            class="filters-button ${this._filtersOpen ? 'on' : ''}"
+            class="hv-pill outline filters-button ${this._filtersOpen ? 'on' : ''}"
             data-testid="full-filters-toggle"
             aria-expanded=${String(this._filtersOpen)}
             aria-controls=${FILTER_PANEL_ID}
