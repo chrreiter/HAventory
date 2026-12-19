@@ -18,6 +18,7 @@ import type { DistinctValue } from '../store/types';
 import type { HVLocationTree } from './hv-location-tree';
 import type { OrganizeTab } from './hv-organize-dialog';
 import './hv-location-tree';
+import { onEnter, onEscape } from '../ui/keyboard';
 
 /** The sidebar's collapsible sections, in the order they appear. */
 export type SidebarSection = 'locations' | 'status' | 'categories' | 'tags';
@@ -477,8 +478,11 @@ export class HVFullSidebar extends LitElement {
                 placeholder=${t('hv.fullView.newLocationName')}
                 aria-label=${t('hv.fullView.newLocationName')}
                 @keydown=${(e: KeyboardEvent) => {
-                  if (e.key === 'Enter') void this._createLocation((e.target as HTMLInputElement).value);
-                  if (e.key === 'Escape') this._creatingLocation = false;
+                  const input = e.target as HTMLInputElement;
+                  // Stopped, or the full view's own Escape closes behind the field.
+                  if (!onEscape(() => (this._creatingLocation = false))(e)) {
+                    onEnter(() => void this._createLocation(input.value))(e);
+                  }
                 }}
               />
               <button

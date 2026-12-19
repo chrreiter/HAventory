@@ -207,6 +207,23 @@ describe('hv-full-sidebar: locations', () => {
     expect(created?.parent_id).toBe('garage');
   });
 
+  // The sidebar sits inside the full view, whose modal closes on Escape: an
+  // Escape that left the field would take the whole view down with it.
+  it('closes only the new-name field on Escape', async () => {
+    const { el, sr } = await mount({ items: [], locations });
+    (q(sr, '[data-testid="sidebar-new-location"]') as HTMLButtonElement).click();
+    await settle(el);
+
+    const behind = vi.fn();
+    el.parentElement?.addEventListener('keydown', behind);
+    const input = q(sr, '[data-testid="sidebar-new-location-name"]') as HTMLInputElement;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    await settle(el);
+
+    expect(q(sr, '[data-testid="sidebar-new-location-name"]')).toBeNull();
+    expect(behind).not.toHaveBeenCalled();
+  });
+
   it('reports a failed create inline instead of throwing it away', async () => {
     const { el, store, sr } = await mount({ items: [], locations });
     store.createLocation = async () => {
