@@ -3,6 +3,8 @@ import type { ReactiveControllerHost, TemplateResult } from 'lit';
 import { Picker } from './picker';
 import type { PickerHolder, PickerOptions } from './picker';
 import type { HvEvent } from '../events';
+import type { Location } from '../store/types';
+import { errorText } from '../store/server-error';
 import '../components/hv-location-tree';
 
 /** The disclosure around `hv-location-tree`: `Picker`'s trigger and holder, closed by a pick. */
@@ -40,5 +42,20 @@ export class LocationPicker extends Picker {
     >
       ${this.open ? tree() : null}
     </div>`;
+  }
+}
+
+/**
+ * Create a location from an inline field: the created location, or the
+ * sentence to show beside the field. The sidebar and the editor's picker both
+ * create inline, and a reader who meets a failure on both meets one wording.
+ */
+export async function createLocationInline(
+  create: () => Promise<Location> | undefined,
+): Promise<{ created: Location | undefined; error: null } | { created: null; error: string }> {
+  try {
+    return { created: await create(), error: null };
+  } catch (err) {
+    return { created: null, error: errorText(err, 'hv.editor.locationCreateFailed') };
   }
 }

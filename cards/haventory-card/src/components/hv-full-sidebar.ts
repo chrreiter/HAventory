@@ -1,4 +1,5 @@
 import { AREAS_NOT_LOADED } from '../ui/area';
+import { createLocationInline } from '../ui/location-picker';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
@@ -6,7 +7,6 @@ import { browseRow } from '../ui/browse-row';
 import { rovingTarget, syncRovingTabindex } from '../ui/roving-list';
 import { icon } from '../ui/icons';
 import { t } from '../i18n';
-import { serverErrorText } from '../store/server-error';
 import { defaultFilters, soleLocationId } from '../store/store';
 import { countLocations } from '../store/location-tree';
 import { SliceWatch } from '../ui/slice-watch';
@@ -228,17 +228,11 @@ export class HVFullSidebar extends LitElement {
     const trimmed = name.trim();
     if (!trimmed) return;
     this._locationError = null;
-    try {
-      // Under whatever the sidebar has selected, which is what "add here" means in a tree.
-      await this.store?.createLocation(
-        trimmed,
-        soleLocationId(this._view.state?.filters ?? defaultFilters()),
-        null,
-      );
-      this._creatingLocation = false;
-    } catch (err) {
-      this._locationError = serverErrorText(err, t('hv.editor.locationCreateFailed'));
-    }
+    // Under whatever the sidebar has selected, which is what "add here" means in a tree.
+    const parentId = soleLocationId(this._view.state?.filters ?? defaultFilters());
+    const { error } = await createLocationInline(() => this.store?.createLocation(trimmed, parentId, null));
+    if (error === null) this._creatingLocation = false;
+    else this._locationError = error;
   }
 
   private _organize(tab: OrganizeTab) {

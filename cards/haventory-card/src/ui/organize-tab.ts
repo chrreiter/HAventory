@@ -2,9 +2,7 @@ import { css, html } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
 import { t } from '../i18n';
-import type { TranslationKey } from '../i18n';
 import { describeFailure } from '../components/hv-bulk-bar';
-import { serverErrorText } from '../store/server-error';
 import type { BulkFailure } from '../store/types';
 import { icon } from './icons';
 import type { IconName } from './icons';
@@ -275,10 +273,7 @@ export const organizeTab = css`
   }
 `;
 
-/** The failed request's own refusal, or the card's fallback sentence. */
-export function errorText(err: unknown, fallback: TranslationKey, params?: Record<string, string>): string {
-  return serverErrorText(err, t(fallback, params));
-}
+export { errorText } from '../store/server-error';
 
 /**
  * Scroll a disclosure into view as it opens, and give a form's field the

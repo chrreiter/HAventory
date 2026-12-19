@@ -1,5 +1,4 @@
 import { t } from '../i18n';
-import { serverErrorText } from '../store/server-error';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { emitter } from '../events';
@@ -10,7 +9,7 @@ import { chip } from '../ui/chip';
 import { areaMarkName, locationPathParts, pathTitle, renderAreaChip } from '../ui/location-path';
 import { areaNameById } from '../ui/area';
 import { icon } from '../ui/icons';
-import { LocationPicker } from '../ui/location-picker';
+import { createLocationInline, LocationPicker } from '../ui/location-picker';
 import { containerPick } from '../ui/item-form';
 import { isOrInside } from '../ui/relations';
 import type { ContainerPick } from '../ui/item-form';
@@ -146,14 +145,15 @@ export class HVEditorLocation extends LitElement {
     const create = this.createLocation;
     if (!create) return;
     this._locationError = null;
-    try {
-      const created = await create(name, parentId, areaId);
-      this._createdLocations = [...this._createdLocations, created];
-      this._emit('change', { locationId: created.id, areaId: null, container: null });
-      this._location.close();
-    } catch (err) {
-      this._locationError = serverErrorText(err, t('hv.editor.locationCreateFailed'));
+    const { created, error } = await createLocationInline(() => create(name, parentId, areaId));
+    if (error !== null) {
+      this._locationError = error;
+      return;
     }
+    if (!created) return;
+    this._createdLocations = [...this._createdLocations, created];
+    this._emit('change', { locationId: created.id, areaId: null, container: null });
+    this._location.close();
   }
 
   /** An item cannot go inside itself, or inside anything it holds. */
