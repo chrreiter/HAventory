@@ -7,6 +7,7 @@ import { editorFields } from '../ui/editor-fields';
 import { icon } from '../ui/icons';
 import { itemPathParts, pathLabel } from '../ui/location-path';
 import { emitter } from '../events';
+import type { HvEvent } from '../events';
 import type { AreaRef, Item } from '../store/types';
 import { onEnter } from '../ui/keyboard';
 
@@ -205,4 +206,41 @@ declare global {
   interface HTMLElementTagNameMap {
     'hv-item-search': HVItemSearch;
   }
+}
+
+export interface ItemPickerOptions {
+  testid: string;
+  search: ItemSearch | null;
+  exclude: ReadonlySet<string>;
+  excludeWhere?: ((item: Item) => boolean) | null;
+  areas: AreaRef[];
+  placeholder: string;
+  mobile?: boolean;
+  onPick: (item: Item) => void;
+}
+
+/**
+ * An `hv-item-search` wired as an inline picker. The pick is stopped here, so
+ * a form or sheet around the picker never reads it as its own event.
+ */
+export function itemPicker(opts: ItemPickerOptions) {
+  return html`<hv-item-search
+    data-testid=${opts.testid}
+    .search=${opts.search}
+    .exclude=${opts.exclude}
+    .excludeWhere=${opts.excludeWhere ?? null}
+    .areas=${opts.areas}
+    ?mobile=${opts.mobile ?? false}
+    placeholder=${opts.placeholder}
+    @pick=${(e: HvEvent<'hv-item-search', 'pick'>) => {
+      e.stopPropagation();
+      opts.onPick(e.detail.item);
+    }}
+  ></hv-item-search>`;
+}
+
+/** Put the caret in the picker `host` just drew, once its render has landed. */
+export async function focusItemPicker(host: LitElement): Promise<void> {
+  await host.updateComplete;
+  host.renderRoot.querySelector<HVItemSearch>('hv-item-search')?.focus();
 }

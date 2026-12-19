@@ -10,9 +10,8 @@ import { itemPathParts, pathLabel } from '../ui/location-path';
 import { isOrInside } from '../ui/relations';
 import type { RelationBindings } from '../ui/relations';
 import { emitter } from '../events';
-import type { HvEvent } from '../events';
 import type { AreaRef, Item } from '../store/types';
-import './hv-item-search';
+import { focusItemPicker, itemPicker } from './hv-item-search';
 
 /**
  * The read sheet's view of the items around one item: the container it sits
@@ -347,20 +346,19 @@ export class HVItemRelations extends LitElement {
 
   private _renderSearch(item: Item) {
     const link = this._searching === 'link';
-    return html`<hv-item-search
-      data-testid=${link ? 'relation-link-search' : 'relation-put-search'}
-      .search=${this.relations?.search ?? null}
-      .exclude=${new Set(link ? [item.id, ...item.related_ids] : this._contents.map((c) => c.id))}
-      .excludeWhere=${link ? null : (candidate: Item) => this._cannotGoInside(candidate, item)}
-      .areas=${this.areas}
-      placeholder=${t(link ? 'hv.relations.linkSearch' : 'hv.relations.putSearch')}
-      @pick=${(e: HvEvent<'hv-item-search', 'pick'>) => {
-        e.stopPropagation();
-        if (link) this._emit('link', { item: e.detail.item });
-        else this._emit('put-inside', { item: e.detail.item });
+    return itemPicker({
+      testid: link ? 'relation-link-search' : 'relation-put-search',
+      search: this.relations?.search ?? null,
+      exclude: new Set(link ? [item.id, ...item.related_ids] : this._contents.map((c) => c.id)),
+      excludeWhere: link ? null : (candidate: Item) => this._cannotGoInside(candidate, item),
+      areas: this.areas,
+      placeholder: t(link ? 'hv.relations.linkSearch' : 'hv.relations.putSearch'),
+      onPick: (picked) => {
+        if (link) this._emit('link', { item: picked });
+        else this._emit('put-inside', { item: picked });
         this._searching = null;
-      }}
-    ></hv-item-search>`;
+      },
+    });
   }
 
   /** The box itself, anything holding it (a loop), or anything already directly in it. */
@@ -371,8 +369,7 @@ export class HVItemRelations extends LitElement {
   private async _startSearch(kind: 'link' | 'put') {
     this._addOpen = false;
     this._searching = kind;
-    await this.updateComplete;
-    this.shadowRoot?.querySelector('hv-item-search')?.focus();
+    await focusItemPicker(this);
   }
 
   /** A new item inside, or one already in the inventory moved in. */
