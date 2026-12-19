@@ -274,7 +274,7 @@ export class HVFilterPanel extends LitElement {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        border-top: 1px solid var(--hv-divider);
+        border-top: 1px solid var(--hv-row-divider);
         padding-top: 10px;
         font-size: 12px;
         color: var(--hv-text-secondary);

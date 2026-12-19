@@ -58,7 +58,7 @@ export class HVItemRelations extends LitElement {
         grid-template-columns: minmax(0, 1fr);
         gap: 1px;
         background: var(--hv-row-divider);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         overflow: hidden;
       }
       li > button {
@@ -136,7 +136,7 @@ export class HVItemRelations extends LitElement {
         gap: 8px;
         margin: 0 14px 12px;
         padding: 10px 12px;
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         background: var(--hv-warn-bg, var(--hv-surface-raised));
         color: var(--hv-text);
         font-size: 13.5px;

@@ -105,7 +105,7 @@ export class HVDataTable extends LitElement {
       }
       .head {
         --hv-table-pad-y: 7px;
-        border-bottom: 1px solid var(--hv-divider);
+        border-bottom: 1px solid var(--hv-row-divider);
         font-size: 11.5px;
         font-weight: 500;
         letter-spacing: 0.4px;
@@ -331,7 +331,7 @@ export class HVDataTable extends LitElement {
         border-radius: 3px;
         border: 1.5px solid var(--hv-text-tertiary);
         background: none;
-        color: #fff;
+        color: var(--hv-text-on-primary);
         padding: 0;
       }
       /* A touch-sized hit area around a checkbox-sized box. */
@@ -342,8 +342,8 @@ export class HVDataTable extends LitElement {
       }
       .box.on,
       .box.mixed {
-        background: var(--hv-primary-dark);
-        border-color: var(--hv-primary-dark);
+        background: var(--hv-primary);
+        border-color: var(--hv-primary);
       }
       .empty {
         padding: 32px 20px;

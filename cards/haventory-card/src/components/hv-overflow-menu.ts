@@ -69,11 +69,12 @@ export class HVOverflowMenu extends LitElement {
       :host {
         display: inline-block;
       }
+      /* Takes the bar's ink, which differs between its normal and selection fills. */
       .trigger.on-primary {
-        color: #fff;
+        color: inherit;
       }
       .trigger.on-primary:hover {
-        background: rgba(255, 255, 255, 0.16);
+        background: color-mix(in srgb, currentColor 16%, transparent);
       }
       .trigger[aria-expanded='true'] {
         background: var(--hv-primary-tint);
@@ -90,7 +91,7 @@ export class HVOverflowMenu extends LitElement {
         max-width: 80vw;
         background: var(--hv-surface);
         color: var(--hv-text);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         box-shadow: var(--hv-shadow-menu);
         overflow: hidden;
         padding: 6px 0;

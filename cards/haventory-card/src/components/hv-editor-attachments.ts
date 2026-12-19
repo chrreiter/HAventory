@@ -306,7 +306,7 @@ export class HVEditorAttachments extends LitElement {
         position: relative;
         overflow: hidden;
         height: 3px;
-        border-radius: 999px;
+        border-radius: var(--hv-radius-chip);
         background: var(--hv-divider);
       }
       .progress .fill {

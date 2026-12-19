@@ -42,7 +42,7 @@ export class HVItemSearch extends LitElement {
         display: grid;
         gap: 1px;
         background: var(--hv-row-divider);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         overflow: hidden;
       }
       li > button {

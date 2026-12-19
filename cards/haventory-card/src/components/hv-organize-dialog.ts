@@ -62,7 +62,7 @@ export class HVOrganizeDialog extends LitElement {
       }
       :host([mobile]) .head {
         padding: 6px 8px 6px 4px;
-        border-bottom: 1px solid var(--hv-divider);
+        border-bottom: 1px solid var(--hv-row-divider);
       }
       .head h2 {
         margin: 0;
@@ -75,7 +75,7 @@ export class HVOrganizeDialog extends LitElement {
       }
       .tabs {
         display: flex;
-        border-bottom: 1px solid var(--hv-divider);
+        border-bottom: 1px solid var(--hv-row-divider);
         padding: 0 20px;
       }
       :host([mobile]) .tabs {

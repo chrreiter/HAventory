@@ -171,7 +171,7 @@ export class HVBulkBar extends LitElement {
       }
       .track {
         height: 6px;
-        border-radius: 999px;
+        border-radius: var(--hv-radius-chip);
         background: color-mix(in srgb, var(--hv-on-selection-bar) 20%, transparent);
         overflow: hidden;
       }

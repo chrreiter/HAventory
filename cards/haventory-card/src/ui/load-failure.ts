@@ -31,7 +31,7 @@ export const loadFailureStyles = css`
     min-height: 36px;
     padding: 7px 14px;
     border: none;
-    border-radius: 999px;
+    border-radius: var(--hv-radius-chip);
     background: var(--hv-primary);
     color: var(--hv-text-on-primary);
     font: inherit;

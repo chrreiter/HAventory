@@ -63,7 +63,7 @@ export class HAventoryPanel extends StoreHostElement {
         min-height: 56px;
         padding: 10px 16px;
         background: var(--hv-primary);
-        color: #fff;
+        color: var(--hv-text-on-primary);
       }
       .placeholder-title {
         min-width: 0;
@@ -88,7 +88,7 @@ export class HAventoryPanel extends StoreHostElement {
         cursor: pointer;
       }
       .placeholder-menu:hover {
-        background: rgba(255, 255, 255, 0.16);
+        background: color-mix(in srgb, currentColor 16%, transparent);
       }
       @media (max-width: 700px) {
         .placeholder-bar {

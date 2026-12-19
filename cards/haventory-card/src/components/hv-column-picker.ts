@@ -94,7 +94,7 @@ export class HVColumnPicker extends LitElement {
         height: 15px;
         border-radius: 4px;
         border: 1.5px solid var(--hv-text-tertiary);
-        color: #fff;
+        color: var(--hv-text-on-primary);
         flex: none;
       }
       .box.on {

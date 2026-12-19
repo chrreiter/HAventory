@@ -119,7 +119,7 @@ export const organizeTab = css`
   .expander {
     background: var(--hv-row-hover);
     border-left: 3px solid var(--hv-primary);
-    border-radius: 0 10px 10px 0;
+    border-radius: 0 var(--hv-radius-box) var(--hv-radius-box) 0;
     padding: 12px 14px 14px;
     margin: 0 0 6px 8px;
     display: grid;
@@ -216,7 +216,7 @@ export const organizeTab = css`
   }
   .track {
     height: 6px;
-    border-radius: 999px;
+    border-radius: var(--hv-radius-chip);
     background: var(--hv-divider);
     overflow: hidden;
   }

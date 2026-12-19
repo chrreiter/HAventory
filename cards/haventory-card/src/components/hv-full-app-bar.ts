@@ -62,10 +62,12 @@ export class HVFullAppBar extends LitElement {
         gap: 12px;
         padding: 10px 16px;
         background: var(--hv-primary);
-        color: #fff;
+        --hv-bar-ink: var(--hv-text-on-primary);
+        color: var(--hv-bar-ink);
       }
       .appbar.selecting {
         background: var(--hv-primary-strong);
+        --hv-bar-ink: var(--hv-on-primary-strong);
       }
       .appbar .count {
         font: 500 18px var(--hv-font);
@@ -77,15 +79,15 @@ export class HVFullAppBar extends LitElement {
       }
       .appbar .ghost {
         flex: none;
-        border: 1px solid rgba(255, 255, 255, 0.7);
+        border: 1px solid color-mix(in srgb, var(--hv-bar-ink) 70%, transparent);
         background: none;
-        color: #fff;
+        color: var(--hv-bar-ink);
         border-radius: var(--hv-radius-chip);
         padding: 5px 13px;
         font: 500 12.5px var(--hv-font);
       }
       .appbar .ghost.plain {
-        border-color: rgba(255, 255, 255, 0.45);
+        border-color: color-mix(in srgb, var(--hv-bar-ink) 45%, transparent);
         font-weight: 400;
       }
       .appbar h2 {
@@ -95,24 +97,24 @@ export class HVFullAppBar extends LitElement {
         white-space: nowrap;
       }
       .appbar .tap {
-        color: #fff;
+        color: var(--hv-bar-ink);
       }
       .appbar .tap:hover {
-        background: rgba(255, 255, 255, 0.16);
+        background: color-mix(in srgb, var(--hv-bar-ink) 16%, transparent);
       }
       /* ui/filter-chrome gives the box its shape; this is the bar's fill and ink. */
       .appbar .search {
         /* So the phone's full-width basis includes the padding. */
         box-sizing: border-box;
         max-width: 420px;
-        background: rgba(255, 255, 255, 0.22);
+        background: color-mix(in srgb, var(--hv-bar-ink) 22%, transparent);
         padding: 7px 14px;
       }
       .appbar .search input {
-        color: #fff;
+        color: var(--hv-bar-ink);
       }
       .appbar .search input::placeholder {
-        color: rgba(255, 255, 255, 0.8);
+        color: color-mix(in srgb, var(--hv-bar-ink) 80%, transparent);
       }
       /*
        * The card's chips with solid fills: its tints are pale or translucent
@@ -120,14 +122,14 @@ export class HVFullAppBar extends LitElement {
        * white because the bar itself is primary.
        */
       .appbar .hv-chip {
-        background: rgba(255, 255, 255, 0.22);
-        color: #fff;
+        background: color-mix(in srgb, var(--hv-bar-ink) 22%, transparent);
+        color: var(--hv-bar-ink);
       }
       .appbar .hv-chip:hover {
-        background: rgba(255, 255, 255, 0.32);
+        background: color-mix(in srgb, var(--hv-bar-ink) 32%, transparent);
       }
       .appbar .hv-chip.on {
-        outline-color: #fff;
+        outline-color: var(--hv-bar-ink);
       }
       .appbar .hv-chip.warning {
         background: var(--hv-amber);

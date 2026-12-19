@@ -214,7 +214,7 @@ export class HVImportSheet extends LitElement {
       }
       .table {
         border: 1px solid var(--hv-divider);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         overflow: hidden;
       }
       .table .caption {

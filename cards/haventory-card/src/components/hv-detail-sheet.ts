@@ -151,7 +151,7 @@ export class HVDetailSheet extends LitElement {
       .hero {
         margin: 0 14px 14px;
         background: var(--hv-surface-raised);
-        border-radius: 14px;
+        border-radius: var(--hv-radius-dialog);
         padding: 16px;
         display: flex;
         align-items: center;
@@ -321,7 +321,7 @@ export class HVDetailSheet extends LitElement {
         padding: 0;
         border: none;
         background: none;
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         overflow: hidden;
       }
       .gallery img {
@@ -340,7 +340,7 @@ export class HVDetailSheet extends LitElement {
         width: 116px;
         height: 116px;
         border: 1px dashed var(--hv-divider);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         background: var(--hv-surface-raised);
         color: var(--hv-text-tertiary);
       }
@@ -365,7 +365,7 @@ export class HVDetailSheet extends LitElement {
         grid-template-columns: minmax(0, 1fr);
         gap: 1px;
         background: var(--hv-row-divider);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         overflow: hidden;
       }
       .documents li {

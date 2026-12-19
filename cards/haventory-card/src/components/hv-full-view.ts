@@ -72,7 +72,7 @@ export class HVFullView extends LitElement {
       .backdrop {
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.4);
+        background: var(--hv-scrim);
       }
       .shell {
         position: fixed;

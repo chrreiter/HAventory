@@ -87,7 +87,7 @@ export class HVDiagnosticsPanel extends LitElement {
       }
       .tile {
         border: 1px solid var(--hv-divider);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         padding: 11px 13px;
       }
       .tile .value {

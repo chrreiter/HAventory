@@ -39,7 +39,7 @@ export class HVCheckoutPopover extends LitElement {
       /* Anchored, the scrim only catches the dismissing click. Centred, it dims
          like the confirm dialog it stands beside. */
       .scrim.dim {
-        background: rgba(0, 0, 0, 0.35);
+        background: var(--hv-scrim);
       }
       .card {
         position: fixed;
@@ -49,7 +49,7 @@ export class HVCheckoutPopover extends LitElement {
         background: var(--hv-surface);
         color: var(--hv-text);
         border-radius: var(--hv-radius-panel);
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+        box-shadow: var(--hv-shadow-dialog);
         overflow: hidden;
       }
       :host([inline]) .card {

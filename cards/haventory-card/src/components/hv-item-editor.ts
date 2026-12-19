@@ -188,7 +188,7 @@ export class HVItemEditor extends LitElement {
       .switch {
         width: 34px;
         height: 18px;
-        border-radius: 999px;
+        border-radius: var(--hv-radius-chip);
         background: var(--hv-divider);
         position: relative;
         flex: none;
@@ -212,7 +212,7 @@ export class HVItemEditor extends LitElement {
         transform: translateX(16px);
       }
       .custom {
-        border-top: 1px solid var(--hv-divider);
+        border-top: 1px solid var(--hv-row-divider);
         padding-top: 12px;
         display: grid;
         gap: 8px;
