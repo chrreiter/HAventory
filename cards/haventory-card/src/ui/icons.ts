@@ -82,6 +82,24 @@ export const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 /**
+ * One glyph size per role, so a close or a chevron reads the same on every
+ * screen. A glyph outside these roles (a stepper's, the lightbox's) is sized
+ * to the control it fills.
+ */
+export const ICON_SIZE = {
+  /** A sheet's, dialog's or notice's close, and a bar's back. */
+  close: 20,
+  /** The × that removes one value: a chip, a date, a field, an attachment. */
+  remove: 14,
+  /** A dropdown's or an expander's chevron. */
+  chevron: 15,
+  /** The plus on an add action. */
+  add: 16,
+  /** A row's own action: edit, or the row's ⋮. */
+  row: 18,
+} as const;
+
+/**
  * Render an MDI glyph as an inline SVG sized `size` px, inheriting the current
  * text colour. Decorative by default — pass a `label` only when the icon is the
  * sole content of an interactive element that has no other accessible name.

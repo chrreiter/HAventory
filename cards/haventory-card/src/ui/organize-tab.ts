@@ -4,7 +4,7 @@ import { ref } from 'lit/directives/ref.js';
 import { t } from '../i18n';
 import { describeFailure } from '../components/hv-bulk-bar';
 import type { BulkFailure } from '../store/types';
-import { icon } from './icons';
+import { icon, ICON_SIZE } from './icons';
 import type { IconName } from './icons';
 import { counted } from './plural';
 
@@ -12,7 +12,7 @@ import { counted } from './plural';
  * The chevron `.hv-select` draws over a `select.control`, the size the picker
  * triggers beside it draw. It goes after the select in the wrapper.
  */
-export const selectChevron = () => html`<span class="chevron">${icon('chevronDown', 15)}</span>`;
+export const selectChevron = () => html`<span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}</span>`;
 
 /**
  * What the organize dialog's three tab elements share: the toolbar, the
@@ -308,7 +308,7 @@ export function renderToolbar(opts: {
     }
     <span class="toolbar-count" data-testid=${opts.countTestid}>${opts.count}</span>
     <button class="hv-pill" data-testid=${opts.newTestid} @click=${opts.onNew}>
-      ${icon('plus', 15)}${opts.newLabel}
+      ${icon('plus', ICON_SIZE.add)}${opts.newLabel}
     </button>
   </div>`;
 }

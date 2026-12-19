@@ -5,7 +5,7 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { browseRow } from '../ui/browse-row';
 import { rovingTarget, syncRovingTabindex } from '../ui/roving-list';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { t } from '../i18n';
 import { defaultFilters, soleLocationId } from '../store/store';
 import { countLocations } from '../store/location-tree';
@@ -248,7 +248,7 @@ export class HVFullSidebar extends LitElement {
   private _renderNewButton(testid: string, label: string, onClick: () => void) {
     return html`<span class="head-action">
       <button class="hv-icon-button" data-testid=${testid} aria-label=${label} title=${label} @click=${onClick}>
-        ${icon('plus', 20)}
+        ${icon('plus', ICON_SIZE.add)}
       </button>
     </span>`;
   }

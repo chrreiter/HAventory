@@ -1,6 +1,6 @@
 import { css, html, nothing } from 'lit';
 import type { TemplateResult } from 'lit';
-import { icon } from './icons';
+import { icon, ICON_SIZE } from './icons';
 
 /**
  * The chevron `.hv-select` draws over its field. It goes after a select in the
@@ -11,7 +11,7 @@ import { icon } from './icons';
  * through. The category field's toggle is one.
  */
 export const selectChevron = (overlay: TemplateResult | typeof nothing = nothing) =>
-  html`<span class="chevron">${icon('chevronDown', 18)}${overlay}</span>`;
+  html`<span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}${overlay}</span>`;
 
 /**
  * The field chrome the item editor and its child elements share: the trigger

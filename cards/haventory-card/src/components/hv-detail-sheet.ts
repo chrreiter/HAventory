@@ -5,7 +5,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { onDayChange } from '../ui/day-clock';
 import { formatDate, relativeTime } from '../ui/relative-time';
 import { customFieldLabel } from '../ui/field-label';
@@ -681,7 +681,7 @@ export class HVDetailSheet extends LitElement {
       aria-label=${t('hv.action.close')}
       @click=${() => this._leaveEdit('close')}
     >
-      ${icon('close', 22)}
+      ${icon('close', ICON_SIZE.close)}
     </button>`;
   }
 
@@ -960,7 +960,7 @@ export class HVDetailSheet extends LitElement {
           aria-label=${t('hv.action.back')}
           @click=${() => this._leaveEdit('read')}
         >
-          ${icon('arrowLeft', 21)}
+          ${icon('arrowLeft', ICON_SIZE.close)}
         </button>
         <span class="hv-sheet-title heading">${t('hv.action.editItem')}</span>
       </div>

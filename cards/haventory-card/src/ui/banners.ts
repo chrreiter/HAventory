@@ -1,7 +1,7 @@
 import { css, html } from 'lit';
 import type { TemplateResult } from 'lit';
 import { t } from '../i18n';
-import { icon } from './icons';
+import { icon, ICON_SIZE } from './icons';
 import type { Store } from '../store/store';
 import type { ErrorEntry, StoreState } from '../store/types';
 // Registers the element this file emits, so no host renders it unregistered.
@@ -185,7 +185,7 @@ export function renderErrorBanner(e: ErrorEntry, hooks: BannerHooks): TemplateRe
       aria-label=${t('hv.action.dismiss')}
       @click=${() => store?.dismissError(e.id)}
     >
-      ${icon('close', 16)}
+      ${icon('close', ICON_SIZE.close)}
     </button>
   </hv-banner>`;
 }

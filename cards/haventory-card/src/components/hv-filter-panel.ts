@@ -9,7 +9,7 @@ import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { chip, tagLabel } from '../ui/chip';
 import { locationPathParts, pathLabel } from '../ui/location-path';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { LocationPicker } from '../ui/location-picker';
 import { counted } from '../ui/plural';
 import { activeFilterCount, defaultFilters } from '../store/store';
@@ -429,7 +429,7 @@ export class HVFilterPanel extends LitElement {
             triggerClass: `hv-chip toggle lg chip ${f.locationIds.length ? 'on' : ''}`,
             testid: 'filter-location',
             holderId: LOCATION_TREE_ID,
-            trigger: html`${icon('mapMarker', 14)}${label}${icon('chevronDown', 14)}`,
+            trigger: html`${icon('mapMarker', 14)}${label}${icon('chevronDown', ICON_SIZE.chevron)}`,
           })}
           <label class="hv-field field select-field ${f.areaId ? 'on' : ''}" data-testid="filter-area">
             <span class="hv-sr-only">${t('hv.filter.area')}</span>
@@ -442,7 +442,7 @@ export class HVFilterPanel extends LitElement {
                 (a) => html`<option value=${a.id} ?selected=${f.areaId === a.id}>${a.name}</option>`,
               )}
             </select>
-            <span class="chevron">${icon('chevronDown', 14)}</span>
+            <span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}</span>
           </label>
           ${this._renderCheckbox(
             t('hv.filter.includeSubtree'),
@@ -733,7 +733,7 @@ export class HVFilterPanel extends LitElement {
                 </option>`,
               )}
             </select>
-            <span class="chevron">${icon('chevronDown', 14)}</span>
+            <span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}</span>
           </label>
           <span class="hv-segmented" role="radiogroup" aria-label=${t('hv.filter.sortDirection')}>
             ${(['desc', 'asc'] as const).map(

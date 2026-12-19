@@ -8,7 +8,7 @@ import { editorFields } from '../ui/editor-fields';
 import { chip } from '../ui/chip';
 import { areaMarkName, locationPathParts, pathTitle, renderAreaChip } from '../ui/location-path';
 import { areaNameById } from '../ui/area';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { createLocationInline, LocationPicker } from '../ui/location-picker';
 import { containerPick } from '../ui/item-form';
 import { isOrInside } from '../ui/relations';
@@ -165,7 +165,7 @@ export class HVEditorLocation extends LitElement {
         >${t('hv.relations.insideValue', { name: box.name })}${
           box.path ? html`<span class="muted"> · ${box.path}</span>` : null
         }</span
-      >${icon('chevronDown', 15)}`;
+      >${icon('chevronDown', ICON_SIZE.chevron)}`;
   }
 
   /** Below the tree: items to put this one inside, found by name. */
@@ -212,7 +212,7 @@ export class HVEditorLocation extends LitElement {
             ? this._renderContainerTrigger(box)
             : html`${icon('mapMarker', 15)}${renderAreaChip(
                 areaMarkName(parts.areaName, parts.path),
-              )}<span class="value">${parts.path}</span>${icon('chevronDown', 15)}`,
+              )}<span class="value">${parts.path}</span>${icon('chevronDown', ICON_SIZE.chevron)}`,
         },
         () => html`${this._renderInsideSearch()}<hv-location-tree
           data-testid="editor-location-tree"

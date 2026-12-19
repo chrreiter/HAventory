@@ -6,7 +6,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { Modal, modalChrome } from '../ui/modal';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import type { Store } from '../store/store';
 import './hv-organize-locations';
 import './hv-organize-statuses';
@@ -160,7 +160,7 @@ export class HVOrganizeDialog extends LitElement {
                   aria-label=${t('hv.action.back')}
                   @click=${this._close}
                 >
-                  ${icon('arrowLeft', 21)}
+                  ${icon('arrowLeft', ICON_SIZE.close)}
                 </button>`
                 : null
             }
@@ -174,7 +174,7 @@ export class HVOrganizeDialog extends LitElement {
                   aria-label=${t('hv.action.close')}
                   @click=${this._close}
                 >
-                  ${icon('close', 20)}
+                  ${icon('close', ICON_SIZE.close)}
                 </button>`
             }
           </div>

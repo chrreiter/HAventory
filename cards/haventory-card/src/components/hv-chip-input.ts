@@ -5,7 +5,7 @@ import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, tagLabel } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 
 /**
  * Tag editor: removable chips plus a ghost "Add tag…" input with suggestions.
@@ -114,7 +114,7 @@ export class HVChipInput extends LitElement {
               aria-label=${t('hv.action.removeTag', { tag })}
               @click=${() => this._remove(tag)}
             >
-              ${icon('close', 12)}
+              ${icon('close', ICON_SIZE.remove)}
             </button>
           </span>`,
         )}

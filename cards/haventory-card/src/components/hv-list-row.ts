@@ -14,7 +14,7 @@ import {
   renderPathLine,
 } from '../ui/location-path';
 import type { PathSegment } from '../ui/location-path';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { onDayChange } from '../ui/day-clock';
 import { formatDate } from '../ui/relative-time';
 import { statusLabel } from '../ui/status';
@@ -506,7 +506,7 @@ export class HVListRow extends LitElement {
             title=${t('hv.action.editItem')}
             @click=${this._emitOnly('edit')}
           >
-            ${icon('pencil', 18)}
+            ${icon('pencil', ICON_SIZE.row)}
           </button>
           <hv-overflow-menu
             small

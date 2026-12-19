@@ -8,7 +8,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { onDayChange } from '../ui/day-clock';
 import { formatDate, relativeTime } from '../ui/relative-time';
 import { isReminderDue, reminderSummary } from '../ui/reminder';
@@ -713,7 +713,7 @@ export class HVDataTable extends LitElement {
                       item,
                       'edit',
                       t('hv.row.editNamed', { name: item.name }),
-                      icon('pencil', 18),
+                      icon('pencil', ICON_SIZE.row),
                       false,
                       '',
                     )}

@@ -2,7 +2,7 @@ import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { t } from '../i18n';
 import { renderSearch, searchBox, searchDebounce, searchDraftFor } from '../ui/filter-chrome';
 import { renderStatBadges } from '../ui/stat-badges';
@@ -351,7 +351,7 @@ export class HVFullAppBar extends LitElement {
           aria-label=${t('hv.fullView.exitSelection')}
           @click=${() => this._emit('exit-selection')}
         >
-          ${icon('close', 20)}
+          ${icon('close', ICON_SIZE.close)}
         </button>
         <span class="count" data-testid="selection-count"
           >${t('hv.fullView.selectedCount', { count: selected })}</span
@@ -440,7 +440,7 @@ export class HVFullAppBar extends LitElement {
                 aria-label=${t('hv.fullView.close')}
                 @click=${() => this._emit('request-close')}
               >
-                ${icon('close', 20)}
+                ${icon('close', ICON_SIZE.close)}
               </button>`
           }
           <h2>${this.heading}</h2>
@@ -464,7 +464,7 @@ export class HVFullAppBar extends LitElement {
             title=${t('hv.card.addItem')}
             @click=${() => this._emit('add-item')}
           >
-            ${icon('plus', 16)}<span class=${addLabelClass}
+            ${icon('plus', ICON_SIZE.add)}<span class=${addLabelClass}
               >${t(this.mobile ? 'hv.card.addShort' : 'hv.card.addItem')}</span
             >
           </button>

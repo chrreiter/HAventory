@@ -7,7 +7,7 @@ import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { editorFields, selectChevron } from '../ui/editor-fields';
 import { chip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { isOverdue, relativeTime } from '../ui/relative-time';
 import { checkedOutText } from '../ui/row-chrome';
 import { onDayChange } from '../ui/day-clock';
@@ -693,7 +693,7 @@ export class HVItemEditor extends LitElement {
               title=${t('hv.editor.removeField')}
               @click=${() => this._patch({ customFields: rows.filter((r) => r.id !== row.id) })}
             >
-              ${icon('close', 16)}
+              ${icon('close', ICON_SIZE.remove)}
             </button>
             ${error ? html`<span class="field-error" data-testid="editor-cf-error">${error}</span>` : null}
           </div>`;
@@ -703,7 +703,7 @@ export class HVItemEditor extends LitElement {
           data-testid="editor-cf-add"
           @click=${() => this._patch({ customFields: [...rows, newCustomFieldRow()] })}
         >
-          ${icon('plus', 15)}${t('hv.editor.addField')}
+          ${icon('plus', ICON_SIZE.add)}${t('hv.editor.addField')}
         </button>
         ${
           unusedKeys.length
@@ -828,7 +828,7 @@ export class HVItemEditor extends LitElement {
           this.noHeader
             ? null
             : html`<div class="head">
-              ${icon('chevronDown', 18)}
+              ${icon('chevronDown', ICON_SIZE.chevron)}
               <span class="name" data-testid="editor-heading">
                 ${
                   creating
@@ -867,7 +867,7 @@ export class HVItemEditor extends LitElement {
                 aria-label=${t('hv.editor.close')}
                 @click=${this._requestCancel}
               >
-                ${icon('close', 18)}
+                ${icon('close', ICON_SIZE.close)}
               </button>
             </div>`
         }

@@ -10,7 +10,7 @@ import { tokens, base } from '../ui/tokens';
 import { chip, tagLabel } from '../ui/chip';
 import { searchBox } from '../ui/filter-chrome';
 import { Picker } from '../ui/picker';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { counted } from '../ui/plural';
 import { closestMatch } from '../ui/fuzzy';
 import { describeRewrite, filterForValue, rewriteOps } from '../ui/value-rewrite';
@@ -273,7 +273,7 @@ export class HVOrganizeValues extends LitElement {
       holderId: MERGE_VALUE_LIST_ID,
       trigger: html`<span class="value"
           >${picked ? this._valueText(picked) : t('hv.organize.mergeIntoPlaceholder')}</span
-        >${icon('chevronDown', 15)}`,
+        >${icon('chevronDown', ICON_SIZE.chevron)}`,
     });
   }
 
@@ -560,7 +560,7 @@ export class HVOrganizeValues extends LitElement {
                             this._sheetValue = v.value;
                           }}
                         >
-                          ${icon('dotsVertical', 17)}
+                          ${icon('dotsVertical', ICON_SIZE.row)}
                         </button>`
                           : html`
                           <button
@@ -570,7 +570,7 @@ export class HVOrganizeValues extends LitElement {
                             title=${t('hv.action.rename')}
                             @click=${() => this._startValueEdit(v.value, 'rename')}
                           >
-                            ${icon('pencil', 16)}
+                            ${icon('pencil', ICON_SIZE.row)}
                           </button>
                           <button
                             class="hv-icon-button sm"

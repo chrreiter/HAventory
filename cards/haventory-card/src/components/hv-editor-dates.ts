@@ -6,7 +6,7 @@ import { emitter } from '../events';
 import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { editorFields, selectChevron } from '../ui/editor-fields';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { DEFAULT_CUSTOM_DAYS } from '../ui/relative-time';
 import { dayOffsets, renderDayOffsets } from '../ui/day-offsets';
 import { onDayChange } from '../ui/day-clock';
@@ -254,7 +254,7 @@ export class HVEditorDates extends LitElement {
           aria-label=${t('hv.editor.removeReminder')}
           @click=${this._removeReminder}
         >
-          ${icon('close', 16)}
+          ${icon('close', ICON_SIZE.remove)}
         </button>
       </div>
       <div class="group-body">
@@ -414,7 +414,7 @@ export class HVEditorDates extends LitElement {
           aria-label=${t('hv.editor.removeInspection')}
           @click=${this._removeInspection}
         >
-          ${icon('close', 16)}
+          ${icon('close', ICON_SIZE.remove)}
         </button>
       </div>
       <div class="group-body">
@@ -454,7 +454,7 @@ export class HVEditorDates extends LitElement {
               this._focusWhenDrawn('editor-inspection-date');
             }}
           >
-            ${icon('plus', 15)}${t('hv.field.inspection_date')}
+            ${icon('plus', ICON_SIZE.add)}${t('hv.field.inspection_date')}
           </button>`
       }
       ${
@@ -468,7 +468,7 @@ export class HVEditorDates extends LitElement {
               this._focusWhenDrawn('editor-reminder-date');
             }}
           >
-            ${icon('plus', 15)}${t('hv.field.reminder_date')}
+            ${icon('plus', ICON_SIZE.add)}${t('hv.field.reminder_date')}
           </button>`
       }
     </div>`;

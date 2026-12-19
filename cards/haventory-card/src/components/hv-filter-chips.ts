@@ -8,7 +8,7 @@ import { tokens, base } from '../ui/tokens';
 import { TAG_MARK, chip } from '../ui/chip';
 import { AREAS_NOT_LOADED, areaNameById } from '../ui/area';
 import { locationPathParts, pathLabel } from '../ui/location-path';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { formatDate } from '../ui/relative-time';
 import { statusLabel, statusTone } from '../ui/status';
 import type { Location, StatusDefinition, StoreFilters } from '../store/types';
@@ -235,7 +235,7 @@ export class HVFilterChips extends LitElement {
             aria-label=${t('hv.action.clearFilter', { label: entry.label })}
             @click=${() => this._emit('remove-filter', { key: entry.key, patch: clearedValueFor(entry.key) })}
           >
-            <span class="hv-chip-text">${entry.label}</span>${icon('close', 15)}
+            <span class="hv-chip-text">${entry.label}</span>${icon('close', ICON_SIZE.remove)}
           </button>`,
         )}
         <button

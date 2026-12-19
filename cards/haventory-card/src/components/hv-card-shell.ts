@@ -3,7 +3,7 @@ import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { t } from '../i18n';
 import { showingCount } from '../ui/plural';
 import { ResponsiveController } from '../ui/responsive';
@@ -465,7 +465,7 @@ export class HVCardShell extends LitElement {
           title=${t('hv.card.addItem')}
           @click=${this._addItem}
         >
-          ${icon('plus', 16)}${mobile ? null : t('hv.card.addShort')}
+          ${icon('plus', ICON_SIZE.add)}${mobile ? null : t('hv.card.addShort')}
         </button>
         <hv-overflow-menu
           .entries=${this.cardMenuEntries}
@@ -624,7 +624,7 @@ export class HVCardShell extends LitElement {
                 aria-label=${t('hv.action.close')}
                 @click=${() => this._workspace.startEdit(null)}
               >
-                ${icon('close', 18)}
+                ${icon('close', ICON_SIZE.close)}
               </button>
             </div>
             ${

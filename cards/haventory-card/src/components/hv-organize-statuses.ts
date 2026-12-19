@@ -7,7 +7,7 @@ import { ref } from 'lit/directives/ref.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { counted } from '../ui/plural';
 import {
   DEFAULT_STATUS,
@@ -446,7 +446,7 @@ export class HVOrganizeStatuses extends LitElement {
                   title=${t('hv.action.edit')}
                   @click=${() => this._startStatusEdit(d.slug)}
                 >
-                  ${icon('pencil', 16)}
+                  ${icon('pencil', ICON_SIZE.row)}
                 </button>
                 ${
                   isDefault
