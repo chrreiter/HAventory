@@ -91,21 +91,18 @@ export class HVCardShell extends LitElement {
         display: flex;
         align-items: center;
         gap: 10px;
-        padding: 14px 16px 10px;
+        padding: 14px var(--hv-gutter) 10px;
       }
       .title {
         /* Keeps the actions right-aligned before the badges load. */
         flex: 1;
         min-width: 0;
-        font-size: 20px;
+        font-size: var(--hv-font-heading);
         font-weight: 400;
         margin: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-      }
-      :host([mobile]) .title {
-        font-size: 19px;
       }
       .badges {
         display: flex;
@@ -136,7 +133,7 @@ export class HVCardShell extends LitElement {
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 4px 16px 10px;
+        padding: 4px var(--hv-gutter) 10px;
       }
       /* ui/filter-chrome gives the box its shape; this is the card's fill and ink. */
       .search {
@@ -172,7 +169,7 @@ export class HVCardShell extends LitElement {
         border: 1.5px solid var(--hv-surface);
       }
       .chips-row {
-        padding: 0 16px 10px;
+        padding: 0 var(--hv-gutter) 10px;
       }
       /* The open panel and the list split the room the frame leaves, the panel
          taking no more than its own height, and each scrolls inside its share,
@@ -190,7 +187,7 @@ export class HVCardShell extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 9px 16px;
+        padding: 9px var(--hv-gutter);
         border-top: 1px solid var(--hv-row-divider);
         font-size: 12px;
         color: var(--hv-text-tertiary);
@@ -198,13 +195,14 @@ export class HVCardShell extends LitElement {
       .sheet-footer {
         display: flex;
         gap: 10px;
-        padding: 12px 16px 18px;
+        padding: 12px var(--hv-gutter) 18px;
       }
       .sheet-footer .apply {
         flex: 1;
       }
+      /* Under the bottom sheet's handle, which is its top inset. */
       .sheet-head {
-        padding: 6px 16px 10px;
+        padding-top: 6px;
       }
     `,
   ];
@@ -617,8 +615,8 @@ export class HVCardShell extends LitElement {
             data-testid="add-sheet"
             @cancel=${() => this._workspace.startEdit(null)}
           >
-            <div class="hv-sheet-head sheet-head">
-              <span class="heading">${t('hv.editor.heading.new')}</span>
+            <div class="hv-sheet-head filters sheet-head">
+              <span class="hv-sheet-title">${t('hv.editor.heading.new')}</span>
               <button
                 class="hv-icon-button"
                 style="margin-left:auto"

@@ -188,7 +188,7 @@ export class HVBulkBar extends LitElement {
         display: flex;
         align-items: flex-start;
         gap: 10px;
-        padding: 14px 18px 10px;
+        padding: 14px var(--hv-gutter) 10px;
         border-bottom: 1px solid var(--hv-row-divider);
       }
       .result-head .title {
@@ -211,7 +211,7 @@ export class HVBulkBar extends LitElement {
         display: flex;
         align-items: flex-start;
         gap: 10px;
-        padding: 10px 18px;
+        padding: 10px var(--hv-gutter);
         background: var(--hv-surface);
       }
       .failure .glyph {
@@ -232,7 +232,7 @@ export class HVBulkBar extends LitElement {
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 12px 18px;
+        padding: 12px var(--hv-gutter);
         border-top: 1px solid var(--hv-row-divider);
       }
       .result-foot .hint {

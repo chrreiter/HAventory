@@ -104,6 +104,28 @@ export const tokens = css`
     /* Interaction */
     --hv-hover-overlay: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.08));
 
+    /*
+     * Spacing. A sheet, dialog, popover or panel insets its content by
+     * --hv-gutter, so what opens from one view lines up with what opened
+     * before it; the full view's page and table, which fill a window, take
+     * --hv-gutter-page.
+     */
+    --hv-gutter: 16px;
+    --hv-gutter-page: 20px;
+
+    /*
+     * Type: six sizes. Caption for section labels, tallies and hints; meta for
+     * secondary lines; body for content; body-lg for a phone's primary lines
+     * and prominent values; title for a sheet's or dialog's heading; heading
+     * for the card's and an item's name.
+     */
+    --hv-font-caption: 11px;
+    --hv-font-meta: 12.5px;
+    --hv-font-body: 13.5px;
+    --hv-font-body-lg: 14.5px;
+    --hv-font-title: 17px;
+    --hv-font-heading: 20px;
+
     /* Shape */
     --hv-radius-panel: 12px;
     --hv-radius-dialog: 14px;
@@ -392,12 +414,37 @@ export const base = css`
     font-weight: 500;
   }
 
+  /* Section label: the one uppercase group heading. */
   .hv-label {
-    font-size: 11px;
+    font-size: var(--hv-font-caption);
     font-weight: 500;
     letter-spacing: 0.5px;
     text-transform: uppercase;
     color: var(--hv-text-secondary);
+  }
+
+  /* Sheet header: the title row of a sheet, dialog, popover or panel. */
+  .hv-sheet-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px var(--hv-gutter) 10px;
+  }
+  /* A title with a line of explanation under it. */
+  .hv-sheet-head.stack {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+  }
+  /* Led by a back or close button: the button's own box is the inset. */
+  .hv-sheet-head.bar {
+    padding: 6px 8px 6px 4px;
+  }
+  .hv-sheet-title {
+    margin: 0;
+    min-width: 0;
+    font: 500 var(--hv-font-title) var(--hv-font);
+    color: var(--hv-text);
   }
 
   /* Field: a text input or select (.hv-input), or a box that holds one beside

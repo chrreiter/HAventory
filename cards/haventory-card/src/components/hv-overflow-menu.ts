@@ -150,11 +150,11 @@ export class HVOverflowMenu extends LitElement {
       }
       .caption {
         padding: 6px 14px 3px;
-        font-size: 10.5px;
+        font-size: var(--hv-font-caption);
         font-weight: 500;
-        letter-spacing: 0.6px;
+        letter-spacing: 0.5px;
         text-transform: uppercase;
-        color: var(--hv-text-tertiary);
+        color: var(--hv-text-secondary);
       }
 
       .scrim {

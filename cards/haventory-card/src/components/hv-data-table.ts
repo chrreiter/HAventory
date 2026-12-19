@@ -71,7 +71,7 @@ export class HVDataTable extends LitElement {
         min-width: 0;
         /* The row's metrics, which the sticky offsets below are built from. */
         --hv-table-gap: 8px;
-        --hv-table-pad-x: 20px;
+        --hv-table-pad-x: var(--hv-gutter-page);
         --hv-table-pad-y: 10px;
         /* The one scroll container, in both axes. The column template has a hard
            minimum wider than a phone, and a sticky cell resolves against the
@@ -106,9 +106,9 @@ export class HVDataTable extends LitElement {
       .head {
         --hv-table-pad-y: 7px;
         border-bottom: 1px solid var(--hv-row-divider);
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         font-weight: 500;
-        letter-spacing: 0.4px;
+        letter-spacing: 0.5px;
         text-transform: uppercase;
         color: var(--hv-text-secondary);
         flex: none;
@@ -346,7 +346,7 @@ export class HVDataTable extends LitElement {
         border-color: var(--hv-primary);
       }
       .empty {
-        padding: 32px 20px;
+        padding: 32px var(--hv-gutter-page);
         text-align: center;
         color: var(--hv-text-secondary);
         font-size: 13px;

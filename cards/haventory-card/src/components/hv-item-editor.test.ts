@@ -644,10 +644,10 @@ describe('hv-item-editor: typed custom fields', () => {
     expect(css).toMatch(/[^)] \.actions-cell \{[^}]*bottom: -14px/);
 
     // The opaque bar bleeds past the form's side padding, or the rows it covers
-    // show through in a strip either side of it.
-    expect(css).toMatch(/[^)] \.actions-cell \{[^}]*margin: 0 -18px/);
-    expect(css).toMatch(/[^)] \.actions-cell \{[^}]*padding: 10px 18px 14px/);
-    expect(css).toMatch(/:host\(\[mobile\]\) \.actions-cell \{[^}]*margin: 0 -16px/);
+    // show through in a strip either side of it; both are the one gutter.
+    expect(css).toMatch(/[^)] \.actions-cell \{[^}]*margin: 0 calc\(-1 \* var\(--hv-gutter\)\)/);
+    expect(css).toMatch(/[^)] \.actions-cell \{[^}]*padding: 10px var\(--hv-gutter\) 14px/);
+    expect(css).toMatch(/\.grid \{[^}]*padding: 8px var\(--hv-gutter\) 14px/);
 
     // ...and the markup has to carry the class the rule needs, on both hosts.
     for (const mobile of [false, true]) {

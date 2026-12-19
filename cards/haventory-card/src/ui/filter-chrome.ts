@@ -48,21 +48,13 @@ export const searchBox = css`
   }
 `;
 
-/** Layout for the head row of a sheet or a panel; hosts keep their own padding. */
+/** The filter head's extras over `base`'s `.hv-sheet-head`. */
 export const sheetHead = css`
-  .hv-sheet-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  .hv-sheet-head.filters {
     border-bottom: 1px solid var(--hv-row-divider);
   }
-  .hv-sheet-head .heading {
-    font-size: 16px;
-    font-weight: 500;
-    color: var(--hv-text);
-  }
   .hv-sheet-head .staged {
-    font-size: 12.5px;
+    font-size: var(--hv-font-meta);
     color: var(--hv-text-secondary);
   }
   .hv-sheet-head .hv-text-button {
@@ -201,8 +193,8 @@ export interface FilterHeadOptions {
  * controls do not fit the 375px commit row in German.
  */
 export function renderFilterHead(opts: FilterHeadOptions): TemplateResult {
-  return html`<div class="hv-sheet-head ${opts.rowClass}" data-testid=${ifDefined(opts.testids.row)}>
-    <span class="heading">${t('hv.card.filters')}</span>
+  return html`<div class="hv-sheet-head filters ${opts.rowClass}" data-testid=${ifDefined(opts.testids.row)}>
+    <span class="hv-sheet-title">${t('hv.card.filters')}</span>
     <span class="staged" data-testid=${ifDefined(opts.testids.count)}
       >${t('hv.card.filtersActive', { count: opts.staged })}</span
     >

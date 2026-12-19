@@ -118,7 +118,7 @@ export class HVFilterPanel extends LitElement {
         background: transparent;
         border: none;
         border-radius: 0;
-        padding: 14px 16px;
+        padding: 14px var(--hv-gutter);
         gap: 16px;
       }
       .group {

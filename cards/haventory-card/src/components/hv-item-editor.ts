@@ -89,7 +89,7 @@ export class HVItemEditor extends LitElement {
         display: flex;
         align-items: center;
         gap: 10px;
-        padding: 12px 18px 4px;
+        padding: 12px var(--hv-gutter) 4px;
       }
       .head .name {
         font-size: 15px;
@@ -110,12 +110,12 @@ export class HVItemEditor extends LitElement {
         display: grid;
         grid-template-columns: minmax(0, 1fr) 140px 160px;
         gap: 12px;
-        padding: 8px 18px 14px;
+        padding: 8px var(--hv-gutter) 14px;
       }
       :host([mobile]) .grid {
         grid-template-columns: 1fr;
         gap: 14px;
-        padding: 14px 16px;
+        padding-top: 14px;
       }
       /* Two sections that keep the grid's own gap between them. */
       .attachments {
@@ -315,13 +315,9 @@ export class HVItemEditor extends LitElement {
         bottom: -14px;
         z-index: 1;
         background: var(--hv-surface);
-        margin: 0 -18px;
-        padding: 10px 18px 14px;
+        margin: 0 calc(-1 * var(--hv-gutter));
+        padding: 10px var(--hv-gutter) 14px;
         border-top: 1px solid var(--hv-row-divider);
-      }
-      :host([mobile]) .actions-cell {
-        margin: 0 -16px;
-        padding: 10px 16px 14px;
       }
       /* On a spacer, not the hint, which a phone drops. */
       .actions .spacer {

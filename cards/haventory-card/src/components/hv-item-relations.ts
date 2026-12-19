@@ -38,7 +38,7 @@ export class HVItemRelations extends LitElement {
         display: block;
       }
       section {
-        padding: 4px 18px 12px;
+        padding: 4px var(--hv-gutter) 12px;
       }
       header {
         display: flex;

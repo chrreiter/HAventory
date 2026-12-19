@@ -61,20 +61,13 @@ export class HVCheckoutPopover extends LitElement {
         /* Clears the editor's pinned Save bar when the step scrolls itself into view. */
         scroll-margin-bottom: 80px;
       }
-      .head {
-        padding: 14px 16px 10px;
-      }
-      .head .title {
-        font: 500 15px var(--hv-font);
-      }
       .head .sub {
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
-        margin-top: 3px;
         line-height: 1.45;
       }
       .body {
-        padding: 0 16px 12px;
+        padding: 0 var(--hv-gutter) 12px;
         display: grid;
         gap: 8px;
       }
@@ -149,7 +142,7 @@ export class HVCheckoutPopover extends LitElement {
         border-radius: var(--hv-radius-chip);
         background: var(--hv-primary);
         color: var(--hv-text-on-primary);
-        padding: 8px 16px;
+        padding: 8px var(--hv-gutter);
         font: 500 13px var(--hv-font);
       }
       :host([touch]) .confirm {
@@ -263,8 +256,8 @@ export class HVCheckoutPopover extends LitElement {
         style=${this.inline ? '' : `z-index:${z + 1}; ${this._position}`}
         @keydown=${onEscape(() => this._cancel())}
       >
-        <div class="head">
-          <div class="title" data-testid="checkout-title">
+        <div class="hv-sheet-head stack head">
+          <div class="hv-sheet-title" data-testid="checkout-title">
             ${settingOnly ? t('hv.checkout.setADueDate') : t('hv.checkout.checkOutNamed', { name: subject })}
           </div>
           <div class="sub">${t('hv.checkout.sub')}</div>

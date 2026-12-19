@@ -38,7 +38,7 @@ export const organizeTab = css`
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 14px 20px 10px;
+    padding: 14px var(--hv-gutter) 10px;
   }
   .hv-search {
     background: var(--hv-input-bg);

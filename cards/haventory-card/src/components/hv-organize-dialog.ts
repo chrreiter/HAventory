@@ -54,29 +54,16 @@ export class HVOrganizeDialog extends LitElement {
         border-radius: 0;
         box-shadow: none;
       }
-      .head {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 15px 20px 12px;
-      }
       :host([mobile]) .head {
-        padding: 6px 8px 6px 4px;
         border-bottom: 1px solid var(--hv-row-divider);
       }
       .head h2 {
-        margin: 0;
         flex: 1;
-        font-size: 18px;
-        font-weight: 500;
-      }
-      :host([mobile]) .head h2 {
-        font-size: 17px;
       }
       .tabs {
         display: flex;
         border-bottom: 1px solid var(--hv-row-divider);
-        padding: 0 20px;
+        padding: 0 var(--hv-gutter);
       }
       :host([mobile]) .tabs {
         padding: 0;
@@ -164,7 +151,7 @@ export class HVOrganizeDialog extends LitElement {
       ${this._modal.render(
         { label: t('hv.organize.title'), testid: 'organize-dialog', onClose: this._close },
         html`
-          <div class="head">
+          <div class="hv-sheet-head ${this.mobile ? 'bar' : ''} head">
             ${
               this.mobile
                 ? html`<button
@@ -177,7 +164,7 @@ export class HVOrganizeDialog extends LitElement {
                 </button>`
                 : null
             }
-            <h2>${t('hv.organize.title')}</h2>
+            <h2 class="hv-sheet-title">${t('hv.organize.title')}</h2>
             ${
               this.mobile
                 ? null
