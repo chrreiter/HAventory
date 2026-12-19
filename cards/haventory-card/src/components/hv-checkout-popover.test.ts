@@ -1,5 +1,5 @@
 import './hv-checkout-popover';
-import { all, makeItem, mountComponent, q } from '../test.utils';
+import { all, makeItem, mountComponent, q, settle } from '../test.utils';
 import { addDays, formatDate } from '../ui/relative-time';
 import type { HVCheckoutPopover } from './hv-checkout-popover';
 import type { Item } from '../store/types';
@@ -226,6 +226,27 @@ describe('hv-checkout-popover: placement', () => {
     const el = await mount({}, { inline: true });
     expect(q(el, '.scrim')).toBe(null);
     expect(q(el, '[data-testid="checkout-popover"]')?.getAttribute('style')).toBe('');
+  });
+
+  // Opened from a button at the bottom of a phone's sheet, only its heading
+  // would show. jsdom implements no `scrollIntoView`, so the call is what is pinned.
+  it('scrolls itself into view when it opens as an inline step, and only then', async () => {
+    const scrolled = vi.fn();
+    const proto = Element.prototype as { scrollIntoView?: unknown };
+    proto.scrollIntoView = scrolled;
+    try {
+      await mount({}, { anchor: { left: 120, bottom: 240 } as DOMRect });
+      expect(scrolled).not.toHaveBeenCalled();
+      const el = await mount({}, { inline: true });
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      const note = q(el, '[data-testid="checkout-note"]') as HTMLInputElement;
+      note.value = 'lent to Tom';
+      note.dispatchEvent(new Event('input'));
+      await settle(el);
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    } finally {
+      delete proto.scrollIntoView;
+    }
   });
 
   // Anchored it is a popover, and its scrim is only there to catch the click
