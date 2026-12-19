@@ -430,6 +430,14 @@ describe('hv-detail-sheet: read view', () => {
     expect(q(bare, '[data-testid="sheet-note"]')).toBe(null);
   });
 
+  // jsdom lays nothing out: a note too long for the sheet has to be cut off by
+  // the column, not widen it, and the chip row has to wrap before it elides.
+  it('keeps the values and the chip readable beside a long note', () => {
+    const css = componentCss('hv-detail-sheet');
+    expect(css).toMatch(/\.facts \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(css).toMatch(/\.chips \.hv-chip\.elide \{ flex: 0 1 auto; max-width: 100%; \}/);
+  });
+
   it('gives a check-out without a due date a fact that says so', async () => {
     const el = await mount({ checked_out: true, due_date: null });
     const fact = all(el, '[data-testid="sheet-fact"]').find((f) => f.dataset.key === 'due');

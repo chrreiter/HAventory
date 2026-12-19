@@ -161,6 +161,11 @@ export class HVDetailSheet extends LitElement {
         gap: 6px;
         margin-top: 8px;
       }
+      /* This row wraps, so a chip with a note moves to the next line before it gives up its words. */
+      .chips .hv-chip.elide {
+        flex: 0 1 auto;
+        max-width: 100%;
+      }
       .hero {
         margin: 0 14px 14px;
         background: var(--hv-surface-raised);
@@ -223,8 +228,10 @@ export class HVDetailSheet extends LitElement {
         line-height: 1.55;
         color: var(--hv-text-secondary);
       }
+      /* Not an auto column: a note on one line would widen it past the sheet and take every value along. */
       .facts {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 1px;
         background: var(--hv-row-divider);
       }
