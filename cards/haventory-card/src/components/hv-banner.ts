@@ -26,15 +26,6 @@ export class HVBanner extends LitElement {
       :host {
         display: block;
       }
-      .banner {
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        padding: 11px 13px;
-        border-radius: var(--hv-radius-input);
-        font-size: var(--hv-font-meta);
-        line-height: 1.5;
-      }
       .banner.warning {
         background: var(--hv-warn-bg);
         color: var(--hv-warn-deep);
@@ -100,7 +91,7 @@ export class HVBanner extends LitElement {
 
   override render() {
     return html`
-      <div class="banner ${this.kind}" role="alert" data-testid="banner" data-kind=${this.kind}>
+      <div class="hv-notice banner ${this.kind}" role="alert" data-testid="banner" data-kind=${this.kind}>
         <span class="glyph">${icon(this.glyph ?? DEFAULT_ICON[this.kind], 18)}</span>
         <div class="body">
           ${this.heading ? html`<span class="heading">${this.heading}</span> ` : null}<span

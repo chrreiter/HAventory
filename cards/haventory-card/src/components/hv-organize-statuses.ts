@@ -232,13 +232,8 @@ export class HVOrganizeStatuses extends LitElement {
       }
       /* A step softer than .failure: the household may go ahead regardless. */
       .hint {
-        display: flex;
-        gap: 8px;
-        padding: 9px 11px;
-        border-radius: var(--hv-radius-input);
         background: var(--hv-warn-bg);
         color: var(--hv-warn-deep);
-        font-size: var(--hv-font-meta);
       }
     `,
   ];
@@ -520,7 +515,7 @@ export class HVOrganizeStatuses extends LitElement {
         </label>
         ${
           duplicate
-            ? html`<div class="hint" data-testid="status-duplicate-hint">
+            ? html`<div class="hv-notice hint" data-testid="status-duplicate-hint">
               ${t('hv.organize.statusDuplicate', { label: duplicate })}
             </div>`
             : null
@@ -561,7 +556,7 @@ export class HVOrganizeStatuses extends LitElement {
         </div>
         ${
           custom
-            ? html`<div class="hint" data-testid="status-color-custom-hint">
+            ? html`<div class="hv-notice hint" data-testid="status-color-custom-hint">
               ${t('hv.organize.customColourHint', { hex: custom })}
             </div>`
             : null

@@ -131,15 +131,10 @@ export class HVItemRelations extends LitElement {
         margin: 0 0 4px;
       }
       .hint {
-        display: flex;
         align-items: center;
-        gap: 8px;
-        margin: 0 14px 12px;
-        padding: 10px 12px;
-        border-radius: var(--hv-radius-box);
+        margin: 0 var(--hv-gutter) 12px;
         background: var(--hv-warn-bg, var(--hv-surface-raised));
         color: var(--hv-text);
-        font-size: var(--hv-font-body);
       }
       .hint svg {
         color: var(--hv-warn);
@@ -441,7 +436,7 @@ export class HVItemRelations extends LitElement {
     return html`
       ${
         out
-          ? html`<p class="hint" data-testid="relation-out-with">
+          ? html`<p class="hv-notice hint" data-testid="relation-out-with">
             ${icon('alert', 18)}${
               out.checkout_note
                 ? t('hv.relations.outWithNote', { name: out.name, note: out.checkout_note })

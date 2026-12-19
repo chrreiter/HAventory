@@ -19,12 +19,12 @@ export const bannerStack = css`
   .banners {
     display: grid;
     gap: 6px;
-    padding: 0 16px 10px;
+    padding: 0 var(--hv-gutter) 10px;
   }
   /* In a phone sheet's footer, under the divider the sheet draws. The sheet
      itself keeps clear of the home indicator. */
   .banners.in-sheet {
-    padding: 10px 16px;
+    padding: 10px var(--hv-gutter);
   }
 `;
 

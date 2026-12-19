@@ -401,6 +401,17 @@ export const base = css`
     color: var(--hv-text-secondary);
   }
 
+  /* Notice: a hint, warning or error box inside a surface; the host sets its tone. */
+  .hv-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--hv-radius-box);
+    font-size: var(--hv-font-meta);
+    line-height: 1.5;
+  }
+
   /* Sheet header: the title row of a sheet, dialog, popover or panel. */
   .hv-sheet-head {
     display: flex;

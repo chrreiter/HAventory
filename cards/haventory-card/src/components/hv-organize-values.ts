@@ -103,9 +103,9 @@ export class HVOrganizeValues extends LitElement {
         color: var(--hv-text-tertiary);
       }
       .empty {
-        padding: 24px 10px;
+        padding: 32px var(--hv-gutter);
         text-align: center;
-        color: var(--hv-text-tertiary);
+        color: var(--hv-text-secondary);
         font-size: var(--hv-font-body);
       }
     `,
