@@ -10,7 +10,7 @@ import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
 import { icon } from '../ui/icons';
 import { onDayChange } from '../ui/day-clock';
-import { formatDate, isDue, isOverdue, relativeTime } from '../ui/relative-time';
+import { formatDate, relativeTime } from '../ui/relative-time';
 import { isReminderDue, reminderSummary } from '../ui/reminder';
 import {
   COLUMN_DEFS,
@@ -26,7 +26,7 @@ import { RowWindow } from '../ui/row-window';
 import type { AreaRef, StatusDefinition } from '../store/types';
 import type { ColumnKey } from '../store/columns';
 import {
-  isLowStock,
+  dueState,
   renderContentsBadge,
   renderNameChips,
   renderRowThumb,
@@ -553,7 +553,7 @@ export class HVDataTable extends LitElement {
       >`;
     switch (key) {
       case 'quantity':
-        return cell(`qty ${isLowStock(item) ? 'low' : ''}`, item.quantity);
+        return cell(`qty ${dueState(item).low ? 'low' : ''}`, item.quantity);
       case 'status':
         // Every row's status, "OK" included, as a chip.
         return cell('', renderStatusChip(item.status, this.statuses));
@@ -584,9 +584,12 @@ export class HVDataTable extends LitElement {
           ${item.tags.length ? item.tags.map((t) => renderTagChip(t)) : html`<span class="cell">—</span>`}
         </span>`;
       case 'due_date':
-        return cell(`due ${isOverdue(item.due_date) ? 'overdue' : ''}`, formatDate(item.due_date));
+        return cell(`due ${dueState(item).overdue ? 'overdue' : ''}`, formatDate(item.due_date));
       case 'inspection_date':
-        return cell(`inspection ${isDue(item.inspection_date) ? 'due' : ''}`, formatDate(item.inspection_date));
+        return cell(
+          `inspection ${dueState(item).inspectionDue ? 'due' : ''}`,
+          formatDate(item.inspection_date),
+        );
       case 'reminder_date':
         return cell(`reminder ${isReminderDue(item) ? 'due' : ''}`, reminderSummary(item) ?? '—');
       case 'updated_at':
