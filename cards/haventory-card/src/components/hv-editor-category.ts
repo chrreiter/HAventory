@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { includesText, sameText } from '../utils/text';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { emitter } from '../events';
@@ -123,9 +124,9 @@ export class HVEditorCategory extends LitElement {
 
   /** What the dropdown shows: typing narrows it, the arrow and focus show all. */
   private get _options(): string[] {
-    const query = this.value.trim().toLowerCase();
+    const query = this.value.trim();
     if (this._showAll || !query) return this.suggestions;
-    return this.suggestions.filter((c) => c.toLowerCase().includes(query));
+    return this.suggestions.filter((c) => includesText(c, query));
   }
 
   private _openList(showAll: boolean) {
@@ -240,19 +241,17 @@ export class HVEditorCategory extends LitElement {
                 options.length
                   ? options.map(
                       (c, i) => html`<button
-                    class="option ${i === this._index ? 'active' : ''} ${
-                      c.toLowerCase() === typed.toLowerCase() ? 'selected' : ''
-                    }"
+                    class="option ${i === this._index ? 'active' : ''} ${sameText(c, typed) ? 'selected' : ''}"
                     id=${`editor-category-option-${i}`}
                     role="option"
-                    aria-selected=${String(c.toLowerCase() === typed.toLowerCase())}
+                    aria-selected=${String(sameText(c, typed))}
                     data-testid="editor-category-option"
                     data-value=${c}
                     @mousedown=${(e: Event) => e.preventDefault()}
                     @click=${() => this._choose(c)}
                   >
                     <span class="label">${c}</span>
-                    ${c.toLowerCase() === typed.toLowerCase() ? icon('check', 15) : null}
+                    ${sameText(c, typed) ? icon('check', 15) : null}
                   </button>`,
                     )
                   : html`<div class="option-empty" data-testid="editor-category-empty">

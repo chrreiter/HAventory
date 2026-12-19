@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { includesText } from '../utils/text';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
@@ -159,9 +160,9 @@ export class HVOrganizeValues extends LitElement {
   }
 
   private get _values(): DistinctValue[] {
-    const needle = this._filter.trim().toLowerCase();
+    const needle = this._filter;
     const list = this._allValues;
-    return needle ? list.filter((v) => v.value.toLowerCase().includes(needle)) : list;
+    return list.filter((v) => includesText(v.value, needle));
   }
 
   /** Singular noun for the tab, for button labels and messages. */
@@ -282,8 +283,7 @@ export class HVOrganizeValues extends LitElement {
    */
   private _renderValueTargetList(others: string[]) {
     const picked = this._valueDraft.trim();
-    const needle = this._valueFilter.trim().toLowerCase();
-    const shown = needle ? others.filter((v) => v.toLowerCase().includes(needle)) : others;
+    const shown = others.filter((v) => includesText(v, this._valueFilter));
     return this._valuePicker.renderHolder(
       { holderId: MERGE_VALUE_LIST_ID },
       () => html`

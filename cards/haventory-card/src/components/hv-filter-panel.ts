@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { compareText, normalizeTag } from '../utils/text';
 import type { TranslationKey } from '../i18n';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
@@ -59,9 +60,7 @@ const cutChips = (
   showAll: boolean,
 ): readonly DistinctValue[] => {
   if (showAll) return all;
-  const ranked = [...all].sort(
-    (a, b) => b.count - a.count || a.value.toLowerCase().localeCompare(b.value.toLowerCase()),
-  );
+  const ranked = [...all].sort((a, b) => b.count - a.count || compareText(a.value, b.value));
   return [...ranked.slice(0, limit), ...ranked.slice(limit).filter((v) => selected.has(v.value))];
 };
 
@@ -406,7 +405,7 @@ export class HVFilterPanel extends LitElement {
 
   private _commitTagDraft() {
     // The server lowercases tags, so the chip matches what is stored.
-    const tag = this._tagDraft.trim().toLowerCase();
+    const tag = normalizeTag(this._tagDraft);
     this._tagDraft = '';
     if (!tag || this.working.tags.includes(tag)) return;
     this._patch({ tags: [...this.working.tags, tag] });

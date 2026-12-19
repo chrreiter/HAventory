@@ -1,4 +1,5 @@
 import { Coalesced, Latest } from './scheduling';
+import { compareText, normalizeTag, sameText } from '../utils/text';
 import { Slice } from './slice';
 import { activeFilterCount, toWireFilter } from './filters';
 import type { Run } from './connection-health';
@@ -49,8 +50,7 @@ export class Facets {
     this.serverDistinct = distinct;
     this.serverDistinctPriced = filtered;
     // A draft the backend now knows about is no longer a draft.
-    const known = (list: DistinctValue[], value: string) =>
-      list.some((v) => v.value.toLowerCase() === value.toLowerCase());
+    const known = (list: DistinctValue[], value: string) => list.some((v) => sameText(v.value, value));
     this.drafts = {
       categories: this.drafts.categories.filter((v) => !known(distinct.categories, v)),
       tags: this.drafts.tags.filter((v) => !known(distinct.tags, v)),
@@ -64,11 +64,11 @@ export class Facets {
    * adopts it. Returns false for a blank name or one that already exists.
    */
   addDraftValue(kind: 'category' | 'tag', raw: string): boolean {
-    const value = kind === 'tag' ? raw.trim().toLowerCase() : raw.trim();
+    const value = kind === 'tag' ? normalizeTag(raw) : raw.trim();
     if (!value) return false;
     const key = kind === 'tag' ? 'tags' : 'categories';
     const current = this.slice.value.distinctValuesCache?.[key] ?? [];
-    if (current.some((v) => v.value.toLowerCase() === value.toLowerCase())) return false;
+    if (current.some((v) => sameText(v.value, value))) return false;
     this.drafts = { ...this.drafts, [key]: [...this.drafts[key], value] };
     this.publish();
     return true;
@@ -79,7 +79,7 @@ export class Facets {
     const key = kind === 'tag' ? 'tags' : 'categories';
     this.drafts = {
       ...this.drafts,
-      [key]: this.drafts[key].filter((v) => v.toLowerCase() !== value.toLowerCase()),
+      [key]: this.drafts[key].filter((v) => !sameText(v, value)),
     };
     this.publish();
   }
@@ -87,7 +87,7 @@ export class Facets {
   /** True while this value only exists on the card. */
   isDraftValue(kind: 'category' | 'tag', value: string): boolean {
     const key = kind === 'tag' ? 'tags' : 'categories';
-    return this.drafts[key].some((v) => v.toLowerCase() === value.toLowerCase());
+    return this.drafts[key].some((v) => sameText(v, value));
   }
 
   /** Publish the server's distinct values with the drafts folded in. */
@@ -98,11 +98,7 @@ export class Facets {
     const draft = (value: string): DistinctValue =>
       this.serverDistinctPriced ? { value, count: 0, matching_count: 0 } : { value, count: 0 };
     const merge = (list: DistinctValue[], drafts: string[]): DistinctValue[] =>
-      drafts.length
-        ? [...list, ...drafts.map(draft)].sort((a, b) =>
-            a.value.toLowerCase().localeCompare(b.value.toLowerCase()),
-          )
-        : list;
+      drafts.length ? [...list, ...drafts.map(draft)].sort((a, b) => compareText(a.value, b.value)) : list;
     this.slice.set({
       distinctValuesCache: {
         ...server,

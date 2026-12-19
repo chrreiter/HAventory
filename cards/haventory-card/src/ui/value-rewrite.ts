@@ -1,6 +1,6 @@
 import { tn } from '../i18n';
+import { normalizeTag, normalizeTags, sameList, sameText } from '../utils/text';
 import { makeBulkOp } from '../store/store';
-import { normalizeTags } from './item-form';
 import type { BulkOperation, Item, ItemFilter } from '../store/types';
 
 /**
@@ -26,12 +26,12 @@ export function rewriteOps(
   const ops: BulkOperation[] = [];
   for (const item of items) {
     if (kind === 'tag') {
-      const target = to ? to.trim().toLowerCase() : null;
-      const source = from.trim().toLowerCase();
-      if (!item.tags.some((t) => t.toLowerCase() === source)) continue;
-      const kept = item.tags.filter((t) => t.toLowerCase() !== source);
+      const target = to ? normalizeTag(to) : null;
+      const source = normalizeTag(from);
+      if (!item.tags.some((t) => sameText(t, source))) continue;
+      const kept = item.tags.filter((t) => !sameText(t, source));
       const next = normalizeTags(target ? [...kept, target] : kept);
-      if (next.join(' ') === normalizeTags(item.tags).join(' ')) continue;
+      if (sameList(next, normalizeTags(item.tags))) continue;
       ops.push(makeBulkOp('item_update', { item_id: item.id, tags: next, expected_version: item.version }));
     } else {
       const next = to?.trim() || null;
