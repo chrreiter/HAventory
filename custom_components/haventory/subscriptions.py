@@ -23,6 +23,7 @@ from homeassistant.core import HomeAssistant
 from .const import DOMAIN
 from .exceptions import NotLoadedError, log_exc_info, log_severity
 from .logs import context_logger
+from .query import date_passed
 from .runtime import Subscription, find_runtime, loaded_runtime
 from .timestamps import iso_utc_now, today_local_date
 
@@ -124,21 +125,12 @@ def _subscription_location_ids(sub: Subscription) -> list[str]:
     return [value for value in selection if value]
 
 
-def _payload_inspection_is_overdue(item: dict[str, Any]) -> bool:
-    """Whether a serialized item is past its next-inspection date.
-
-    Must agree with ``item_inspection_is_overdue``: YYYY-MM-DD text, strictly
-    before the instance's local day.
-    """
-
-    date = item.get("inspection_date")
-    if not isinstance(date, str) or not date:
-        return False
-    return date < today_local_date().isoformat()
-
-
-def _item_matches_filter(item: dict[str, Any], sub: Subscription) -> bool:
-    if sub.get("inspection_overdue_only") and not _payload_inspection_is_overdue(item):
+def _item_matches_filter(item: dict[str, Any], sub: Subscription, *, day: str) -> bool:
+    # The serialized item carries the stored `YYYY-MM-DD` text, so the rule
+    # `query.item_inspection_is_overdue` applies to an `Item` is applied as is.
+    if sub.get("inspection_overdue_only") and not date_passed(
+        item.get("inspection_date"), day, inclusive=False
+    ):
         return False
     # Read off the payload, which `serialize_item` has already resolved: the
     # location tree's area, or the item's own when it sits directly in an area.
@@ -174,6 +166,7 @@ def _collect_event_deliveries(
     item_obj = (payload or {}).get("item")
     location_obj = (payload or {}).get("location")
 
+    day = today_local_date().isoformat()
     deliveries: list[tuple[websocket_api.ActiveConnection, list[int]]] = []
     for conn, subs in list(open_subscriptions(hass).items()):
         sub_ids: list[int] = []
@@ -183,7 +176,7 @@ def _collect_event_deliveries(
             if (
                 topic == "items"
                 and item_obj is not None
-                and not _item_matches_filter(item_obj, sub)
+                and not _item_matches_filter(item_obj, sub, day=day)
             ):
                 continue
             if (

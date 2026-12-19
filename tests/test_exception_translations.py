@@ -52,6 +52,8 @@ _EXCEPTIONS = {
     "ConflictError",
     "StorageError",
     "NotLoadedError",
+    # Raises a `ValidationError` carrying the `key=` it is called with.
+    "require_reference",
 }
 
 

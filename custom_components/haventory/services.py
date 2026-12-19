@@ -19,12 +19,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 
 from . import ops
 from .const import DOMAIN
-from .exceptions import (
-    DOMAIN_ERRORS,
-    error_code,
-    log_exc_info,
-    log_severity,
-)
+from .exceptions import DOMAIN_ERRORS, log_refusal
 from .logs import context_logger
 
 LOGGER = context_logger(__name__)
@@ -32,6 +27,11 @@ LOGGER = context_logger(__name__)
 
 _SCALAR = vol.Any(str, int, float, bool)
 
+# The item fields are written out again in `ws.py`, with other validators on
+# purpose: a service schema types each field for Home Assistant's own service
+# form and error, while a WebSocket command takes `object` so the domain
+# validator names what is wrong. `test_both_surfaces_take_every_item_write_field`
+# holds both to `ItemCreate` / `ItemUpdate`.
 SCHEMA_ITEM_CREATE = vol.Schema(
     {
         vol.Required("name"): str,
@@ -229,13 +229,7 @@ def _handler(
             # item's nested lists and dicts are the ones the next save writes.
             return {written.noun: copy.deepcopy(written.entity)}
         except DOMAIN_ERRORS as exc:
-            code = error_code(exc)
-            LOGGER.log(
-                log_severity(code, exc),
-                str(exc),
-                extra={"op": name, **_context(name, data)},
-                exc_info=log_exc_info(code, exc),
-            )
+            log_refusal(LOGGER, exc, {"op": name, **_context(name, data)})
             raise
 
     return _handle

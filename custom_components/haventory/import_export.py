@@ -48,6 +48,7 @@ from .models import (
     full_item_row,
     seed_status_definitions,
     serialize_status_definition,
+    serialize_status_definitions,
     validate_attachment_meta,
     validate_reminder_interval,
     validate_reminder_rules,
@@ -62,6 +63,7 @@ from .validation import (
     normalize_tags,
     parse_uuid4,
     parse_uuid4_list,
+    require_reference,
     require_single_placement,
     validate_area_id,
     validate_due_date_rules,
@@ -158,7 +160,7 @@ def build_export_document(
             locations_by_id[lid].to_dict() for lid in sorted(location_ids) if lid in locations_by_id
         ],
         # Items store only a slug, so the labels travel with them.
-        "statuses": [serialize_status_definition(d) for d in repo.list_statuses()],
+        "statuses": serialize_status_definitions(repo.list_statuses()),
     }
 
 
@@ -614,23 +616,26 @@ def _settle_item_references(items: dict[str, dict[str, Any]], errors: list[dict[
         cursor = doc
         while cursor.get("container_id") is not None:
             parent = str(cursor["container_id"])
-            refusal: ValidationError | None = None
-            if parent not in items:
-                refusal = ValidationError(
-                    "container_id must reference an item", key="container_not_found"
+            try:
+                require_reference(
+                    parent,
+                    items,
+                    field_name="container_id",
+                    entity="item",
+                    key="container_not_found",
                 )
-            elif parent in seen:
-                refusal = ValidationError(
-                    "an item cannot be put inside itself or inside an item it holds",
-                    key="container_cycle",
-                )
-            elif len(seen) > CONTAINER_MAX_DEPTH:
-                refusal = ValidationError(
-                    f"items can be nested at most {CONTAINER_MAX_DEPTH} containers deep",
-                    key="container_too_deep",
-                    placeholders={"max": CONTAINER_MAX_DEPTH},
-                )
-            if refusal is not None:
+                if parent in seen:
+                    raise ValidationError(
+                        "an item cannot be put inside itself or inside an item it holds",
+                        key="container_cycle",
+                    )
+                if len(seen) > CONTAINER_MAX_DEPTH:
+                    raise ValidationError(
+                        f"items can be nested at most {CONTAINER_MAX_DEPTH} containers deep",
+                        key="container_too_deep",
+                        placeholders={"max": CONTAINER_MAX_DEPTH},
+                    )
+            except ValidationError as refusal:
                 broken.setdefault(seen[-1], refusal)
                 break
             seen.append(parent)
@@ -683,12 +688,17 @@ def _recompute_paths(
         loc_id = d.get("location_id")
         location_path = EMPTY_LOCATION_PATH
         if loc_id is not None:
-            if str(loc_id) not in loc_objs:
+            try:
+                require_reference(
+                    loc_id,
+                    loc_objs,
+                    field_name="location_id",
+                    entity="location",
+                    key="item_location_not_found",
+                )
+            except ValidationError as exc:
                 errors.append(
-                    _err(
-                        f"items[{iid}].location_id",
-                        "location_id must reference an existing location",
-                    )
+                    {**_err(f"items[{iid}].location_id", str(exc)), **translation_fields(exc)}
                 )
                 return None
             location_path = build_location_path_from_map(str(loc_id), locations_by_id=loc_objs)

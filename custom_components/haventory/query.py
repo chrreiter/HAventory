@@ -22,9 +22,9 @@ from .models import (
     ItemStatus,
     validate_item_status,
 )
-from .text import normalize_text_for_sort
+from .text import category_key, normalize_text_for_sort
 from .timestamps import is_canonical_utc_timestamp
-from .validation import normalize_string_list, parse_uuid4
+from .validation import normalize_string_list, parse_uuid4, validate_area_id
 
 
 class ItemFilter(TypedDict, total=False):
@@ -89,7 +89,7 @@ def selected_categories(flt: ItemFilter) -> list[str]:
     """The casefolded categories a filter selects, scalar and list unioned."""
 
     selection: list[str] = []
-    scalar = (flt.get("category") or "").strip().casefold() if "category" in flt else ""
+    scalar = category_key(flt.get("category"))
     if scalar:
         selection.append(scalar)
     for value in normalize_string_list(
@@ -133,11 +133,7 @@ def validate_area_filter(value: object) -> str | None:
     inventory.
     """
 
-    if value is None:
-        return None
-    if not isinstance(value, str) or not value.strip():
-        raise ValidationError("area_id must be a non-empty string or null")
-    return value.strip()
+    return validate_area_id(value)
 
 
 def validate_item_filter(flt: object) -> None:
@@ -189,7 +185,7 @@ def item_is_low_stock(item: Item) -> bool:
     return thr is not None and item.quantity <= thr
 
 
-def _date_passed(value: str | None, day: str, *, inclusive: bool) -> bool:
+def date_passed(value: str | None, day: str, *, inclusive: bool) -> bool:
     """Whether a stored ``YYYY-MM-DD`` has come round by ``day``, in the same form.
 
     Fixed-width ISO dates order as text, so no date is parsed. An absent date
@@ -208,23 +204,23 @@ def _date_passed(value: str | None, day: str, *, inclusive: bool) -> bool:
 
 
 def item_is_overdue(item: Item, *, day: str) -> bool:
-    return _date_passed(item.due_date, day, inclusive=False)
+    return date_passed(item.due_date, day, inclusive=False)
 
 
 def item_is_due(item: Item, *, day: str) -> bool:
-    return _date_passed(item.due_date, day, inclusive=True)
+    return date_passed(item.due_date, day, inclusive=True)
 
 
 def item_inspection_is_overdue(item: Item, *, day: str) -> bool:
-    return _date_passed(item.inspection_date, day, inclusive=False)
+    return date_passed(item.inspection_date, day, inclusive=False)
 
 
 def item_inspection_is_due(item: Item, *, day: str) -> bool:
-    return _date_passed(item.inspection_date, day, inclusive=True)
+    return date_passed(item.inspection_date, day, inclusive=True)
 
 
 def item_reminder_is_due(item: Item, *, day: str) -> bool:
-    return _date_passed(item.reminder_date, day, inclusive=True)
+    return date_passed(item.reminder_date, day, inclusive=True)
 
 
 def _parse_location_selection(location_ids: Sequence[str]) -> list[uuid.UUID]:
@@ -287,7 +283,7 @@ _TIMESTAMP_BOUNDS: Final[tuple[tuple[TimestampBoundKey, Callable[[Item], str], b
 def _date_filter_passes(
     item: Item, *, read: Callable[[Item], str | None], day: str, inclusive: bool
 ) -> bool:
-    return _date_passed(read(item), day, inclusive=inclusive)
+    return date_passed(read(item), day, inclusive=inclusive)
 
 
 def _beyond_bound(item: Item, *, read: Callable[[Item], str], bound: str, after: bool) -> bool:
@@ -330,7 +326,7 @@ def _filter_predicates(
         predicates.append(lambda item: all(tag in item.tags for tag in tags_all))
     categories = set(selected_categories(flt))
     if categories:
-        predicates.append(lambda item: (item.category or "").strip().casefold() in categories)
+        predicates.append(lambda item: category_key(item.category) in categories)
     if "status" in flt:
         status = validate_item_status(flt["status"], known_statuses=known_statuses)
         predicates.append(lambda item: item.status == status)

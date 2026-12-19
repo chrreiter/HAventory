@@ -48,6 +48,9 @@ def location_chain_to_root(
     """
 
     chain = list(walk_location_chain(leaf_id, locations_by_id=locations_by_id))
+    # Not `validation.require_reference`: every caller has checked the leaf
+    # against the same map, so a miss here is a broken tree, not a payload's
+    # fault, and has no key of its own.
     if not chain:
         raise ValidationError("location_id must reference an existing location")
     last_parent = chain[-1].parent_id

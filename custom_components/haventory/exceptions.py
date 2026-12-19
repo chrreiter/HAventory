@@ -172,3 +172,25 @@ class CorruptSchemaVersionError(StorageError):
     def __init__(self, message: str, *, stored_version: str | None = None) -> None:
         super().__init__(message)
         self.stored_version = stored_version
+
+
+def log_refusal(
+    logger: logging.LoggerAdapter[logging.Logger], exc: BaseException, context: Mapping[str, object]
+) -> str:
+    """Log one boundary refusal at the level its code earns, and return the code.
+
+    The one log call a WebSocket command, a bulk row and a service share, so a
+    refusal reads alike in the log whichever surface it came through.
+    """
+
+    code = error_code(exc)
+    logger.log(
+        log_severity(code, exc), str(exc), extra={**context}, exc_info=log_exc_info(code, exc)
+    )
+    return code
+
+
+def error_body(exc: BaseException) -> dict[str, object]:
+    """The wire's error body for a refusal: its code, its message, its translation."""
+
+    return {"code": error_code(exc), "message": str(exc), **translation_fields(exc)}

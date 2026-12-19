@@ -39,6 +39,7 @@ from .validation import (
     DESCRIPTION_MAX_LENGTH,
     ScalarValue,
     parse_uuid4,
+    require_reference,
     require_single_placement,
     require_string_list,
     validate_area_id,
@@ -368,13 +369,15 @@ def _write_location(write: _ItemWrite) -> None:
         location_id: uuid.UUID | None = None
         if raw is not None:
             location_id = parse_uuid4(raw, field_name="location_id")
-            if locations_by_id is None or str(location_id) not in locations_by_id:
-                # The payload's fault, so not `location_not_found`, which a
-                # command addressing the location answers as `not_found`.
-                raise ValidationError(
-                    "location_id must reference an existing location",
-                    key="item_location_not_found",
-                )
+            # The payload's fault, so not `location_not_found`, which a
+            # command addressing the location answers as `not_found`.
+            require_reference(
+                location_id,
+                locations_by_id or {},
+                field_name="location_id",
+                entity="location",
+                key="item_location_not_found",
+            )
             draft.area_id = None
             draft.container_id = None
         draft.location_id = location_id
@@ -388,10 +391,13 @@ def _write_location(write: _ItemWrite) -> None:
         container_id: uuid.UUID | None = None
         if raw is not None:
             container_id = parse_uuid4(raw, field_name="container_id")
-            if write.items_by_id is None or str(container_id) not in write.items_by_id:
-                raise ValidationError(
-                    "container_id must reference an existing item", key="container_not_found"
-                )
+            require_reference(
+                container_id,
+                write.items_by_id or {},
+                field_name="container_id",
+                entity="item",
+                key="container_not_found",
+            )
             draft.location_id = None
             draft.area_id = None
         draft.container_id = container_id
@@ -502,4 +508,20 @@ def apply_item_update(
         rule(write)
     return draft.build(
         item, updated_at=monotonic_timestamp_after(item.updated_at), version=item.version + 1
+    )
+
+
+def bumped(item: Item, **changes: Any) -> Item:
+    """``item`` with ``changes``, as a versioned edit: the version moves on and
+    ``updated_at`` moves strictly forward, as :func:`apply_item_update` does.
+
+    For the edits the repository makes beside a payload (a link's far end, a
+    released box's contents, a reassigned status, the attachment list).
+    """
+
+    return replace(
+        item,
+        **changes,
+        updated_at=monotonic_timestamp_after(item.updated_at),
+        version=item.version + 1,
     )
