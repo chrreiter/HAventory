@@ -57,7 +57,7 @@ from .query import validate_area_filter, validate_item_filter, validate_sort
 from .repository import Repository
 from .runtime import Subscription, loaded_runtime
 from .serialization import serialize_item, serialize_location
-from .subscriptions import register_subscription, unregister_subscription
+from .subscriptions import register_subscription
 from .timestamps import iso_utc_now
 from .validation import normalize_string_list
 
@@ -369,27 +369,6 @@ async def ws_subscribe(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     conn.send_message(websocket_api.result_message(msg["id"], None))
 
 
-@_command("haventory/unsubscribe", {vol.Required("subscription"): object}, ("subscription",))
-async def ws_unsubscribe(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    sub_id_raw = msg.get("subscription")
-    if isinstance(sub_id_raw, bool) or not isinstance(sub_id_raw, int | str):
-        raise ValidationError("subscription must be an integer")
-    try:
-        sub_id = int(sub_id_raw)
-    except ValueError:
-        raise ValidationError("subscription must be an integer") from None
-    removed = unregister_subscription(hass, conn, sub_id)
-    LOGGER.debug(
-        "Unsubscribed",
-        extra={
-            "op": "unsubscribe",
-            "subscription_id": sub_id,
-            "removed": removed,
-        },
-    )
-    conn.send_message(websocket_api.result_message(msg["id"], None))
-
-
 @_command(
     "haventory/item/create",
     {
@@ -520,30 +499,6 @@ async def ws_item_check_out(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None
 )
 async def ws_item_check_in(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     await _mutate(hass, conn, msg, "item_check_in")
-
-
-@_command(
-    "haventory/reminder/set",
-    {
-        vol.Required("item_id"): object,
-        vol.Required("reminder_date"): str,
-        vol.Optional("reminder_interval"): vol.Any(dict, None),
-        vol.Optional("reminder_note"): vol.Any(str, None),
-        vol.Optional("expected_version"): int,
-    },
-    ("item_id", "reminder_date", "expected_version"),
-)
-async def ws_reminder_set(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "reminder_set")
-
-
-@_command(
-    "haventory/reminder/clear",
-    {vol.Required("item_id"): object, vol.Optional("expected_version"): int},
-    ("item_id", "expected_version"),
-)
-async def ws_reminder_clear(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "reminder_clear")
 
 
 @_command(
@@ -1136,7 +1091,6 @@ HANDLERS: tuple[WebSocketCommandHandler, ...] = (
     ws_distinct_values,
     ws_health,
     ws_subscribe,
-    ws_unsubscribe,
     ws_item_create,
     ws_item_get,
     ws_item_update,
@@ -1145,8 +1099,6 @@ HANDLERS: tuple[WebSocketCommandHandler, ...] = (
     ws_item_set_quantity,
     ws_item_check_out,
     ws_item_check_in,
-    ws_reminder_set,
-    ws_reminder_clear,
     ws_reminder_bump,
     ws_item_add_tags,
     ws_item_remove_tags,

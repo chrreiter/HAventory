@@ -124,8 +124,8 @@ left out of the stored row while `null`.
   `reminder_note_without_date`.
 - A write that ends a function and does not name its note clears the note and is not
   refused: checking in (`item/check_in`, or `item/update` with `checked_out: false`), setting
-  `inspection_date` to `null`, and clearing the reminder (`reminder/clear`, or `item/update`
-  with `reminder_date: null`). `reminder/bump` keeps the note, because the series goes on.
+  `inspection_date` to `null`, and clearing the reminder (`item/update` with
+  `reminder_date` and `reminder_interval` `null`). `reminder/bump` keeps the note, because the series goes on.
   `due_date` is unlike this: `checked_out: false` while a due date is stored is still refused.
 - A note edit is an item edit: `version` and `updated_at` move.
 - The three notes are matched by `ItemFilter.q`, and shown in the calendar event's summary

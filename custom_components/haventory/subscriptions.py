@@ -62,18 +62,6 @@ def register_subscription(
     conn.subscriptions[sub_id] = functools.partial(_drop_subscription, hass, conn, sub_id)
 
 
-def unregister_subscription(
-    hass: HomeAssistant, conn: websocket_api.ActiveConnection, sub_id: int
-) -> bool:
-    """Drop one subscription on the client's request; True when it was open."""
-
-    removed = sub_id in open_subscriptions(hass).get(conn, {})
-    _drop_subscription(hass, conn, sub_id)
-    # Keep HA's own registry in step with this teardown.
-    conn.subscriptions.pop(sub_id, None)
-    return removed
-
-
 def _cleanup_subscriptions_for_conn(
     hass: HomeAssistant, conn: websocket_api.ActiveConnection
 ) -> None:

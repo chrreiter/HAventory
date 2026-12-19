@@ -112,7 +112,7 @@ $RUN cleanup       # sweep any leftover stress_test_ data
 | `baseline` | counts + version snapshot (pass gate reference) |
 | `fuzz` | malformed inputs → typed error codes, no `unknown_error`, dataset untouched |
 | `bulkfuzz` | whole-batch rejects, per-op errors, a repeated `op_id` refusing the batch |
-| `subteardown` | `unsubscribe_events` + dedicated unsubscribe both tear down cleanly |
+| `subteardown` | `unsubscribe_events` tears down cleanly, and a second teardown answers `not_found` |
 | `statsprobe` | counts events broadcast on every mutation |
 | `bulk [N]` | bulk create/delete scale; prints p50/p95/p99 latency curve |
 | `races` | optimistic-concurrency + serialization under concurrent writers |

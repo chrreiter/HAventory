@@ -221,13 +221,10 @@ budget out and leaves the client to tell the user.
     subscription. A client tracking a filtered set re-lists rather than waiting for a
     departure event.
 
-- `haventory/unsubscribe`
-  - Request: `{id, type, subscription: number}`
-  - Result: `null`
-  - The subscription is also registered in Home Assistant's own connection registry, so
-    core's `{type: "unsubscribe_events", subscription}` ends it too; that is what the
-    frontend's `connection.subscribeMessage` uses. Closing the connection ends every
-    subscription on it.
+- Ending a subscription
+  - The subscription is registered in Home Assistant's own connection registry, so core's
+    `{type: "unsubscribe_events", subscription}` ends it; that is what the frontend's
+    `connection.subscribeMessage` uses. Closing the connection ends every subscription on it.
 
 #### Events
 
@@ -380,18 +377,10 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
 
 #### Reminders
 
-- `haventory/reminder/set`
-  - Payload: `{item_id, reminder_date: YYYY-MM-DD, reminder_interval?: {unit, count}|null, reminder_note?: string|null, expected_version?}`
-  - Result: `<Item>`; emits `items/updated` and `stats/counts`.
-  - The command names the **whole** reminder, so an omitted `reminder_interval` means "no
-    recurrence" and clears a stored one; an omitted `reminder_note` likewise means no note.
-  - `reminder_date`, `reminder_interval` and `reminder_note` are also writable through `item/update`, which
-    is how the card's editor saves them. These commands serve callers with no form.
-
-- `haventory/reminder/clear`
-  - Payload: `{item_id, expected_version?}`
-  - Result: `<Item>`; emits `items/updated` and `stats/counts`. An item with no reminder
-    succeeds unchanged apart from its `version`.
+- A reminder is set, changed and cleared through `item/update` with `reminder_date`,
+  `reminder_interval` and `reminder_note`. Clearing it sends `reminder_date: null` and
+  `reminder_interval: null`; a stored interval with no date is `validation_error`
+  (`reminder_interval_without_date`). The note goes with the date.
 
 - `haventory/reminder/bump`
   - Payload: `{item_id, expected_version?}`
@@ -405,7 +394,7 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
     the day it came round advances by one interval, and one nobody bumped for a year lands
     on its next *future* occurrence. Today is the instance's local day.
   - `validation_error` when the item has no reminder, when the reminder has no interval (a
-    one-off has no next occurrence; `reminder/clear` ends it), or when the stored dates
+    one-off has no next occurrence; `item/update` ends it), or when the stored dates
     cannot be read, which only a hand-edited store produces.
 
 #### Attachments

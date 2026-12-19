@@ -1248,7 +1248,7 @@ async def cmd_subteardown() -> None:
     """
     conn = await connect()
     try:
-        print("== SUB TEARDOWN (Fix #2): core unsubscribe_events + dedicated unsubscribe ==")
+        print("== SUB TEARDOWN (Fix #2): core unsubscribe_events ==")
         await assert_counts_agree(conn, "subteardown/before")
 
         # (a) subscribe, then tear down via CORE unsubscribe_events (the frontend path)
@@ -1263,20 +1263,10 @@ async def cmd_subteardown() -> None:
             f"{'PASS (core found + tore down the sub)' if ok else '**FAIL (not registered in conn.subscriptions)**'}"
         )
 
-        # (b) dedicated haventory/unsubscribe still works and unregisters
-        sub_id2 = await conn.send_no_wait("haventory/subscribe", topic="stats")
-        await conn.collect({sub_id2}, timeout=10)
-        dedicated = await conn.call("haventory/unsubscribe", subscription=sub_id2, timeout=10)
-        print(
-            f"  haventory/unsubscribe(sub={sub_id2}) -> "
-            f"{'SUCCESS PASS' if dedicated.get('success') else str(dedicated.get('error')) + ' **FAIL**'}"
-        )
-        # after dedicated unsubscribe, core teardown of the same id is a benign no-op
-        again = await conn.call("unsubscribe_events", subscription=sub_id2, timeout=10)
+        # (b) tearing the same id down again finds nothing, and must not crash
+        again = await conn.call("unsubscribe_events", subscription=sub_id, timeout=10)
         again_code = "SUCCESS" if again.get("success") else again.get("error", {}).get("code")
-        print(
-            f"  unsubscribe_events after dedicated unsub -> {again_code} (benign either way, must not crash)"
-        )
+        print(f"  unsubscribe_events again -> {again_code} (not_found expected, must not crash)")
         await assert_counts_agree(conn, "subteardown/after")
     finally:
         await conn.close()

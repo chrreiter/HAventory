@@ -1,4 +1,4 @@
-"""Integration: the reminder commands end to end, on a real core.
+"""Integration: reminders end to end, on a real core.
 
 What is stored when a reminder is set, changed, cleared or refused, what a bump
 moves and what it leaves alone, and what `calendar.haventory` draws from it,
@@ -35,14 +35,14 @@ MONTHLY = {"unit": "months", "count": 1}
 REFUSALS = [
     pytest.param(None, ("reminder/bump", {}), "validation_error", id="bump_no_reminder"),
     pytest.param(
-        ("reminder/set", {"reminder_date": "2026-09-01"}),
+        ("item/update", {"reminder_date": "2026-09-01"}),
         ("reminder/bump", {}),
         "validation_error",
         id="bump_one_off",
     ),
     # The stored interval is what the update is validated against.
     pytest.param(
-        ("reminder/set", {"reminder_date": "2026-09-01", "reminder_interval": MONTHLY}),
+        ("item/update", {"reminder_date": "2026-09-01", "reminder_interval": MONTHLY}),
         ("item/update", {"reminder_date": None}),
         "validation_error",
         id="clear_anchor_of_recurring",
@@ -50,7 +50,7 @@ REFUSALS = [
     pytest.param(
         None,
         (
-            "reminder/set",
+            "item/update",
             {
                 "reminder_date": "2026-09-01",
                 "reminder_interval": {"unit": "fortnights", "count": 1},
@@ -61,12 +61,12 @@ REFUSALS = [
     ),
     pytest.param(
         None,
-        ("reminder/set", {"reminder_date": "2026-09-01", "expected_version": 99}),
+        ("item/update", {"reminder_date": "2026-09-01", "expected_version": 99}),
         "conflict",
         id="set_stale_version",
     ),
     pytest.param(
-        ("reminder/set", {"reminder_date": "2026-09-01", "reminder_interval": MONTHLY}),
+        ("item/update", {"reminder_date": "2026-09-01", "reminder_interval": MONTHLY}),
         ("reminder/bump", {"expected_version": 1}),
         "conflict",
         id="bump_stale_version",
@@ -74,7 +74,7 @@ REFUSALS = [
 ]
 
 
-async def test_a_reminder_set_over_websocket_survives_a_reload(
+async def test_a_reminder_written_over_websocket_survives_a_reload(
     hass: HomeAssistant, hass_storage: dict, hass_ws_client, setup_entry
 ) -> None:
     """Stored state, not runtime state: it has to come back off disk."""
@@ -88,7 +88,7 @@ async def test_a_reminder_set_over_websocket_survives_a_reload(
     await client.send_json(
         {
             "id": 2,
-            "type": "haventory/reminder/set",
+            "type": "haventory/item/update",
             "item_id": item_id,
             "reminder_date": "2027-03-01",
             "reminder_interval": {"unit": "months", "count": 3},
@@ -120,7 +120,7 @@ async def test_a_recurring_reminder_draws_its_next_occurrences_on_the_calendar(
     await client.send_json(
         {
             "id": 2,
-            "type": "haventory/reminder/set",
+            "type": "haventory/item/update",
             "item_id": item_id,
             "reminder_date": anchor.isoformat(),
             "reminder_interval": {"unit": "months", "count": 3},
@@ -158,7 +158,7 @@ async def test_bumping_moves_the_series_and_the_calendar_with_it(
     await client.send_json(
         {
             "id": 2,
-            "type": "haventory/reminder/set",
+            "type": "haventory/item/update",
             "item_id": item_id,
             "reminder_date": anchor.isoformat(),
             "reminder_interval": {"unit": "days", "count": 30},
@@ -229,7 +229,7 @@ async def test_an_evening_bump_west_of_greenwich_keeps_the_calendar_day(
     await client.send_json(
         {
             "id": 2,
-            "type": "haventory/reminder/set",
+            "type": "haventory/item/update",
             "item_id": item_id,
             "reminder_date": "2026-08-14",
             "reminder_interval": {"unit": "days", "count": 1},
@@ -264,7 +264,7 @@ async def test_a_bumped_month_end_series_keeps_its_day_across_a_reload(
     await client.send_json(
         {
             "id": 2,
-            "type": "haventory/reminder/set",
+            "type": "haventory/item/update",
             "item_id": item_id,
             "reminder_date": "2026-08-31",
             "reminder_interval": {"unit": "months", "count": 1},
@@ -307,18 +307,19 @@ async def _create(ws, name: str = "HVAC filter") -> str:
     return str(res["result"]["id"])
 
 
-async def test_set_and_clear_walk_a_reminder_through_its_lifecycle(setup_entry, ws_connect) -> None:
+async def test_item_update_walks_a_reminder_through_its_lifecycle(setup_entry, ws_connect) -> None:
     await setup_entry()
     ws = await ws_connect()
     item_id = await _create(ws)
+    cleared = {"reminder_date": None, "reminder_interval": None}
 
-    bare = await ws.send("haventory/reminder/clear", item_id=await _create(ws, "Hammer"))
+    bare = await ws.send("haventory/item/update", item_id=await _create(ws, "Hammer"), **cleared)
     assert bare["success"] is True
     assert bare["result"]["reminder_date"] is None
 
     first = (
         await ws.send(
-            "haventory/reminder/set",
+            "haventory/item/update",
             item_id=item_id,
             reminder_date="2026-08-31",
             reminder_interval=MONTHLY,
@@ -329,14 +330,18 @@ async def test_set_and_clear_walk_a_reminder_through_its_lifecycle(setup_entry, 
     # A reminder is an ordinary edit, so it bumps the version.
     assert first["version"] == _AFTER_ONE_EDIT
 
-    # An omitted interval means a one-off, not "keep the stored one".
     one_off = (
-        await ws.send("haventory/reminder/set", item_id=item_id, reminder_date="2026-12-01")
+        await ws.send(
+            "haventory/item/update",
+            item_id=item_id,
+            reminder_date="2026-12-01",
+            reminder_interval=None,
+        )
     )["result"]
     assert one_off["reminder_interval"] is None
     assert one_off["reminder_anchor"] == "2026-12-01"
 
-    gone = (await ws.send("haventory/reminder/clear", item_id=item_id))["result"]
+    gone = (await ws.send("haventory/item/update", item_id=item_id, **cleared))["result"]
     assert (gone["reminder_date"], gone["reminder_interval"], gone["reminder_anchor"]) == (
         None,
         None,
@@ -345,7 +350,7 @@ async def test_set_and_clear_walk_a_reminder_through_its_lifecycle(setup_entry, 
 
 
 @pytest.mark.parametrize(("setup", "frame", "code"), REFUSALS)
-async def test_a_refused_reminder_command_answers_its_code(
+async def test_a_refused_reminder_write_answers_its_code(
     setup_entry, ws_connect, setup: Any, frame: Any, code: str
 ) -> None:
     await setup_entry()
@@ -390,7 +395,7 @@ async def test_a_month_end_series_keeps_its_day_through_bumps_and_edits(
     freezer.move_to("2026-01-15T12:00:00+00:00")
     item_id = await _create(ws)
     await ws.send(
-        "haventory/reminder/set",
+        "haventory/item/update",
         item_id=item_id,
         reminder_date="2026-01-31",
         reminder_interval=MONTHLY,
@@ -448,7 +453,7 @@ async def test_items_sort_by_reminder_date(setup_entry, ws_connect) -> None:
     none = await _create(ws, "Hammer")
     for item_id, day in ((late, "2027-03-01"), (soon, "2026-09-01")):
         await ws.send(
-            "haventory/reminder/set",
+            "haventory/item/update",
             item_id=item_id,
             reminder_date=day,
             reminder_interval=MONTHLY,

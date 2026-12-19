@@ -348,33 +348,6 @@ def _op_reminder_bump(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     return _item(hass, updated)
 
 
-def _reminder_update(hass: HomeAssistant, payload: dict[str, Any], update: ItemUpdate) -> Written:
-    # An ordinary item edit: it bumps `version` and answers `conflict` like one.
-    item = _repo(hass).update_item(
-        payload["item_id"], update, expected_version=payload.get("expected_version")
-    )
-    return _item(hass, item)
-
-
-def _op_reminder_set(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
-    # The command names the whole reminder, so an omitted interval means a
-    # one-off and an omitted note no note, rather than "keep the stored one".
-    update = cast(
-        "ItemUpdate",
-        {
-            "reminder_date": payload["reminder_date"],
-            "reminder_interval": payload.get("reminder_interval"),
-            "reminder_note": payload.get("reminder_note"),
-        },
-    )
-    return _reminder_update(hass, payload, update)
-
-
-def _op_reminder_clear(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
-    update = cast("ItemUpdate", {"reminder_date": None, "reminder_interval": None})
-    return _reminder_update(hass, payload, update)
-
-
 def _op_item_attachment_add(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     """Record an attachment whose bytes the surface already wrote.
 
@@ -542,8 +515,6 @@ OPS: dict[str, Op] = {
     "item_remove_tags": _op_item_remove_tags,
     "item_update_custom_fields": _op_item_update_custom_fields,
     "item_set_low_stock_threshold": _op_item_set_low_stock_threshold,
-    "reminder_set": _op_reminder_set,
-    "reminder_clear": _op_reminder_clear,
     "reminder_bump": _op_reminder_bump,
     "item_attachment_add": _op_item_attachment_add,
     "item_attachment_remove": _op_item_attachment_remove,

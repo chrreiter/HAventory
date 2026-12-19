@@ -239,7 +239,7 @@ export class HVEditorDates extends LitElement {
 
   /**
    * A date that comes round again, with an optional repeat (blank is a one-off).
-   * Saved with the rest of the form, not through `haventory/reminder/set`.
+   * Saved with the rest of the form through `haventory/item/update`.
    */
   private _renderReminderFields() {
     const model = this.model;

@@ -149,10 +149,8 @@ async def test_a_location_write_is_announced_once_and_never_as_item_events(
             assert res["result"]["area_id"] is None
 
 
-async def test_unsubscribe_commands_share_one_registry(setup_entry, ws_connect) -> None:
-    """Either command ends a subscription, and the other then finds nothing to end.
-
-    Core's `unsubscribe_events` is what the card's `subscribeMessage` sends; a `not_found`
+async def test_core_unsubscribe_ends_a_subscription_once(setup_entry, ws_connect) -> None:
+    """Core's `unsubscribe_events` is what the card's `subscribeMessage` sends; a `not_found`
     there reaches the card as an unhandled rejection.
     """
 
@@ -164,33 +162,12 @@ async def test_unsubscribe_commands_share_one_registry(setup_entry, ws_connect) 
         await ws.send("haventory/item/create", name="Box")
         return bool(ws.event_frames)
 
-    first = await ws.subscribe("items")
+    subscription = await ws.subscribe("items")
     assert await _delivers() is True
-    assert (await ws.send("haventory/unsubscribe", subscription=first))["success"] is True
+    assert (await ws.send("unsubscribe_events", subscription=subscription))["success"] is True
     assert await _delivers() is False
-    refused = await ws.send("unsubscribe_events", subscription=first)
+    refused = await ws.send("unsubscribe_events", subscription=subscription)
     assert refused["error"]["code"] == "not_found"
-
-    second = await ws.subscribe("items")
-    assert (await ws.send("unsubscribe_events", subscription=second))["success"] is True
-    assert await _delivers() is False
-    assert (await ws.send("haventory/unsubscribe", subscription=second))["success"] is True
-
-
-@pytest.mark.parametrize(
-    ("subscription", "success"), [("abc", False), ({"x": 1}, False), ("42", True), (9999, True)]
-)
-async def test_unsubscribe_validates_the_id_and_ignores_an_unknown_one(
-    setup_entry, ws_connect, subscription: object, success: bool
-) -> None:
-    await setup_entry()
-    ws = await ws_connect()
-
-    res = await ws.send("haventory/unsubscribe", subscription=subscription)
-
-    assert res["success"] is success
-    if not success:
-        assert res["error"]["code"] == "validation_error"
 
 
 async def test_a_closed_connection_leaves_no_subscription_behind(

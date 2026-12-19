@@ -42,7 +42,6 @@ ENDINGS = [
         "reminder_note",
         id="update_reminder_null",
     ),
-    pytest.param("reminder/clear", {}, "reminder_note", id="reminder_clear"),
 ]
 REFUSALS = [
     pytest.param({"checkout_note": "Tom"}, "checkout_note_not_checked_out", id="checkout"),
@@ -232,7 +231,7 @@ async def test_check_out_takes_a_note_and_a_bulk_check_out_gives_it_to_every_row
     assert again["checkout_note"] is None
 
 
-async def test_a_reminder_set_names_the_whole_reminder_and_a_bump_keeps_its_note(
+async def test_a_reminder_write_without_a_note_clears_it_and_a_bump_keeps_it(
     setup_entry, ws_connect
 ) -> None:
     await setup_entry()
@@ -242,7 +241,7 @@ async def test_a_reminder_set_names_the_whole_reminder_and_a_bump_keeps_its_note
 
     first = (
         await ws.send(
-            "haventory/reminder/set",
+            "haventory/item/update",
             item_id=item["id"],
             reminder_date="2027-01-15",
             reminder_interval=monthly,
@@ -252,10 +251,11 @@ async def test_a_reminder_set_names_the_whole_reminder_and_a_bump_keeps_its_note
     bumped = (await ws.send("haventory/reminder/bump", item_id=item["id"]))["result"]
     reset = (
         await ws.send(
-            "haventory/reminder/set",
+            "haventory/item/update",
             item_id=item["id"],
             reminder_date="2027-03-15",
             reminder_interval=monthly,
+            reminder_note=None,
         )
     )["result"]
 

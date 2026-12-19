@@ -36,7 +36,7 @@ WS_MUTATORS = {
     "ws_item_create", "ws_item_update", "ws_item_delete", "ws_item_adjust_quantity",
     "ws_item_set_quantity", "ws_item_check_out", "ws_item_check_in", "ws_item_add_tags",
     "ws_item_remove_tags", "ws_item_update_custom_fields", "ws_item_set_low_stock_threshold",
-    "ws_item_move", "ws_reminder_set", "ws_reminder_clear", "ws_reminder_bump",
+    "ws_item_move", "ws_reminder_bump",
     "ws_item_attachment_add", "ws_item_attachment_remove", "ws_item_attachment_update",
     "ws_item_attachment_reorder", "ws_items_bulk", "ws_location_create",
     "ws_location_update", "ws_location_delete", "ws_location_move_subtree",

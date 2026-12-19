@@ -169,16 +169,6 @@ WRITES: list[tuple[str, str, str, Callable[[Seed], dict[str, Any]]]] = [
             "policy": "merge",
         },
     ),
-    (
-        "reminder_set",
-        "ws",
-        "haventory/reminder/set",
-        lambda s: {
-            "item_id": s.item_id,
-            "reminder_date": "2027-01-15",
-            "reminder_interval": {"unit": "months", "count": 1},
-        },
-    ),
 ]
 
 
