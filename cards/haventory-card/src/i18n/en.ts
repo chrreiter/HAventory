@@ -512,6 +512,8 @@ export const en = {
   'hv.serverError.version_conflict':
     'This item was changed in the meantime (expected version {expected}, now {actual}). Load it again and repeat the change.',
   'hv.serverError.location_not_found': 'This location no longer exists. Someone may have deleted it.',
+  'hv.serverError.item_location_not_found':
+    'The chosen location no longer exists. Someone may have deleted it.',
   'hv.serverError.parent_not_found': 'The parent location no longer exists.',
   'hv.serverError.location_under_itself': 'A location cannot be moved under itself.',
   'hv.serverError.location_under_descendant': 'A location cannot be moved under one of its own sub-locations.',
@@ -555,6 +557,7 @@ export const en = {
   'hv.serverError.status_label_too_long': 'A status label can be at most {max} characters long.',
   'hv.serverError.status_exists': 'A status “{slug}” already exists.',
   'hv.serverError.status_not_found': 'The status “{slug}” no longer exists.',
+  'hv.serverError.reassign_target_not_found': 'The status “{slug}” to move the items to no longer exists.',
   'hv.serverError.status_in_use':
     'The status “{slug}” is still used by items ({count}). Choose a status to move them to first.',
   'hv.serverError.status_order_stale': 'The list of statuses changed in the meantime. Reload and sort again.',

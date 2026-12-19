@@ -4,7 +4,7 @@ import type { AreaRef, Location } from '../store/types';
 /** Resolving the HA area behind a location, the way the backend does. */
 
 /**
- * What a surface holds before `haventory/areas/list` has answered. An id is not
+ * What a surface holds before `haventory/area/list` has answered. An id is not
  * called removed while the registry is unread, so it reads as its raw id until then.
  */
 export const AREAS_NOT_LOADED: AreaRef[] = [];

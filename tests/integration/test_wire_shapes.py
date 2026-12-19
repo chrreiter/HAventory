@@ -114,7 +114,7 @@ async def collect_samples(
     await ok(ws, "haventory/status/reorder", slugs=[s["slug"] for s in statuses] + ["borrowed"])
     bulk = await ok(
         ws,
-        "haventory/items/bulk",
+        "haventory/item/bulk",
         operations=[
             {
                 "op_id": "stale",

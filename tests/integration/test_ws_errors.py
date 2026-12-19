@@ -162,7 +162,7 @@ async def test_an_unexpected_failure_answers_generically(
             "payload": {"item_id": item["id"], "delta": 1},
         },
     ]
-    res = await ws.send("haventory/items/bulk", operations=operations)
+    res = await ws.send("haventory/item/bulk", operations=operations)
 
     # It may have left its row half-applied, so the batch is undone whole.
     assert res["error"]["code"] == "unknown_error", res
@@ -197,7 +197,7 @@ MUTATIONS: list[tuple[str, str, Callable[[str, str], dict[str, Any]]]] = [
     ("item_move", "item/move", lambda i, loc: {"item_id": i, "location_id": loc}),
     (
         "bulk",
-        "items/bulk",
+        "item/bulk",
         lambda i, _l: {
             "operations": [
                 _op("item_adjust_quantity", item_id=i, delta=1),
@@ -207,12 +207,12 @@ MUTATIONS: list[tuple[str, str, Callable[[str, str], dict[str, Any]]]] = [
     ),
     ("location_create", "location/create", lambda _i, _l: {"name": "Shed"}),
     ("rename", "location/update", lambda _i, loc: {"location_id": loc, "name": "Renamed"}),
-    ("reparent", "location/update", lambda _i, loc: {"location_id": loc, "new_parent_id": None}),
+    ("reparent", "location/update", lambda _i, loc: {"location_id": loc, "parent_id": None}),
     ("location_delete", "location/delete", lambda _i, loc: {"location_id": loc}),
     (
         "move_subtree",
         "location/move_subtree",
-        lambda _i, loc: {"location_id": loc, "new_parent_id": None},
+        lambda _i, loc: {"location_id": loc, "parent_id": None},
     ),
 ]
 
@@ -290,7 +290,7 @@ async def test_a_refused_bulk_row_names_its_key(setup_entry, ws_connect) -> None
     ws = await ws_connect()
 
     res = await ws.send(
-        "haventory/items/bulk",
+        "haventory/item/bulk",
         operations=[{"op_id": "a", "kind": "item_delete", "payload": {"item_id": _UNKNOWN_ID}}],
     )
 

@@ -192,7 +192,7 @@ export class HVOrganizeLocations extends LitElement {
           ...(node && this._locAreaUntouched === this._locArea ? {} : { areaId: this._locArea }),
           // Re-parenting moves the whole subtree; sending it with the rename
           // keeps the edit to a single round trip.
-          ...(node && (node.parent_id ?? null) !== this._locParent ? { newParentId: this._locParent } : {}),
+          ...(node && (node.parent_id ?? null) !== this._locParent ? { parentId: this._locParent } : {}),
         });
       }
       this._editingLocation = null;
@@ -286,7 +286,7 @@ export class HVOrganizeLocations extends LitElement {
       try {
         for (const child of source.children ?? []) {
           if (target.kind === 'location') await this.store?.moveLocationSubtree(child.id, target.id);
-          else await this.store?.updateLocation(child.id, { newParentId: null, areaId: target.id });
+          else await this.store?.updateLocation(child.id, { parentId: null, areaId: target.id });
         }
         await this.store?.deleteLocation(source.id);
       } catch (err) {
@@ -320,7 +320,7 @@ export class HVOrganizeLocations extends LitElement {
    * does not show.
    */
   private _renderAreaPreview(preview: AreaChangePreview) {
-    const areas = this.st?.areasCache?.areas ?? AREAS_NOT_LOADED;
+    const areas = this.st?.areasCache ?? AREAS_NOT_LOADED;
     const chip = renderAreaChip(areaNameById(areas, preview.effectiveAreaId));
     const wholeTree = preview.treeSize > 1 && preview.rootName !== null;
     const size = counted(preview.treeSize, 'location');
@@ -369,7 +369,7 @@ export class HVOrganizeLocations extends LitElement {
     const tree = this.st?.locationTreeCache ?? [];
     const node = nodeId === 'new' ? null : this._findNode(tree, nodeId);
     const parent = this._locParent ? this._findNode(tree, this._locParent) : null;
-    const areas = this.st?.areasCache?.areas ?? AREAS_NOT_LOADED;
+    const areas = this.st?.areasCache ?? AREAS_NOT_LOADED;
     // A nested location inherits from its tree's root; a top-level one has no area.
     const areaDefaultLabel = parent ? t('hv.organize.areaInherit') : t('hv.term.noArea');
     const preview = areaChangePreview(
@@ -558,7 +558,7 @@ export class HVOrganizeLocations extends LitElement {
   /** The merge step: pick where this location's contents should end up. */
   private _renderLocationMerge(source: LocationTreeNode) {
     const tree = this.st?.locationTreeCache ?? [];
-    const areas = this.st?.areasCache?.areas ?? AREAS_NOT_LOADED;
+    const areas = this.st?.areasCache ?? AREAS_NOT_LOADED;
     const picked = this._mergeTarget;
     const targetName =
       picked?.kind === 'location'
@@ -667,7 +667,7 @@ export class HVOrganizeLocations extends LitElement {
           .areaItemCounts=${this.st?.areaItemCountsCache ?? []}
           ?mobile=${this.mobile}
           .nodes=${tree}
-          .areas=${this.st?.areasCache?.areas ?? AREAS_NOT_LOADED}
+          .areas=${this.st?.areasCache ?? AREAS_NOT_LOADED}
           .filterText=${this._filter}
           @select=${(e: HvEvent<'hv-location-tree', 'select'>) => this._showLocation(e.detail.locationId)}
           @edit-location=${(e: HvEvent<'hv-location-tree', 'edit-location'>) =>

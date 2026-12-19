@@ -127,9 +127,7 @@ async def test_every_service_dispatches_its_handler(
     assert (checked_out["checked_out"], checked_out["due_date"]) == (True, DUE_DATE)
     assert (await item_step("item_check_in", item_id=item_id))["checked_out"] is False
 
-    assert (await item_step("item_move", item_id=item_id, new_location_id=None))[
-        "location_id"
-    ] is None
+    assert (await item_step("item_move", item_id=item_id, location_id=None))["location_id"] is None
 
     await item_step(
         "item_update",
@@ -273,7 +271,7 @@ async def test_services_answer_when_the_caller_asks_for_a_response(
         "item_move",
         {
             "item_id": item_id,
-            "new_location_id": location["location"]["id"],
+            "location_id": location["location"]["id"],
             "expected_version": created["item"]["version"],
         },
         blocking=True,
@@ -486,3 +484,40 @@ async def test_service_catalog_agrees_across_registration_yaml_and_strings(
         for field, text in entry["fields"].items():
             assert text.keys() == {"name", "description"}, f"{service}.{field}"
             assert all(value.strip() for value in text.values()), f"{service}.{field}"
+
+
+async def test_a_service_takes_the_fields_the_websocket_command_takes(
+    hass: HomeAssistant, setup_entry, ws_connect
+) -> None:
+    """Containers, links and an undated check-out, under the WebSocket's own field names."""
+
+    await setup_entry()
+    ws = await ws_connect()
+    box = (await ws.send("haventory/item/create", name="Toolbox"))["result"]
+    lamp = (await ws.send("haventory/item/create", name="Lamp"))["result"]
+
+    async def call(service: str, data: dict[str, Any]) -> dict[str, Any]:
+        answer = await hass.services.async_call(
+            DOMAIN, service, data, blocking=True, return_response=True
+        )
+        return answer["item"]
+
+    drill = await call(
+        "item_create", {"name": "Drill", "container_id": box["id"], "related_ids": [lamp["id"]]}
+    )
+    assert drill["container_id"] == box["id"]
+    assert drill["related_ids"] == [lamp["id"]]
+
+    drill = await call(
+        "item_update",
+        {"item_id": drill["id"], "container_id": None, "related_remove": [lamp["id"]]},
+    )
+    assert (drill["container_id"], drill["related_ids"]) == (None, [])
+    drill = await call("item_update", {"item_id": drill["id"], "related_add": [lamp["id"]]})
+    assert drill["related_ids"] == [lamp["id"]]
+
+    drill = await call("item_move", {"item_id": drill["id"], "container_id": box["id"]})
+    assert drill["container_id"] == box["id"]
+
+    drill = await call("item_check_out", {"item_id": drill["id"]})
+    assert (drill["checked_out"], drill["due_date"]) == (True, None)

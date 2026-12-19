@@ -12,7 +12,7 @@ as the pass gate.
 Subcommands (run one at a time; non-destructive first, `restart` last):
   baseline     counts + version snapshot
   fuzz         adversarial malformed single-mutation inputs (+ dataset-untouched oracle)
-  bulkfuzz     adversarial haventory/items/bulk (whole-batch + per-op + dup op_id)
+  bulkfuzz     adversarial haventory/item/bulk (whole-batch + per-op + dup op_id)
   subteardown  Fix #2: HA-core unsubscribe_events + dedicated unsubscribe teardown
   statsprobe   subscribe stats, mutate on another conn, count broadcast events
   bulk [N]     bulk create scale 250->500->1000 (latency curve) + bulk delete (default 1000)
@@ -539,7 +539,7 @@ async def cmd_fuzz() -> None:
 async def cmd_bulkfuzz() -> None:
     conn = await connect()
     try:
-        print("== BULK FUZZ: haventory/items/bulk adversarial ==")
+        print("== BULK FUZZ: haventory/item/bulk adversarial ==")
         await assert_counts_agree(conn, "bulkfuzz/before")
         # three real targets
         ids = []
@@ -552,18 +552,18 @@ async def cmd_bulkfuzz() -> None:
 
         print("\n  -- whole-batch rejects (expect success:false, nothing applied) --")
         whole_batch = [
-            ("operations not a list", {"type": "haventory/items/bulk", "operations": "nope"}),
+            ("operations not a list", {"type": "haventory/item/bulk", "operations": "nope"}),
             (
                 "op missing op_id",
                 {
-                    "type": "haventory/items/bulk",
+                    "type": "haventory/item/bulk",
                     "operations": [{"kind": "item_delete", "payload": {"item_id": ids[0][0]}}],
                 },
             ),
             (
                 "op_id not str/int",
                 {
-                    "type": "haventory/items/bulk",
+                    "type": "haventory/item/bulk",
                     "operations": [
                         {"op_id": [1], "kind": "item_delete", "payload": {"item_id": ids[0][0]}}
                     ],
@@ -572,14 +572,14 @@ async def cmd_bulkfuzz() -> None:
             (
                 "kind not string",
                 {
-                    "type": "haventory/items/bulk",
+                    "type": "haventory/item/bulk",
                     "operations": [{"op_id": "a", "kind": 5, "payload": {}}],
                 },
             ),
             (
                 "payload not object",
                 {
-                    "type": "haventory/items/bulk",
+                    "type": "haventory/item/bulk",
                     "operations": [{"op_id": "a", "kind": "item_delete", "payload": "x"}],
                 },
             ),
@@ -615,7 +615,7 @@ async def cmd_bulkfuzz() -> None:
                 "payload": {"item_id": ids[2][0], "quantity": 10},
             },
         ]
-        fr = await conn.call("haventory/items/bulk", operations=ops, timeout=30)
+        fr = await conn.call("haventory/item/bulk", operations=ops, timeout=30)
         print(f"  batch success={fr.get('success')}")
         res = fr.get("result", {}).get("results", {}) if fr.get("success") else {}
         for op_id, outcome in res.items():
@@ -644,7 +644,7 @@ async def cmd_bulkfuzz() -> None:
             },
             {"op_id": "same", "kind": "item_delete", "payload": {"item_id": missing}},
         ]
-        fr = await conn.call("haventory/items/bulk", operations=dup, timeout=30)
+        fr = await conn.call("haventory/item/bulk", operations=dup, timeout=30)
         code = "SUCCESS" if fr.get("success") else fr.get("error", {}).get("code", "?")
         verdict = "PASS" if code == "validation_error" else f"?? {code}"
         after = (await conn.call("haventory/item/get", item_id=ids[0][0]))["result"]

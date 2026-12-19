@@ -85,7 +85,7 @@ def test_renaming_a_container_renames_it_in_the_path_of_what_it_holds() -> None:
 def test_moving_a_location_moves_what_its_containers_hold() -> None:
     repo, t = _workshop()
 
-    repo.update_location(t["shelf"], new_parent_id=t["attic"])
+    repo.update_location(t["shelf"], parent_id=t["attic"])
 
     assert repo.get_item(t["crimper"]).location_path.display_path == "Attic / Shelf"
 

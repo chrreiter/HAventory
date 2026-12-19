@@ -82,7 +82,7 @@ describe('hv-full-bulk: running an action over the selection', () => {
     await settle(el);
     await settle(el);
 
-    const bulk = hass.__messages.find((m) => m.type === 'haventory/items/bulk') as {
+    const bulk = hass.__messages.find((m) => m.type === 'haventory/item/bulk') as {
       operations: { kind: string; payload: Record<string, unknown> }[];
     };
     expect(bulk.operations.map((o) => [o.kind, o.payload.item_id, o.payload.area_id])).toEqual([
@@ -114,7 +114,7 @@ describe('hv-full-bulk: running an action over the selection', () => {
     await settle(el);
     await settle(el);
 
-    const bulk = hass.__messages.find((m) => m.type === 'haventory/items/bulk') as {
+    const bulk = hass.__messages.find((m) => m.type === 'haventory/item/bulk') as {
       operations: { kind: string; payload: Record<string, unknown> }[];
     };
     expect(bulk.operations.map((o) => [o.kind, o.payload.item_id, o.payload.container_id])).toEqual([
@@ -150,7 +150,7 @@ describe('hv-full-bulk: running an action over the selection', () => {
     await settle(el);
     await settle(el);
 
-    const bulk = hass.__messages.find((m) => m.type === 'haventory/items/bulk') as {
+    const bulk = hass.__messages.find((m) => m.type === 'haventory/item/bulk') as {
       operations: { payload: Record<string, unknown> }[];
     };
     expect(bulk.operations.map((o) => o.payload.item_id)).toEqual(['box', 'loose']);
@@ -168,7 +168,7 @@ describe('hv-full-bulk: running an action over the selection', () => {
       if (doomed) {
         res.results[doomed.op_id] = {
           success: false,
-          error: { code: 'conflict', message: 'version conflict', context: {} },
+          error: { code: 'conflict', message: 'version conflict', data: {} },
         };
       }
       return res;
@@ -304,7 +304,7 @@ describe('hv-full-bulk: running an action over the selection', () => {
   describe('a bulk delete over boxes and linked items', () => {
     const bulkOps = (hass: { __messages: unknown[] }) =>
       (
-        hass.__messages.find((m) => (m as { type: string }).type === 'haventory/items/bulk') as {
+        hass.__messages.find((m) => (m as { type: string }).type === 'haventory/item/bulk') as {
           operations: { payload: Record<string, unknown> }[];
         }
       ).operations.map((o) => o.payload);

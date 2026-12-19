@@ -46,7 +46,7 @@ def test_search_follows_subtree_move() -> None:
     res = repo.list_items(flt=ItemFilter(q="garage"))
     assert {i.name for i in res["items"]} == {"Hammer", "Garage opener"}
 
-    repo.update_location(t["shelf"].id, new_parent_id=t["attic"].id)
+    repo.update_location(t["shelf"].id, parent_id=t["attic"].id)
 
     # After: path-based matches moved to 'attic'.
     res = repo.list_items(flt=ItemFilter(q="attic"))
@@ -87,7 +87,7 @@ def test_move_rewrites_paths_without_touching_versions() -> None:
     repo, t = _build_tree()
     before = {str(i.id): (i.version, i.updated_at) for i in t["items"]}
 
-    repo.update_location(t["shelf"].id, new_parent_id=t["attic"].id)
+    repo.update_location(t["shelf"].id, parent_id=t["attic"].id)
 
     for item_id, (old_version, old_updated) in before.items():
         item = repo.get_item(item_id)
@@ -164,7 +164,7 @@ def test_effective_area_rebuckets_on_subtree_move() -> None:
     res = repo.list_items(flt=ItemFilter(area_id="area-garage"))
     assert [i.name for i in res["items"]] == ["Hammer"]
 
-    repo.update_location(shelf.id, new_parent_id=attic.id)
+    repo.update_location(shelf.id, parent_id=attic.id)
 
     res = repo.list_items(flt=ItemFilter(area_id="area-garage"))
     assert res["items"] == []
@@ -181,7 +181,7 @@ def test_a_root_moved_under_another_tree_takes_that_trees_area() -> None:
     attic = repo.create_location(name="Attic", area_id="area-attic")
     repo.create_item(ItemCreate(name="Hammer", quantity=1, location_id=str(garage.id)))
 
-    moved = repo.update_location(garage.id, new_parent_id=attic.id)
+    moved = repo.update_location(garage.id, parent_id=attic.id)
 
     assert moved.area_id is None
     assert repo.effective_area_id(str(garage.id)) == "area-attic"
@@ -247,7 +247,7 @@ def test_every_edit_leaves_the_derived_state_a_full_rebuild_would_leave(kind: st
     repo, t = _build_tree()
     edits = {
         "rename": {"name": "Rack Beta"},
-        "move": {"new_parent_id": t["attic"].id},
+        "move": {"parent_id": t["attic"].id},
         "area": {"area_id": "area-garage"},
     }
 

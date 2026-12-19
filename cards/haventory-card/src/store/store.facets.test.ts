@@ -101,7 +101,7 @@ describe('Store', () => {
       items: [makeItem({ id: '1', category: 'Tools', tags: ['red'] })],
     });
 
-    const sent = hass.__messages.filter((m) => m.type === 'haventory/distinct_values');
+    const sent = hass.__messages.filter((m) => m.type === 'haventory/item/distinct_values');
     expect(sent).toHaveLength(1);
     expect(sent[0]?.filter).toBeUndefined();
     // No key at all rather than a matching_count equal to count: the two say
@@ -120,9 +120,11 @@ describe('Store', () => {
     // A category and a tag are picked alongside the narrowing filter; neither
     // may reach the wire, or every other row would be priced at zero.
     store.setFilters({ checkedOutOnly: true, categories: ['Tools'], tags: ['red'] });
-    await vi.waitUntil(() => hass.__messages.filter((m) => m.type === 'haventory/distinct_values').length > 1);
+    await vi.waitUntil(
+      () => hass.__messages.filter((m) => m.type === 'haventory/item/distinct_values').length > 1,
+    );
 
-    const sent = hass.__messages.filter((m) => m.type === 'haventory/distinct_values');
+    const sent = hass.__messages.filter((m) => m.type === 'haventory/item/distinct_values');
     const filter = defined(sent[sent.length - 1], 'last request').filter as Record<string, unknown>;
     expect(filter.checked_out).toBe(true);
     expect(filter.category).toBeUndefined();
@@ -155,7 +157,7 @@ describe('Store', () => {
       { value: 'Tools', count: 1, matching_count: 1 },
     ]);
 
-    const sent = hass.__messages.filter((m) => m.type === 'haventory/distinct_values');
+    const sent = hass.__messages.filter((m) => m.type === 'haventory/item/distinct_values');
     expect(sent[sent.length - 1]?.filter).toBeDefined();
   });
 
@@ -184,7 +186,7 @@ describe('Store', () => {
 
   it('coalesces the facet refetch across a burst of filter patches', async () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1', category: 'Tools' })] });
-    const before = hass.__messages.filter((m) => m.type === 'haventory/distinct_values').length;
+    const before = hass.__messages.filter((m) => m.type === 'haventory/item/distinct_values').length;
 
     // What a filter panel does: several keys in a row, one answer wanted.
     // The coalescing window is a 250 ms debounce, so the test drives that clock
@@ -198,7 +200,8 @@ describe('Store', () => {
 
       // Nothing has been asked yet on the last millisecond of the window...
       await vi.advanceTimersByTimeAsync(249);
-      const facetCalls = () => hass.__messages.filter((m) => m.type === 'haventory/distinct_values').length;
+      const facetCalls = () =>
+        hass.__messages.filter((m) => m.type === 'haventory/item/distinct_values').length;
       expect(facetCalls()).toBe(before);
 
       // ...and the three patches then produce exactly one answer, with nothing
@@ -217,7 +220,7 @@ describe('Store', () => {
   it('asks for the tallies once for a burst of item events', async () => {
     const items = Array.from({ length: 25 }, (_, i) => makeItem({ id: String(i + 1), category: 'Tools' }));
     const { hass } = await mountStore({ items });
-    const facetCalls = () => hass.__messages.filter((m) => m.type === 'haventory/distinct_values').length;
+    const facetCalls = () => hass.__messages.filter((m) => m.type === 'haventory/item/distinct_values').length;
     const before = facetCalls();
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -246,7 +249,7 @@ describe('Store', () => {
     let release: (() => void) | null = null;
     let intercepted = false;
     hass.callWS = (async (msg: Record<string, unknown>) => {
-      if (String(msg.type) === 'haventory/distinct_values' && !intercepted) {
+      if (String(msg.type) === 'haventory/item/distinct_values' && !intercepted) {
         intercepted = true;
         // The older request: answer late, with data the inventory no longer holds.
         await new Promise<void>((resolve) => {
@@ -323,7 +326,9 @@ describe('Store', () => {
     });
 
     store.setFilters({ checkedOutOnly: true });
-    await vi.waitUntil(() => hass.__messages.filter((m) => m.type === 'haventory/distinct_values').length > 1);
+    await vi.waitUntil(
+      () => hass.__messages.filter((m) => m.type === 'haventory/item/distinct_values').length > 1,
+    );
     store.addDraftValue('category', 'Consumables');
 
     // A draft has no items, so it matches nothing — said in the same shape the

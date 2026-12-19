@@ -42,7 +42,7 @@ it without bumping their `version`, as a location move does. Containers nest at 
 deep, and no item holds itself, directly or through what it holds.
 
 `area_id` is Home Assistant's area id, and the area's name is never stored: a client reads it
-from `haventory/areas/list`. An id Home Assistant no longer has stays on the item.
+from `haventory/area/list`. An id Home Assistant no longer has stays on the item.
 
 ```json
 {
@@ -433,7 +433,7 @@ a mutation.
 
 ### Distinct values
 
-The result of `haventory/distinct_values`, which feeds category and tag autocomplete, the
+The result of `haventory/item/distinct_values`, which feeds category and tag autocomplete, the
 browser views and custom-field key suggestions:
 ```json
 {
@@ -649,13 +649,15 @@ WebSocket shapes; there is no service-only shape:
 - action: haventory.item_move
   data:
     item_id: "{{ created.item.id }}"
-    new_location_id: "{{ shed_id }}"
+    location_id: "{{ shed_id }}"
     expected_version: "{{ created.item.version }}"
 ```
 
 - The eight `item_*` services and `reminder_bump` return `{"item": <Item>}`; the three
   `location_*` ones return `{"location": <Location>}`.
-- `item_move` takes `new_location_id`; every other surface calls that field `location_id`.
+- A service takes the field names the WebSocket command doing the same thing takes, so
+  `item_move` names `location_id`, `area_id` and `container_id`, and `location_update`
+  names `parent_id`.
 - Reminders need no services of their own: `item_create` and `item_update` carry
   `reminder_date`, `reminder_interval` and `reminder_note` (`null` clears each), and `reminder_bump`
   answers the item as the bump left it, so a script can read the new `reminder_date` from
@@ -671,7 +673,7 @@ WebSocket shapes; there is no service-only shape:
 ### Refusal translations
 
 A refusal a person can meet names a key under `exceptions` in `strings.json`, with its
-placeholders as strings. The WebSocket error envelope, a refused `items/bulk` row and an
+placeholders as strings. The WebSocket error envelope, a refused `item/bulk` row and an
 `ImportPreview.errors` row carry them as `translation_domain`, `translation_key` and
 `translation_placeholders`; a service raises them on the exception, where Home Assistant's
 frontend reads them. `message` beside them stays English.
@@ -691,7 +693,7 @@ the same placement with: merging an unedited backup can nest an item too deep, w
 store has since put more items inside one the backup places in a box.
 
 Not keyed, and English only: what only a client ignoring this contract can send (the
-`items/bulk` envelope, subscription topics and ids, list cursors and limits, filter and sort
+`item/bulk` envelope, subscription topics and ids, list cursors and limits, filter and sort
 shapes, a slug change), storage and setup faults, and the import rules only a hand-edited
 document breaks (status slug, colour, icon and order, attachment metadata, the location
 chain). An import row for one of those carries its `path` and English `message` alone.

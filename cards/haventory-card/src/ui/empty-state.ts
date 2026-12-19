@@ -62,7 +62,7 @@ export function emptyPlaceFor(
     return { locationId, areaId: null, name };
   }
   const areaId = soleAreaId(filters);
-  return { locationId: null, areaId, name: areaNameById(st?.areasCache?.areas ?? AREAS_NOT_LOADED, areaId) };
+  return { locationId: null, areaId, name: areaNameById(st?.areasCache ?? AREAS_NOT_LOADED, areaId) };
 }
 
 export interface EmptyStateCopy {

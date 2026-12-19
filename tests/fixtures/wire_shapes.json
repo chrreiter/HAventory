@@ -25,7 +25,7 @@
     "BulkOpError": {
       "required": [
         "code",
-        "context",
+        "data",
         "message"
       ],
       "optional": [

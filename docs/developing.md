@@ -133,7 +133,7 @@ docstring states its own constraints; this is the map.
 
 **A write, end to end.** A WebSocket command (`ws.py`) or a `haventory.*` service
 (`services.py`) validates its frame against its own schema, then hands the write to
-`ops.commit` by name (`ops.commit_batch` for `haventory/items/bulk`). That runs the one
+`ops.commit` by name (`ops.commit_batch` for `haventory/item/bulk`). That runs the one
 function in `ops.py` for the write, which makes the repository call and returns what the
 write earns, then persists, frees the attachment files nothing saved points at any more, and
 announces. The surface answers once it returns, so the order is always:

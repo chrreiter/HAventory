@@ -195,7 +195,7 @@ export class HVFullBulk extends LitElement {
     return html`
       <hv-bulk-bar
         data-testid="full-bulk-bar"
-        .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
+        .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
         .selectedCount=${size}
         .selectedItems=${this._selectedItems}
         .locationTree=${st?.locationTreeCache ?? []}

@@ -435,6 +435,8 @@ export const de: CompleteDictionary = {
   'hv.serverError.version_conflict':
     'Dieser Gegenstand wurde zwischenzeitlich geändert (erwartete Version {expected}, aktuell {actual}). Lade ihn neu und wiederhole die Änderung.',
   'hv.serverError.location_not_found': 'Diesen Ort gibt es nicht mehr. Vielleicht hat ihn jemand gelöscht.',
+  'hv.serverError.item_location_not_found':
+    'Den gewählten Ort gibt es nicht mehr. Vielleicht hat ihn jemand gelöscht.',
   'hv.serverError.parent_not_found': 'Den übergeordneten Ort gibt es nicht mehr.',
   'hv.serverError.location_under_itself': 'Ein Ort kann nicht unter sich selbst verschoben werden.',
   'hv.serverError.location_under_descendant':
@@ -486,6 +488,8 @@ export const de: CompleteDictionary = {
     'Die Bezeichnung eines Status darf höchstens {max} Zeichen lang sein.',
   'hv.serverError.status_exists': 'Einen Status „{slug}“ gibt es schon.',
   'hv.serverError.status_not_found': 'Den Status „{slug}“ gibt es nicht mehr.',
+  'hv.serverError.reassign_target_not_found':
+    'Den Status „{slug}“, zu dem die Gegenstände wechseln sollen, gibt es nicht mehr.',
   'hv.serverError.status_in_use':
     'Der Status „{slug}“ wird noch von Gegenständen verwendet (Anzahl: {count}). Wähle zuerst einen Status, auf den sie verschoben werden.',
   'hv.serverError.status_order_stale':

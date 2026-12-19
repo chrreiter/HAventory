@@ -79,6 +79,11 @@ item_create:
       example: "living_room"
       selector:
         text:
+    container_id:
+      required: false
+      example: "uuid-of-container-item"
+      selector:
+        text:
     tags:
       required: false
       example: ["tool", "garage"]
@@ -98,6 +103,11 @@ item_create:
     custom_fields:
       required: false
       example: {"sku": "A-1"}
+      selector:
+        object:
+    related_ids:
+      required: false
+      example: ["uuid-of-item"]
       selector:
         object:
 
@@ -190,6 +200,11 @@ item_update:
       example: "living_room"
       selector:
         text:
+    container_id:
+      required: false
+      example: "uuid-of-container-item"
+      selector:
+        text:
     tags:
       required: false
       example: ["tool", "garage"]
@@ -213,6 +228,16 @@ item_update:
     custom_fields_unset:
       required: false
       example: ["sku"]
+      selector:
+        object:
+    related_add:
+      required: false
+      example: ["uuid-of-item"]
+      selector:
+        object:
+    related_remove:
+      required: false
+      example: ["uuid-of-item"]
       selector:
         object:
 
@@ -245,17 +270,17 @@ item_move:
       example: "uuid-of-item"
       selector:
         text:
-    new_location_id:
+    location_id:
       required: false
       example: "uuid-of-location"
       selector:
         text:
-    new_area_id:
+    area_id:
       required: false
       example: "living_room"
       selector:
         text:
-    new_container_id:
+    container_id:
       required: false
       example: "uuid-of-container-item"
       selector:
@@ -310,7 +335,7 @@ item_check_out:
       selector:
         text:
     due_date:
-      required: true
+      required: false
       example: "2025-01-01"
       selector:
         date:
@@ -381,7 +406,7 @@ location_update:
       example: "Garage"
       selector:
         text:
-    new_parent_id:
+    parent_id:
       required: false
       example: "uuid-of-location"
       selector:

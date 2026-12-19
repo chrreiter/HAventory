@@ -109,7 +109,7 @@ WRITES: list[tuple[str, str, str, Callable[[Seed], dict[str, Any]]]] = [
         "location_move_subtree",
         "ws",
         "haventory/location/move_subtree",
-        lambda s: {"location_id": s.shelf_id, "new_parent_id": s.garage_id},
+        lambda s: {"location_id": s.shelf_id, "parent_id": s.garage_id},
     ),
     (
         "location_rename",
@@ -138,7 +138,7 @@ WRITES: list[tuple[str, str, str, Callable[[Seed], dict[str, Any]]]] = [
     (
         "items_bulk",
         "ws",
-        "haventory/items/bulk",
+        "haventory/item/bulk",
         lambda s: {
             "operations": [
                 {
@@ -273,7 +273,7 @@ async def test_an_op_that_raises_halfway_leaves_memory_and_disk_as_before(  # no
     change = {"item_id": seed.item_id, "name": "Changed", "tags": ["new"], "location_id": None}
     if batched:
         res = await ws.send(
-            "haventory/items/bulk",
+            "haventory/item/bulk",
             operations=[
                 {
                     "op_id": "good",

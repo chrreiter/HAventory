@@ -170,7 +170,7 @@ export class ReferenceData {
 
   async updateLocation(
     locationId: string,
-    changes: { name?: string; areaId?: string | null; newParentId?: string | null },
+    changes: { name?: string; areaId?: string | null; parentId?: string | null },
   ): Promise<Location> {
     return this.afterLocationChange(() => this.ws.updateLocation(locationId, changes));
   }
@@ -181,8 +181,8 @@ export class ReferenceData {
   }
 
   /** Move a whole subtree under a new parent (null = top level). */
-  async moveLocationSubtree(locationId: string, newParentId: string | null): Promise<Location> {
-    return this.afterLocationChange(() => this.ws.moveLocationSubtree(locationId, newParentId));
+  async moveLocationSubtree(locationId: string, parentId: string | null): Promise<Location> {
+    return this.afterLocationChange(() => this.ws.moveLocationSubtree(locationId, parentId));
   }
 
   // ---------- Status definitions ----------

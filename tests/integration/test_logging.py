@@ -15,12 +15,12 @@ from custom_components.haventory import ops as ops_module
 from custom_components.haventory.const import DOMAIN
 from custom_components.haventory.ops import OPS
 from custom_components.haventory.repository import Repository
+from custom_components.haventory.subscriptions import broadcast_counts
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 WS_LOGGER = "custom_components.haventory.ws"
 SERVICES_LOGGER = "custom_components.haventory.services"
-BULK_ROW_OP = "items_bulk_op_failed"
 GHOST_ID = "00000000-0000-4000-8000-000000000000"
 
 
@@ -41,8 +41,8 @@ LINES = [
     ("ws_storage", WS_LOGGER, "item_create", logging.ERROR, True, ""),
     ("ws_unknown", WS_LOGGER, "item_create", logging.ERROR, True, ""),
     ("ws_not_loaded", WS_LOGGER, "item_create", logging.WARNING, False, ""),
-    ("bulk_conflict", WS_LOGGER, BULK_ROW_OP, logging.WARNING, False, ""),
-    ("bulk_unknown", WS_LOGGER, "items_bulk", logging.ERROR, True, ""),
+    ("bulk_conflict", WS_LOGGER, "item_update", logging.WARNING, False, "bulk=True"),
+    ("bulk_unknown", WS_LOGGER, "item_bulk", logging.ERROR, True, ""),
     ("service_conflict", SERVICES_LOGGER, "item_update", logging.WARNING, False, ""),
     ("service_storage", SERVICES_LOGGER, "item_create", logging.ERROR, True, ""),
     ("service_not_loaded", SERVICES_LOGGER, "item_create", logging.WARNING, False, ""),
@@ -52,7 +52,7 @@ LINES = [
         "item_move",
         logging.WARNING,
         False,
-        f"item_id={GHOST_ID} new_location_id=shelf-9",
+        f"item_id={GHOST_ID} location_id=shelf-9",
     ),
     ("service_blank_name", SERVICES_LOGGER, "item_create", logging.WARNING, False, "item_name="),
 ]
@@ -82,10 +82,10 @@ async def _provoke(  # noqa: PLR0912, PLR0913, PLR0917 - a branch per row, one i
             await ws.send("haventory/item/create", name="X")
         case "bulk_conflict":
             bulk["payload"]["expected_version"] = 999
-            await ws.send("haventory/items/bulk", operations=[bulk])
+            await ws.send("haventory/item/bulk", operations=[bulk])
         case "bulk_unknown":
             monkeypatch.setitem(OPS, "item_update", _boom)
-            await ws.send("haventory/items/bulk", operations=[bulk])
+            await ws.send("haventory/item/bulk", operations=[bulk])
         case "service_conflict":
             with pytest.raises(HomeAssistantError):
                 await call_service("item_update", item_id=item_id, expected_version=999, name="X")
@@ -95,7 +95,7 @@ async def _provoke(  # noqa: PLR0912, PLR0913, PLR0917 - a branch per row, one i
                 await call_service("item_create", name="X")
         case "service_move_unknown":
             with pytest.raises(HomeAssistantError):
-                await call_service("item_move", item_id=GHOST_ID, new_location_id="shelf-9")
+                await call_service("item_move", item_id=GHOST_ID, location_id="shelf-9")
         case "service_blank_name":
             with pytest.raises(HomeAssistantError):
                 await call_service("item_create", name="   ")
@@ -199,3 +199,16 @@ async def test_the_setup_line_carries_the_numbers_a_boot_is_diagnosed_from(
         for r in caplog.records
         if r.name.startswith("custom_components.haventory") and r.levelno >= logging.WARNING
     ]
+
+
+async def test_counts_for_an_entry_that_went_are_a_warning_without_a_traceback(
+    hass: HomeAssistant, caplog
+) -> None:
+    """The entry unloading between a write and its broadcast is a chosen state, not a fault."""
+
+    caplog.set_level(logging.DEBUG, logger="custom_components.haventory.subscriptions")
+
+    broadcast_counts(hass)
+
+    lines = [r for r in caplog.records if "op=broadcast_counts" in r.getMessage()]
+    assert [(r.levelno, r.exc_info) for r in lines] == [(logging.WARNING, None)]

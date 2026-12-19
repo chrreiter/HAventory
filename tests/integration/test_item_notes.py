@@ -204,7 +204,7 @@ async def test_check_out_takes_a_note_and_a_bulk_check_out_gives_it_to_every_row
         )
     )["result"]
     bulk = await ws.send(
-        "haventory/items/bulk",
+        "haventory/item/bulk",
         operations=[
             {
                 "op_id": "a",
@@ -294,7 +294,7 @@ async def test_the_log_never_carries_a_note(setup_entry, ws_connect, caplog) -> 
     with caplog.at_level(logging.DEBUG):
         await ws.send("haventory/item/update", item_id=item["id"], checkout_note=words)
         await ws.send(
-            "haventory/items/bulk",
+            "haventory/item/bulk",
             operations=[
                 {
                     "op_id": "r",

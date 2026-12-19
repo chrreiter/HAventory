@@ -476,7 +476,7 @@ describe('Store: bulk operations', () => {
       [50, 60],
       [60, 60],
     ]);
-    expect(callCount(hass, 'haventory/items/bulk')).toBe(3);
+    expect(callCount(hass, 'haventory/item/bulk')).toBe(3);
   });
 
   it('defaults to the documented chunk size', async () => {
@@ -484,7 +484,7 @@ describe('Store: bulk operations', () => {
     const { hass, store } = await mountStore({ items: many });
 
     await store.bulkExecute(many.map((i) => makeBulkOp('item_check_in', { item_id: i.id })));
-    expect(callCount(hass, 'haventory/items/bulk')).toBe(2);
+    expect(callCount(hass, 'haventory/item/bulk')).toBe(2);
   });
 
   it('stops between chunks when cancelled, keeping what already ran', async () => {

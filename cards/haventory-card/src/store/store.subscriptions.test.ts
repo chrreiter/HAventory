@@ -123,13 +123,13 @@ describe('Store: HA area registry watch', () => {
     'refetches the areas when the registry changes',
     withFakeTimers(async () => {
       const { hass, store } = await mountStore({ areas: [{ id: 'kitchen', name: 'Kitchen' }] });
-      expect(store.state.value.areasCache?.areas[0]?.name).toBe('Kitchen');
+      expect(store.state.value.areasCache?.[0]?.name).toBe('Kitchen');
 
       hass.__setAreas([{ id: 'kitchen', name: 'Scullery' }]);
       hass.__emitHaEvent(AREA_EVENT, { action: 'update', area_id: 'kitchen' });
       await vi.advanceTimersByTimeAsync(300);
 
-      expect(store.state.value.areasCache?.areas[0]?.name).toBe('Scullery');
+      expect(store.state.value.areasCache?.[0]?.name).toBe('Scullery');
     }),
   );
 
@@ -137,14 +137,14 @@ describe('Store: HA area registry watch', () => {
     'coalesces a burst of registry events into one refetch',
     withFakeTimers(async () => {
       const { hass } = await mountStore({ areas: [{ id: 'kitchen', name: 'Kitchen' }] });
-      const before = callCount(hass, 'haventory/areas/list');
+      const before = callCount(hass, 'haventory/area/list');
 
       hass.__emitHaEvent(AREA_EVENT, { action: 'create', area_id: 'a' });
       hass.__emitHaEvent(AREA_EVENT, { action: 'create', area_id: 'b' });
       hass.__emitHaEvent(AREA_EVENT, { action: 'remove', area_id: 'c' });
       await vi.advanceTimersByTimeAsync(300);
 
-      const after = callCount(hass, 'haventory/areas/list');
+      const after = callCount(hass, 'haventory/area/list');
       expect(after - before).toBe(1);
     }),
   );
@@ -163,7 +163,7 @@ describe('Store: HA area registry watch', () => {
       // Both halves: the pending refetch is cancelled, and a later event finds
       // nobody listening.
       expect(hass.__haEventSubscriberCount(AREA_EVENT)).toBe(0);
-      expect(store.state.value.areasCache?.areas[0]?.name).toBe('Kitchen');
+      expect(store.state.value.areasCache?.[0]?.name).toBe('Kitchen');
     }),
   );
 
@@ -184,7 +184,7 @@ describe('Store: HA area registry watch', () => {
 
     // No throw, no degraded state: the card keeps the areas it fetched, which
     // is everything it had before it listened at all.
-    expect(store.state.value.areasCache?.areas[0]?.name).toBe('Kitchen');
+    expect(store.state.value.areasCache?.[0]?.name).toBe('Kitchen');
     expect(store.state.value.connected).toEqual({ items: true, stats: true });
   });
 
@@ -238,7 +238,7 @@ describe('Store: HA area registry watch', () => {
       hass.__setAreas([{ id: 'kitchen', name: 'Scullery' }]);
       hass.__emitHaEvent(AREA_EVENT, { action: 'update', area_id: 'kitchen' });
       await vi.advanceTimersByTimeAsync(300);
-      expect(store.state.value.areasCache?.areas[0]?.name).toBe('Scullery');
+      expect(store.state.value.areasCache?.[0]?.name).toBe('Scullery');
     }),
   );
 
@@ -252,7 +252,7 @@ describe('Store: HA area registry watch', () => {
       hass.__setAreas([{ id: 'kitchen', name: 'Scullery' }]);
       await vi.advanceTimersByTimeAsync(500);
 
-      expect(store.state.value.areasCache?.areas[0]?.name).toBe('Scullery');
+      expect(store.state.value.areasCache?.[0]?.name).toBe('Scullery');
     }),
   );
 
@@ -267,12 +267,12 @@ describe('Store: HA area registry watch', () => {
       // The registry moves while the socket is down: no event is delivered.
       hass.__setAreas([{ id: 'kitchen', name: 'Scullery' }]);
       await vi.advanceTimersByTimeAsync(1000);
-      expect(store.state.value.areasCache?.areas[0]?.name).toBe('Kitchen');
+      expect(store.state.value.areasCache?.[0]?.name).toBe('Kitchen');
 
       hass.__reconnect();
       await vi.advanceTimersByTimeAsync(300);
 
-      expect(store.state.value.areasCache?.areas[0]?.name).toBe('Scullery');
+      expect(store.state.value.areasCache?.[0]?.name).toBe('Scullery');
     }),
   );
 
@@ -297,14 +297,14 @@ describe('Store: HA area registry watch', () => {
       const { hass, store } = await mountStoreWith({ areas: [{ id: 'kitchen', name: 'Kitchen' }] }, backoff);
 
       store.dispose();
-      const before = callCount(hass, 'haventory/areas/list');
+      const before = callCount(hass, 'haventory/area/list');
       hass.__reconnect();
       await vi.advanceTimersByTimeAsync(1000);
 
       // The connection outlives the card, so a listener left attached would
       // refetch for a dead store on every reconnect for as long as the page is
       // open.
-      expect(callCount(hass, 'haventory/areas/list')).toBe(before);
+      expect(callCount(hass, 'haventory/area/list')).toBe(before);
     }),
   );
 
@@ -321,7 +321,7 @@ describe('Store: HA area registry watch', () => {
     const store = new Store(bare, backoff);
 
     await store.init();
-    expect(store.state.value.areasCache?.areas[0]?.name).toBe('Kitchen');
+    expect(store.state.value.areasCache?.[0]?.name).toBe('Kitchen');
     expect(() => store.dispose()).not.toThrow();
   });
 
@@ -341,7 +341,7 @@ describe('Store: HA area registry watch', () => {
       // raises no banner and queues no error for the user to dismiss.
       expect(store.state.value.errorQueue).toEqual([]);
       expect(store.state.value.degraded.liveUpdates).toBe('live');
-      expect(store.state.value.areasCache?.areas[0]?.name).toBe('Kitchen');
+      expect(store.state.value.areasCache?.[0]?.name).toBe('Kitchen');
     }),
   );
 

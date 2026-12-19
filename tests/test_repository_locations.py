@@ -55,12 +55,12 @@ def test_move_and_rename_updates_paths_and_items() -> None:
     reloaded = Repository.from_state(saved)
     assert reloaded.get_item(item.id).location_path.display_path == "A / B2 / C"
 
-    repo.update_location(c.id, new_parent_id=a.id)
+    repo.update_location(c.id, parent_id=a.id)
     assert repo.get_location(c.id).path.display_path == "A / C"
     assert "A / C" in repo.get_item(item.id).location_path.display_path
 
     with pytest.raises(ValidationError):
-        repo.update_location(a.id, new_parent_id=c.id)
+        repo.update_location(a.id, parent_id=c.id)
 
 
 def test_move_to_root_and_disallow_self_parent() -> None:
@@ -71,9 +71,9 @@ def test_move_to_root_and_disallow_self_parent() -> None:
     b = repo.create_location(name="B", parent_id=a.id)
 
     with pytest.raises(ValidationError):
-        repo.update_location(a.id, new_parent_id=a.id)
+        repo.update_location(a.id, parent_id=a.id)
 
-    updated_b = repo.update_location(b.id, new_parent_id=None)
+    updated_b = repo.update_location(b.id, parent_id=None)
     assert updated_b.parent_id is None
     assert updated_b.path.display_path == "B"
 
@@ -121,7 +121,7 @@ def test_moving_a_subtree_to_the_top_level_files_it_under_a_new_area() -> None:
     repo.create_item(ItemCreate(name="Car", location_id=str(garage.id)))
     drill = repo.create_item(ItemCreate(name="Drill", location_id=str(bin_1.id)))
 
-    moved = repo.update_location(shelf.id, new_parent_id=None, area_id="area-cellar")
+    moved = repo.update_location(shelf.id, parent_id=None, area_id="area-cellar")
 
     assert moved.parent_id is None
     assert moved.area_id == "area-cellar"
@@ -164,21 +164,21 @@ def test_unset_leaves_parent_and_area_alone_while_none_clears_them() -> None:
     root = repo.create_location(name="Garage", area_id="garage")
     shelf = repo.create_location(name="Shelf", parent_id=root.id)
 
-    kept = repo.update_location(shelf.id, new_parent_id=UNSET, area_id=UNSET)
+    kept = repo.update_location(shelf.id, parent_id=UNSET, area_id=UNSET)
     assert kept.parent_id == root.id
     assert repo.effective_area_id(str(shelf.id)) == "garage"
 
     cleared = repo.update_location(root.id, area_id=None)
     assert cleared.area_id is None
 
-    moved = repo.update_location(shelf.id, new_parent_id=None)
+    moved = repo.update_location(shelf.id, parent_id=None)
     assert moved.parent_id is None
 
 
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({"new_parent_id": 3}, "new_parent_id must be a UUID v4 string or null"),
+        ({"parent_id": 3}, "parent_id must be a UUID v4 string or null"),
         ({"area_id": 3}, "area_id must be a string or null"),
     ],
 )
@@ -203,9 +203,9 @@ def test_no_location_edit_changes_an_items_area() -> None:
 
     repo.update_location(shelf.id, name="Rack")
     repo.update_location(root.id, area_id="attic")
-    repo.update_location(shelf.id, new_parent_id=spare.id)
-    repo.update_location(root.id, new_parent_id=spare.id)
-    repo.update_location(root.id, new_parent_id=None, area_id="garage")
+    repo.update_location(shelf.id, parent_id=spare.id)
+    repo.update_location(root.id, parent_id=spare.id)
+    repo.update_location(root.id, parent_id=None, area_id="garage")
     repo.update_location(spare.id, area_id=None)
 
     # Not even its version moved, and it is still in "cellar", which no location names now.

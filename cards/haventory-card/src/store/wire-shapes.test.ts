@@ -168,7 +168,7 @@ const OUTPUTS: Record<string, Record<string, Presence>> = {
   BulkOpError: {
     code: 'required',
     message: 'required',
-    context: 'required',
+    data: 'required',
     translation_domain: 'optional',
     translation_key: 'optional',
     translation_placeholders: 'optional',

@@ -25,10 +25,8 @@ REFUSALS = [
         "status/create", {**LENT_OUT, "color": "puce"}, "validation_error", id="unknown_colour"
     ),
     pytest.param("status/update", LENT_OUT, "not_found", id="update_unknown"),
-    # A reorder names every status or none.
-    pytest.param(
-        "status/reorder", {"slugs": ["ok", "missing"]}, "validation_error", id="partial_reorder"
-    ),
+    # A reorder naming another set was read before a status came or went: stale.
+    pytest.param("status/reorder", {"slugs": ["ok", "missing"]}, "conflict", id="partial_reorder"),
     pytest.param(
         "status/reorder",
         {"slugs": ["ok", "ok", "missing"]},
@@ -200,8 +198,10 @@ async def test_delete_refuses_an_unknown_reassign_target(setup_entry, ws_connect
 
     res = await ws.send("haventory/status/delete", slug="missing", reassign_to="nowhere")
 
+    # The payload names the missing status, so not the addressed slug's `not_found`.
     assert res["success"] is False
     assert res["error"]["code"] == "validation_error"
+    assert res["error"]["translation_key"] == "reassign_target_not_found"
 
 
 async def test_item_create_and_update_status(setup_entry, ws_connect) -> None:
@@ -253,7 +253,7 @@ async def test_bulk_item_update_sets_status(setup_entry, ws_connect) -> None:
     created = await ws.send("haventory/item/create", name="Hammer")
 
     res = await ws.send(
-        "haventory/items/bulk",
+        "haventory/item/bulk",
         operations=[
             {
                 "op_id": "a",

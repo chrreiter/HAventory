@@ -28,7 +28,7 @@ export class ErrorQueue {
   readonly slice = new Slice<ErrorsSlice>({ errorQueue: [] });
 
   push(err: unknown, details?: ErrorDetails) {
-    const anyErr = err as { message?: unknown; context?: unknown; data?: unknown } | undefined;
+    const anyErr = err as { message?: unknown; data?: unknown } | undefined;
     const code = errorCode(err);
     const transport = code === TRANSPORT_ERROR_CODE;
     // One transport entry stands for every call an outage fails.
@@ -38,7 +38,7 @@ export class ErrorQueue {
       code,
       // A transport rejection carries no text worth showing.
       message: transport ? t('hv.store.transportError') : serverErrorText(err, t('hv.store.unknownError')),
-      context: (anyErr?.context ?? anyErr?.data ?? undefined) as Record<string, unknown> | undefined,
+      context: (anyErr?.data ?? undefined) as Record<string, unknown> | undefined,
       kind: code === 'conflict' ? 'conflict' : 'error',
       itemId: details?.itemId,
       changes: details?.changes,

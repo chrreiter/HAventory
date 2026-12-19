@@ -445,7 +445,7 @@ def _op_location_create(hass: HomeAssistant, payload: dict[str, Any]) -> Written
 def _op_location_update(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     repo = _repo(hass)
     location_id = payload["location_id"]
-    new_parent = payload["new_parent_id"] if "new_parent_id" in payload else UNSET
+    parent = payload["parent_id"] if "parent_id" in payload else UNSET
     _require_known_area(hass, payload.get("area_id"))
     area_id = payload["area_id"] if "area_id" in payload else UNSET
     before = repo.get_location(location_id)
@@ -454,7 +454,7 @@ def _op_location_update(hass: HomeAssistant, payload: dict[str, Any]) -> Written
     # location lands on the tree's root.
     was_anchored_at = (before.parent_id, repo.effective_area_id(location_key))
     loc = repo.update_location(
-        location_id, name=payload.get("name"), new_parent_id=new_parent, area_id=area_id
+        location_id, name=payload.get("name"), parent_id=parent, area_id=area_id
     )
     # One event per call, decided by what changed rather than by which keys were
     # sent. An area reassignment is a move: every item under it gets a new
@@ -464,7 +464,8 @@ def _op_location_update(hass: HomeAssistant, payload: dict[str, Any]) -> Written
     if is_anchored_at != was_anchored_at:
         action = "moved"
     elif renamed:
-        action = "renamed"
+        # A rename is an edit, `updated` as an item's or a status's is.
+        action = "updated"
     else:
         action = UNCHANGED
     # Only a rename or a re-parent rewrites a path, so only those repaint.
@@ -483,9 +484,9 @@ def _op_location_delete(hass: HomeAssistant, payload: dict[str, Any]) -> Written
 
 def _op_location_move_subtree(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     repo = _repo(hass)
-    new_parent = payload.get("new_parent_id") if "new_parent_id" in payload else UNSET
+    parent = payload.get("parent_id") if "parent_id" in payload else UNSET
     was_below = repo.get_location(payload["location_id"]).parent_id
-    loc = repo.update_location(payload["location_id"], new_parent_id=new_parent)
+    loc = repo.update_location(payload["location_id"], parent_id=parent)
     # Always `moved`, as the command is named; only a new parent repaints.
     return Written("location", serialize_location(loc), "moved", repaint=loc.parent_id != was_below)
 

@@ -84,6 +84,8 @@ Add `offset: "-48:0:0"` to the trigger to be told two days ahead instead.
 - `haventory_item_changed`, with `action` one of `created`, `updated`, `moved`,
   `quantity_changed`, `checked_out`, `checked_in`, `deleted`. The data also carries
   `item_id`, `name`, `quantity`, `location_id`, `location_path`, `effective_area_id` and `version`.
+  `location_path` is the path as one line of text (`Garage / Shelf A`), ready for a
+  notification; the WebSocket item carries it as an object with the ids beside the names.
   Linking two items fires `updated` for each. An item that only moved because the box it
   sits in moved fires nothing, as with a location move; the box fires `moved`.
 - `haventory_low_stock`, with `action` `entered` or `cleared`, fired only when an item
@@ -138,17 +140,17 @@ the same way an edit in the card does.
 
 | Action | Required fields | What it does |
 |---|---|---|
-| `haventory.item_create` | `name` | Creates an item. Every other field is optional; photos and manuals are added in the card. |
-| `haventory.item_update` | `item_id` | Changes only the fields you pass. `null` empties an optional field. |
+| `haventory.item_create` | `name` | Creates an item. Every other field is optional, `container_id` and `related_ids` included; photos and manuals are added in the card. |
+| `haventory.item_update` | `item_id` | Changes only the fields you pass. `null` empties an optional field. `related_add` and `related_remove` link and unlink items. |
 | `haventory.item_delete` | `item_id` | Deletes an item and its photos and manuals. An item that holds others is refused unless `contents` is `release` (what it held takes its place) or `delete` (deleted with it). |
-| `haventory.item_move` | `item_id` | Moves an item to `new_location_id`, straight into the area `new_area_id`, or inside the item `new_container_id`, or out of every place if all three are left out. |
+| `haventory.item_move` | `item_id` | Moves an item to `location_id`, straight into the area `area_id`, or inside the item `container_id`, or out of every place if all three are left out. |
 | `haventory.item_adjust_quantity` | `item_id`, `delta` | Adds `delta` to the quantity (negative to take away). |
 | `haventory.item_set_quantity` | `item_id`, `quantity` | Sets the quantity. |
-| `haventory.item_check_out` | `item_id`, `due_date` | Checks an item out until `due_date`. `checkout_note` says who has it. |
+| `haventory.item_check_out` | `item_id` | Checks an item out, until `due_date` if given. `checkout_note` says who has it. |
 | `haventory.item_check_in` | `item_id` | Marks it back. |
 | `haventory.reminder_bump` | `item_id` | Marks the item's reminder done. See [Reminders](#reminders). |
 | `haventory.location_create` | `name` | Creates a location, inside `parent_id` if given. |
-| `haventory.location_update` | `location_id` | Renames it (`name`) or moves it inside another location (`new_parent_id`). |
+| `haventory.location_update` | `location_id` | Renames it (`name`) or moves it inside another location (`parent_id`). |
 | `haventory.location_delete` | `location_id` | Deletes a location that holds no items and no other locations. |
 
 Dates are written `YYYY-MM-DD`. `area_id` on the two location actions sets the Home

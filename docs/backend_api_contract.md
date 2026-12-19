@@ -8,7 +8,18 @@ registry and fan-out are `subscriptions.py`. Payload and result shapes (`<Item>`
 
 A change to a command moves `ws.py`, this document and `data_shapes.md` in the same pull
 request. `tests/test_docs_contract.py` holds two lists in this document to the code:
-the `items/bulk` kinds and the `quick_filters` vocabulary.
+the `item/bulk` kinds and the `quick_filters` vocabulary.
+
+### Names
+
+A command is `haventory/<entity>/<verb>` with the entity in the singular (`item/list`,
+`item/bulk`, `area/list`, `status/reorder`); the utility commands below have no entity. A
+subscription topic names a collection and is plural (`items`, `locations`, `statuses`,
+`stats`). A field is named after what it holds, with no `new_` prefix on a write, and a
+`haventory.*` service takes the same field names as the command doing the same thing. A
+list that is not paged answers a bare array (`item/list` pages, so it answers an object). A
+delete answers the entity as it stood; `status/delete` wraps it with the count of items it
+moved. An edit of any entity is announced as `updated`.
 
 ### Envelope
 
@@ -37,18 +48,20 @@ the `items/bulk` kinds and the `quick_filters` vocabulary.
   refusals carry a key.
 - Events arrive in Home Assistant's event wrapper, under the subscription's `id`:
 ```json
-{"id": 100, "type": "event", "event": {"domain": "haventory", "topic": "items", "action": "created", "ts": "2024-01-01T00:00:00.123456+00:00", "item": {"id": "..."}}}
+{"id": 100, "type": "event", "event": {"domain": "haventory", "topic": "items", "action": "created", "ts": "2024-01-01T00:00:00Z", "item": {"id": "..."}}}
 ```
 
 ### Errors
 
 | Code | Meaning |
 |---|---|
-| `validation_error` | invalid input or an invariant violation |
-| `not_found` | the referenced entity does not exist |
-| `conflict` | a stale `expected_version` (see "Versioning and concurrency") |
+| `validation_error` | invalid input or an invariant violation, including an id a payload field names that does not exist (`location_id`, `container_id`, `parent_id`, `reassign_to`, ...) |
+| `not_found` | the entity the command addresses does not exist (its `item_id`, `location_id` or `slug`) |
+| `conflict` | the write was built from a state that has moved on: a stale `expected_version`, or a `status/reorder` / `item/attachment/reorder` list naming another set than the stored one |
 | `storage_error` | a persistence or setup problem, including any command sent while no config entry is loaded |
 | `unknown_error` | anything else; the message is always `"unexpected error; see Home Assistant logs"` |
+
+A translation key names one failure, so it always arrives under one code.
 
 Every `haventory/*` command runs inside the same guard (`ws_guard`):
 
@@ -56,7 +69,7 @@ Every `haventory/*` command runs inside the same guard (`ws_guard`):
   translation fields when the refusal names a key.
 - An unexpected exception answers `unknown_error`. Exception text and tracebacks never
   reach the client; the traceback goes to the server log.
-- A single-item command, the `items/bulk` row naming the same `kind` and the `haventory.*`
+- A single-item command, the `item/bulk` row naming the same `kind` and the `haventory.*`
   service doing the same thing run one function in `ops.py`, so one payload gets one answer
   from all three. A value the payload is wrong about (a `quantity` that is not an integer
   `>= 0`, an `item_id` that is not a non-empty string) is refused before the item is looked
@@ -81,7 +94,7 @@ top-level key, a required field left out) and the fields a schema still types co
 `expected_version`, the boolean flags, the date strings, the attachment and status handles,
 and import's `document`, `file_id` and `policy`. Which fields those are is not part of the contract.
 
-Under either code nothing is written. `items/bulk` rows carry no schema at all, so every
+Under either code nothing is written. `item/bulk` rows carry no schema at all, so every
 wrong type in a row answers that row with `validation_error`.
 
 #### Logging
@@ -154,7 +167,7 @@ budget out and leaves the client to tell the user.
     calendar rewrites its next event.
   - Every other count changes only on a mutation, and every mutation emits `stats/counts`.
 
-- `haventory/distinct_values`
+- `haventory/item/distinct_values`
   - Request: `{id, type, filter?: <ItemFilter>}`. Any other field is `invalid_format`; an
     unknown key *inside* `filter` is `validation_error` naming it, as for `item/list`.
   - Result: `{categories: DistinctValue[], tags: DistinctValue[], statuses: DistinctValue[], custom_field_keys: string[]}`
@@ -180,9 +193,9 @@ budget out and leaves the client to tell the user.
     test suite (`tests/repository_invariants.py`), not at runtime. `counts` is what is worth
     reading.
 
-- `haventory/areas/list`
-  - Result: `{areas: [{id: string, name: string}]}`, read from Home Assistant's area
-    registry. HAventory never creates an area.
+- `haventory/area/list`
+  - Result: `[{id: string, name: string}]`, read from Home Assistant's area registry.
+    HAventory never creates an area.
 
 - `haventory/area/item_counts`
   - Payload: `{filter?: <ItemFilter>}` (a non-object `filter`, or one with an unknown key, is
@@ -236,7 +249,7 @@ Every event carries `{domain: "haventory", topic, action, ts}` plus a payload:
 | Topic | Actions | Payload |
 |---|---|---|
 | `items` | `created`, `updated`, `moved`, `deleted`, `checked_out`, `checked_in`, `quantity_changed`, `reloaded` | `{item: <Item>}`, or nothing (below) |
-| `locations` | `created`, `renamed`, `moved`, `deleted`, `reloaded` | `{location: <Location>}`; nothing on `reloaded` |
+| `locations` | `created`, `updated`, `moved`, `deleted`, `reloaded` | `{location: <Location>}`; nothing on `reloaded` |
 | `statuses` | `created`, `updated`, `deleted` / `reordered` | `{status: <StatusDefinition>}` / `{statuses: <StatusDefinition[]>}` |
 | `stats` | `counts` | `{counts: <Counts>}` |
 | every topic | `unavailable` | nothing |
@@ -276,7 +289,7 @@ Every event carries `{domain: "haventory", topic, action, ts}` plus a payload:
     answered while a write's save is in flight sees that write's change. If the save then
     fails, the change is undone and no event says so: that client shows the change until
     it next re-lists. The window lasts as long as one save.
-  - `items/bulk` shares one write across the batch, so a failed write fails the whole
+  - `item/bulk` shares one write across the batch, so a failed write fails the whole
     command, every row is undone, and none of its operations broadcast.
   - The midnight `stats/counts` is the one event with no write behind it.
 - **Both write paths broadcast the same events.** A `haventory.*` service call emits exactly
@@ -344,8 +357,6 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
     inside itself or an item it holds (`container_cycle`), and no item may end up more than
     five containers deep, counting what the moved item holds (`container_too_deep`);
   - no item write changes a location, and no location write changes an item's `area_id`.
-  The service `haventory.item_move` names these `new_location_id`, `new_area_id` and
-  `new_container_id`.
 - **An item inside another sits where its outermost container sits.** Its `location_path`,
   `effective_area_id`, location filters, counts and location sort are read from that
   container, and `container_path` names the containers outermost first. A write that moves
@@ -361,7 +372,8 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
   removing one that does not, changes nothing. A link to the item itself is `related_self`,
   to an item that does not exist `related_not_found`, and one that takes either item past 50
   links `related_too_many`; losing links is never refused.
-- `item/delete` answers `null`. The item's attachment files are deleted after the save; a
+- `item/delete` answers the item as it stood before the delete, as the service and a bulk row
+  do. The item's attachment files are deleted after the save; a
   write that fails leaves every file where it was. The item's links are taken off the items
   it was linked to, each an `updated` edit. An item that holds others is refused with
   `item_has_contents` (placeholder `count`) unless `contents` says what becomes of them:
@@ -370,7 +382,7 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
   any depth, in the same write, each with its own `deleted` event and its files freed. The
   service `haventory.item_delete` takes the same `contents`.
 - `item/check_out` takes an optional `due_date`: omitting it (or sending `null`) checks the
-  item out with none. The `haventory.item_check_out` service requires one.
+  item out with none. The `haventory.item_check_out` service reads it the same way.
 - `item/check_out` also takes an optional `checkout_note` (`data_shapes.md` → "Notes"). The
   command names the whole check-out, so an omitted or `null` note means none, also on an item
   that is already out. A bulk `item_check_out` row names it per row. `item/check_in` clears
@@ -451,8 +463,10 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
   - Renumbers one kind. **The first id takes position 0, which makes a picture the item's
     cover.** There is no separate cover flag, so "make cover" is this command. Renumbering
     pictures never moves a manual.
-  - Refusals: `validation_error` unless `attachment_ids` is a list of strings naming every
-    attachment of that kind exactly once; `not_found` for an unknown item; `conflict`.
+  - Refusals: `validation_error` unless `attachment_ids` is a list of distinct strings;
+    `conflict` (`attachment_order_stale`) when it names another set than the item's
+    attachments of that kind, as after another client added or removed one, and for a stale
+    version; `not_found` for an unknown item.
 
 - Serving an attachment: `GET /api/haventory/media/{item_id}/{attachment_id}`
   - An authenticated `HomeAssistantView`, not `/local` and not `/haventory_static`. Both of
@@ -487,7 +501,7 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
 
 #### Bulk operations
 
-- `haventory/items/bulk`
+- `haventory/item/bulk`
   - Payload: `{operations: Array<{op_id: string|number, kind: string, payload: object}>}`
   - Supported `kind` values: `item_update`, `item_delete`, `item_move`, `item_adjust_quantity`, `item_set_quantity`, `item_check_out`, `item_check_in`, `item_add_tags`, `item_remove_tags`, `item_update_custom_fields`, `item_set_low_stock_threshold`.
   - Each `payload` is the payload of the single-item command of the same name, `item_id`
@@ -499,7 +513,7 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
     to; a delete with `contents: "release"` moves what the item held). The check covers
     one call: a client that splits a selection across calls reads each later call against
     what the earlier ones wrote.
-  - Result: `{results: { [op_id: string]: {success: true, result: <Item>} | {success: false, error: {code, message, context, translation_domain?, translation_key?, translation_placeholders?}} }}`
+  - Result: `{results: { [op_id: string]: {success: true, result: <Item>} | {success: false, error: {code, message, data, translation_domain?, translation_key?, translation_placeholders?}} }}`
   - A refused operation fails only its own row; the rest still run, and the successful ones
     persist in one shared write. Each successful row emits its own `items` event, and the
     batch emits one `stats/counts` if any row succeeded. A failed *write* fails the whole
@@ -547,23 +561,24 @@ area_id" otherwise) or be `null`.
   - Result: `<Location>`
 
 - `haventory/location/update`
-  - Payload: `{location_id: string, name?: string, new_parent_id?: string|null, area_id?: string|null}`
+  - Payload: `{location_id: string, name?: string, parent_id?: string|null, area_id?: string|null}`
   - Result: `<Location>`; emits `stats/counts` and **at most one** `locations` event, chosen
     by what actually changed rather than by which keys were sent: `moved` when the parent
-    changed or the area the location resolves to changed, otherwise `renamed` when the name
+    changed or the area the location resolves to changed, otherwise `updated` when the name
     changed, otherwise none.
   - An area belongs to a tree: an `area_id` sent for a location below the root is stored on
     the root, and the comparison is on the resolved area. An `area_id` that resolves to the
     area already in force moves nothing and announces nothing.
 
 - `haventory/location/move_subtree`
-  - Payload: `{location_id: string, new_parent_id?: string|null}`
+  - Payload: `{location_id: string, parent_id?: string|null}`
   - Result: `<Location>`; emits `locations/moved` and `stats/counts`. `null` moves the
-    subtree to the top level; omitting `new_parent_id` moves nothing.
+    subtree to the top level; omitting `parent_id` moves nothing.
 
 - `haventory/location/delete`
   - Payload: `{location_id: string}`
-  - Result: `null`; emits `locations/deleted` and `stats/counts`.
+  - Result: `<Location>` as it stood before the delete; emits `locations/deleted` and
+    `stats/counts`.
 
 - `haventory/location/list`
   - Result: `<Location[]>`, flat.
@@ -613,8 +628,9 @@ one.
 - `haventory/status/reorder`
   - Payload: `{slugs: string[]}`
   - Result: `<StatusDefinition[]>` in the new order; emits `statuses/reordered`.
-  - Refusals: `validation_error` unless `slugs` is a list of strings naming every status
-    exactly once.
+  - Refusals: `validation_error` unless `slugs` is a list of distinct strings; `conflict`
+    (`status_order_stale`) when it names another set than the stored statuses, as after
+    another client added or deleted one.
 
 - `haventory/status/delete`
   - Payload: `{slug: string, reassign_to?: string}`
@@ -626,8 +642,8 @@ one.
     observe an item naming a status that no longer exists. Each moved item bumps its
     `version` and `updated_at`.
   - Refusals: `validation_error` for `ok` (never deletable), for an in-use slug with no
-    target, or for a target that is unknown or the slug itself; `not_found` for an unknown
-    slug.
+    target, or for a target that is unknown (`reassign_target_not_found`) or the slug itself;
+    `not_found` for an unknown slug.
 
 ### Import and export
 
@@ -716,11 +732,9 @@ only a root holds one.
 ### Timestamps
 
 - Stored and returned timestamps (`created_at`, `updated_at`, an attachment's
-  `uploaded_at`, an export's `exported_at`) and the `ts` of the bus events are ISO-8601 UTC
-  to the second with a trailing `Z`: `2024-01-01T00:00:00Z`.
-- The `ts` of a WebSocket event and of `ping` is Python's `isoformat()` of the current UTC
-  time, with microseconds and a `+00:00` offset: `2024-01-01T00:00:00.123456+00:00`. Parse
-  it as ISO-8601; do not compare it as a string with the stored form.
+  `uploaded_at`, an export's `exported_at`), the `ts` of every event, bus and WebSocket alike,
+  and the `ts` of `ping` are ISO-8601 UTC to the second with a trailing `Z`:
+  `2024-01-01T00:00:00Z`.
 
 ### Testing against the contract
 

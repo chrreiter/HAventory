@@ -506,7 +506,7 @@ export class HVFullSidebar extends LitElement {
         .areaItemCounts=${st?.areaItemCountsCache ?? []}
         .selectedIds=${filters.locationIds}
         .orphansSelected=${filters.orphansOnly}
-        .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
+        .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
         .selectedAreaId=${filters.areaId}
         areaSelectable
         showAll

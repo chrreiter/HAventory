@@ -388,7 +388,7 @@ describe('hv-organize-locations: locations', () => {
 
       expect(calls).toHaveLength(1);
       expect(calls[0]?.changes.name).toBe('Shelf B');
-      expect('newParentId' in defined(calls[0], 'first call').changes).toBe(false);
+      expect('parentId' in defined(calls[0], 'first call').changes).toBe(false);
     });
 
     it('moves the subtree when a different parent is picked', async () => {
@@ -398,7 +398,7 @@ describe('hv-organize-locations: locations', () => {
       (q(sr, '[data-testid="location-save"]') as HTMLButtonElement).click();
       await settle(el);
 
-      expect(calls[0]?.changes.newParentId).toBe('attic');
+      expect(calls[0]?.changes.parentId).toBe('attic');
     });
 
     it('sends an explicit null when the location is moved to the top level', async () => {
@@ -408,7 +408,7 @@ describe('hv-organize-locations: locations', () => {
       (q(sr, '[data-testid="location-save"]') as HTMLButtonElement).click();
       await settle(el);
 
-      expect(calls[0]?.changes.newParentId).toBeNull();
+      expect(calls[0]?.changes.parentId).toBeNull();
     });
   });
 
@@ -452,7 +452,7 @@ describe('hv-organize-locations: locations', () => {
       (q(sr, '[data-testid="location-save"]') as HTMLButtonElement).click();
       await settle(el);
 
-      expect(calls[0]?.changes.newParentId).toBeNull();
+      expect(calls[0]?.changes.parentId).toBeNull();
       expect(calls[0]?.changes.areaId).toBe('area-kitchen');
     });
   });
@@ -492,7 +492,7 @@ describe('hv-organize-locations: locations', () => {
       expect(note).toContain('Garage');
 
       await save(el, sr);
-      expect(calls[0]?.changes).toEqual({ name: 'Box', newParentId: 'garage' });
+      expect(calls[0]?.changes).toEqual({ name: 'Box', parentId: 'garage' });
     });
 
     it('still sends an area picked during the move, for the whole tree', async () => {
@@ -504,7 +504,7 @@ describe('hv-organize-locations: locations', () => {
       expect(q(sr, '[data-testid="location-area-preview"]')?.textContent).toContain('whole Garage tree');
 
       await save(el, sr);
-      expect(calls[0]?.changes).toEqual({ name: 'Box', newParentId: 'garage', areaId: 'area-kitchen' });
+      expect(calls[0]?.changes).toEqual({ name: 'Box', parentId: 'garage', areaId: 'area-kitchen' });
     });
 
     it('gets its own area back when it is put back at the top level', async () => {
@@ -674,7 +674,7 @@ describe('hv-organize-locations: locations', () => {
     (q(sr, '[data-testid="merge-apply"]') as HTMLButtonElement).click();
     for (let i = 0; i < 6; i += 1) await settle(el);
 
-    const bulk = hass.__messages.find((m) => m.type === 'haventory/items/bulk') as {
+    const bulk = hass.__messages.find((m) => m.type === 'haventory/item/bulk') as {
       operations: { payload: Record<string, unknown> }[];
     };
     expect(bulk.operations.map((o) => o.payload)).toEqual([
@@ -686,7 +686,7 @@ describe('hv-organize-locations: locations', () => {
       expect.objectContaining({
         type: 'haventory/location/update',
         location_id: 'shelf-a',
-        new_parent_id: null,
+        parent_id: null,
         area_id: 'area-kitchen',
       }),
     );
@@ -717,7 +717,7 @@ describe('hv-organize-locations: locations', () => {
     (q(sr, '[data-testid="merge-apply"]') as HTMLButtonElement).click();
     for (let i = 0; i < 6; i += 1) await settle(el);
 
-    const bulk = hass.__messages.find((m) => m.type === 'haventory/items/bulk') as {
+    const bulk = hass.__messages.find((m) => m.type === 'haventory/item/bulk') as {
       operations: { payload: Record<string, unknown> }[];
     };
     expect(bulk.operations.map((o) => o.payload.item_id)).toEqual(['box']);

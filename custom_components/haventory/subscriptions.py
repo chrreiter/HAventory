@@ -15,17 +15,16 @@ nor stop the fan-out reaching the others.
 from __future__ import annotations
 
 import functools
-from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
-from .exceptions import NotLoadedError
+from .exceptions import NotLoadedError, log_exc_info, log_severity
 from .logs import context_logger
 from .runtime import Subscription, find_runtime, loaded_runtime
-from .timestamps import today_local_date
+from .timestamps import iso_utc_now, today_local_date
 
 LOGGER = context_logger(__name__)
 
@@ -199,10 +198,6 @@ def _collect_event_deliveries(
     return deliveries
 
 
-def _now_ts() -> str:
-    return datetime.now(UTC).isoformat()
-
-
 def _send_event_message(
     conn: websocket_api.ActiveConnection, subscription_id: int, event_payload: dict[str, Any]
 ) -> None:
@@ -232,7 +227,7 @@ def broadcast_event(
             "domain": DOMAIN,
             "topic": topic,
             "action": action,
-            "ts": _now_ts(),
+            "ts": iso_utc_now(),
         }
         if payload:
             event.update(payload)
@@ -258,8 +253,15 @@ def broadcast_counts(hass: HomeAssistant, counts: dict[str, Any] | None = None) 
     else:
         try:
             counts_payload = loaded_runtime(hass).repository.get_counts()
-        except NotLoadedError:  # The entry unloaded between the write and the broadcast.
-            LOGGER.exception("Failed to broadcast counts", extra={"op": "broadcast_counts"})
+        except NotLoadedError as exc:  # The entry unloaded between the write and the broadcast.
+            # A chosen state, not a fault: graded as every boundary grades it.
+            LOGGER.log(
+                log_severity("storage_error", exc),
+                "Failed to broadcast counts: %s",
+                exc,
+                extra={"op": "broadcast_counts"},
+                exc_info=log_exc_info("storage_error", exc),
+            )
             return
     broadcast_event(hass, topic="stats", action="counts", payload={"counts": counts_payload})
 
@@ -286,6 +288,6 @@ def notify_backend_unavailable(hass: HomeAssistant) -> None:
                     "domain": DOMAIN,
                     "topic": sub.get("topic"),
                     "action": BACKEND_UNAVAILABLE_ACTION,
-                    "ts": _now_ts(),
+                    "ts": iso_utc_now(),
                 },
             )

@@ -73,7 +73,7 @@ const actions = (): { id: BulkAction; label: string; glyph?: IconName; picker?: 
 
 /**
  * The bulk action bar, its inline pickers, and the per-operation result state.
- * `haventory/items/bulk` does not roll back, so the result panel names each
+ * `haventory/item/bulk` does not roll back, so the result panel names each
  * failure and can retry just those. Pickers open inline rather than as a
  * second dialog; the delete confirmation and check-out's due date are asked by
  * the host.

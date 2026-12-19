@@ -163,6 +163,10 @@
           "name": "Area ID",
           "description": "The id of a Home Assistant area to put the item in directly, without a location. Naming both a location and an area is refused, and naming one clears the other."
         },
+        "container_id": {
+          "name": "Container item ID",
+          "description": "The id of an item to put this one inside. The item then is wherever that item is. Naming more than one of a location, an area and a container is refused."
+        },
         "tags": {
           "name": "Tags",
           "description": "A list of tags. Saving trims them, lower-cases them and drops repeats."
@@ -178,6 +182,10 @@
         "custom_fields": {
           "name": "Custom fields",
           "description": "Extra fields of your own, as name and value. A value is text, a number or true/false."
+        },
+        "related_ids": {
+          "name": "Related item IDs",
+          "description": "Ids of other items to link this one to. Each link is saved on both items."
         }
       }
     },
@@ -249,6 +257,10 @@
           "name": "Area ID",
           "description": "The id of a Home Assistant area that holds the item directly, without a location. Naming one as an id clears the other; naming both as ids is refused. Null clears only the area."
         },
+        "container_id": {
+          "name": "Container item ID",
+          "description": "The id of an item to put this one inside. Null takes it out. Naming more than one of a location, an area and a container is refused."
+        },
         "tags": {
           "name": "Tags",
           "description": "The whole list of tags, replacing the ones stored. Null clears them."
@@ -268,6 +280,14 @@
         "custom_fields_unset": {
           "name": "Custom fields to remove",
           "description": "The names of the custom fields to take off the item."
+        },
+        "related_add": {
+          "name": "Link items",
+          "description": "Ids of items to link this one to. A link that exists is left alone."
+        },
+        "related_remove": {
+          "name": "Unlink items",
+          "description": "Ids of linked items to unlink. A link that does not exist is ignored."
         }
       }
     },
@@ -297,17 +317,17 @@
           "name": "Item ID",
           "description": "The id of the item to move."
         },
-        "new_location_id": {
-          "name": "New location ID",
-          "description": "The id of the location to move the item into; the WebSocket API calls this field location_id. Leaving it out, or sending null, leaves the item without a location."
+        "location_id": {
+          "name": "Location ID",
+          "description": "The id of the location to move the item into. Leaving it out, or sending null, leaves the item without a location."
         },
-        "new_area_id": {
-          "name": "New area ID",
-          "description": "The id of a Home Assistant area to move the item into directly, without a location; the WebSocket API calls this field area_id. Naming more than one of a location, an area and a container is refused. Leaving out all three leaves the item unplaced."
+        "area_id": {
+          "name": "Area ID",
+          "description": "The id of a Home Assistant area to move the item into directly, without a location. Naming more than one of a location, an area and a container is refused. Leaving out all three leaves the item unplaced."
         },
-        "new_container_id": {
-          "name": "New container ID",
-          "description": "The id of an item to put this one inside; the WebSocket API calls this field container_id. The item then is wherever that item is. Naming more than one of a location, an area and a container is refused."
+        "container_id": {
+          "name": "Container item ID",
+          "description": "The id of an item to put this one inside. The item then is wherever that item is. Naming more than one of a location, an area and a container is refused."
         },
         "expected_version": {
           "name": "Expected version",
@@ -361,7 +381,7 @@
         },
         "due_date": {
           "name": "Due date",
-          "description": "When the item is due back, as YYYY-MM-DD."
+          "description": "When the item is due back, as YYYY-MM-DD. Leave it out for no due date."
         },
         "checkout_note": {
           "name": "Check-out note",
@@ -431,9 +451,9 @@
           "name": "Name",
           "description": "A new name for the location."
         },
-        "new_parent_id": {
-          "name": "New parent location ID",
-          "description": "The id of the location to move this one inside; the WebSocket API calls this field parent_id. Null moves it to the top level."
+        "parent_id": {
+          "name": "Parent location ID",
+          "description": "The id of the location to move this one inside. Null moves it to the top level."
         },
         "area_id": {
           "name": "Area ID",
@@ -490,6 +510,9 @@
     },
     "location_not_found": {
       "message": "This location no longer exists. Someone may have deleted it."
+    },
+    "item_location_not_found": {
+      "message": "The chosen location no longer exists. Someone may have deleted it."
     },
     "parent_not_found": {
       "message": "The parent location no longer exists."
@@ -610,6 +633,9 @@
     },
     "status_not_found": {
       "message": "The status “{slug}” no longer exists."
+    },
+    "reassign_target_not_found": {
+      "message": "The status “{slug}” to move the items to no longer exists."
     },
     "status_in_use": {
       "message": "The status “{slug}” is still used by items ({count}). Choose a status to move them to first."
