@@ -59,6 +59,8 @@ export class HVCheckoutPopover extends LitElement {
         border: 1px solid var(--hv-primary);
         box-shadow: none;
         background: var(--hv-surface-raised);
+        /* Clears the editor's pinned Save bar when the step scrolls itself into view. */
+        scroll-margin-bottom: 80px;
       }
       .head {
         padding: 14px 16px 10px;
@@ -197,8 +199,10 @@ export class HVCheckoutPopover extends LitElement {
   /** Opening a surface must put focus in it, or Escape never reaches it. */
   private _dialogFocus = new DialogFocus();
 
-  protected override updated() {
+  protected override updated(changed: Map<string, unknown>) {
     this._dialogFocus.sync(this.open, () => this._card);
+    // Inline it can open below the fold, and the focus above does not scroll.
+    if (changed.has('open') && this.open && this.inline) this._card?.scrollIntoView?.({ block: 'nearest' });
   }
 
   protected override willUpdate(changed: Map<string, unknown>) {
