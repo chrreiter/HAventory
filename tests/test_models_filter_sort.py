@@ -11,7 +11,7 @@ from custom_components.haventory import query
 from custom_components.haventory.exceptions import ValidationError
 from custom_components.haventory.item_writes import create_item_from_create
 from custom_components.haventory.location_paths import build_location_path
-from custom_components.haventory.models import EMPTY_LOCATION_PATH, Item, Location
+from custom_components.haventory.models import Item, Location
 from custom_components.haventory.query import (
     SORT_FIELDS,
     ItemFilter,
@@ -29,24 +29,16 @@ from custom_components.haventory.text import normalize_text_for_sort
 from custom_components.haventory.timestamps import today_local_date
 
 from date_helpers import day_offset
-
-
-def _make_location(id: str, name: str, parent_id: str | None) -> Location:
-    return Location(
-        id=uuid.UUID(id),
-        parent_id=(uuid.UUID(parent_id) if parent_id is not None else None),
-        name=name,
-        path=EMPTY_LOCATION_PATH,
-    )
+from record_helpers import make_location
 
 
 def _build_locations() -> tuple[dict[str, Location], Location, Location, Location]:
     root_id = str(uuid.uuid4())
     mid_id = str(uuid.uuid4())
     leaf_id = str(uuid.uuid4())
-    root = _make_location(root_id, "Garage", None)
-    mid = _make_location(mid_id, "Shelf A", root_id)
-    leaf = _make_location(leaf_id, "Bin 3", mid_id)
+    root = make_location(root_id, "Garage", None)
+    mid = make_location(mid_id, "Shelf A", root_id)
+    leaf = make_location(leaf_id, "Bin 3", mid_id)
     # Provide path data (not required for filtering but helpful for q/location tests)
     root = dataclasses.replace(root, path=build_location_path([root]))
     mid = dataclasses.replace(mid, path=build_location_path([root, mid]))
@@ -687,7 +679,7 @@ def test_filter_location_ids_unions_the_selection() -> None:
 
 def test_include_subtree_is_one_flag_for_the_whole_location_selection() -> None:
     by_id, _root, mid, leaf = _build_locations()
-    other = _make_location(str(uuid.uuid4()), "Cellar", None)
+    other = make_location(str(uuid.uuid4()), "Cellar", None)
     other = dataclasses.replace(other, path=build_location_path([other]))
     by_id[str(other.id)] = other
 
@@ -798,7 +790,7 @@ def _located(name: str, chain: list[Location]) -> Item:
 
 def test_sort_by_location_orders_on_the_denormalized_path() -> None:
     by_id, root, mid, leaf = _build_locations()
-    cellar = _make_location(str(uuid.uuid4()), "Cellar", None)
+    cellar = make_location(str(uuid.uuid4()), "Cellar", None)
     cellar = dataclasses.replace(cellar, path=build_location_path([cellar]))
     by_id[str(cellar.id)] = cellar
 
@@ -844,7 +836,7 @@ def test_unlocated_items_stay_last_behind_a_non_latin_location_name() -> None:
     folds to a character well above the "~" the date rule uses.
     """
 
-    accented = _make_location(str(uuid.uuid4()), "Éclairage", None)
+    accented = make_location(str(uuid.uuid4()), "Éclairage", None)
     accented = dataclasses.replace(accented, path=build_location_path([accented]))
     filed = _located("Filed", [accented])
     loose = create_item_from_create({"name": "Loose"})
@@ -882,9 +874,9 @@ def test_normalize_keeps_letters_and_drops_only_marks(text: str, expected: str) 
 def test_a_non_latin_location_sorts_among_the_others_and_ahead_of_unlocated() -> None:
     """Its key is not empty, so `location_sort_key` does not read it as "no location"."""
 
-    cyrillic = _make_location(str(uuid.uuid4()), "Гараж", None)
+    cyrillic = make_location(str(uuid.uuid4()), "Гараж", None)
     cyrillic = dataclasses.replace(cyrillic, path=build_location_path([cyrillic]))
-    latin = _make_location(str(uuid.uuid4()), "Attic", None)
+    latin = make_location(str(uuid.uuid4()), "Attic", None)
     latin = dataclasses.replace(latin, path=build_location_path([latin]))
     assert cyrillic.path.sort_key == "гараж"
 

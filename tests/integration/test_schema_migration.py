@@ -27,6 +27,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from record_helpers import stored_payload
+
 ITEM_ID = str(uuid.uuid4())
 FLAGGED_ITEM_ID = str(uuid.uuid4())
 
@@ -56,7 +58,7 @@ def _store_data(schema_version: int) -> dict:
 def _seed_store(hass_storage: dict, data: object) -> None:
     """Put ``data`` on disk under HAventory's key, exactly as written."""
 
-    hass_storage[STORAGE_KEY] = {"version": 1, "key": STORAGE_KEY, "data": data}
+    hass_storage[STORAGE_KEY] = stored_payload(data)
 
 
 async def _setup_expecting_failure(hass: HomeAssistant) -> MockConfigEntry:
@@ -83,7 +85,7 @@ async def test_a_store_from_a_newer_build_stops_setup_and_is_left_alone(
     hass: HomeAssistant, hass_storage: dict, stored_version: int
 ) -> None:
     stored = _store_data(stored_version)
-    hass_storage[STORAGE_KEY] = {"version": 1, "key": STORAGE_KEY, "data": deepcopy(stored)}
+    hass_storage[STORAGE_KEY] = stored_payload(deepcopy(stored))
 
     entry = MockConfigEntry(domain=DOMAIN, data={}, title="HAventory")
     entry.add_to_hass(hass)
@@ -126,11 +128,7 @@ async def test_a_store_at_or_below_the_current_stamp_loads(
     """
 
     rows = {ITEM_ID: {"id": ITEM_ID, "name": "Hammer", "quantity": 2}}
-    seeded = {
-        "version": 1,
-        "key": STORAGE_KEY,
-        "data": {**extra, "items": deepcopy(rows), "locations": {}},
-    }
+    seeded = stored_payload({**extra, "items": deepcopy(rows), "locations": {}})
     hass_storage[STORAGE_KEY] = seeded
 
     await setup_entry()
@@ -169,10 +167,8 @@ async def test_a_schema_1_store_drops_its_saved_item_paths_and_reads_them_off_th
         placed_id: {"id": placed_id, "name": "Bohrer", "location_id": shelf_id},
         unplaced_id: {"id": unplaced_id, "name": "Zange", "location_id": None},
     }
-    hass_storage[STORAGE_KEY] = {
-        "version": 1,
-        "key": STORAGE_KEY,
-        "data": {
+    hass_storage[STORAGE_KEY] = stored_payload(
+        {
             "schema_version": 1,
             "items": {
                 placed_id: {**rows[placed_id], "location_path": stale},
@@ -182,8 +178,8 @@ async def test_a_schema_1_store_drops_its_saved_item_paths_and_reads_them_off_th
                 root_id: {"id": root_id, "name": "Keller", "parent_id": None},
                 shelf_id: {"id": shelf_id, "name": "Regal", "parent_id": root_id, "path": stale},
             },
-        },
-    }
+        }
+    )
 
     entry = await setup_entry()
 
@@ -223,11 +219,9 @@ async def test_a_schema_2_store_loads_with_no_area_and_is_saved_as_the_current_s
 ) -> None:
     """Schema 3 adds the item's `area_id`; the stamp is what keeps a schema-2 build out."""
 
-    hass_storage[STORAGE_KEY] = {
-        "version": 1,
-        "key": STORAGE_KEY,
-        "data": {**_store_data(2), "items": {ITEM_ID: {"id": ITEM_ID, "name": "Hammer"}}},
-    }
+    hass_storage[STORAGE_KEY] = stored_payload(
+        {**_store_data(2), "items": {ITEM_ID: {"id": ITEM_ID, "name": "Hammer"}}}
+    )
 
     await setup_entry()
     ws = await ws_connect()
@@ -248,11 +242,9 @@ async def test_a_schema_3_store_loads_with_no_containers_or_links_and_saves_none
     first save, out of the store.
     """
 
-    hass_storage[STORAGE_KEY] = {
-        "version": 1,
-        "key": STORAGE_KEY,
-        "data": {**_store_data(3), "items": {ITEM_ID: {"id": ITEM_ID, "name": "Hammer"}}},
-    }
+    hass_storage[STORAGE_KEY] = stored_payload(
+        {**_store_data(3), "items": {ITEM_ID: {"id": ITEM_ID, "name": "Hammer"}}}
+    )
 
     await setup_entry()
     ws = await ws_connect()
@@ -276,14 +268,12 @@ async def test_a_schema_4_store_loads_with_no_notes_and_is_stamped_5(
     """
 
     assert CURRENT_SCHEMA_VERSION == 5  # noqa: PLR2004 - the stamp the notes introduced
-    hass_storage[STORAGE_KEY] = {
-        "version": 1,
-        "key": STORAGE_KEY,
-        "data": {
+    hass_storage[STORAGE_KEY] = stored_payload(
+        {
             **_store_data(4),
             "items": {ITEM_ID: {"id": ITEM_ID, "name": "Hammer", "checked_out": True}},
-        },
-    }
+        }
+    )
 
     await setup_entry()
     ws = await ws_connect()
@@ -417,18 +407,16 @@ async def test_a_schema_refusal_is_one_line_naming_both_stamps(
         # A payload that is not a mapping at all is a plain storage failure, not
         # a verdict about which schema wrote it.
         pytest.param(
-            {"version": 1, "key": STORAGE_KEY, "data": ["not", "a", "mapping"]},
+            stored_payload(["not", "a", "mapping"]),
             ("op=migrate", STORAGE_KEY),
             id="payload_not_a_mapping",
         ),
         # Written by something other than this integration; a restore in the
         # background is a fix a retry picks up.
         pytest.param(
-            {
-                "version": 1,
-                "key": STORAGE_KEY,
-                "data": {"schema_version": CURRENT_SCHEMA_VERSION, "items": [], "locations": {}},
-            },
+            stored_payload(
+                {"schema_version": CURRENT_SCHEMA_VERSION, "items": [], "locations": {}}
+            ),
             ("Storage validation failed during setup", "op=setup_storage"),
             id="collection_not_a_mapping",
         ),

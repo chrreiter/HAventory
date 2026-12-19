@@ -37,6 +37,8 @@ from homeassistant.core import HomeAssistant
 from PIL import Image, ImageDraw
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
+from record_helpers import stored_payload
+
 # A real, if minimal, PNG: an 8x8 greyscale image. The backend sniffs the
 # leading bytes, so the signature has to be genuine.
 PNG_BYTES = bytes.fromhex(
@@ -246,15 +248,13 @@ def _picture_row(item_id: str, attachment_id: str) -> dict:
 
 
 def _seed_one_picture(hass_storage: dict, item_id: str, attachment_id: str) -> None:
-    hass_storage[STORAGE_KEY] = {
-        "version": 1,
-        "key": STORAGE_KEY,
-        "data": {
+    hass_storage[STORAGE_KEY] = stored_payload(
+        {
             "schema_version": CURRENT_SCHEMA_VERSION,
             "items": {item_id: _picture_row(item_id, attachment_id)},
             "locations": {},
-        },
-    }
+        }
+    )
 
 
 STALE_VERSION = 99
@@ -952,15 +952,13 @@ async def test_setup_keeps_the_files_of_every_item_the_backup_holds_a_row_for(
     """The rows the build refused are the point: their files are what a restore needs."""
 
     item_id = "5c4b3a29-1d0e-4f8a-9b7c-6d5e4f3a2b1c"
-    hass_storage[STORAGE_KEY] = {
-        "version": 1,
-        "key": STORAGE_KEY,
-        "data": {
+    hass_storage[STORAGE_KEY] = stored_payload(
+        {
             "schema_version": CURRENT_SCHEMA_VERSION,
             "items": {item_id: {"id": item_id, "name": "Drill"}},
             "locations": {},
-        },
-    }
+        }
+    )
     if backup is not None:
         hass_storage[CORRUPT_BACKUP_STORAGE_KEY] = backup
     files = [media.media_root(hass) / name / "some-attachment.png" for name in BACKUP_HELD_DIRS]
@@ -982,11 +980,9 @@ async def test_setup_keeps_every_file_when_the_store_holds_no_items(
     has nothing a sweep could be protecting and the files are the only copy left.
     """
 
-    hass_storage[STORAGE_KEY] = {
-        "version": 1,
-        "key": STORAGE_KEY,
-        "data": {"schema_version": CURRENT_SCHEMA_VERSION, "items": {}, "locations": {}},
-    }
+    hass_storage[STORAGE_KEY] = stored_payload(
+        {"schema_version": CURRENT_SCHEMA_VERSION, "items": {}, "locations": {}}
+    )
     root = Path(hass.config.path(MEDIA_SUBDIR))
     stranded = root / "some-item" / "some-attachment.png"
     stranded.parent.mkdir(parents=True, exist_ok=True)

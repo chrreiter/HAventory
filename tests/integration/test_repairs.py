@@ -32,6 +32,8 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from record_helpers import stored_payload
+
 EDITED_QUANTITY = 2
 READABLE_ITEM_ID = str(uuid.uuid4())
 NAMELESS_ITEM_ID = str(uuid.uuid4())
@@ -40,7 +42,7 @@ FROM_A_NEWER_BUILD = CURRENT_SCHEMA_VERSION + 1
 
 
 def _stored(data: dict) -> dict:
-    return {"version": 1, "key": STORAGE_KEY, "data": data}
+    return stored_payload(data)
 
 
 def _corrupt_store_data() -> dict:

@@ -25,11 +25,13 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from custom_components.haventory.const import DOMAIN
 from custom_components.haventory.repository import Repository
-from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION, STORAGE_KEY, DomainStore
+from custom_components.haventory.storage import STORAGE_KEY
 from homeassistant.core import SupportsResponse
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.storage import Store
 from pytest_homeassistant_custom_component.common import CLIENT_ID, MockConfigEntry
+
+from record_helpers import stored_payload
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -49,21 +51,6 @@ def _auto_enable_custom_integrations(enable_custom_integrations):
     """
 
     yield
-
-
-def stored_payload(stored: Repository | Mapping[str, Any]) -> dict[str, Any]:
-    """What ``hass_storage`` holds under the integration's key for this dataset.
-
-    A ``Repository`` is written the way the integration's own save writes it. A
-    mapping is the store's ``data`` as given, for a payload no save could have
-    written: an older schema, a corrupt row, a hand-edited file.
-    """
-
-    if isinstance(stored, Repository):
-        data: dict[str, Any] = {**stored.export_state(), "schema_version": CURRENT_SCHEMA_VERSION}
-    else:
-        data = dict(stored)
-    return {"version": DomainStore.HA_STORE_VERSION, "key": STORAGE_KEY, "data": data}
 
 
 @pytest.fixture
