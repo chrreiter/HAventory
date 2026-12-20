@@ -116,11 +116,12 @@ card and the panel cannot disagree about what a phone is.
 same terms: host, `getStore`, hooks. It is everything the two shells do to one item: which
 row the form is open on, the copy of that row pinned while a refetch is in flight, the save
 and what a refused one leaves on screen, the read sheet's item, the check-out step, and one
-dispatch table for every event a row can raise. It renders the editor, the read sheet and
-the check-out popover, and the notice its host places beside the banner stacks when a delete
-made elsewhere closed the form or the sheet. The hooks are the four things that genuinely
-differ: where a row tap goes, who answers a delete, which shadow root the open form is in,
-and whether the host draws the read sheet at all, which it does where it lays out for a phone.
+dispatch table for every event a row can raise. It renders the editor, the phone's add
+sheet, the read sheet and the check-out popover, and the notice its host places beside the
+banner stacks when a delete made elsewhere closed the form or the sheet. The hooks are the
+four things that genuinely differ: where a row tap goes, who answers a delete, which shadow root
+the open form is in, and whether the host opens the two phone sheets, which it does where it
+lays out for a phone.
 
 ---
 
@@ -325,6 +326,7 @@ haventory-card                     Lovelace element; store owner
         │   └── hv-location-tree   the Locations section, manage-capable
         ├── hv-filter-panel        same panel, staged behind a commit row on a phone
         ├── hv-item-editor         inline above the table (the same one edit form)
+        ├── hv-bottom-sheet        the phone surface a new item is added in
         ├── hv-data-table          sortable table + selection column; rows carry the
         │                          same ⋮ actions the card's rows do
         ├── hv-detail-sheet        the read view at phone width, the same one the
@@ -929,6 +931,9 @@ Any other key in that record is ignored, so an older or newer payload never brea
   measures how much of the page's bottom the visual viewport leaves out and lifts itself by
   that, capped to the visible height. A pinch zoom shrinks the visual viewport too, so the
   lift applies only at a scale of 1.
+- **A form stays in the surface it opened in.** Turning a phone crosses the width where the
+  layout changes. An open add or read sheet stays a sheet until it closes
+  (`ItemWorkspace`), because moving the form would build a new one and drop the typing.
 - **"Add item here" files the new item in that location.** The empty-location state, the
   "+" in the card header and the full view's app bar, and Organize's location sheet all read
   the place from the list's filter (`emptyPlaceFor`): one location, or else one area. They
