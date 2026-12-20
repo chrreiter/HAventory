@@ -92,6 +92,8 @@ export class HVCardShell extends LitElement {
         flex: 1;
         min-width: 0;
         font-size: var(--hv-font-heading);
+        /* The host's inherited 20px line would clip the descenders. */
+        line-height: 1.3;
         font-weight: 400;
         margin: 0;
         overflow: hidden;

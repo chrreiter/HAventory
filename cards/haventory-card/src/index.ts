@@ -84,6 +84,7 @@ export class HAventoryCard extends StoreHostElement {
         min-width: 0;
         margin: 0;
         font-size: var(--hv-font-heading);
+        line-height: 1.3;
         font-weight: 400;
         overflow: hidden;
         text-overflow: ellipsis;
