@@ -1,14 +1,8 @@
-// Walk HAventory's surfaces — the card and the sidebar panel, each at a desktop
-// and a phone width — screenshotting each and reporting whether it actually opened.
+// Walk HAventory's surfaces (card and sidebar panel, at desktop and phone widths), screenshot each and check it
+// opened.
 //
-// A single screenshot proves one view renders; this proves the set of them do,
-// which is what a UI change needs before and after. Each surface is a named
-// recipe of clicks against the card's own `data-testid`s, so a rename in the
-// card fails the recipe loudly instead of silently capturing the wrong screen.
-//
-// The pass is also a DOM check, not only a picture: every surface asserts that
-// its root element exists in the shadow DOM after the recipe runs, and the run
-// exits non-zero if any surface, at any width, failed to open.
+// Each surface is a click recipe against `data-testid`s and must find its root afterwards; the run exits
+// non-zero on any failure.
 //
 // Usage (from the skill dir, .claude/skills/run-haventory/):
 //   node visual_pass.mjs                       # every pass into ./visual/
@@ -20,18 +14,7 @@
 //   node visual_pass.mjs --path desktop=/other/wide   # one pass onto another view
 //   node visual_pass.mjs --dashboard household          # on an instance with two
 //
-// The four passes open three different URLs, so `--path` names the pass it
-// applies to and may be repeated. A bare `--path <url>` is taken only alongside
-// `--only`, where there is exactly one pass for it to mean.
-//
-// `--dashboard <url path or title>` narrows discovery to one dashboard for the
-// whole run, for an instance holding the card on more than one; a `--path` names
-// a URL outright and still wins for the pass it targets.
-//
-// Everything it drives is read-only: it opens panels, sheets and editors but
-// never saves, imports or deletes. The one exception is the search box, which is
-// cleared again before the next surface.
-//
+// A bare `--path <url>` is accepted only with `--only`. Read-only apart from the search box.
 // Reads HA_BASE_URL / HA_TOKEN from the environment or the repo-root .env.
 
 import { chromium, devices } from "playwright";
@@ -79,9 +62,7 @@ const dashboard = flag("--dashboard", null);
 const wanted = flag("--surfaces", null)?.split(",").map((s) => s.trim());
 mkdirSync(outDir, { recursive: true });
 
-// The sidebar panel is Home Assistant's own route into the integration, so it
-// needs no dashboard at all — and it gets the whole content area, which is why
-// both panel passes use it at both widths.
+// The sidebar panel needs no dashboard and gets the whole content area.
 const PANEL_ROUTE = "/haventory";
 
 // `shape` is what the pass needs of a dashboard view (see card_views.mjs); the
@@ -114,9 +95,7 @@ const ALL_PASSES = [
     contextOptions: { viewport: { width: 1440, height: 900 } },
   },
   {
-    // 375px is below `hv-full-view`'s own 700px breakpoint AND narrow enough for
-    // Home Assistant to collapse its sidebar, which is what sets the panel's
-    // `narrow` property — the two independent switches this pass exists to cover.
+    // 375px is below `hv-full-view`'s 700px breakpoint and narrow enough for HA to set `narrow`.
     key: "panel-mobile",
     prefix: "pm",
     root: PANEL,
@@ -181,9 +160,7 @@ for (const pass of PASSES) {
     if (msg.type() === "error") consoleErrors.push(msg.text());
   });
   page.on("pageerror", (err) => consoleErrors.push(`pageerror: ${err.message}`));
-  // A 404 reaches the console as an untraceable "Failed to load resource".
-  // Recording the URLs is the only way to tell an HA-bundle 404 (it asks for
-  // @babel/runtime helpers that are not shipped) from a missing card asset.
+  // Record 404 URLs to tell HA-bundle misses from missing card assets.
   const notFound = [];
   page.on("response", (res) => {
     if (res.status() === 404) notFound.push(res.url());
@@ -217,11 +194,7 @@ for (const pass of PASSES) {
     return el.click();
   };
 
-  // A view of the wrong shape still renders the card, and enough testids are
-  // shared between the two branches that the recipes below would pass while
-  // photographing the other layout — the failure this pass exists to rule out.
-  // The shell reflects the branch it measured itself into, so ask it once, up
-  // front, and fail the pass instead of the reader's trust.
+  // Check the layout branch up front, since many testids exist on both.
   if (pass.layout) {
     const name = `${pass.prefix}-layout`;
     try {
@@ -269,10 +242,7 @@ for (const pass of PASSES) {
     }
   }
 
-  // Blocking the service worker makes HA's own bundle touch
-  // `navigator.serviceWorker` when it is undefined; HA also requests
-  // @babel/runtime helpers it does not ship. Neither is the card's doing, and
-  // both are constant, so they are named rather than counted as failures.
+  // Known console noise from HA's own bundle, named rather than counted.
   const SW_BLOCK_NOISE = /serviceWorker|reading 'addEventListener'/;
   const haBundle404 = notFound.filter((u) => /@babel\/runtime|\/unknown\//.test(u));
   const cardMissing = notFound.filter((u) => /haventory/.test(u));

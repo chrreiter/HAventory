@@ -1,15 +1,9 @@
-// Screenshot HAventory's *setup* dialog in whatever language the Home Assistant
-// profile is set to, and optionally submit it.
+// Screenshot HAventory's setup dialog in the profile's language, optionally submitting it.
 //
-// The config flow has no URL of its own, but HA's own `my` redirect opens it:
-// /_my_redirect/config_flow_start?domain=haventory. It only starts when no
-// entry exists — the integration is single-instance — so the caller has to
-// remove the entry first and put it back afterwards.
+// Opened via /_my_redirect/config_flow_start?domain=haventory, which only works with no entry configured.
 //
 // Usage (from the skill dir):
 //   node shot_config_flow.mjs [--out <prefix>] [--submit]
-//
-// --submit presses the form's submit button and shoots the "created" screen too.
 
 import { chromium } from "playwright";
 import { fileURLToPath } from "node:url";

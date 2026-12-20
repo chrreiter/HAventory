@@ -1,16 +1,7 @@
-// Check that the card's import sheet describes the conflict policy the backend
-// actually applies — for all three policies, against the same document.
+// Check the import sheet describes the conflict policy the backend applies, for all three policies.
 //
-// `drive_import.mjs` drives one policy and leaves the judgement to the eye. This
-// runs each policy twice: once through `haventory/import/preview` on a direct WS
-// connection (the ground truth) and once through the card's own sheet, then
-// compares the four bucket counts the sheet renders against the ones the server
-// returned, and checks the conflict sentence names the right resolution. A sheet
-// that says "Merge keeps the file's values" over counts computed under `skip`
-// would pass every unit test and still mislead every user.
-//
-// Nothing is ever written: preview is a server-side dry run, and --apply is
-// deliberately not offered here.
+// Runs each policy through `haventory/import/preview` over WS and through the card's sheet, then compares the
+// bucket counts and the conflict sentence. Never writes.
 //
 // Usage (from the skill dir, .claude/skills/run-haventory/):
 //   node import_policies.mjs                    # synthesize a document from live data
@@ -18,14 +9,8 @@
 //   node import_policies.mjs --items 8          # how many live items to build on
 //   node import_policies.mjs --out policies     # screenshot prefix
 //
-// The synthesized document is built by exporting the live inventory and cutting
-// it down to a handful of entities, then deriving one of each classification
-// from them: some entries left byte-identical (`unchanged`), some with an edited
-// field (`update` under merge/replace, `conflict` under skip) and one carrying a
-// fresh uuid (`add`). Exercising the policies needs a document that disagrees
-// with the inventory in a controlled way, and deriving it from the real data is
-// the only way to get ids that are genuinely already present.
-//
+// The synthesized document is a cut-down live export with some entries unchanged, some edited and one re-idded,
+// so every bucket gets entries.
 // Reads HA_BASE_URL / HA_TOKEN from the environment or the repo-root .env.
 
 import { chromium } from "playwright";
@@ -69,8 +54,7 @@ const CONFLICT_WORDING = {
 };
 
 // --- WS ground truth ------------------------------------------------------
-// Node's global WebSocket is enough for a request/response client; the frontend
-// protocol is one authenticated socket with monotonic ids.
+// A minimal request/response client over Node's global WebSocket.
 class HaWs {
   #ws;
   #id = 1;
@@ -115,12 +99,7 @@ class HaWs {
   }
 }
 
-/**
- * Cut a full export down to `n` items plus every location on their ancestry, so
- * the subset stays referentially self-consistent — an item whose `location_id`
- * points at a location the document omits is a different test (invalid input),
- * not this one.
- */
+/** Cut an export to `n` items plus their location ancestry, keeping references valid. */
 function subsetDocument(full, n) {
   const items = full.items.slice(0, n);
   const keep = new Set();
@@ -128,12 +107,7 @@ function subsetDocument(full, n) {
   return { ...full, items, locations: full.locations.filter((l) => keep.has(l.id)) };
 }
 
-/**
- * Derive a document that lands entries in every bucket: the first two items are
- * left untouched, the next two carry an edited field, and one is a copy with a
- * fresh uuid. Identity is the id and only the id, so re-idding an entry is what
- * makes it read as new.
- */
+/** Derive a document hitting every bucket: two items untouched, two edited, one copied with a fresh uuid. */
 function deriveMixed(doc) {
   const items = doc.items.map((it) => ({ ...it }));
   const edited = [];

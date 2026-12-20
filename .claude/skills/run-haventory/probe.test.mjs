@@ -1,10 +1,4 @@
-// Unit cover for the parts of probe.mjs that decide what a probe run does.
-//
-// The run itself needs a browser and a real Home Assistant, but everything it
-// decides before opening one is pure: which actions run and in which order,
-// which viewport the numbers were measured at, what a broken `--eval` says.
-// A mistake in any of that reports a measurement of the wrong screen, which is
-// worse than no measurement — so those parts are held here.
+// Unit cover for the pure parts of probe.mjs: action order, viewport, and `--eval` errors.
 //
 // Run: node --test   (from .claude/skills/run-haventory/)
 

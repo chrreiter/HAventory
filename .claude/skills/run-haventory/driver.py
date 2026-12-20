@@ -1,13 +1,7 @@
 r"""HAventory dev-instance driver: status / send / watch / smoke over the HA WebSocket API.
 
-Agent harness for driving a running Home Assistant instance that has the
-haventory integration loaded. It holds ONE authenticated connection for a whole
-command sequence, so ids and item versions flow between steps and a subscription
-stays open while another window mutates.
-
-Config: HA_BASE_URL / HA_TOKEN are resolved by `dev_env`, which decides between the
-`.env` beside this checkout and an inherited export and names the instance on stderr
-before every command acts; `smoke` (which creates and deletes) says that it writes.
+Holds one authenticated connection per command sequence. HA_BASE_URL / HA_TOKEN
+are resolved and printed by `dev_env`.
 
 Usage (from repo root):
   uv run python .claude/skills/run-haventory/driver.py status
@@ -16,17 +10,10 @@ Usage (from repo root):
   uv run python .claude/skills/run-haventory/driver.py watch items stats --timeout 60
   uv run python .claude/skills/run-haventory/driver.py smoke
 
-`send` auto-assigns ids and prints one JSON result frame per message.
-`watch` subscribes to the four topics — or to the ones named — and prints every
-event frame as it arrives. It runs until interrupted; `--count N` stops after N
-events and `--timeout SECONDS` after that much wall clock, so a recipe can bound
-it. A refused subscribe is printed and exits non-zero, because a watch that
-silently subscribed to nothing looks exactly like a backend that broadcasts
-nothing.
-`smoke` runs a full CRUD user flow (location -> item -> search -> optimistic
-concurrency -> quantity -> cleanup) and exits non-zero on the first failure.
-It only touches objects it creates (unique suffix), so it is safe on a dev
-instance holding existing data.
+`send` auto-assigns ids and prints one result frame per message.
+`watch` subscribes to all four topics (or those named) and prints events until
+interrupted, `--count N` or `--timeout SECONDS`; a refused subscribe exits non-zero.
+`smoke` runs a self-cleaning CRUD flow and exits non-zero on the first failure.
 """
 # Dev/agent harness script — magic numbers in assertions are fine here.
 # ruff: noqa: PLR2004
@@ -49,9 +36,7 @@ COMMANDS = ("status", "send", "watch", "smoke")
 #: Every topic `haventory/subscribe` accepts. `watch` with no topic named takes
 #: all of them, so a recipe watching for "anything at all" cannot miss one.
 WATCH_TOPICS = ("items", "locations", "stats", "statuses")
-# One definition of "which instance is this?" for every helper in the repo. This
-# file's committed location names the checkout it belongs to, so the import
-# follows the same tree the .env is read from.
+# Shared target resolution, imported from this file's own checkout.
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import dev_env  # noqa: E402
@@ -75,11 +60,8 @@ class HaWs:
             # Drain unrelated frames (events for other subscriptions etc.)
 
     async def send_only(self, message: dict[str, Any]) -> int:
-        """Send one command frame and answer with its id, waiting for nothing.
-
-        A watcher subscribes to several topics at once: waiting for each result
-        in turn would drop any event that arrived for an earlier topic while a
-        later subscribe was still outstanding.
+        """Send one command frame and return its id without waiting, so events for earlier
+        subscribes are not dropped.
         """
         message = dict(message)
         message.setdefault("id", self._next_id)
@@ -89,11 +71,7 @@ class HaWs:
         return message_id
 
     async def receive(self) -> dict[str, Any]:
-        """The next frame on the connection, whatever it is about.
-
-        Unbounded: how long a caller is willing to wait is the caller's, and a
-        watch waits as long as it was told to.
-        """
+        """The next frame on the connection, with no timeout."""
         frame = await self._ws.receive_json()
         return frame if isinstance(frame, dict) else {"raw": frame}
 
@@ -169,13 +147,8 @@ class WatchArgumentError(ValueError):
 
 
 def parse_watch(args: list[str]) -> Watch:
-    """Read `[topic ...] [--count N] [--timeout SECONDS]`.
-
-    Naming no topic means all four rather than none: the mistake worth guarding
-    against is a watch that quietly listens to nothing, which is indistinguishable
-    from a backend that broadcasts nothing. An unknown topic is refused here
-    rather than by the backend, so a typo does not cost a round trip and a
-    partially-subscribed connection.
+    """Read `[topic ...] [--count N] [--timeout SECONDS]`; no topic means all four, and unknown
+    topics are refused.
     """
 
     topics: list[str] = []

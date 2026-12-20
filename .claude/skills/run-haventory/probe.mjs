@@ -1,11 +1,5 @@
-// DOM probe: open an HAventory surface in the real Home Assistant frontend,
-// drive it, and read the DOM back as JSON.
-//
-// screenshot.mjs answers "what does it look like"; this answers "what are the
-// numbers" — the rect a chip really occupies, the computed style a rule really
-// produced, the state a component really holds. It logs in the same way (through
-// login.mjs) and takes the same shape of arguments, so a measurement and a
-// screenshot of the same screen are two commands that differ in one flag.
+// DOM probe: open an HAventory surface in the real Home Assistant frontend, drive it, and print DOM values as
+// JSON.
 //
 // Usage (from the skill dir, .claude/skills/run-haventory/):
 //   node probe.mjs [--path <ha-url-path>] [--element <selector>]
@@ -16,36 +10,18 @@
 //                  [--eval '<js expression>'] [--out <file.png>] [--full]
 //                  [--help|-h]
 //
-// Defaults: the sidebar panel (`/haventory`, root `haventory-panel`) at
-// 1280x900 with no touch. `--element haventory-card` without a `--path` asks
-// card_views.mjs which dashboard view holds the card, the same as every other
-// harness.
+// Defaults: the sidebar panel (`/haventory`, root `haventory-panel`) at 1280x900, no touch.
+// Actions run in command-line order; --eval runs last.
 //
-// --search/--click/--tap/--fill/--press/--wait run in the order given on the
-// command line, so a probe can search, open a row and then measure it. --eval
-// always runs last, once the page has settled.
+// --eval takes one expression and may `await`; deepQuery(sel) / deepQueryAll(sel)
+// pierce shadow roots. Return JSON-serializable values, never a DOM node.
+// Only the JSON result goes to stdout.
 //
-// --eval takes ONE JavaScript expression (not statements) and may `await`. Two
-// helpers are in scope: deepQuery(sel) / deepQueryAll(sel) walk every open
-// shadow root, which ordinary `querySelector` will not cross. The value has to
-// survive `JSON.stringify` — return `el.getBoundingClientRect().toJSON()` or a
-// plain object of numbers, never a DOM node. Injecting a `<style>` into a
-// shadow root from here is how a CSS hypothesis is tried on the running card
-// before it is written into the source.
-//
-// The JSON result is the only thing on stdout; the resolved target, the actions
-// and any console error go to stderr, so `node probe.mjs --eval … | jq` works.
-//
-// Viewport, deliberately unlike screenshot.mjs: --viewport alone changes the
-// window size and nothing else. Playwright's `isMobile` makes Home Assistant
-// switch to its narrow, sidebar-collapsed layout, which is a different layout
-// from a desktop window of the same width — measuring one while meaning the
-// other is the mistake this split exists to prevent. --touch adds the phone
-// emulation, --mobile is the whole iPhone 15 descriptor.
+// --viewport alone only resizes the window; --touch adds phone emulation and
+// --mobile is the iPhone 15 descriptor (HA's narrow layout).
 //
 // Reads HA_BASE_URL / HA_TOKEN from the environment or the repo-root .env.
-// [Windows/Git Bash] prefix the command with MSYS_NO_PATHCONV=1: `--path
-// /haventory` is exactly the leading-slash value Git Bash rewrites.
+// [Windows/Git Bash] prefix with MSYS_NO_PATHCONV=1 when passing `--path /haventory`.
 
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -106,14 +82,7 @@ export function parseViewport(raw) {
   return { width: Number(match[1]), height: Number(match[2]) };
 }
 
-/**
- * The command line as options plus an ordered action list.
- *
- * Anything the parser does not know is an error rather than a default: a
- * mistyped `--elment` used to leave the run waiting on the default root and
- * then time out with a message about that root, which says nothing about the
- * typo that caused it.
- */
+/** The command line as options plus an ordered action list; unknown flags are errors. */
 export function parseArgs(argv) {
   const options = {
     path: null,
@@ -161,25 +130,18 @@ export function parseArgs(argv) {
   return { help: false, options, actions };
 }
 
-/**
- * The path a root element is reached at without a `--path`, or null when the
- * instance has to be asked (card_views.mjs owns every dashboard URL).
- */
+/** The default path for a root element, or null when discovery must decide. */
 export function defaultPathFor(element) {
   return /haventory-card/.test(element) ? null : PANEL_PATH;
 }
 
 /**
- * Playwright context options for the emulation the flags asked for, plus the
- * label that says which screen the numbers came from.
- *
- * `devices` is passed in rather than imported so this stays testable without a
- * browser install.
+ * Playwright context options for the requested emulation, plus a label for the screen. `devices` is injected
+ * for testability.
  */
 export function buildContextOptions(options, devices) {
-  // HA's service worker activates 30-90 s into a fresh context and reloads the
-  // page, which kills the JS execution context mid-run. Blocking it costs one
-  // harmless `navigator.serviceWorker` console error from HA's own bundle.
+  // Block HA's service worker, which reloads the page 30–90 s into a fresh context (costs one harmless console
+  // error).
   let contextOptions = {
     viewport: { ...DEFAULT_VIEWPORT },
     serviceWorkers: "block",
@@ -201,10 +163,7 @@ export function buildContextOptions(options, devices) {
     label = `${options.viewport.width}x${options.viewport.height} (${options.touch ? "touch" : "no touch"})`;
   }
 
-  // Chromium takes the host's locale, and HA falls back to the browser language
-  // whenever the profile has none — so on a German host every surface comes up
-  // German with nothing set. Naming the language only decides anything while
-  // the profile's own language is unset; a profile that names one wins.
+  // Set the locale explicitly; HA falls back to the browser language when the profile has none.
   if (options.locale) contextOptions.locale = options.locale;
 
   return { contextOptions, label };
@@ -219,9 +178,7 @@ export function describeEvalFailure(expr, error) {
 
 // --- the run --------------------------------------------------------------
 
-// Runs in the page. `deepQueryAll` walks open shadow roots because a selector
-// never crosses a shadow boundary on its own, and every HAventory component
-// lives inside one.
+// Runs in the page; walks open shadow roots, which selectors do not cross.
 const evaluateInPage = (expr) => {
   const deepQueryAll = (sel, root = document) => {
     const out = [];
@@ -243,9 +200,8 @@ const evaluateInPage = (expr) => {
 async function runActions(page, actions, { rootElement, touchEnabled }) {
   for (const action of actions) {
     if (action.kind === "search") {
-      // The card's list search is [data-testid="search-input"]; the full view
-      // and the panel own a different box, each with a placeholder that starts
-      // with the localized word for "search".
+      // The card's search is [data-testid="search-input"]; the full view and panel use a box whose placeholder
+      // starts with the localized "search".
       const search = page
         .locator(
           `${rootElement} [data-testid="search-input"], ${rootElement} input[type="search"], ` +
@@ -300,9 +256,7 @@ async function main() {
     process.exit(2);
   }
 
-  // Imported here rather than at the top so `--help` and the argument errors
-  // work in a checkout that has never installed the browser, and so the pure
-  // half of this file can be unit-tested without one.
+  // Imported lazily so `--help` and the unit tests work without a browser install.
   let chromium;
   let devices;
   try {
@@ -348,9 +302,7 @@ async function main() {
   try {
     await page.waitForSelector(rootElement, { timeout: 30000 });
   } catch {
-    // A root that never appears has two very different causes — the wrong root
-    // for this path, or a page whose bundle never loaded — so name both, and
-    // hand over the console.
+    // A missing root means the wrong root or an unloaded bundle; name both and print the console.
     console.error(`Timed out waiting for "${rootElement}" on ${urlPath}.`);
     console.error('The sidebar panel is "haventory-panel"; a dashboard card is "haventory-card".');
     for (const e of consoleErrors.slice(0, 10)) console.error(`  ${e}`);

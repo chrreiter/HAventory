@@ -1,7 +1,4 @@
-// Screenshot / drive an HAventory surface — the Lovelace card or the sidebar
-// panel — inside a real Home Assistant frontend.
-//
-// Bypasses the HA login form through `login.mjs`, like every harness here.
+// Screenshot or drive an HAventory surface (card or sidebar panel) in a real Home Assistant frontend.
 //
 // Usage (from the skill dir, .claude/skills/run-haventory/):
 //   node screenshot.mjs [--out <file.png>] [--path <ha-url-path>] [--full]
@@ -11,33 +8,19 @@
 //                       [--search <text>] [--tap <selector>]
 //                       [--swipe <dir>[@<selector>]] [--wait <ms>]
 //
-// Defaults: --out screenshot.png, desktop 1280x900, and — without --path — the
-// dashboard view discovered to hold the card in a normal column (card_views.mjs).
+// Defaults: --out screenshot.png, 1280x900, and the discovered column view.
+// The panel needs `--path /haventory --element haventory-panel`.
 //
-// --element names the root the run waits for and scopes --search/--swipe to. The
-// dashboard card is the default; the sidebar panel at /haventory renders
-// <haventory-panel> and no card at all, so shooting it needs
-// `--path /haventory --element haventory-panel`.
-//
-// Mobile view + touch:
 //   --mobile            shorthand for --device "iPhone 15"
-//   --device <name>     any Playwright device descriptor ("Pixel 8", "iPad Mini",
-//                       "Galaxy S24", "iPhone 15 Pro landscape", ...). Sets viewport,
-//                       device pixel ratio, mobile UA and — importantly — hasTouch,
-//                       so the page takes the touch/coarse-pointer code paths and HA
-//                       itself switches to its narrow (sidebar-collapsed) layout.
-//   --viewport 390x844  raw size with touch enabled, when no descriptor fits.
+//   --device <name>     any Playwright descriptor; enables touch and HA's narrow layout
+//   --viewport 390x844  raw size with touch enabled
 //   `node screenshot.mjs --devices` lists the descriptor names.
 //
-// --search/--tap/--swipe run in the order given on the command line, so you can
-// chain them (e.g. --tap open a sheet, then --swipe down to dismiss it). With touch
-// emulation on, --tap dispatches a real tap and --swipe dispatches a genuine
-// touchStart/touchMove*/touchEnd sequence over CDP (fling velocity included), which
-// is what scroll containers, `touch-action` rules and any gesture handler actually see.
+// --search/--tap/--swipe run in command-line order; with touch on they send real
+// touch events over CDP.
 //
 // Reads HA_BASE_URL / HA_TOKEN from the environment or the repo-root .env.
-// Prints browser console errors (the card logs there) — useful when the card
-// renders blank.
+// Prints browser console errors.
 
 import { chromium, devices } from "playwright";
 import { fileURLToPath } from "node:url";
@@ -69,11 +52,7 @@ const flag = (name, dflt) => {
 const has = (name) => args.includes(name);
 
 const outFile = path.resolve(skillDir, flag("--out", "screenshot.png"));
-// With no --path, ask the instance which dashboard view holds the card in a
-// normal column — the shape a single screenshot is normally after. The sidebar
-// panel is not a dashboard view and is reached with an explicit --path.
-// `--dashboard <url path or title>` narrows discovery when the instance holds
-// the card on more than one dashboard; `--path` still wins outright.
+// Without --path, discover the column view holding the card; `--dashboard` narrows discovery.
 const dashboard = flag("--dashboard", null);
 const urlPath = flag("--path", null) ?? (await cardPath("column", { dashboard }));
 const rootElement = flag("--element", "haventory-card");
@@ -129,24 +108,17 @@ if (deviceName) {
 const dsf = flag("--dsf", null);
 if (dsf) contextOptions.deviceScaleFactor = Number(dsf);
 contextOptions.colorScheme = colorScheme;
-// Chromium takes the host's locale, and Home Assistant falls back to the
-// browser language whenever the profile has none — so on a German host the
-// whole UI, HAventory included, comes up German with nothing set. Name the
-// language the shot is supposed to be in rather than inheriting one.
+// Set the locale explicitly; HA falls back to the browser language when the profile has none.
 const locale = flag("--locale", null);
 if (locale) contextOptions.locale = locale;
 
 const touchEnabled = Boolean(contextOptions.hasTouch);
 
 // --- drive ---------------------------------------------------------------
-// `hasTouch` alone gives navigator.maxTouchPoints=1 and `(pointer: coarse)`, but
-// leaves `'ontouchstart' in window` FALSE — code that feature-detects touch that
-// way would take the desktop path. --touch-events=enabled installs the global.
+// `hasTouch` leaves `'ontouchstart' in window` false; --touch-events=enabled adds it.
 const browser = await chromium.launch({ args: touchEnabled ? ["--touch-events=enabled"] : [] });
-// HA's service worker activates ~30-90s into a fresh context and reloads the
-// page, which kills the JS execution context mid-run and looks exactly like a
-// card crash. Blocking it costs one harmless `navigator.serviceWorker` console
-// error from HA's own bundle.
+// Block HA's service worker, which reloads the page 30–90 s into a fresh context (costs one harmless console
+// error).
 const context = await browser.newContext(contextOptions);
 const page = await context.newPage();
 
@@ -169,9 +141,7 @@ if (atLoginPage(page)) {
 try {
   await page.waitForSelector(rootElement, { timeout: 30000 });
 } catch {
-  // A root that never appears is the one failure with two very different
-  // causes — the wrong root for this path, or a page whose bundle never
-  // loaded — so say which root and which path, and hand over the console.
+  // A missing root means the wrong root or an unloaded bundle; name both and print the console.
   console.error(`Timed out waiting for "${rootElement}" on ${urlPath}.`);
   console.error('The dashboard card is "haventory-card"; the sidebar panel at /haventory is "haventory-panel".');
   for (const e of consoleErrors.slice(0, 10)) console.error(`  ${e}`);
@@ -181,14 +151,8 @@ try {
 await page.waitForTimeout(2500); // let the root's WS subscription deliver data
 
 // --- touch gestures ------------------------------------------------------
-// Playwright's public API has tap() but no drag-with-a-finger, so swipes go
-// through CDP. These are real touch events: the DOM sees
-// touchstart/touchmove*/touchend and the browser scrolls the container, which is
-// what `touch-action: pan-y` and any gesture handler react to.
-// Measured caveat: ~36px of the travel is eaten by Chromium's touch-slop
-// threshold before scrolling starts, and there is NO fling momentum after
-// touchEnd (scrollTop stops dead). Distances are therefore approximate and
-// momentum-dependent behaviour needs a real device.
+// Swipes are real touch events over CDP. About 36px goes to touch slop and there is no fling momentum, so
+// distances are approximate.
 let cdp = null;
 async function dispatchTouch(type, points) {
   cdp ??= await context.newCDPSession(page);
@@ -234,9 +198,8 @@ async function swipe(spec) {
 // --- run the requested actions in order ----------------------------------
 for (const action of actions) {
   if (action.kind === "search") {
-    // The card's list search is [data-testid="search-input"]; the full view and
-    // the panel own a different box, and every one of them has a dynamic
-    // placeholder ("Search 560 matching items…") that starts with "Search".
+    // The card's search is [data-testid="search-input"]; the full view and panel use a box whose placeholder
+    // starts with "Search".
     const search = page
       .locator(`${rootElement} [data-testid="search-input"], ${rootElement} input[placeholder^="Search"]`)
       .first();
