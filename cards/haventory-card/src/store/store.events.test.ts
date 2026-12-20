@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { makeBulkOp } from './bulk';
 import { makeItem, mountStore, withFakeTimers, callCount } from '../test.utils';
 
 /**
@@ -218,17 +219,20 @@ describe('Store: the filtered total after an event-inserted row', () => {
     }),
   );
 
-  // `updated`, not `created`, since a create also books a tree refetch through the same command.
+  // Listing every match sends no `limit`; the tree refetch beside it prices itself with `limit: 1`.
+  const relists = (hass: { __messages: Record<string, unknown>[] }) =>
+    hass.__messages.filter((m) => m.type === 'haventory/item/list' && m.limit === undefined).length;
+
   it(
     'asks once for a burst, and not at all with no filter on',
     withFakeTimers(async () => {
       const { hass, store } = await searched('spanner');
-      const before = callCount(hass, 'haventory/item/list');
+      const before = relists(hass);
       for (const quantity of [1, 2, 3]) {
         hass.__emit('items', 'updated', { item: { ...spanner, quantity } });
       }
       await vi.advanceTimersByTimeAsync(300);
-      expect(callCount(hass, 'haventory/item/list') - before).toBe(1);
+      expect(relists(hass) - before).toBe(1);
 
       store.clearFilters();
       await vi.advanceTimersByTimeAsync(300);
@@ -245,7 +249,7 @@ describe('Store: the filtered total after an event-inserted row', () => {
     'does not add an unloaded row under a filter, and asks the server once for the matches',
     withFakeTimers(async () => {
       const { hass, store } = await searched('spanner');
-      const before = callCount(hass, 'haventory/item/list');
+      const before = relists(hass);
       for (const quantity of [1, 2]) {
         hass.__emit('items', 'updated', { item: { ...hammer, quantity } });
       }
@@ -253,7 +257,7 @@ describe('Store: the filtered total after an event-inserted row', () => {
       expect(store.state.value.items.map((i) => i.id)).toEqual(['sp']);
 
       await vi.advanceTimersByTimeAsync(300);
-      expect(callCount(hass, 'haventory/item/list') - before).toBe(1);
+      expect(relists(hass) - before).toBe(1);
       expect(store.state.value.items.map((i) => i.id)).toEqual(['sp']);
       expect(store.state.value.total).toBe(1);
     }),
@@ -272,6 +276,52 @@ describe('Store: the filtered total after an event-inserted row', () => {
       expect(store.state.value.items.map((i) => i.id).sort()).toEqual(['ha', 'sp']);
       expect(store.state.value.total).toBe(2);
     }),
+  );
+
+  it(
+    'drops a listed row another client moved out of the filter, and keeps an open sheet on it',
+    withFakeTimers(async () => {
+      const other = makeItem({ id: 'sp2', name: 'Spanner, small' });
+      const { hass, store } = await searched('spanner', [spanner, other]);
+      store.toggleSelected('sp');
+      store.toggleSelected('sp2');
+      const renamed = { ...spanner, name: 'Wrench' };
+      hass.__setItems([renamed, other]);
+      hass.__emit('items', 'updated', { item: renamed });
+
+      await vi.advanceTimersByTimeAsync(300);
+      expect(store.state.value.items.map((i) => i.id)).toEqual(['sp2']);
+      expect([...store.state.value.selection]).toEqual(['sp2']);
+      expect(store.itemById('sp')?.name).toBe('Wrench');
+    }),
+  );
+
+  // A save stays in sight; a batch is the user clearing rows out of the view.
+  it.each([
+    ['keeps', 'one edit', ['Wrench']],
+    ['drops', 'a batch', []],
+  ])("%s a row this store's own write moved out of the filter: %s", (_verb, how, shown) =>
+    withFakeTimers(async () => {
+      const { hass, store } = await searched('spanner');
+      const ws = store['ws'];
+      const renamed = { ...spanner, name: 'Wrench' };
+      const announce = () => {
+        hass.__setItems([renamed]);
+        hass.__emit('items', 'updated', { item: renamed });
+      };
+      ws.updateItem = async () => (announce(), renamed);
+      ws.bulk = async (ops) => (
+        announce(),
+        { results: { [ops[0]!.op_id]: { success: true, result: renamed } } }
+      );
+
+      if (how === 'a batch') {
+        await store.bulkExecute([makeBulkOp('item_update', { item_id: 'sp', name: 'Wrench' })]);
+      } else await store.updateItem('sp', { name: 'Wrench' });
+      await vi.advanceTimersByTimeAsync(300);
+      expect(store.state.value.items.map((i) => i.name)).toEqual(shown);
+      expect(store.state.value.total).toBe(0);
+    })(),
   );
 
   it(

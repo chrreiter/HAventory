@@ -231,6 +231,29 @@ describe('Store', () => {
     }
   });
 
+  // Unfiltered, a check-in moves no tally; under "Checked out" it moves every one.
+  it.each([
+    [false, 0],
+    [true, 1],
+  ])('re-prices the tallies and the tree after a check-in only under a filter: %s', async (filtered, asks) => {
+    const item = makeItem({ id: '1', checked_out: true });
+    const { hass, store } = await mountStore({ items: [item] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      if (filtered) store.setFilters({ checkedOutOnly: true });
+      await vi.advanceTimersByTimeAsync(300);
+      const asked = (type: string) => hass.__messages.filter((m) => m.type === type).length;
+      const types = ['haventory/item/distinct_values', 'haventory/location/tree'];
+      const before = types.map(asked);
+
+      hass.__emit('items', 'checked_in', { item: { ...item, checked_out: false } });
+      await vi.advanceTimersByTimeAsync(300);
+      expect(types.map((type, i) => asked(type) - before[i]!)).toEqual([asks, asks]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // Overlapping facet refetches: only the newest request may assign.
   it('drops a facet response from a superseded request', async () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1', category: 'Fresh' })] });

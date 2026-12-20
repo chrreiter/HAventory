@@ -340,9 +340,6 @@ export class WSClient {
     topic: 'items' | 'locations' | 'stats' | 'statuses',
     cb: (payload: AnyEventPayload) => void,
     opts?: {
-      location_ids?: string[];
-      area_id?: string | null;
-      include_subtree?: boolean;
       /** Called when the backend refuses the subscribe. */
       onError?: (err: unknown) => void;
       /** Called once the backend accepts it, the only positive signal there is. */
@@ -350,9 +347,6 @@ export class WSClient {
     },
   ): Unsubscribe {
     const msg: Record<string, unknown> = { id: nextSubscriptionId++, type: 'haventory/subscribe', topic };
-    if (opts && 'location_ids' in opts) msg.location_ids = opts.location_ids ?? [];
-    if (opts && 'area_id' in opts) msg.area_id = opts.area_id ?? null;
-    if (opts && 'include_subtree' in opts) msg.include_subtree = !!opts.include_subtree;
     // HA delivers the inner `event` of the wire frame, not the envelope.
     return this.openSubscription(msg, cb, opts);
   }

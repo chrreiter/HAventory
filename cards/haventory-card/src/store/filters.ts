@@ -7,7 +7,7 @@ export function toWireFilter(filters: StoreFilters): ItemFilter {
     q: filters.q || undefined,
     area_id: filters.areaId || undefined,
     location_ids: filters.locationIds.length ? [...filters.locationIds] : undefined,
-    // Sent explicitly: the list defaults it to false, subscriptions to true.
+    // Sent explicitly: the list defaults it to false.
     include_subtree: filters.includeSubtree,
     checked_out: filters.checkedOutOnly || undefined,
     low_stock_only: filters.lowStockOnly || undefined,
@@ -64,11 +64,6 @@ export function soleLocationId(filters: StoreFilters): string | null {
 /** The single area the view is pointed at, with no location narrowing it further; null otherwise. */
 export function soleAreaId(filters: StoreFilters): string | null {
   return filters.areaId && filters.locationIds.length === 0 ? filters.areaId : null;
-}
-
-/** Whether two selections name the same values, order included. */
-export function sameStrings(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
 /** How many filters (ignoring sort) are narrowing the list right now. */

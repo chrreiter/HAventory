@@ -1,7 +1,7 @@
 import { errorCode } from './error-queue';
 import { Coalesced, Latest } from './scheduling';
 import type { ConnectionHealth } from './connection-health';
-import type { AnyEventPayload, LiveEventPayload, LiveUpdatePause, StoreFilters, Unsubscribe } from './types';
+import type { AnyEventPayload, LiveEventPayload, LiveUpdatePause, Unsubscribe } from './types';
 import type { WSClient } from './ws';
 
 /**
@@ -64,7 +64,6 @@ export class LiveSubscriptions {
     private readonly ws: WSClient,
     private readonly health: ConnectionHealth,
     private readonly pushError: (err: unknown) => void,
-    private readonly getFilters: () => StoreFilters,
     private readonly retryBaseMs: number,
     private readonly handlers: LiveHandlers,
   ) {}
@@ -110,18 +109,13 @@ export class LiveSubscriptions {
       if (evt.action === BACKEND_UNAVAILABLE_ACTION) this.onBackendUnavailable();
       else handle(evt);
     };
-    const { locationIds, areaId } = this.getFilters();
 
     this.itemsUnsub?.();
+    // Never scoped to the view's location or area: a scoped one says nothing when an item leaves.
     this.itemsUnsub = this.ws.subscribe(
       'items',
       onEvent((evt) => this.handlers.onItemsEvent(evt)),
-      {
-        location_ids: locationIds.length ? [...locationIds] : undefined,
-        area_id: areaId ?? undefined,
-        include_subtree: true,
-        ...opts,
-      },
+      opts,
     );
     this.statsUnsub?.();
     this.statsUnsub = this.ws.subscribe(
