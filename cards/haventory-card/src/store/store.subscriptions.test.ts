@@ -3,65 +3,25 @@ import { Store } from './store';
 import { makeMockHass, makeItem, mountStore, mountStoreWith, withFakeTimers, callCount } from '../test.utils';
 
 /**
- * Opening, scoping and closing the sockets: the four topics, their area and location scope, and the HA
- * area-registry watch.
+ * Opening and closing the sockets: the four topics and the HA area-registry watch.
  */
 
 /** Stores under test never wait on real backoff. */
 const fast = { retryBaseMs: 0 };
 
 describe('Store', () => {
-  it('scopes the items subscription to the active area and re-opens it when the area changes', async () => {
+  // A scoped subscription sends nothing when an item leaves, so its row would stay in the view.
+  it('hears every item whatever location or area the view is pointed at', async () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1' })] });
-
-    const itemsSubscribe = () => {
-      const sent = hass.__subscribeMessages.filter((m) => m.topic === 'items');
-      return sent[sent.length - 1];
-    };
-
-    // Unfiltered, the subscription asks for every area.
-    expect(itemsSubscribe()?.area_id).toBe(null);
     const roundOne = hass.__subscribeCalls.length;
 
-    store.setFilters({ areaId: 'kitchen' });
+    store.setFilters({ areaId: 'kitchen', locationIds: ['garage'] });
     await new Promise((r) => setTimeout(r, 0));
-
-    // A fresh round of all four topics, and the items one now names the area —
-    // without it the card would keep receiving every other area's events.
-    expect(hass.__subscribeCalls.length).toBe(roundOne * 2);
-    expect(itemsSubscribe()?.area_id).toBe('kitchen');
-
-    // A filter the backend applies to the page rather than to the subscription
-    // leaves the sockets alone.
-    store.setFilters({ categories: ['Tools'] });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(hass.__subscribeCalls.length).toBe(roundOne * 2);
-  });
-
-  // The subscription is scoped by location too; otherwise the socket would deliver other locations' events.
-  it('scopes the items subscription to every selected location', async () => {
-    const { hass, store } = await mountStore({ items: [makeItem({ id: '1' })] });
-    const itemsSubscribe = () => {
-      const sent = hass.__subscribeMessages.filter((m) => m.topic === 'items');
-      return sent[sent.length - 1];
-    };
-    const roundOne = hass.__subscribeCalls.length;
-
-    store.setFilters({ locationIds: ['garage', 'kitchen'] });
-    await new Promise((r) => setTimeout(r, 0));
+    store.subscribeTopics();
 
     expect(hass.__subscribeCalls.length).toBe(roundOne * 2);
-    expect(itemsSubscribe()?.location_ids).toEqual(['garage', 'kitchen']);
-
-    // Re-picking the same set changes no scope, so the sockets stay up.
-    store.setFilters({ locationIds: ['garage', 'kitchen'] });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(hass.__subscribeCalls.length).toBe(roundOne * 2);
-
-    // Clearing the selection re-opens on every location.
-    store.setFilters({ locationIds: [] });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(itemsSubscribe()?.location_ids).toEqual([]);
+    const items = hass.__subscribeMessages.filter((m) => m.topic === 'items');
+    for (const key of ['area_id', 'location_ids']) expect(items.at(-1)).not.toHaveProperty(key);
   });
 });
 

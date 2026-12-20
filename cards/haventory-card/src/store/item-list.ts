@@ -48,6 +48,8 @@ export class ItemList {
   private readonly batchDeletes = new Set<string>();
   /** Creates sent but unanswered; the `created` event can arrive before the answer. */
   private creating = 0;
+  /** Items this store has an unanswered write for, with how many; their event arrives before the answer. */
+  private readonly writing = new Map<string, number>();
   /** The deferred work: every one of these is cancelled by `dispose`. */
   private readonly totalRefresh = new Coalesced();
   private readonly relist = new Coalesced();
@@ -118,9 +120,12 @@ export class ItemList {
         // refetches.
         const filtered = activeFilterCount(this.slice.value.filters) > 0;
         // A create of this store's own shows at once, matching or not, so a
-        // save is seen to land.
-        if (idx >= 0) items[idx] = item;
-        else if (evt.action === 'created' && (!filtered || this.creating > 0)) items.unshift(item);
+        // save is seen to land. So does its edit of a listed row; a batch's or another client's
+        // may have moved the row out of the filter.
+        if (idx >= 0) {
+          items[idx] = item;
+          unmatched = filtered && this.slice.value.cursor === null && !this.writing.has(item.id);
+        } else if (evt.action === 'created' && (!filtered || this.creating > 0)) items.unshift(item);
         else if (this.slice.value.cursor === null) {
           if (filtered) unmatched = true;
           else items.unshift(item);
@@ -157,7 +162,20 @@ export class ItemList {
     const current = this.latestList.claim();
     const res = await this.run(() => this.ws.listItems(toWireFilter(filters), filters.sort));
     if (!current()) return;
-    this.slice.set({ items: res.items, cursor: null, total: res.total, loading: false });
+    const { items, selection, peeked } = this.slice.value;
+    const listed = new Set(res.items.map((i) => i.id));
+    const dropped = items.filter((i) => !listed.has(i.id));
+    this.slice.set({
+      items: res.items,
+      cursor: null,
+      total: res.total,
+      loading: false,
+      // A sheet open on a dropped row stays up; a selection never holds a row nobody can see.
+      peeked: [...dropped, ...peeked.filter((i) => !listed.has(i.id))].slice(0, PEEKED_MAX),
+      selection: dropped.some((i) => selection.has(i.id))
+        ? new Set([...selection].filter((id) => listed.has(id)))
+        : selection,
+    });
   }
 
   /** Coalesced, so a burst of events asks once. */
@@ -306,12 +324,24 @@ export class ItemList {
     const before = patch ? this.find(itemId) : undefined;
     if (patch && before) this.applyOptimistic({ ...before, ...patch(before) } as Item);
     try {
-      this.applyOptimistic(await this.run(call));
+      this.applyOptimistic(await this.whileWriting(itemId, () => this.run(call)));
       return true;
     } catch (err) {
       this.pushError(err, details);
       if (before) this.applyOptimistic(before);
       return false;
+    }
+  }
+
+  /** Run a write with `itemId` counted as this store's own while it is unanswered. */
+  private async whileWriting<T>(itemId: string, send: () => Promise<T>): Promise<T> {
+    this.writing.set(itemId, (this.writing.get(itemId) ?? 0) + 1);
+    try {
+      return await send();
+    } finally {
+      const left = (this.writing.get(itemId) ?? 1) - 1;
+      if (left > 0) this.writing.set(itemId, left);
+      else this.writing.delete(itemId);
     }
   }
 
@@ -389,8 +419,8 @@ export class ItemList {
    *
    * Attachment calls skip `run`: failures show per file, and upload HTTP errors carry no code.
    */
-  private async applyResult(call: Promise<Item>): Promise<Item> {
-    const updated = await call;
+  private async applyResult(itemId: string, call: () => Promise<Item>): Promise<Item> {
+    const updated = await this.whileWriting(itemId, call);
     this.applyOptimistic(updated);
     return updated;
   }
@@ -401,7 +431,7 @@ export class ItemList {
     kind: AttachmentKind = 'picture',
     expectedVersion?: number,
   ): Promise<Item> {
-    return this.applyResult(this.ws.uploadAttachment(itemId, file, kind, expectedVersion));
+    return this.applyResult(itemId, () => this.ws.uploadAttachment(itemId, file, kind, expectedVersion));
   }
 
   /** Rename one attachment for display, leaving its filename and bytes alone. */
@@ -411,7 +441,9 @@ export class ItemList {
     title: string,
     expectedVersion?: number,
   ): Promise<Item> {
-    return this.applyResult(this.ws.updateAttachment(itemId, attachmentId, title, expectedVersion));
+    return this.applyResult(itemId, () =>
+      this.ws.updateAttachment(itemId, attachmentId, title, expectedVersion),
+    );
   }
 
   /** Renumber one kind's attachments; the first id named becomes position 0. */
@@ -421,12 +453,14 @@ export class ItemList {
     attachmentIds: string[],
     expectedVersion?: number,
   ): Promise<Item> {
-    return this.applyResult(this.ws.reorderAttachments(itemId, kind, attachmentIds, expectedVersion));
+    return this.applyResult(itemId, () =>
+      this.ws.reorderAttachments(itemId, kind, attachmentIds, expectedVersion),
+    );
   }
 
   /** Detach one file; the backend deletes the bytes with it. */
   removeAttachment(itemId: string, attachmentId: string, expectedVersion?: number): Promise<Item> {
-    return this.applyResult(this.ws.removeAttachment(itemId, attachmentId, expectedVersion));
+    return this.applyResult(itemId, () => this.ws.removeAttachment(itemId, attachmentId, expectedVersion));
   }
 
   /** Sign one attachment's media path so an `<img>` can load it. */

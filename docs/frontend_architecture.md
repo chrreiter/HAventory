@@ -782,7 +782,7 @@ notifies only for the slices named, which is how each container below the root (
 | `listItems(reset)` | Page size 50. Keeps `total`, the filtered match count across all pages. |
 | `countMatching(filters)` | Prices an unapplied filter with a `limit: 1` probe. Powers the mobile sheet's "Show N items". |
 | `listAllMatching(filter)` / `loadAll()` | Omitting `limit` returns every match in one request; used by "Load all N to select" and by tag/category rewrites. |
-| `setFilters(patch)` | Clears the selection (a row that is no longer listed cannot stay selected) and only rebuilds subscriptions when the *location* scope changes. |
+| `setFilters(patch)` | Clears the selection (a row that is no longer listed cannot stay selected) and leaves the subscriptions alone: the `items` one is never scoped, since a scoped one sends nothing when an item leaves the view. |
 | `bulkExecute(ops, opts)` | Chunks `haventory/item/bulk` (25 ops per call), reports progress, and returns `{succeeded, failed, cancelled}`. |
 | `refreshAll()` | Clears the degraded flags, reloads every cache, and re-subscribes with a fresh retry budget. The contract's prescribed recovery. |
 | `exportDocument(scope)` | `'view'` forwards the active filter. |
@@ -791,7 +791,7 @@ notifies only for the slices named, which is how each container below the root (
 **Filter translation.** `toWireFilter(filters)` is the single mapping from card state to the
 backend's `ItemFilter`, exported so the count probe and "Export current view" send exactly
 what the list is showing. `include_subtree` is always sent explicitly, because the list
-filter defaults it to `false` server-side while subscriptions default it to `true`.
+filter defaults it to `false` server-side.
 
 **Degraded state.** Every WS call goes through `run()`, which classifies failures. The
 attachment family is excepted, because an upload's failures are HTTP and belong to the
@@ -1045,11 +1045,13 @@ optimistically and notifies, the container re-renders, the WS call resolves, and
 applies the server's copy (or rolls back and pushes an error).
 
 **A live event**: `WSClient` delivers the inner payload, the store merges it into `items`,
-and subscribers re-render. Item create, delete and move also schedule a coalesced
-`location/tree` refetch, because per-location counts are not pushed.
+and subscribers re-render. Under a filter the card cannot tell whether a changed item still
+matches, so it re-reads the matches from the server. A row this card's own single edit moved
+out of the filter stays until then, so a save is seen to land. Item create, delete and move
+also schedule a coalesced `location/tree` refetch, because per-location counts are not pushed.
 
 **A filter change**: `setFilters` resets the cursor, clears the list and the selection,
-re-subscribes if the location scope changed, and re-lists.
+and re-lists.
 
 ---
 

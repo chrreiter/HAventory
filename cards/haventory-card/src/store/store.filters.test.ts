@@ -17,8 +17,7 @@ async function flush(rounds = 1): Promise<void> {
 
 describe('toWireFilter', () => {
   it('sends include_subtree explicitly', () => {
-    // The list filter defaults it to false server-side while subscribe defaults
-    // it to true, so it must never be left off.
+    // The list filter defaults it to false server-side, so it must never be left off.
     expect(toWireFilter(defaultFilters()).include_subtree).toBe(true);
     expect(toWireFilter({ ...defaultFilters(), includeSubtree: false }).include_subtree).toBe(false);
   });

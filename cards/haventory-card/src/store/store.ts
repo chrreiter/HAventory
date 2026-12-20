@@ -33,7 +33,7 @@ import { ReferenceData } from './reference-data';
 import type { ConfigSlice, LocationsSlice, StatsSlice } from './reference-data';
 import { ErrorQueue } from './error-queue';
 import type { ErrorDetails, ErrorsSlice } from './error-queue';
-import { defaultFilters, sameStrings, toWireFilter } from './filters';
+import { activeFilterCount, defaultFilters, toWireFilter } from './filters';
 import { LiveSubscriptions } from './live-subscriptions';
 import { combineSlices } from './slice';
 import type { Observable } from './slice';
@@ -90,7 +90,6 @@ export class Store {
       this.ws,
       this.health,
       (err) => this.pushError(err),
-      () => this.list.slice.value.filters,
       options.retryBaseMs ?? 400,
       {
         onItemsEvent: (evt) => this.onItemsEvent(evt),
@@ -206,11 +205,13 @@ export class Store {
     this.list.applyItemsEvent(evt, item);
     // Coalesced: a batch edit announces one event per row, and each tally is a
     // full scan on the backend.
-    if (evt.action === 'created' || evt.action === 'updated' || evt.action === 'deleted') {
+    // Under a filter the tallies and the tree count matches, which any change can move.
+    const filtered = activeFilterCount(this.list.slice.value.filters) > 0;
+    if (filtered || evt.action === 'created' || evt.action === 'updated' || evt.action === 'deleted') {
       this.facets.scheduleRefresh();
     }
     // Per-location counts ride the tree, which is not pushed.
-    if (evt.action === 'created' || evt.action === 'deleted' || evt.action === 'moved') {
+    if (filtered || evt.action === 'created' || evt.action === 'deleted' || evt.action === 'moved') {
       this.reference.scheduleTreeRefresh();
     }
   }
@@ -349,12 +350,7 @@ export class Store {
   // ---------- Filters ----------
   setFilters(patch: Partial<StoreFilters>) {
     const next = { ...this.list.slice.value.filters, ...patch };
-    const previous = this.list.slice.value.filters;
-    const scopeChanged =
-      !sameStrings(next.locationIds, previous.locationIds) || next.areaId !== previous.areaId;
     this.list.applyFilters(next);
-    // The items subscription is scoped by location and area only.
-    if (scopeChanged) this.subscribeTopics();
     void this.listItems(true);
     // The counts move with every filter but not with the sort.
     if (Object.keys(patch).some((key) => key !== 'sort')) {
