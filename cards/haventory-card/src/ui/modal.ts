@@ -1,7 +1,7 @@
 import { css, html } from 'lit';
 import type { ReactiveController, ReactiveControllerHost, TemplateResult } from 'lit';
 import { ref } from 'lit/directives/ref.js';
-import { DialogFocus } from './dialog-focus';
+import { DialogFocus, focusLoop, keepFocus } from './dialog-focus';
 import { onEscape } from './keyboard';
 import { nextZBase } from '../utils/zindex';
 
@@ -170,9 +170,15 @@ export class Modal implements ReactiveController {
   render(opts: ModalOptions, body: unknown): TemplateResult {
     const z = this._layer.z;
     return html`
-      <div class="backdrop" role="presentation" style="z-index:${z}" @click=${opts.onClose}></div>
+      <div
+        class="backdrop"
+        role="presentation"
+        style="z-index:${z}"
+        @mousedown=${keepFocus}
+        @click=${opts.onClose}
+      ></div>
       <div class="wrap" role="none" style="z-index:${z + 1}">
-        <div
+        ${focusLoop(html`<div
           class="panel"
           role=${opts.role ?? 'dialog'}
           aria-modal="true"
@@ -182,7 +188,7 @@ export class Modal implements ReactiveController {
           @keydown=${onEscape(opts.onClose)}
         >
           ${body}
-        </div>
+        </div>`)}
       </div>
     `;
   }

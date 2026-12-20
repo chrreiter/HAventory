@@ -302,6 +302,14 @@ export class HVList extends LitElement {
     });
   }
 
+  /** Give a drawn row focus, for a form that was opened from it. */
+  focusRow(itemId: string): void {
+    this._scroller()
+      ?.querySelector(`hv-list-row[data-item-id="${CSS.escape(itemId)}"]`)
+      ?.shadowRoot?.querySelector<HTMLElement>('.row')
+      ?.focus({ preventScroll: true });
+  }
+
   override connectedCallback() {
     super.connectedCallback();
     this.addEventListener('focusin', this._onFocusIn);

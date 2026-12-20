@@ -4,7 +4,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { onEscape } from '../ui/keyboard';
 import { OverlayLayer } from '../ui/modal';
-import { focusPanel } from '../ui/dialog-focus';
+import { focusLoop, focusPanel, keepFocus } from '../ui/dialog-focus';
 import { emitter } from '../events';
 
 /**
@@ -217,8 +217,14 @@ export class HVBottomSheet extends LitElement {
       ? ` --hv-keyboard-inset: ${this._keyboard.inset}px; --hv-visible-height: ${this._keyboard.height}px;`
       : '';
     return html`
-      <div class="scrim" role="presentation" style="z-index: ${z};" @click=${this._cancel}></div>
       <div
+        class="scrim"
+        role="presentation"
+        style="z-index: ${z};"
+        @mousedown=${keepFocus}
+        @click=${this._cancel}
+      ></div>
+      ${focusLoop(html`<div
         class=${this._keyboard ? 'sheet over-keyboard' : 'sheet'}
         role="dialog"
         aria-modal="true"
@@ -244,7 +250,7 @@ export class HVBottomSheet extends LitElement {
         }
         <div class="body"><slot></slot></div>
         <slot name="footer"></slot>
-      </div>
+      </div>`)}
     `;
   }
 }

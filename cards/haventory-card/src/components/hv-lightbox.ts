@@ -8,6 +8,7 @@ import { MediaUrls, PictureFallback, attachmentNameToken, pictureAlt, pictures }
 import type { MediaBindings } from '../ui/media';
 import type { Item } from '../store/types';
 import { OverlayLayer } from '../ui/modal';
+import { focusLoop } from '../ui/dialog-focus';
 import { onEscape } from '../ui/keyboard';
 
 /**
@@ -164,7 +165,7 @@ export class HVLightbox extends LitElement {
       this._step(delta, shots.length);
     };
 
-    return html`<div
+    return focusLoop(html`<div
       class="lightbox"
       role="dialog"
       aria-modal="true"
@@ -216,7 +217,7 @@ export class HVLightbox extends LitElement {
             >`
           : null
       }
-    </div>`;
+    </div>`);
   }
 }
 

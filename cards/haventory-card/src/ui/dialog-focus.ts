@@ -3,6 +3,9 @@
  * focus (`tabindex="-1"`).
  */
 
+import { html } from 'lit';
+import type { TemplateResult } from 'lit';
+
 /** The genuinely focused element, following `activeElement` through shadow roots. */
 export function deepActiveElement(): HTMLElement | null {
   let el = document.activeElement as HTMLElement | null;
@@ -37,6 +40,7 @@ export function deepFocusables(root: ParentNode | null | undefined): HTMLElement
 
   function take(el: HTMLElement) {
     if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return;
+    if (el.hasAttribute('data-focus-edge')) return;
     if (!isRendered(el)) return;
     if (el.matches(FOCUSABLE) && !el.hasAttribute('disabled') && el.getAttribute('tabindex') !== '-1') {
       found.push(el);
@@ -65,6 +69,44 @@ export function focusPanel(el: HTMLElement | null | undefined): void {
   if (!el) return;
   if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
   el.focus({ preventScroll: true });
+}
+
+/** For a backdrop's `mousedown`: focus stays in the panel, which may ask before it closes. */
+export const keepFocus = (e: Event): void => e.preventDefault();
+
+/**
+ * A modal panel between two tab stops that send focus to its other end, so Tab never reaches the page behind,
+ * where the panel's Escape is out of earshot. Stops rather than a key handler, since a date field or a
+ * scroll box has tab stops of its own.
+ */
+export function focusLoop(panel: TemplateResult): TemplateResult {
+  const enter = (el: Element | null, end: 0 | -1) => {
+    const target = el as HTMLElement | null;
+    const control = deepFocusables(target).at(end);
+    if (control) control.focus();
+    else focusPanel(target);
+  };
+  return html`<span
+      data-focus-edge
+      tabindex="0"
+      style="position: fixed"
+      @focus=${(e: FocusEvent) => enter((e.currentTarget as Element).nextElementSibling, -1)}
+    ></span
+    >${panel}<span
+      data-focus-edge
+      tabindex="0"
+      style="position: fixed"
+      @focus=${(e: FocusEvent) => enter((e.currentTarget as Element).previousElementSibling, 0)}
+    ></span>`;
+}
+
+/** Focus the nearest thing around `el` that takes it: the row, for a button only drawn while its row has focus. */
+function focusAround(el: HTMLElement): void {
+  let node: Node | null = el.parentNode;
+  while (node && focusStranded()) {
+    if (node instanceof HTMLElement && node.matches(FOCUSABLE)) node.focus({ preventScroll: true });
+    node = node instanceof ShadowRoot ? node.host : node.parentNode;
+  }
 }
 
 export class DialogFocus {
@@ -102,5 +144,6 @@ export class DialogFocus {
     }
     // Rescue only a stranded focus, never one the user moved elsewhere.
     if (focusStranded()) onOpenerGone?.();
+    if (focusStranded() && back?.isConnected) focusAround(back);
   }
 }

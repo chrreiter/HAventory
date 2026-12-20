@@ -226,6 +226,11 @@ export class HVCardShell extends LitElement {
     editItem: (itemId) => this._workspace.startEdit(itemId),
     requestDelete: (detail) => this.surfaces.requestDeleteById(detail.itemId),
     drawsSheet: () => this.mobile,
+    focusOpener: (from) => {
+      if (from === 'new') {
+        this.renderRoot.querySelector<HTMLElement>('[data-testid="add-item"]')?.focus({ preventScroll: true });
+      } else this.renderRoot.querySelector('hv-list')?.focusRow(from);
+    },
   });
 
   /** The dialogs both hosts share — confirm, organize, import, diagnostics. */

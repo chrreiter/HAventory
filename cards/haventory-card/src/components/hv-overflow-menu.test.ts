@@ -117,6 +117,21 @@ describe('hv-overflow-menu: narrow screens', () => {
   });
 });
 
+// A dialog a choice opens remembers the focused element as its opener, and the entry is about to go.
+it('hv-overflow-menu: has focus back on the trigger when it reports a choice', async () => {
+  const { el } = await mountComponent<HVOverflowMenu>('hv-overflow-menu', {
+    entries: [{ id: 'delete', label: 'Delete' }],
+  });
+  const trigger = q<HTMLButtonElement>(el, '[data-testid="overflow-trigger"]')!;
+  trigger.click();
+  await el.updateComplete;
+
+  let focused: Element | null | undefined;
+  el.addEventListener('select', () => (focused = el.shadowRoot?.activeElement));
+  q<HTMLButtonElement>(el, '[data-testid="overflow-item"]')!.click();
+  expect(focused).toBe(trigger);
+});
+
 // The menu is viewport-fixed so a short row scroller cannot clip it.
 describe('hv-overflow-menu: escaping ancestor clips', () => {
   it('carries live placement coordinates while open', async () => {

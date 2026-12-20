@@ -302,6 +302,8 @@ export class HVOverflowMenu extends LitElement {
   private _choose(item: OverflowMenuItem) {
     if (item.disabled) return;
     this.close();
+    // Before the event: a dialog it opens takes whatever has focus now as its opener.
+    this._triggerEl?.focus({ preventScroll: true });
     this._emit('select', { id: item.id });
   }
 

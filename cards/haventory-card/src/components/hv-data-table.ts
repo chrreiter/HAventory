@@ -436,6 +436,13 @@ export class HVDataTable extends LitElement {
     return null;
   }
 
+  /** Give a drawn row focus, for a form that was opened from it. */
+  focusRow(itemId: string): void {
+    this.renderRoot
+      .querySelector<HTMLElement>(`.row[data-item-id="${CSS.escape(itemId)}"]`)
+      ?.focus({ preventScroll: true });
+  }
+
   private _onFocusIn = (e: FocusEvent) => {
     this._focusKey = this._rowKeyOf(e);
   };

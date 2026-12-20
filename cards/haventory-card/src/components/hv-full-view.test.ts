@@ -213,6 +213,22 @@ describe('hv-full-view: embedded', () => {
     outside.remove();
   });
 
+  // Opened from inside the card's shadow root, where `document.activeElement` names only the host.
+  it('hands focus back to an opener in a shadow root once it closes', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const opener = document.createElement('button');
+    host.attachShadow({ mode: 'open' }).appendChild(opener);
+    opener.focus();
+
+    const { el } = await mount();
+    el.open = false;
+    await el.updateComplete;
+
+    expect(host.shadowRoot?.activeElement).toBe(opener);
+    host.remove();
+  });
+
   it('leaves the overlay variant modal', async () => {
     const { sr } = await mount();
     const shell = q(sr, '[data-testid="full-view"]') as HTMLElement;
@@ -618,6 +634,21 @@ describe('hv-full-view: editing', () => {
 
     expect(store.state.value.items.map((i) => i.name)).toContain('From full view');
     expect(q(sr, '[data-testid="full-editor"]')).toBe(null);
+  });
+
+  // Focus left on the document would send the next Tab to the top of the page.
+  it.each(['row', 'add button'])('gives focus back to the %s the form was opened from', async (opener) => {
+    const { el, sr } = await mount({ items: [makeItem({ id: '1', name: 'Glue' })] });
+    if (opener === 'row') await openFirstEdit(el, sr);
+    else (q(barOf(sr), '[data-testid="full-add-item"]') as HTMLButtonElement).click();
+    await settle(el);
+    const editor = q(sr, '[data-testid="full-editor"]') as HVItemEditor;
+    (editor.shadowRoot?.querySelector('[data-testid="editor-name"]') as HTMLElement).focus();
+    (editor.shadowRoot?.querySelector('[data-testid="editor-cancel"]') as HTMLButtonElement).click();
+    await settle(el);
+
+    const testid = opener === 'row' ? 'table-row' : 'full-add-item';
+    await vi.waitFor(() => expect(deepActiveElement()?.dataset.testid).toBe(testid));
   });
 
   // On the panel the view closes the editor for a deleted row itself (a null item would be the create form),
