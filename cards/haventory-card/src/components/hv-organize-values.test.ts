@@ -185,6 +185,23 @@ describe('hv-organize-values: tags and categories', () => {
     expect(tags.filter((t) => t === 'battery')).toHaveLength(1);
   });
 
+  it('renames on Enter, as naming a new value does', async () => {
+    const { el, store, sr } = await mount({ items, kind: 'tag' });
+    const row = all(sr, '[data-testid="value-row"]').find((r) => r.dataset.value === 'aa')!;
+    (row.querySelector('[data-testid="value-rename"]') as HTMLButtonElement).click();
+    await settle(el);
+    const field = q(sr, '[data-testid="value-target"]') as HTMLInputElement;
+    field.value = 'mignon';
+    field.dispatchEvent(new Event('input'));
+    await settle(el);
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    for (let i = 0; i < 3; i += 1) await settle(el);
+
+    const tags = store.state.value.items.flatMap((i) => i.tags);
+    expect(tags).toContain('mignon');
+    expect(tags).not.toContain('aa');
+  });
+
   it('narrows a long list of targets, and says when nothing is left', async () => {
     const many = [
       makeItem({ id: 'm1', tags: ['alpha', 'beta', 'gamma', 'delta', 'epsilon'] }),
