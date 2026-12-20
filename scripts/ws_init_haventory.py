@@ -1,18 +1,11 @@
-r"""Initialize HAventory config entry via Home Assistant WebSocket API.
+r"""Initialize the HAventory config entry via the Home Assistant WebSocket API.
 
 Usage:
   uv run python scripts/ws_init_haventory.py
 
-Target:
-  Resolved by `dev_env`, which decides between the .env beside this checkout and an
-  inherited export and names the instance on stderr before anything is written.
-
-Behavior:
-- Starts the HAventory config flow (domain "haventory") over REST.
-- Answers each form with the defaults its returned schema offers, so setup asks
-  no questions and keeps working when the flow gains a field or a step.
-- If already configured (single instance), exits successfully.
-- Verifies integration by calling the "haventory/version" WS command.
+Starts the config flow, answers each form with its own defaults, exits
+successfully if already configured, then checks "haventory/version". The target
+is resolved and printed by `dev_env`.
 """
 
 from __future__ import annotations
@@ -62,12 +55,8 @@ MAX_FORM_STEPS: int = 5
 
 
 def build_user_input(data_schema: object) -> dict[str, Any]:
-    """Build a form submission from the defaults the form itself offers.
-
-    ``data_schema`` is the serialized schema of a config-flow form: field
-    descriptors with ``name``, ``required`` and, where prefilled, ``default`` (or
-    a suggested value under ``description``). A required field with no default is
-    refused by name rather than submitted blank for the flow to reject.
+    """Build a form submission from the form's own defaults; a required field without one is
+    refused by name.
     """
     payload: dict[str, Any] = {}
     if not isinstance(data_schema, list):

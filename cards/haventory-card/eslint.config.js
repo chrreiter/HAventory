@@ -7,9 +7,7 @@ import litA11y from 'eslint-plugin-lit-a11y';
 import wc from 'eslint-plugin-wc';
 
 /**
- * The rules a plugin preset turns on. Plugins type their presets as any config
- * shape (flat, legacy or an array of flat ones), so the shape is checked where it
- * is read, and a renamed preset fails loudly instead of linting with nothing.
+ * The rules a plugin preset turns on; fails loudly if the preset was renamed.
  *
  * @template {{ rules?: unknown }} T
  * @param {T | readonly unknown[] | undefined} preset
@@ -75,10 +73,8 @@ export default [
     },
   },
 
-  // Opt-in browser smoke scripts: mixed Node + in-page (browser) globals. These run
-  // outside the shipped bundle and are not type-checked, so defer undefined-name
-  // checking (as the TS blocks do) rather than enumerating both runtimes' globals.
-  // Must come after js.configs.recommended so it wins for these files.
+  // Browser smoke scripts mix Node and in-page globals and are not type-checked, so undefined-name checks are
+  // off. Must follow js.configs.recommended.
   {
     files: ['e2e/**/*.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },

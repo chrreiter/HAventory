@@ -9,9 +9,7 @@ import { defineConfig } from 'vitest/config';
 import type { Dictionary } from './src/i18n';
 
 const ENTRY = resolve(import.meta.dirname, 'src/index.ts');
-// Inside the integration package: that directory is the only tree HACS copies
-// for an integration-category repo, and the integration serves it over its own
-// static path.
+// Inside the integration package, the only tree HACS copies.
 const OUT_DIR = resolve(import.meta.dirname, '../../custom_components/haventory/www');
 /** The copies aiohttp's `FileResponse` looks for beside a requested file. */
 const COMPRESSED_COPY = /\.js\.(br|gz)$/;
@@ -20,9 +18,8 @@ const I18N = resolve(import.meta.dirname, 'src/i18n/index.ts');
 const LOADER_PREFIX = 'hv.loader.';
 
 /**
- * `chunks/` holds only what one build emitted. A chunk name changes with its
- * content, so without this every rebuild would leave the last one's beside it.
- * The rest of `www/` is left alone, which is why `emptyOutDir` stays off.
+ * Empty `chunks/` before each build, since chunk names are content-hashed; the rest of `www/` is kept, so
+ * `emptyOutDir` stays off.
  */
 function emptyChunksDir(): Plugin {
   return {
@@ -38,13 +35,8 @@ const brotli = promisify(brotliCompress);
 const gzipAsync = promisify(gzip);
 
 /**
- * A `.br` and a `.gz` copy beside every emitted `.js`. Home Assistant compresses
- * no static file itself; aiohttp sends the copy a request's `Accept-Encoding`
- * allows and never checks that it still matches the `.js`. So the entry, whose
- * name never changes, loses its old copies before the build starts (`chunks/` is
- * emptied whole): a build that fails after writing the `.js` must not leave the
- * last build's code being served in its place. The setup sweep in
- * `stale_files.py` catches the same mismatch on an install.
+ * Write `.br` and `.gz` copies beside every `.js`. HA serves them without checking they match, so the entry's
+ * old copies are deleted before the build starts.
  */
 function compressedCopies(): Plugin {
   return {
@@ -81,13 +73,8 @@ function compressedCopies(): Plugin {
 }
 
 /**
- * `__HV_LOADER_COPY__`: every dictionary's `hv.loader.*` strings, which a host's
- * placeholder says once the runtime will not load. The catalogs are in the
- * runtime chunk, the file that failed, so these few are written into the core
- * chunk instead. Defined for the tests as well, so they read what the build
- * writes. The catalogs are read through Vite's module runner: imported here,
- * their extensionless TypeScript imports would have Vite warn on every run that
- * its native config loader cannot follow them.
+ * `__HV_LOADER_COPY__`: the `hv.loader.*` strings, written into the core chunk because the placeholder needs
+ * them when the runtime chunk fails to load. Read through Vite's module runner to avoid config-loader warnings.
  */
 function loaderCopy(): Plugin {
   return {
@@ -109,8 +96,7 @@ type ModuleInfoLookup = (id: string) => { importers: readonly string[] } | null;
 const knownEager = new Set<string>();
 
 /**
- * Is `id` reachable from the entry through static imports alone? Only a yes is
- * remembered: a no found inside an import cycle is provisional.
+ * Is `id` reachable from the entry by static imports? Only a yes is cached; a no inside a cycle is provisional.
  */
 function isEager(id: string, getModuleInfo: ModuleInfoLookup, seen = new Set<string>()): boolean {
   if (id === ENTRY) return false;
@@ -127,9 +113,7 @@ export default defineConfig({
   plugins: [emptyChunksDir(), compressedCopies(), loaderCopy()],
   test: {
     environment: 'jsdom',
-    // Each file still gets its own context and its own custom-element registry,
-    // so a failure stays with the file that caused it; what this saves is
-    // building a fresh jsdom worker per file, which was half the run.
+    // Files still get their own context and element registry; this only skips a fresh jsdom worker per file.
     pool: 'vmThreads',
     globals: true,
     include: ['src/**/*.test.ts'],
@@ -153,9 +137,8 @@ export default defineConfig({
       output: {
         entryFileNames: 'haventory-card.js',
         chunkFileNames: 'chunks/[name]-[hash].js',
-        // Everything the entry imports statically goes into one hashed chunk, so
-        // no chunk ever imports the entry: that import would carry no `?v=`, load
-        // the entry a second time and define every element twice.
+        // The entry's static imports go into one chunk so no chunk imports the entry (which would load it twice
+        // and redefine every element).
         manualChunks: (id, { getModuleInfo }) => (isEager(id, getModuleInfo) ? 'core' : undefined),
       },
     },

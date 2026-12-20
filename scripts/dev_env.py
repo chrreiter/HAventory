@@ -1,19 +1,8 @@
-"""Which Home Assistant a dev helper is about to talk to, and saying so out loud.
+"""Which Home Assistant a dev helper is about to talk to, printed before it acts.
 
-``HA_BASE_URL`` / ``HA_TOKEN`` are commonly exported once by a shell profile while
-the helpers run from whichever checkout the operator is in. Two rules keep a run
-from touching an instance nobody meant to:
-
-1. **The ``.env`` beside the checkout wins over an inherited export**, because it
-   is the more specific statement of intent. ``HAVENTORY_IGNORE_ENV_FILE=1`` hands
-   the decision back to the environment for one run.
-2. **Every helper names its target before it acts**: the base URL, where it came
-   from, and the store's counts.
-
-Parsing matches what ``set -a; source .env; set +a`` does with the same file:
-``KEY=VALUE`` per line, ``#`` comments and blanks skipped, no quote stripping.
-
-The banner is ASCII only: it prints on consoles that are not UTF-8.
+The ``.env`` beside the checkout wins over an inherited export;
+``HAVENTORY_IGNORE_ENV_FILE=1`` reverses that for one run. Parsing matches
+``set -a; source .env; set +a``. The banner is ASCII only.
 """
 
 from __future__ import annotations
@@ -61,11 +50,8 @@ def parse_env_file(text: str) -> dict[str, str]:
 
 
 def load_env(root: Path, environ: MutableMapping[str, str] | None = None) -> Target:
-    """Apply ``<root>/.env`` over ``environ`` and report the resolved target.
-
-    Keys the file declares replace what the environment carried; keys it does not
-    declare are left alone, so a per-command ``HA_CONTAINER=...`` still reaches
-    the helper.
+    """Apply ``<root>/.env`` over ``environ`` and report the resolved target; undeclared keys are
+    kept.
     """
     env = os.environ if environ is None else environ
     env_file = root / ".env"
@@ -177,9 +163,7 @@ async def probe_counts(
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Ask ``haventory/health`` for the store's counts.
 
-    Returns ``(counts, None)`` or ``(None, reason)``: the banner must never stop a
-    helper that can still do its job (``ws_init_haventory.py`` runs before the
-    integration is loaded).
+    Returns ``(counts, None)`` or ``(None, reason)``; never fails the helper.
     """
     try:
         async with aiohttp.ClientSession() as session:

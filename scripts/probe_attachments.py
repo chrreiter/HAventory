@@ -12,33 +12,20 @@ Options:
   --no-cleanup         leave the probe's item and attachments in the inventory
 
 Environment variables:
-- RUN_ONLINE: must be `1`. Nothing here mocks anything and it writes to a real
-  inventory, so it never runs by accident.
-- HA_BASE_URL / HA_TOKEN: resolved by `dev_env`, which decides between the `.env`
-  beside this checkout and an inherited export and names the instance on stderr
-  before the first upload. A token is required.
-- HA_CONFIG_DIR: the Home Assistant config directory as this host sees it. Set
-  it when the config lives on a bind mount; leave it unset to read the stored
-  bytes through `docker exec`.
+- RUN_ONLINE: must be `1`; this writes to a real inventory.
+- HA_BASE_URL / HA_TOKEN: resolved by `dev_env`. A token is required.
+- HA_CONFIG_DIR: the HA config directory as this host sees it (bind mount);
+  unset reads stored bytes through `docker exec`.
 - HA_CONTAINER: container to read stored bytes from. Default: home-assistant
 - HA_CONTAINER_CONFIG: config directory inside that container. Default: /config
-- HAV_UNREACHABLE_URL: a base URL that must refuse to connect, for the
+- HAV_UNREACHABLE_URL: a base URL that refuses connections, for the
   presence-probe case. Default: http://127.0.0.1:9
 
-What this covers that no automated test can: the bytes that end up on Home
-Assistant's disk. Every scenario uploads through the real path — core's
-`/api/file_upload` handle consumed by `haventory/item/attachment/add` — and then
-reads the stored file back out of the config directory rather than trusting what
-the command reported.
+Uploads through the real path and reads the stored file back from disk. The
+card's pre-upload re-encode is mirrored in Pillow from
+`cards/haventory-card/src/ui/downscale.ts`.
 
-The preparation the card does in a canvas before uploading is mirrored here in
-Pillow, from the constants in `cards/haventory-card/src/ui/downscale.ts`. That
-mirror is part of the subject: if it and the card disagree about what should be
-sent, one of the two is wrong and this run is where that shows. What the
-browser's own canvas produces is the browser smoke's business; what survives the
-trip to disk is this file's.
-
-Type-checked manually — `scripts/` sits outside mypy's `files`:
+Type-check manually (`scripts/` is outside mypy's `files`):
   MYPYPATH=scripts uv run --group probes mypy --python-executable .venv/bin/python \
     scripts/probe_attachments.py
 
@@ -199,10 +186,8 @@ def rename_for(filename: str, mime: str) -> str:
 
 
 def prepare_for_upload(path: Path) -> Prepared:
-    """What the card would send for this file.
-
-    Fails open exactly as the card does: anything that cannot be re-encoded, or
-    that came out no smaller, is uploaded untouched.
+    """What the card would send for this file; like the card, anything not made smaller is sent
+    untouched.
     """
 
     data = path.read_bytes()
@@ -213,10 +198,7 @@ def prepare_for_upload(path: Path) -> Prepared:
     encoded = target_type(mime)
     buffer = io.BytesIO()
     with Image.open(io.BytesIO(data)) as source:
-        # The counterpart of the card's
-        # `createImageBitmap(file, {imageOrientation: 'from-image'})`: the
-        # re-encode drops the source's EXIF, so a frame not rotated before it is
-        # written is stored permanently on its side.
+        # Apply EXIF orientation before re-encoding, since the re-encode drops EXIF.
         upright = ImageOps.exif_transpose(source)
         if upright is None:  # pragma: no cover - only for an unreadable frame
             raise ProbeError(f"could not decode {path.name}")
@@ -302,11 +284,8 @@ class WsClient:
 
 
 class StoredBytes:
-    """Reads an attachment back out of Home Assistant's config directory.
-
-    A bind-mounted config is read directly; otherwise the file comes out of the
-    container through `docker exec`. Either way the point is the same: assert
-    against the bytes on disk, not against what the command reported.
+    """Reads an attachment's stored bytes from HA's config directory, directly or through `docker
+    exec`.
     """
 
     def __init__(self) -> None:
@@ -362,11 +341,7 @@ class Probe:
     async def attach(self, *, data: bytes, filename: str, kind: str) -> dict[str, Any]:
         """Upload one file the way the card does and return its metadata.
 
-        The bytes ride core's `/api/file_upload`, which hands back a handle the
-        WebSocket command then consumes — they never cross the WebSocket itself.
-        The part declares `application/octet-stream` on purpose: every type the
-        backend records is one it sniffed, so declaring the real one here would
-        leave a probe unable to tell the two apart.
+        Declared as `application/octet-stream` so the recorded type must come from sniffing.
         """
 
         form = aiohttp.FormData()
@@ -428,9 +403,7 @@ UPLOAD_CASES: tuple[UploadCase, ...] = (
         fixture="photo_large_exif6.jpg",
         recoded=True,
         mime="image/jpeg",
-        # Upright: a 4032x3024 frame tagged 6 displays as 3024x4032, so the
-        # capped result is portrait. Landscape here means the tag was dropped
-        # rather than applied — which every automated test still calls a success.
+        # A 4032x3024 frame tagged 6 must be stored as portrait.
         size=(1536, 2048),
         alpha=False,
         frames=1,
@@ -541,12 +514,7 @@ async def probe_upload(probe: Probe, case: UploadCase) -> ProbeResult:  # noqa: 
 
 
 async def probe_presence(probe: Probe) -> ProbeResult:
-    """The three answers the card's presence check has to tell apart.
-
-    A one-byte range settles whether a file is really there without pulling the
-    document down to ask. Only a 404 proves absence: a request that never
-    arrived must leave a document that opens perfectly well alone.
-    """
+    """The presence check's three answers; only a 404 means absent."""
 
     name = "presence probe answers 206 / 404 / nothing"
     notes: list[str] = []
@@ -592,12 +560,7 @@ async def probe_presence(probe: Probe) -> ProbeResult:
 
 
 async def probe_content_disposition(probe: Probe) -> ProbeResult:
-    """A saved manual is named after the row that was clicked, and still opens.
-
-    Without the header a browser names the saved file after the last path
-    segment, which is the attachment id; `attachment` in place of `inline` would
-    turn the click into a download instead of opening the document in a tab.
-    """
+    """A saved manual is named after its row and opens inline."""
 
     name = "manuals are served inline under their title"
     notes: list[str] = []

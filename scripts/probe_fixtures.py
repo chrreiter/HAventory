@@ -8,17 +8,11 @@ Options:
   --out DIR    where to write the fixtures (created if absent; required)
   --force      overwrite fixtures that are already there
 
-Environment variables: none — everything is an argument.
+Five frames (~30 MB, never committed): an oversized JPEG, the same with an EXIF
+orientation tag, an oversized transparent PNG, an animated GIF, and a small JPEG
+that must arrive unchanged. Pillow is in the ``probes`` dependency group.
 
-The five frames are what the attachment path has to survive: an oversized
-photographic JPEG, the same frame with an EXIF orientation tag, an oversized PNG
-with real transparency, an animated GIF, and a small JPEG that must arrive byte
-for byte. They total ~30 MB, so they are generated and never committed.
-
-Pillow lives in the non-default ``probes`` dependency group, so a plain
-``uv sync`` does not pull it in.
-
-Type-checked manually — ``scripts/`` sits outside mypy's ``files``:
+Type-check manually (``scripts/`` is outside mypy's ``files``):
   MYPYPATH=scripts uv run --group probes mypy --python-executable .venv/bin/python \
     scripts/probe_fixtures.py
 
@@ -97,10 +91,7 @@ def _write_large_photo(target: Path) -> None:
 
 
 def _write_large_photo_with_orientation(target: Path, source: Path) -> None:
-    """The same frame, tagged the way a phone tags a portrait shot.
-
-    Anything that re-encodes without applying the tag stores the picture on its side.
-    """
+    """The same frame with a portrait EXIF orientation tag."""
 
     with Image.open(source) as frame:
         exif = frame.getexif()
