@@ -30,14 +30,16 @@ export const editorFields = css`
   .hv-label.muted {
     color: var(--hv-text-tertiary);
   }
+  /* A picker's trigger, drawn as a .hv-input. */
   .field-button {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
+    min-height: 36px;
     background: var(--hv-surface);
     border: 1px solid var(--hv-input-border);
     border-radius: var(--hv-radius-input);
-    padding: 9px 11px;
+    padding: 7px 11px;
     font: 400 var(--hv-input-font, 13.5px) var(--hv-font);
     color: var(--hv-text);
     display: flex;
@@ -88,20 +90,6 @@ export const editorFields = css`
   }
   .hv-select select:disabled + .chevron {
     color: var(--hv-text-tertiary);
-  }
-  /* The dashed button that adds something optional: a custom field, a date function. */
-  .cf-add {
-    justify-self: start;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: var(--hv-tap-min, auto);
-    border: 1px dashed var(--hv-primary-tint-border);
-    background: none;
-    color: var(--hv-primary-dark);
-    border-radius: var(--hv-radius-input);
-    padding: 8px 13px;
-    font: 500 12.5px var(--hv-font);
   }
   .field-button .value {
     flex: 1;

@@ -703,7 +703,7 @@ export class HVItemEditor extends LitElement {
           </div>`;
         })}
         <button
-          class="cf-add"
+          class="hv-dashed"
           data-testid="editor-cf-add"
           @click=${() => this._patch({ customFields: [...rows, newCustomFieldRow()] })}
         >

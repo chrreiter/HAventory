@@ -55,20 +55,6 @@ export class HVEditorRelated extends LitElement {
         display: inline-grid;
         place-items: center;
       }
-      .open-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        border: none;
-        background: none;
-        padding: 0;
-        min-height: 36px;
-        color: var(--hv-primary-dark);
-        font: 500 13.5px var(--hv-font);
-      }
-      :host([mobile]) .open-link {
-        min-height: 44px;
-      }
     `,
   ];
 
@@ -128,7 +114,7 @@ export class HVEditorRelated extends LitElement {
   override render() {
     if (!this.relations) return null;
     if (!this.value.length && !this._open) {
-      return html`<button type="button" class="open-link" data-testid="editor-related-open" @click=${() => void this._openSearch()}>
+      return html`<button type="button" class="hv-text-button inline open-link" data-testid="editor-related-open" @click=${() => void this._openSearch()}>
         ${icon('link', 16)}${t('hv.relations.linkItem')}
       </button>`;
     }
@@ -178,7 +164,7 @@ export class HVEditorRelated extends LitElement {
               placeholder: t('hv.relations.linkSearch'),
               onPick: this._onPick,
             })
-          : html`<button type="button" class="open-link" data-testid="editor-related-open" @click=${() => void this._openSearch()}>
+          : html`<button type="button" class="hv-text-button inline open-link" data-testid="editor-related-open" @click=${() => void this._openSearch()}>
             ${icon('plus', 16)}${t('hv.relations.linkAnother')}
           </button>`
       }

@@ -543,7 +543,7 @@ export class HVOrganizeValues extends LitElement {
                     ${
                       this._isDraft(v.value)
                         ? html`<button
-                          class="danger"
+                          class="hv-icon-button sm danger"
                           data-testid="value-discard"
                           aria-label=${t('hv.organize.discardValue', { value: v.value })}
                           title=${t('hv.action.discard')}
@@ -553,6 +553,7 @@ export class HVOrganizeValues extends LitElement {
                         </button>`
                         : this.mobile
                           ? html`<button
+                          class="hv-icon-button sm"
                           data-testid="value-more"
                           aria-label=${t('hv.organize.actionsFor', { value: v.value })}
                           @click=${() => {
@@ -563,6 +564,7 @@ export class HVOrganizeValues extends LitElement {
                         </button>`
                           : html`
                           <button
+                            class="hv-icon-button sm"
                             data-testid="value-rename"
                             aria-label=${t('hv.organize.renameValue', { value: v.value })}
                             title=${t('hv.action.rename')}
@@ -571,6 +573,7 @@ export class HVOrganizeValues extends LitElement {
                             ${icon('pencil', 16)}
                           </button>
                           <button
+                            class="hv-icon-button sm"
                             data-testid="value-merge"
                             aria-label=${t('hv.organize.mergeValue', { value: v.value })}
                             title=${t('hv.organize.mergeIntoAnother')}
@@ -579,7 +582,7 @@ export class HVOrganizeValues extends LitElement {
                             ${icon('callMerge', 16)}
                           </button>
                           <button
-                            class="danger"
+                            class="hv-icon-button sm danger"
                             data-testid="value-remove"
                             aria-label=${t('hv.organize.removeValue', { value: v.value })}
                             title=${t('hv.organize.removeFromEveryItem')}

@@ -132,39 +132,6 @@ export class HVCardShell extends LitElement {
         padding: 0 14px;
         font-size: 12.5px;
       }
-      .add {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        flex: none;
-        border: none;
-        border-radius: var(--hv-radius-chip);
-        background: var(--hv-primary);
-        color: var(--hv-text-on-primary);
-        padding: 7px 14px 7px 10px;
-        font: 500 13px var(--hv-font);
-      }
-      .add:hover {
-        opacity: 0.9;
-      }
-      .add.round {
-        width: var(--hv-tap-min, 36px);
-        height: var(--hv-tap-min, 36px);
-        padding: 0;
-        border-radius: 50%;
-        justify-content: center;
-      }
-      /* Outlined like the filter button, or it reads as decoration beside Add. */
-      .header .expand {
-        width: var(--hv-tap-min, 36px);
-        height: var(--hv-tap-min, 36px);
-        border: 1px solid var(--hv-divider);
-        color: var(--hv-text-secondary);
-      }
-      .header .expand:hover {
-        border-color: var(--hv-primary);
-        color: var(--hv-primary-dark);
-      }
       .search-row {
         display: flex;
         align-items: center;
@@ -189,28 +156,10 @@ export class HVCardShell extends LitElement {
       }
       .icon-toggle {
         position: relative;
+      }
+      .header .add,
+      .sheet-footer .cancel {
         flex: none;
-        display: inline-grid;
-        place-items: center;
-        width: 38px;
-        height: 38px;
-        border-radius: 50%;
-        border: 1px solid var(--hv-divider);
-        background: none;
-        color: var(--hv-text-secondary);
-        padding: 0;
-      }
-      :host([mobile]) .icon-toggle {
-        width: var(--hv-tap-min, 40px);
-        height: var(--hv-tap-min, 40px);
-      }
-      .icon-toggle:hover {
-        background: var(--hv-hover-overlay);
-      }
-      .icon-toggle.on {
-        border-color: var(--hv-primary);
-        background: var(--hv-primary-tint);
-        color: var(--hv-on-primary-tint);
       }
       .icon-toggle .dot {
         position: absolute;
@@ -251,32 +200,11 @@ export class HVCardShell extends LitElement {
         gap: 10px;
         padding: 12px 16px 18px;
       }
-      .sheet-footer .cancel {
-        flex: none;
-        min-height: 46px;
-        border: 1px solid var(--hv-divider);
-        background: none;
-        color: var(--hv-chip-text);
-        border-radius: var(--hv-radius-chip);
-        padding: 0 20px;
-        font: 500 14px var(--hv-font);
-      }
       .sheet-footer .apply {
         flex: 1;
       }
       .sheet-head {
         padding: 6px 16px 10px;
-      }
-      /* Not .hv-text-button: sized to the 12px footer line it shares. */
-      .link {
-        border: none;
-        background: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        font: 500 12.5px var(--hv-font);
-        color: var(--hv-primary-dark);
-        padding: 0;
       }
     `,
   ];
@@ -522,7 +450,7 @@ export class HVCardShell extends LitElement {
         <h2 class="title" data-testid="card-title">${this.heading}</h2>
         ${this._renderBadges()}
         <button
-          class="hv-icon-button expand"
+          class="hv-icon-button outline expand"
           data-testid="expand-toggle"
           aria-label=${t('hv.card.openFullView')}
           aria-expanded=${String(this._fullViewOpen)}
@@ -533,7 +461,7 @@ export class HVCardShell extends LitElement {
           ${icon('arrowExpand', 19)}
         </button>
         <button
-          class="add ${mobile ? 'round' : ''}"
+          class="hv-pill add ${mobile ? 'round' : 'lead'}"
           data-testid="add-item"
           aria-label=${t('hv.card.addItem')}
           title=${t('hv.card.addItem')}
@@ -559,7 +487,7 @@ export class HVCardShell extends LitElement {
           },
         })}
         <button
-          class="icon-toggle ${filterSurfaceOpen ? 'on' : ''}"
+          class="hv-icon-button outline icon-toggle ${filterSurfaceOpen ? 'on' : ''}"
           data-testid="filter-toggle"
           aria-label=${t('hv.card.filters')}
           aria-expanded=${String(filterSurfaceOpen)}
@@ -625,7 +553,7 @@ export class HVCardShell extends LitElement {
             ${
               mobile
                 ? null
-                : html`<button class="link" data-testid="open-full-view" @click=${this._openFullView}>
+                : html`<button class="hv-text-button compact" data-testid="open-full-view" @click=${this._openFullView}>
                   ${t('hv.card.openFullView')}${icon('openInNew', 15)}
                 </button>`
             }
@@ -671,7 +599,7 @@ export class HVCardShell extends LitElement {
               prefix: 'sheet',
               rowClass: 'sheet-footer',
               slot: 'footer',
-              cancelClass: 'cancel',
+              cancelClass: 'hv-pill outline large cancel',
               applyClass: 'hv-pill large apply',
               stagedCount: this._stagedCount,
               panel: () => this._filterPanel,

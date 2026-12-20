@@ -190,15 +190,7 @@ export class HVLocationTree extends LitElement {
         }
       }
       .action {
-        display: inline-grid;
-        place-items: center;
-        width: 26px;
-        height: 26px;
-        border: none;
-        border-radius: 50%;
-        background: none;
         color: var(--hv-primary-dark);
-        padding: 0;
       }
       .row.manage.touch .action {
         width: var(--hv-tap-min, 44px);
@@ -206,9 +198,6 @@ export class HVLocationTree extends LitElement {
       }
       .action.danger {
         color: var(--hv-error);
-      }
-      .action:hover {
-        background: var(--hv-hover-overlay);
       }
       /* A host whose empty lists sit deeper than 12px sets --hv-tree-empty-indent. */
       .empty {
@@ -230,20 +219,6 @@ export class HVLocationTree extends LitElement {
       .create-row .hv-input {
         flex: 1;
         min-width: 0;
-      }
-      .create-open {
-        justify-self: start;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        min-height: var(--hv-tap-min, 30px);
-        border: 1px dashed var(--hv-primary-tint-border);
-        background: none;
-        color: var(--hv-primary-dark);
-        border-radius: var(--hv-radius-input);
-        padding: 0 12px;
-        font: 500 12.5px var(--hv-font);
-        cursor: pointer;
       }
       .create-row .hv-pill {
         flex: none;
@@ -522,7 +497,7 @@ export class HVLocationTree extends LitElement {
             this.manage && this.mobile
               ? html`<span class="actions">
                 <button
-                  class="action"
+                  class="hv-icon-button sm action"
                   data-testid="tree-more"
                   data-id=${node.id}
                   aria-label=${t('hv.row.actionsFor', { name: node.name })}
@@ -541,7 +516,7 @@ export class HVLocationTree extends LitElement {
               ? html`<span class="actions">
                 ${MANAGE_ACTIONS.map(
                   ([testid, event, label, title, glyph]) => html`<button
-                    class="action ${event === 'delete-location' ? 'danger' : ''}"
+                    class="hv-icon-button sm action ${event === 'delete-location' ? 'danger' : ''}"
                     data-testid=${testid}
                     data-id=${node.id}
                     aria-label=${t(label, { name: node.name })}
@@ -739,7 +714,7 @@ export class HVLocationTree extends LitElement {
     const label = t('hv.tree.newLocationIn', { name });
     return html`<span class="actions add">
       <button
-        class="action add"
+        class="hv-icon-button sm action add"
         data-testid=${target.parentId ? 'tree-add' : 'tree-area-add'}
         data-target=${target.key}
         tabindex="-1"
@@ -760,7 +735,7 @@ export class HVLocationTree extends LitElement {
   private _renderCreate() {
     if (this._creating?.key !== TOP_TARGET.key) {
       return html`<div class="create">
-        <button class="create-open" data-testid="tree-create" @click=${() => this._openCreate(TOP_TARGET)}>
+        <button class="hv-dashed" data-testid="tree-create" @click=${() => this._openCreate(TOP_TARGET)}>
           ${icon('plus', 15)} ${t('hv.tree.newLocation')}
         </button>
       </div>`;

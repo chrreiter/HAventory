@@ -44,7 +44,7 @@ export const loadFailureStyles = css`
   }
   .load-failed-reload:focus-visible {
     outline: 2px solid var(--hv-primary);
-    outline-offset: 2px;
+    outline-offset: -1px;
   }
 `;
 

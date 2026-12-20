@@ -11,6 +11,7 @@ import {
 } from '../test.utils';
 import { MEDIA_NAME_TOKEN_PARAM, MEDIA_SIZE_PARAM, attachmentNameToken } from '../ui/media';
 import { rowMenuEntries } from '../ui/row-chrome';
+import { base } from '../ui/tokens';
 import { addDays, formatDate, toIsoDate } from '../ui/relative-time';
 import type { HVListRow } from './hv-list-row';
 import type { Item } from '../store/types';
@@ -548,11 +549,17 @@ describe('hv-list-row: the phone stepper’s size', () => {
     expect(outButton).not.toContain('--hv-tap-min');
   });
 
+  // The desktop size is the shared small icon button's, which no tap minimum grows.
   it('leaves the desktop stepper at 28px', async () => {
-    const buttons = body(await rowCss(), '.stepper button');
+    const el = await mount({}, {});
+    const step = el.shadowRoot?.querySelector('[data-testid="row-increment"]');
+    expect(step?.classList.contains('hv-icon-button')).toBe(true);
+    expect(step?.classList.contains('sm')).toBe(true);
 
-    expect(buttons).toContain('width: 28px');
-    expect(buttons).toContain('height: 28px');
+    const small = body(String(base.cssText).replace(/\s+/g, ' '), '.hv-icon-button.sm');
+    expect(small).toContain('width: 28px');
+    expect(small).toContain('height: 28px');
+    expect(small).not.toContain('--hv-tap-min');
   });
 });
 

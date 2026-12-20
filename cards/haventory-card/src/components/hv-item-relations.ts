@@ -49,23 +49,6 @@ export class HVItemRelations extends LitElement {
       h3 {
         flex: 1;
         margin: 0;
-        font-size: 12px;
-        font-weight: 500;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        color: var(--hv-text-secondary);
-      }
-      .text-action {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        border: none;
-        background: none;
-        min-height: 44px;
-        padding: 0 8px;
-        margin-right: -8px;
-        color: var(--hv-primary-dark);
-        font: 500 13.5px var(--hv-font);
       }
       ul {
         list-style: none;
@@ -127,18 +110,6 @@ export class HVItemRelations extends LitElement {
         gap: 8px;
         margin: 0 0 8px;
       }
-      .add-menu button {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        min-height: 40px;
-        padding: 0 14px;
-        border: 1px solid var(--hv-input-border);
-        border-radius: var(--hv-radius-chip);
-        background: none;
-        color: var(--hv-text);
-        font: 500 13px var(--hv-font);
-      }
       hv-item-search {
         margin-bottom: 8px;
       }
@@ -152,15 +123,12 @@ export class HVItemRelations extends LitElement {
       :host([contentsonly]) .offer-actions {
         margin-bottom: 0;
       }
-      /* The first action's padding sits in the gutter, so its glyph lines up with the headings. */
+      /* .inline actions align their glyphs with the headings. */
       .offer-actions {
         display: flex;
         flex-wrap: wrap;
-        column-gap: 8px;
-        margin: 0 0 4px -8px;
-      }
-      .offer-actions .text-action {
-        margin-right: 0;
+        column-gap: 24px;
+        margin: 0 0 4px;
       }
       .hint {
         display: flex;
@@ -376,10 +344,10 @@ export class HVItemRelations extends LitElement {
   private _renderAddMenu() {
     if (!this._addOpen) return null;
     return html`<div class="add-menu">
-      <button type="button" data-testid="relation-add-new" @click=${() => this._emit('add-inside')}>
+      <button type="button" class="hv-pill outline lead" data-testid="relation-add-new" @click=${() => this._emit('add-inside')}>
         ${icon('plus', 16)}${t('hv.relations.newInside')}
       </button>
-      <button type="button" data-testid="relation-add-existing" @click=${() => void this._startSearch('put')}>
+      <button type="button" class="hv-pill outline lead" data-testid="relation-add-existing" @click=${() => void this._startSearch('put')}>
         ${icon('box', 16)}${t('hv.relations.putInside')}
       </button>
     </div>`;
@@ -401,7 +369,7 @@ export class HVItemRelations extends LitElement {
           inside
             ? html`<button
               type="button"
-              class="text-action"
+              class="hv-text-button inline"
               data-testid="relation-offer-inside"
               aria-expanded=${String(this._addOpen)}
               @click=${() => this._toggleAddMenu()}
@@ -414,7 +382,7 @@ export class HVItemRelations extends LitElement {
           link
             ? html`<button
               type="button"
-              class="text-action"
+              class="hv-text-button inline"
               data-testid="relation-offer-link"
               @click=${() => void this._startSearch('link')}
             >
@@ -432,10 +400,10 @@ export class HVItemRelations extends LitElement {
     if (item.content_count <= 0) return null;
     return html`<section data-testid="relation-contents">
       <header>
-        <h3>${t('hv.relations.inside')} · ${item.content_count}</h3>
+        <h3 class="hv-label">${t('hv.relations.inside')} · ${item.content_count}</h3>
         <button
           type="button"
-          class="text-action"
+          class="hv-text-button inline"
           data-testid="relation-add"
           aria-expanded=${String(this._addOpen)}
           @click=${() => this._toggleAddMenu()}
@@ -454,8 +422,8 @@ export class HVItemRelations extends LitElement {
     if (!item.related_ids.length) return null;
     return html`<section data-testid="relation-related-section">
       <header>
-        <h3>${t('hv.relations.related')}</h3>
-        <button type="button" class="text-action" data-testid="relation-link" @click=${() => void this._startSearch('link')}>
+        <h3 class="hv-label">${t('hv.relations.related')}</h3>
+        <button type="button" class="hv-text-button inline" data-testid="relation-link" @click=${() => void this._startSearch('link')}>
           ${icon('plus', 16)}${t('hv.relations.link')}
         </button>
       </header>

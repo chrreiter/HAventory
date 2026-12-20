@@ -211,38 +211,12 @@ export class HVListRow extends LitElement {
       :host([mobile]) .hover-actions {
         display: none;
       }
-      .hover-actions button {
-        display: inline-grid;
-        place-items: center;
-        width: 30px;
-        height: 30px;
-        border: none;
-        border-radius: 50%;
-        background: none;
-        color: var(--hv-text-secondary);
-        padding: 0;
-        transition: opacity var(--hv-motion-fast) ease-out;
-      }
-      .hover-actions button:hover {
-        background: var(--hv-hover-overlay);
-      }
       .stepper {
         flex: none;
         display: inline-flex;
         align-items: center;
         border: 1px solid var(--hv-divider);
         border-radius: var(--hv-radius-chip);
-      }
-      .stepper button {
-        display: inline-grid;
-        place-items: center;
-        width: 28px;
-        height: 28px;
-        border: none;
-        background: none;
-        border-radius: 50%;
-        color: var(--hv-text-secondary);
-        padding: 0;
       }
       /*
        * The phone stepper takes its own size rather than the host's
@@ -256,9 +230,6 @@ export class HVListRow extends LitElement {
       :host([mobile]) .stepper button {
         width: var(--hv-row-step);
         height: var(--hv-row-step);
-      }
-      .stepper button:hover:not([disabled]) {
-        background: var(--hv-hover-overlay);
       }
       .qty {
         min-width: 26px;
@@ -364,6 +335,7 @@ export class HVListRow extends LitElement {
     return html`
       <span class="stepper" data-testid="row-stepper">
         <button
+          class="hv-icon-button sm"
           data-testid="row-decrement"
           aria-label=${t('hv.row.decreaseQuantity')}
           @click=${this._emitOnly('decrement')}
@@ -372,6 +344,7 @@ export class HVListRow extends LitElement {
         </button>
         <span class="qty ${isLowStock(item) ? 'low' : ''}" data-testid="row-qty">${item.quantity}</span>
         <button
+          class="hv-icon-button sm"
           data-testid="row-increment"
           aria-label=${t('hv.row.increaseQuantity')}
           @click=${this._emitOnly('increment')}
@@ -527,6 +500,7 @@ export class HVListRow extends LitElement {
         }
         <span class="hover-actions">
           <button
+            class="hv-icon-button sm"
             data-testid="row-edit"
             aria-label=${t('hv.row.editNamed', { name: item.name })}
             title=${t('hv.action.editItem')}
@@ -535,6 +509,7 @@ export class HVListRow extends LitElement {
             ${icon('pencil', 18)}
           </button>
           <hv-overflow-menu
+            small
             data-testid="row-menu"
             label=${t('hv.row.actionsFor', { name: item.name })}
             .entries=${rowMenuEntries(item)}

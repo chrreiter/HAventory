@@ -439,7 +439,7 @@ export class HVEditorDates extends LitElement {
       ${
         checkedOut
           ? null
-          : html`<button class="cf-add" data-testid="editor-checked-out" @click=${this._openCheckout}>
+          : html`<button class="hv-dashed" data-testid="editor-checked-out" @click=${this._openCheckout}>
             ${icon('account', 15)}${t('hv.action.checkOutEllipsis')}
           </button>`
       }
@@ -447,7 +447,7 @@ export class HVEditorDates extends LitElement {
         this._inspectionOpen
           ? null
           : html`<button
-            class="cf-add"
+            class="hv-dashed"
             data-testid="editor-add-inspection"
             @click=${() => {
               this._inspectionOpen = true;
@@ -461,7 +461,7 @@ export class HVEditorDates extends LitElement {
         this._reminderOpen
           ? null
           : html`<button
-            class="cf-add"
+            class="hv-dashed"
             data-testid="editor-add-reminder"
             @click=${() => {
               this._reminderOpen = true;

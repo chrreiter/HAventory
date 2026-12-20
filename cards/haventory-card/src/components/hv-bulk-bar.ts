@@ -98,13 +98,7 @@ export class HVBulkBar extends LitElement {
         flex-wrap: wrap;
       }
       .picker input {
-        box-sizing: border-box;
-        background: var(--hv-surface);
-        border: 1px solid var(--hv-input-border);
-        border-radius: var(--hv-radius-input);
-        padding: 8px 10px;
-        font: 400 var(--hv-input-font, 13.5px) var(--hv-font);
-        color: var(--hv-text);
+        width: auto;
         min-width: 180px;
       }
       .tree-holder {
@@ -356,6 +350,7 @@ export class HVBulkBar extends LitElement {
           ${this._label('hv.bulk.setCategoryOn')}
           <div class="row">
             <input
+              class="hv-input"
               data-testid="bulk-category"
               list="hv-bulk-categories"
               placeholder=${t('hv.bulk.categoryPlaceholder')}
@@ -381,6 +376,7 @@ export class HVBulkBar extends LitElement {
           ${this._label('hv.bulk.adjustQtyOf')}
           <div class="row">
             <input
+              class="hv-input"
               type="number"
               data-testid="bulk-delta"
               placeholder=${t('hv.bulk.deltaPlaceholder')}
