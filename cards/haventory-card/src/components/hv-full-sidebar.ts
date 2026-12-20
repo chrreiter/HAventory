@@ -1,4 +1,5 @@
 import { AREAS_NOT_LOADED } from '../ui/area';
+import { createLocationInline } from '../ui/location-picker';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
@@ -6,7 +7,6 @@ import { browseRow } from '../ui/browse-row';
 import { rovingTarget, syncRovingTabindex } from '../ui/roving-list';
 import { icon } from '../ui/icons';
 import { t } from '../i18n';
-import { serverErrorText } from '../store/server-error';
 import { defaultFilters, soleLocationId } from '../store/store';
 import { countLocations } from '../store/location-tree';
 import { SliceWatch } from '../ui/slice-watch';
@@ -18,6 +18,7 @@ import type { DistinctValue } from '../store/types';
 import type { HVLocationTree } from './hv-location-tree';
 import type { OrganizeTab } from './hv-organize-dialog';
 import './hv-location-tree';
+import { onEnter, onEscape } from '../ui/keyboard';
 
 /** The sidebar's collapsible sections, in the order they appear. */
 export type SidebarSection = 'locations' | 'status' | 'categories' | 'tags';
@@ -227,17 +228,11 @@ export class HVFullSidebar extends LitElement {
     const trimmed = name.trim();
     if (!trimmed) return;
     this._locationError = null;
-    try {
-      // Under whatever the sidebar has selected, which is what "add here" means in a tree.
-      await this.store?.createLocation(
-        trimmed,
-        soleLocationId(this._view.state?.filters ?? defaultFilters()),
-        null,
-      );
-      this._creatingLocation = false;
-    } catch (err) {
-      this._locationError = serverErrorText(err, t('hv.editor.locationCreateFailed'));
-    }
+    // New locations go under the selected one.
+    const parentId = soleLocationId(this._view.state?.filters ?? defaultFilters());
+    const { error } = await createLocationInline(() => this.store?.createLocation(trimmed, parentId, null));
+    if (error === null) this._creatingLocation = false;
+    else this._locationError = error;
   }
 
   private _organize(tab: OrganizeTab) {
@@ -477,8 +472,11 @@ export class HVFullSidebar extends LitElement {
                 placeholder=${t('hv.fullView.newLocationName')}
                 aria-label=${t('hv.fullView.newLocationName')}
                 @keydown=${(e: KeyboardEvent) => {
-                  if (e.key === 'Enter') void this._createLocation((e.target as HTMLInputElement).value);
-                  if (e.key === 'Escape') this._creatingLocation = false;
+                  const input = e.target as HTMLInputElement;
+                  // Stopped, or the full view's own Escape closes behind the field.
+                  if (!onEscape(() => (this._creatingLocation = false))(e)) {
+                    onEnter(() => void this._createLocation(input.value))(e);
+                  }
                 }}
               />
               <button

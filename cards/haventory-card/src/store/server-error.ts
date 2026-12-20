@@ -46,3 +46,8 @@ export function serverErrorText(err: unknown, fallback: string): string {
   const message = e?.message;
   return typeof message === 'string' && message ? message : fallback;
 }
+
+/** The failed request's own refusal, or the card's fallback sentence by key. */
+export function errorText(err: unknown, fallback: TranslationKey, params?: Record<string, string>): string {
+  return serverErrorText(err, t(fallback, params));
+}

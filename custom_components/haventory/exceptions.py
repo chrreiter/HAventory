@@ -172,3 +172,20 @@ class CorruptSchemaVersionError(StorageError):
     def __init__(self, message: str, *, stored_version: str | None = None) -> None:
         super().__init__(message)
         self.stored_version = stored_version
+
+
+def log_refusal(
+    logger: logging.LoggerAdapter[logging.Logger], exc: BaseException, context: Mapping[str, object]
+) -> str:
+    """Log a refusal at its code's level and return the code; shared by every surface."""
+    code = error_code(exc)
+    logger.log(
+        log_severity(code, exc), str(exc), extra={**context}, exc_info=log_exc_info(code, exc)
+    )
+    return code
+
+
+def error_body(exc: BaseException) -> dict[str, object]:
+    """The wire's error body for a refusal: its code, its message, its translation."""
+
+    return {"code": error_code(exc), "message": str(exc), **translation_fields(exc)}

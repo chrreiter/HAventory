@@ -6,8 +6,7 @@ import { onEscape } from '../ui/keyboard';
 import { icon } from '../ui/icons';
 import { DEFAULT_CUSTOM_DAYS, addDays, formatDate } from '../ui/relative-time';
 import { dayOffsets, renderDayOffsets } from '../ui/day-offsets';
-import { nextZBase } from '../utils/zindex';
-import { DialogFocus } from '../ui/dialog-focus';
+import { OverlayLayer } from '../ui/modal';
 import { emitter } from '../events';
 import { NOTE_MAX_LENGTH } from '../ui/item-form';
 import type { Item } from '../store/types';
@@ -187,7 +186,6 @@ export class HVCheckoutPopover extends LitElement {
   @state() private _due: string | null = null;
   /** The check-out's note as typed; a due-date change has none. */
   @state() private _note = '';
-  @state() private _zBase = 0;
   /** The +X days field is showing, and owns the date instead of a preset. */
   @state() private _customOpen = false;
   @state() private _customDays = DEFAULT_CUSTOM_DAYS;
@@ -197,17 +195,15 @@ export class HVCheckoutPopover extends LitElement {
   @query('.card') private _card!: HTMLElement | null;
 
   /** Opening a surface must put focus in it, or Escape never reaches it. */
-  private _dialogFocus = new DialogFocus();
+  private readonly _layer = new OverlayLayer(this, { open: () => this.open, panel: () => this._card });
 
   protected override updated(changed: Map<string, unknown>) {
-    this._dialogFocus.sync(this.open, () => this._card);
     // Inline it can open below the fold, and the focus above does not scroll.
     if (changed.has('open') && this.open && this.inline) this._card?.scrollIntoView?.({ block: 'nearest' });
   }
 
   protected override willUpdate(changed: Map<string, unknown>) {
     if (changed.has('open') && this.open) {
-      this._zBase = nextZBase();
       this._due = this.item?.due_date || addDays(DEFAULT_OFFSET);
       this._customOpen = false;
       this._customDays = DEFAULT_CUSTOM_DAYS;
@@ -251,7 +247,7 @@ export class HVCheckoutPopover extends LitElement {
   override render() {
     const subject = this.item?.name || this.itemName;
     if (!this.open || !subject) return null;
-    const z = this._zBase || 9998;
+    const z = this._layer.z;
     const settingOnly = this.mode === 'set-due-date';
     const action = settingOnly ? t('hv.action.set') : t('hv.action.checkOut');
 

@@ -4,7 +4,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import type { TemplateResult } from 'lit';
 import { t, tn } from '../i18n';
 import { icon } from './icons';
-import { debounce } from '../utils/debounce';
+import { Coalesced } from '../store/scheduling';
 import type { HvEvent } from '../events';
 import { defaultFilters } from '../store/store';
 import type { Store } from '../store/store';
@@ -84,16 +84,10 @@ export interface SearchWriter {
 
 /** A `SearchWriter`; the store is read per call, as a host gets it late. */
 export function searchDebounce(getStore: () => Store | undefined): SearchWriter {
-  let timer: number | undefined;
-  const write = (q: string) => {
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      timer = undefined;
-      getStore()?.setFilters({ q });
-    }, SEARCH_DEBOUNCE_MS);
-  };
+  const delay = new Coalesced();
+  const write = (q: string) => delay.schedule(SEARCH_DEBOUNCE_MS, () => getStore()?.setFilters({ q }));
   return Object.defineProperty(write, 'pending', {
-    get: () => timer !== undefined,
+    get: () => delay.pending,
   }) as SearchWriter;
 }
 
@@ -107,9 +101,10 @@ export function priceStaged(
   getStore: () => Store | undefined,
   set: (count: number | null) => void,
 ): (filters: StoreFilters) => void {
-  return debounce((filters: StoreFilters) => {
-    void getStore()?.countMatching(filters).then(set);
-  }, STAGED_PRICE_MS);
+  // Not cancelled: a late count lands on whatever the host shows by then.
+  const delay = new Coalesced();
+  return (filters: StoreFilters) =>
+    delay.schedule(STAGED_PRICE_MS, () => void getStore()?.countMatching(filters).then(set));
 }
 
 /** What a filter control does to the store it is pointed at. */

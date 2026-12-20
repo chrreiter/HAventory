@@ -51,6 +51,7 @@ from .models import (
     AttachmentMeta,
     Item,
     serialize_status_definition,
+    serialize_status_definitions,
 )
 from .repository import UNSET, Repository, RepositorySnapshot
 from .runtime import loaded_runtime
@@ -514,7 +515,7 @@ def _op_status_update(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
 
 def _op_status_reorder(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     ordered = _repo(hass).reorder_statuses(payload["slugs"])
-    return Written("status", [serialize_status_definition(d) for d in ordered], "reordered")
+    return Written("status", serialize_status_definitions(ordered), "reordered")
 
 
 def _op_status_delete(hass: HomeAssistant, payload: dict[str, Any]) -> Written:

@@ -1,4 +1,5 @@
 import { t, tn } from '../i18n';
+import { Coalesced } from '../store/scheduling';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
@@ -9,9 +10,8 @@ import { itemPathParts, pathLabel } from '../ui/location-path';
 import { isOrInside } from '../ui/relations';
 import type { RelationBindings } from '../ui/relations';
 import { emitter } from '../events';
-import type { HvEvent } from '../events';
 import type { AreaRef, Item } from '../store/types';
-import './hv-item-search';
+import { focusItemPicker, itemPicker } from './hv-item-search';
 
 /**
  * The read sheet's view of the items around one item: the container it sits
@@ -201,7 +201,7 @@ export class HVItemRelations extends LitElement {
   private readonly _emit = emitter<'hv-item-relations'>(this);
   private _watching: RelationBindings | null = null;
   private _unwatch: (() => void) | null = null;
-  private _refresh: ReturnType<typeof setTimeout> | null = null;
+  private readonly _refresh = new Coalesced();
 
   /**
    * Another item, a link made or lost, or a count that moved. An edit to a
@@ -244,8 +244,7 @@ export class HVItemRelations extends LitElement {
     this._unwatch?.();
     this._unwatch = null;
     this._watching = null;
-    if (this._refresh !== null) clearTimeout(this._refresh);
-    this._refresh = null;
+    this._refresh.cancel();
   }
 
   /**
@@ -263,11 +262,9 @@ export class HVItemRelations extends LitElement {
       this._related.some((i) => i.id === id) ||
       this._contents.some((i) => i.id === id);
     if (!shown) return;
-    if (this._refresh !== null) clearTimeout(this._refresh);
-    this._refresh = setTimeout(() => {
-      this._refresh = null;
+    this._refresh.schedule(REFRESH_MS, () => {
       if (this.item && this.relations) void this._load(this.item, this.relations);
-    }, REFRESH_MS);
+    });
   }
 
   /**
@@ -349,20 +346,19 @@ export class HVItemRelations extends LitElement {
 
   private _renderSearch(item: Item) {
     const link = this._searching === 'link';
-    return html`<hv-item-search
-      data-testid=${link ? 'relation-link-search' : 'relation-put-search'}
-      .search=${this.relations?.search ?? null}
-      .exclude=${new Set(link ? [item.id, ...item.related_ids] : this._contents.map((c) => c.id))}
-      .excludeWhere=${link ? null : (candidate: Item) => this._cannotGoInside(candidate, item)}
-      .areas=${this.areas}
-      placeholder=${t(link ? 'hv.relations.linkSearch' : 'hv.relations.putSearch')}
-      @pick=${(e: HvEvent<'hv-item-search', 'pick'>) => {
-        e.stopPropagation();
-        if (link) this._emit('link', { item: e.detail.item });
-        else this._emit('put-inside', { item: e.detail.item });
+    return itemPicker({
+      testid: link ? 'relation-link-search' : 'relation-put-search',
+      search: this.relations?.search ?? null,
+      exclude: new Set(link ? [item.id, ...item.related_ids] : this._contents.map((c) => c.id)),
+      excludeWhere: link ? null : (candidate: Item) => this._cannotGoInside(candidate, item),
+      areas: this.areas,
+      placeholder: t(link ? 'hv.relations.linkSearch' : 'hv.relations.putSearch'),
+      onPick: (picked) => {
+        if (link) this._emit('link', { item: picked });
+        else this._emit('put-inside', { item: picked });
         this._searching = null;
-      }}
-    ></hv-item-search>`;
+      },
+    });
   }
 
   /** The box itself, anything holding it (a loop), or anything already directly in it. */
@@ -373,8 +369,7 @@ export class HVItemRelations extends LitElement {
   private async _startSearch(kind: 'link' | 'put') {
     this._addOpen = false;
     this._searching = kind;
-    await this.updateComplete;
-    this.shadowRoot?.querySelector('hv-item-search')?.focus();
+    await focusItemPicker(this);
   }
 
   /** A new item inside, or one already in the inventory moved in. */

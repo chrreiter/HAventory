@@ -179,7 +179,7 @@ def test_unset_leaves_parent_and_area_alone_while_none_clears_them() -> None:
     ("kwargs", "message"),
     [
         ({"parent_id": 3}, "parent_id must be a UUID v4 string or null"),
-        ({"area_id": 3}, "area_id must be a string or null"),
+        ({"area_id": 3}, "area_id must be a non-empty string or null"),
     ],
 )
 def test_an_untyped_payload_value_is_refused(kwargs: dict[str, object], message: str) -> None:

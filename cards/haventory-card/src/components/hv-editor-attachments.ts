@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { serverErrorText } from '../store/server-error';
+import { errorText } from '../store/server-error';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { emitter } from '../events';
@@ -52,9 +52,6 @@ const removeCopy = (kind: AttachmentKind): { heading: string; message: string } 
       };
 
 /** The refusal on a rejected command, whatever shape the rejection arrived in. */
-function errorText(err: unknown): string {
-  return serverErrorText(err, t('hv.editor.upload.failed'));
-}
 
 /**
  * The item editor's photo strip and document list, with the upload queue under
@@ -428,7 +425,7 @@ export class HVEditorAttachments extends LitElement {
         id: `${prefix}-${(this._uploadSeq += 1)}`,
         name,
         state: 'error',
-        message: errorText(err),
+        message: errorText(err, 'hv.editor.upload.failed'),
         file: null,
         kind,
       },
@@ -477,7 +474,7 @@ export class HVEditorAttachments extends LitElement {
       this._uploaded = await media.upload(item.id, file, entry.kind);
       this._uploads = this._uploads.filter((u) => u.id !== entry.id);
     } catch (err) {
-      this._patchUpload(entry.id, { state: 'error', message: errorText(err) });
+      this._patchUpload(entry.id, { state: 'error', message: errorText(err, 'hv.editor.upload.failed') });
     }
   }
 

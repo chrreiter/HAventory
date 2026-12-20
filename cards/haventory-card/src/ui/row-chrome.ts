@@ -3,7 +3,7 @@ import type { TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { t, tn } from '../i18n';
 import { icon } from './icons';
-import { formatDate, isOverdue } from './relative-time';
+import { formatDate, isDue, isOverdue } from './relative-time';
 import { DEFAULT_STATUS, renderStatusChip } from './status';
 import { MEDIA_VARIANT_THUMB, ROW_THUMB_SIZE, attachmentNameToken, pictureAlt, pictures } from './media';
 import type { MediaUrls, PictureFallback } from './media';
@@ -19,6 +19,23 @@ import type { OverflowMenuEntry } from '../components/hv-overflow-menu';
 /** True when an item is at or under its low-stock threshold. */
 export function isLowStock(item: Item): boolean {
   return typeof item.low_stock_threshold === 'number' && item.quantity <= item.low_stock_threshold;
+}
+
+/** What an item's dates and count ask for today, as every row and sheet flags it. */
+export interface DueState {
+  low: boolean;
+  /** The due date has passed: the day itself is not yet late. */
+  overdue: boolean;
+  /** Inspection is due on the day itself, unlike the due date. */
+  inspectionDue: boolean;
+}
+
+export function dueState(item: Item, now: number = Date.now()): DueState {
+  return {
+    low: isLowStock(item),
+    overdue: isOverdue(item.due_date, now),
+    inspectionDue: isDue(item.inspection_date, now),
+  };
 }
 
 /**

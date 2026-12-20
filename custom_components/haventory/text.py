@@ -50,3 +50,8 @@ def normalize_text_for_sort(text: str) -> str:
         # Recomposed so Hangul is matched and sorted by syllable, not by jamo.
         text = unicodedata.normalize("NFC", stripped)
     return " ".join(text.split()).casefold()
+
+
+def category_key(category: str | None) -> str:
+    """A category's grouping key: trimmed and casefolded, accents kept (unlike sort)."""
+    return (category or "").strip().casefold()

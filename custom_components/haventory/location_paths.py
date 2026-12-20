@@ -48,6 +48,7 @@ def location_chain_to_root(
     """
 
     chain = list(walk_location_chain(leaf_id, locations_by_id=locations_by_id))
+    # Not `require_reference`: callers checked the leaf, so a miss is a broken tree.
     if not chain:
         raise ValidationError("location_id must reference an existing location")
     last_parent = chain[-1].parent_id

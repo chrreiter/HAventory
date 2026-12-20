@@ -1,11 +1,11 @@
 import { t } from '../i18n';
+import { includesText, normalizeTag, normalizeTags, sameList } from '../utils/text';
 import { emitter } from '../events';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, tagLabel } from '../ui/chip';
 import { icon } from '../ui/icons';
-import { normalizeTags } from '../ui/item-form';
 
 /**
  * Tag editor: removable chips plus a ghost "Add tag…" input with suggestions.
@@ -102,7 +102,7 @@ export class HVChipInput extends LitElement {
   private _add(raw: string) {
     const next = normalizeTags([...this.values, raw]);
     this._draft = '';
-    if (next.length !== this.values.length || next.join(' ') !== this.values.join(' ')) this._emit(next);
+    if (!sameList(next, this.values)) this._emit(next);
   }
 
   private _remove(tag: string) {
@@ -110,10 +110,9 @@ export class HVChipInput extends LitElement {
   }
 
   private get _visibleSuggestions(): string[] {
-    const needle = this._draft.trim().toLowerCase();
     return this.suggestions
-      .filter((s) => !this.values.includes(s.toLowerCase()))
-      .filter((s) => !needle || s.toLowerCase().includes(needle))
+      .filter((s) => !this.values.includes(normalizeTag(s)))
+      .filter((s) => includesText(s, this._draft))
       .slice(0, 3);
   }
 

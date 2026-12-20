@@ -25,6 +25,8 @@ from pytest_homeassistant_custom_component.components.diagnostics import (
     get_diagnostics_for_config_entry,
 )
 
+from record_helpers import stored_payload
+
 ITEM_ID = str(uuid.uuid4())
 LOCATION_ID = str(uuid.uuid4())
 CARD_TITLE = "Haus Hoffmann Vorratskammer"
@@ -70,7 +72,7 @@ async def test_the_download_reports_shape_and_never_content(
 ) -> None:
     """Counts, versions, health and bundle state — and not one stored name."""
 
-    hass_storage[STORAGE_KEY] = {"version": 1, "key": STORAGE_KEY, "data": _store_data()}
+    hass_storage[STORAGE_KEY] = stored_payload(_store_data())
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -128,7 +130,7 @@ async def test_an_entry_whose_setup_failed_still_downloads(
     """
 
     data = {**_store_data(), "schema_version": CURRENT_SCHEMA_VERSION + 1}
-    hass_storage[STORAGE_KEY] = {"version": 1, "key": STORAGE_KEY, "data": data}
+    hass_storage[STORAGE_KEY] = stored_payload(data)
     monkeypatch.setattr(diagnostics, "_CARD_BUNDLE_PATH", tmp_path / "haventory-card.js")
     entry = MockConfigEntry(domain=DOMAIN, data={}, title="HAventory")
     entry.add_to_hass(hass)

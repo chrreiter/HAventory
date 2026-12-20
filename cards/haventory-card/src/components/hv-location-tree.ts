@@ -16,6 +16,7 @@ import { counted } from '../ui/plural';
 import type { AreaGroup } from '../store/location-tree';
 import type { AreaItemCount, AreaRef, LocationTreeNode } from '../store/types';
 import { emitter } from '../events';
+import { onEnter, onEscape } from '../ui/keyboard';
 
 /** The tail of ungrouped roots, keyed like a group so it collapses like one. */
 const NO_AREA_KEY = 'no-area';
@@ -807,15 +808,8 @@ export class HVLocationTree extends LitElement {
             this._newName = (e.target as HTMLInputElement).value;
           }}
           @keydown=${(e: KeyboardEvent) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              this._submitCreate();
-            } else if (e.key === 'Escape') {
-              // Escape closes the field only, not the picker or form around it.
-              e.preventDefault();
-              e.stopPropagation();
-              this._creating = null;
-            }
+            // Escape closes the field only, not the picker or form around it.
+            if (!onEscape(() => (this._creating = null))(e)) onEnter(() => this._submitCreate())(e);
           }}
         />
         <button

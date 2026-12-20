@@ -41,10 +41,8 @@ from .exceptions import (
     ConflictError,
     NotFoundError,
     ValidationError,
-    error_code,
-    log_exc_info,
-    log_severity,
-    translation_fields,
+    error_body,
+    log_refusal,
 )
 from .import_export import POLICIES, Policy
 from .logs import context_logger
@@ -52,7 +50,7 @@ from .models import (
     ATTACHMENT_KINDS,
     AttachmentMeta,
     new_uuid4,
-    serialize_status_definition,
+    serialize_status_definitions,
     validate_attachment_meta,
 )
 from .query import validate_area_filter, validate_item_filter, validate_sort
@@ -61,7 +59,7 @@ from .runtime import Subscription, loaded_runtime
 from .serialization import serialize_item, serialize_location
 from .subscriptions import register_subscription, unregister_subscription
 from .timestamps import iso_utc_now
-from .validation import normalize_string_list
+from .validation import normalize_string_list, require_int
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -98,19 +96,9 @@ def _error_envelope(
 
 
 def _log_rejection(exc: Exception, context: dict[str, Any]) -> dict[str, Any]:
-    """Log one refusal at the level its code earns; return the wire's error body.
-
-    Shared by a whole command and one bulk row, so both log a refusal alike.
-    """
-
-    code = error_code(exc)
-    LOGGER.log(
-        log_severity(code, exc),
-        str(exc),
-        extra={**context},
-        exc_info=log_exc_info(code, exc),
-    )
-    return {"code": code, "message": str(exc), **translation_fields(exc)}
+    """Log a refusal and return its error body."""
+    log_refusal(LOGGER, exc, context)
+    return error_body(exc)
 
 
 def _context_from_msg(op: str, msg: _Msg, fields: tuple[str, ...]) -> dict[str, Any]:
@@ -296,7 +284,7 @@ async def ws_config(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
         # `null` leaves the choice to the dashboard's own `quick_filters:`; an
         # empty list is an explicit choice of no pills. The two never collapse.
         "quick_filters": runtime.quick_filters,
-        "statuses": [serialize_status_definition(d) for d in _repo(hass).list_statuses()],
+        "statuses": serialize_status_definitions(_repo(hass).list_statuses()),
         "media": {
             "picture_mime_types": list(ATTACHMENT_PICTURE_MIME_TYPES),
             "max_pictures_per_item": MAX_PICTURES_PER_ITEM,
@@ -814,8 +802,8 @@ async def ws_item_list(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     cursor = msg.get("cursor")
     validate_item_filter(flt)
     validate_sort(sort)
-    if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int)):
-        raise ValidationError("limit must be an integer")
+    if limit is not None:
+        require_int(limit, field_name="limit")
     if cursor is not None and (not isinstance(cursor, str) or not cursor):
         # Omitting the key is how a caller asks for page one.
         raise ValidationError("cursor must be a non-empty string")
@@ -917,7 +905,7 @@ async def ws_location_move_subtree(hass: HomeAssistant, conn: _Conn, msg: _Msg) 
 
 @_command("haventory/status/list")
 async def ws_status_list(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    data = [serialize_status_definition(d) for d in _repo(hass).list_statuses()]
+    data = serialize_status_definitions(_repo(hass).list_statuses())
     conn.send_message(websocket_api.result_message(msg["id"], data))
 
 
@@ -1103,9 +1091,10 @@ async def ws_import_execute(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None
             extra={"op": "import_execute", "error_count": len(errors)},
         )
         refusal = ValidationError("import document is invalid", key="import_document_invalid")
-        error = {"code": "validation_error", "message": str(refusal), **translation_fields(refusal)}
         conn.send_message(
-            _error_envelope(msg["id"], error, {"op": "import_execute", "errors": errors})
+            _error_envelope(
+                msg["id"], error_body(refusal), {"op": "import_execute", "errors": errors}
+            )
         )
         return
 

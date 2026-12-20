@@ -19,7 +19,13 @@ from typing import Any, Final, TypeVar
 
 from .calendar_projection import next_occurrence_after
 from .exceptions import ConflictError, NotFoundError, ValidationError
-from .item_writes import ItemCreate, ItemUpdate, apply_item_update, create_item_from_create
+from .item_writes import (
+    ItemCreate,
+    ItemUpdate,
+    apply_item_update,
+    bumped,
+    create_item_from_create,
+)
 from .load_report import LoadReport, PlaceBreak, load_rows
 from .location_paths import (
     build_location_path,
@@ -60,14 +66,18 @@ from .query import (
     selected_tags,
     sort_items,
 )
-from .timestamps import monotonic_timestamp_after, today_local_date
+from .text import category_key
+from .timestamps import today_local_date
 from .validation import (
     CONTAINER_MAX_DEPTH,
     CONTENTS_ON_DELETE,
     RELATED_MAX_COUNT,
     parse_uuid4,
     parse_uuid4_list,
+    require_int,
+    require_reference,
     require_string_list,
+    validate_area_id,
     validate_status_slug,
     validate_write_name,
 )
@@ -257,12 +267,7 @@ class Repository:
         affected = [item_id for item_id, item in self._items_by_id.items() if item.status == slug]
         for item_id in affected:
             current = self._items_by_id[item_id]
-            updated = replace(
-                current,
-                status=target,
-                updated_at=monotonic_timestamp_after(current.updated_at),
-                version=current.version + 1,
-            )
+            updated = bumped(current, status=target)
             self._reindex_item_replacement(current, updated)
         return affected
 
@@ -290,7 +295,7 @@ class Repository:
         for tag in item.tags:
             self._add_to_bucket(self._tags_to_item_ids, tag, item_key)
 
-        cat = (item.category or "").strip().casefold()
+        cat = category_key(item.category)
         if cat:
             self._add_to_bucket(self._category_to_item_ids, cat, item_key)
 
@@ -321,7 +326,7 @@ class Repository:
         for tag in item.tags:
             self._remove_from_bucket(self._tags_to_item_ids, tag, item_key)
 
-        cat = (item.category or "").strip().casefold()
+        cat = category_key(item.category)
         if cat:
             self._remove_from_bucket(self._category_to_item_ids, cat, item_key)
 
@@ -391,14 +396,8 @@ class Repository:
             return current_area, False
         if area_id is None:
             return None, current_area is not None
-        if isinstance(area_id, str):
-            candidate = area_id.strip()
-            if not candidate:
-                raise ValidationError(
-                    "area_id must be a non-empty string or null", key="area_blank"
-                )
-            return candidate, candidate != current_area
-        raise ValidationError("area_id must be a string or null")
+        candidate = validate_area_id(area_id)
+        return candidate, candidate != current_area
 
     def _find_location_root(self, location_key: str) -> str:
         """The id at the top of the tree ``location_key`` sits in.
@@ -431,9 +430,13 @@ class Repository:
         location_key: str,
         target_parent_id: uuid.UUID | None,
     ) -> None:
-        if target_parent_id is not None and str(target_parent_id) not in self._locations_by_id:
-            raise ValidationError(
-                "parent_id must reference an existing location", key="parent_not_found"
+        if target_parent_id is not None:
+            require_reference(
+                target_parent_id,
+                self._locations_by_id,
+                field_name="parent_id",
+                entity="location",
+                key="parent_not_found",
             )
         if str(target_parent_id) == location_key:
             raise ValidationError(
@@ -737,12 +740,7 @@ class Repository:
                 links.discard(item_uuid)
             if links == set(other.related_ids):
                 continue
-            updated = replace(
-                other,
-                related_ids=sorted_ids(links),
-                updated_at=monotonic_timestamp_after(other.updated_at),
-                version=other.version + 1,
-            )
+            updated = bumped(other, related_ids=sorted_ids(links))
             self._reindex_item_replacement(other, updated)
 
     def create_item(self, payload: ItemCreate) -> Item:
@@ -867,17 +865,12 @@ class Repository:
             kept = sorted_ids(r for r in partner.related_ids if r not in gone_ids)
             self._reindex_item_replacement(
                 partner,
-                replace(
-                    partner,
-                    related_ids=kept,
-                    updated_at=monotonic_timestamp_after(partner.updated_at),
-                    version=partner.version + 1,
-                ),
+                bumped(partner, related_ids=kept),
             )
         if contents == "release":
             for content_key in direct:
                 held = self._items_by_id[content_key]
-                released = replace(
+                released = bumped(
                     held,
                     location_id=item.location_id,
                     area_id=item.area_id,
@@ -885,8 +878,6 @@ class Repository:
                     location_path=(
                         item.location_path if item.location_id is not None else EMPTY_LOCATION_PATH
                     ),
-                    updated_at=monotonic_timestamp_after(held.updated_at),
-                    version=held.version + 1,
                 )
                 self._reindex_item_replacement(
                     held, self._derive_containment(released, self._items_by_id)
@@ -902,9 +893,7 @@ class Repository:
         self, item_id: str | uuid.UUID, delta: object, *, expected_version: int | None = None
     ) -> Item:
         # Typed `object` so the refusal names the field; a bool is not +/-1.
-        if isinstance(delta, bool) or not isinstance(delta, int):
-            raise ValidationError("delta must be an integer")
-        new_q = self.get_item(item_id).quantity + delta
+        new_q = self.get_item(item_id).quantity + require_int(delta, field_name="delta")
         return self.set_quantity(item_id, new_q, expected_version=expected_version)
 
     def set_quantity(
@@ -984,12 +973,7 @@ class Repository:
         """
 
         current = self._item_at_version(item_id, expected_version)
-        updated = replace(
-            current,
-            attachments=tuple(attachments),
-            updated_at=monotonic_timestamp_after(current.updated_at),
-            version=current.version + 1,
-        )
+        updated = bumped(current, attachments=tuple(attachments))
         self._reindex_item_replacement(current, updated)
         return updated
 
@@ -1315,7 +1299,7 @@ class Repository:
         by_category: dict[str, int] = {}
         by_tag: dict[str, int] = {}
         for item in matches:
-            key = (item.category or "").strip().casefold()
+            key = category_key(item.category)
             if key:
                 by_category[key] = by_category.get(key, 0) + 1
             for tag in item.tags:
@@ -1406,9 +1390,13 @@ class Repository:
     ) -> Location:
         name = validate_write_name(name)
         parent = parse_uuid4(parent_id, field_name="parent_id") if parent_id is not None else None
-        if parent is not None and str(parent) not in self._locations_by_id:
-            raise ValidationError(
-                "parent_id must reference an existing location", key="parent_not_found"
+        if parent is not None:
+            require_reference(
+                parent,
+                self._locations_by_id,
+                field_name="parent_id",
+                entity="location",
+                key="parent_not_found",
             )
         parsed_area, _ = self._parse_area_change(area_id, None)
         lineage = (

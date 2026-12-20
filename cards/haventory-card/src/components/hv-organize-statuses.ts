@@ -35,6 +35,7 @@ import {
 import { SliceWatch } from '../ui/slice-watch';
 import type { Store } from '../store/store';
 import type { StatusColorValue, StatusDefinition, StoreState } from '../store/types';
+import { onEnter } from '../ui/keyboard';
 
 /**
  * What the colour input opens on, since a native one has no empty state. It is
@@ -505,9 +506,7 @@ export class HVOrganizeStatuses extends LitElement {
               this._statusLabel = (e.target as HTMLInputElement).value;
               this._statusError = null;
             }}
-            @keydown=${(e: KeyboardEvent) => {
-              if (e.key === 'Enter') void this._saveStatus();
-            }}
+            @keydown=${onEnter(() => void this._saveStatus())}
           />
           <span class="status-slug" data-testid="status-slug-preview" title=${derived}
             >${derived}</span

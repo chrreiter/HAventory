@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Container, Iterable, Mapping
 from datetime import datetime
 from typing import Final
 
@@ -126,28 +126,29 @@ def parse_uuid4_list(value: object, *, field_name: str) -> list[uuid.UUID]:
     return ids
 
 
+def _trimmed_unique(texts: Iterable[str], *, casefold: bool) -> list[str]:
+    """Trim (and optionally casefold) each text, dropping blanks and repeats, in order."""
+
+    seen: set[str] = set()
+    result: list[str] = []
+    for raw in texts:
+        text = raw.strip().casefold() if casefold else raw.strip()
+        if text and text not in seen:
+            seen.add(text)
+            result.append(text)
+    return result
+
+
 def normalize_tags(tags: list[str] | None) -> list[str]:
     """Lowercase, trim, and de-duplicate a list of tags, preserving order.
 
-    The tolerant reader for an import document. A client's tag list goes
-    through :func:`validate_tags` or :func:`selected_tags`, which refuse a
-    value that is not a list of strings.
+    The tolerant reader for an import document: a ``None`` entry is skipped and
+    any other value is read as its text. A client's tag list goes through
+    :func:`validate_tags` or :func:`selected_tags`, which refuse a value that is
+    not a list of strings, and fold it the same way.
     """
 
-    if not tags:
-        return []
-    seen: set[str] = set()
-    result: list[str] = []
-    for raw in tags:
-        if raw is None:
-            continue
-        tag = str(raw).strip().casefold()
-        if not tag:
-            continue
-        if tag not in seen:
-            seen.add(tag)
-            result.append(tag)
-    return result
+    return _trimmed_unique((str(raw) for raw in tags or () if raw is not None), casefold=True)
 
 
 def validate_required_name(value: object) -> str:
@@ -273,15 +274,23 @@ def require_string_list(value: object, *, field_name: str) -> list[str]:
 def normalize_string_list(value: object, *, field_name: str, casefold: bool = False) -> list[str]:
     """Normalize a list of strings a caller writes whole: trim, drop blanks, dedupe."""
 
-    seen: set[str] = set()
-    result: list[str] = []
-    for raw in require_string_list(value, field_name=field_name):
-        text = raw.strip().casefold() if casefold else raw.strip()
-        if not text or text in seen:
-            continue
-        seen.add(text)
-        result.append(text)
-    return result
+    return _trimmed_unique(require_string_list(value, field_name=field_name), casefold=casefold)
+
+
+def require_int(value: object, *, field_name: str, minimum: int | None = None) -> int:
+    """Return ``value`` if it is an int (not a bool) at least ``minimum``."""
+    if type(value) is not int or (minimum is not None and value < minimum):
+        bound = f" of at least {minimum}" if minimum is not None else ""
+        raise ValidationError(f"{field_name} must be an integer{bound}")
+    return value
+
+
+def require_reference(
+    value: uuid.UUID | str, known: Container[str], *, field_name: str, entity: str, key: str
+) -> None:
+    """Refuse a payload id naming no stored ``entity`` (``validation_error``, not ``not_found``)."""
+    if str(value) not in known:
+        raise ValidationError(f"{field_name} must reference an existing {entity}", key=key)
 
 
 def validate_due_date_rules(*, checked_out: bool, due_date: str | None) -> str | None:

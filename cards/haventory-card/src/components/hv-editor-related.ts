@@ -1,17 +1,15 @@
 import { t } from '../i18n';
 import { LitElement, css, html } from 'lit';
-import { customElement, property, query, state } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { editorFields } from '../ui/editor-fields';
 import { chip } from '../ui/chip';
 import { icon } from '../ui/icons';
 import { itemPathParts, pathLabel } from '../ui/location-path';
 import { emitter } from '../events';
-import type { HvEvent } from '../events';
 import type { RelationBindings } from '../ui/relations';
 import type { AreaRef, Item } from '../store/types';
-import './hv-item-search';
-import type { HVItemSearch } from './hv-item-search';
+import { focusItemPicker, itemPicker } from './hv-item-search';
 
 /**
  * The item editor's related items: a chip per linked item and a search to link
@@ -89,8 +87,6 @@ export class HVEditorRelated extends LitElement {
   /** The linked items met so far, by id: a chip's name and, as its title, where it is. */
   @state() private _known: ReadonlyMap<string, Item> = new Map();
 
-  @query('hv-item-search') private _search!: HVItemSearch | null;
-
   private readonly _emit = emitter<'hv-editor-related'>(this);
   private _namesLoaded = false;
 
@@ -117,13 +113,10 @@ export class HVEditorRelated extends LitElement {
 
   private async _openSearch() {
     this._open = true;
-    await this.updateComplete;
-    this._search?.focus();
+    await focusItemPicker(this);
   }
 
-  private _onPick = (e: HvEvent<'hv-item-search', 'pick'>) => {
-    e.stopPropagation();
-    const { item } = e.detail;
+  private _onPick = (item: Item) => {
     this._remember([item]);
     if (!this.value.includes(item.id)) this._emit('change', { related: [...this.value, item.id] });
   };
@@ -176,15 +169,15 @@ export class HVEditorRelated extends LitElement {
       }
       ${
         this._open
-          ? html`<hv-item-search
-            data-testid="editor-related-search"
-            .search=${this.relations.search}
-            .exclude=${new Set([...this.value, ...(this.itemId ? [this.itemId] : [])])}
-            .areas=${this.areas}
-            ?mobile=${this.mobile}
-            placeholder=${t('hv.relations.linkSearch')}
-            @pick=${this._onPick}
-          ></hv-item-search>`
+          ? itemPicker({
+              testid: 'editor-related-search',
+              search: this.relations.search,
+              exclude: new Set([...this.value, ...(this.itemId ? [this.itemId] : [])]),
+              areas: this.areas,
+              mobile: this.mobile,
+              placeholder: t('hv.relations.linkSearch'),
+              onPick: this._onPick,
+            })
           : html`<button type="button" class="open-link" data-testid="editor-related-open" @click=${() => void this._openSearch()}>
             ${icon('plus', 16)}${t('hv.relations.linkAnother')}
           </button>`

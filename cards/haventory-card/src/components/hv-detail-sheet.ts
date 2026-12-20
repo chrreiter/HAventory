@@ -7,12 +7,12 @@ import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
 import { icon } from '../ui/icons';
 import { onDayChange } from '../ui/day-clock';
-import { formatDate, isDue, isOverdue, relativeTime } from '../ui/relative-time';
+import { formatDate, relativeTime } from '../ui/relative-time';
 import { customFieldLabel } from '../ui/field-label';
 import { canBumpReminder, hasReminder, isReminderDue, reminderSummary } from '../ui/reminder';
 import { inferType } from '../ui/item-form';
 import { DEFAULT_STATUS, renderStatusChip } from '../ui/status';
-import { checkedOutText, isLowStock } from '../ui/row-chrome';
+import { checkedOutText, dueState } from '../ui/row-chrome';
 import {
   areaMarkName,
   itemPathParts,
@@ -751,11 +751,7 @@ export class HVDetailSheet extends LitElement {
   }
 
   private _renderRead(item: Item) {
-    const low = isLowStock(item);
-    const overdue = isOverdue(item.due_date);
-    // `inspection_date` is the day the item is next due to be inspected, so
-    // that day is already asking — inclusive, unlike the due date above.
-    const inspectionDue = isDue(item.inspection_date);
+    const { low, overdue, inspectionDue } = dueState(item);
     const parts = itemPathParts(item, this.areas);
     const customEntries = Object.entries(item.custom_fields ?? {});
 

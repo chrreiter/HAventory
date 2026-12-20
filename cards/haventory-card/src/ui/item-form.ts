@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { normalizeTags, sameList } from '../utils/text';
 import { PATH_SEPARATOR, itemPathParts, prettyPath } from './location-path';
 import type {
   Item,
@@ -301,9 +302,7 @@ export function customFieldsFrom(model: ItemFormModel): Record<string, ScalarVal
 }
 
 /** Tags as the backend stores them: trimmed, lowercased, deduplicated, in order. */
-export function normalizeTags(tags: readonly string[]): string[] {
-  return [...new Set(tags.map((raw) => raw.trim().toLowerCase()).filter(Boolean))];
-}
+export { normalizeTags };
 
 /** Every field a create names and an update may name, as the wire spells them. */
 type CommonFields = ReturnType<typeof commonFields>;
@@ -412,7 +411,7 @@ export function isDirty(
     model.locationId !== baseline.locationId ||
     model.areaId !== baseline.areaId ||
     (model.container?.id ?? null) !== (baseline.container?.id ?? null) ||
-    [...model.related].sort().join(' ') !== [...baseline.related].sort().join(' ') ||
+    !sameList([...model.related].sort(), [...baseline.related].sort()) ||
     model.checkedOut !== baseline.checkedOut ||
     model.dueDate !== baseline.dueDate ||
     model.checkoutNote !== baseline.checkoutNote ||
@@ -425,6 +424,6 @@ export function isDirty(
   ) {
     return true;
   }
-  if (normalizeTags(model.tags).join(' ') !== normalizeTags(baseline.tags).join(' ')) return true;
+  if (!sameList(normalizeTags(model.tags), normalizeTags(baseline.tags))) return true;
   return JSON.stringify(customFieldsFrom(model)) !== JSON.stringify(customFieldsFrom(baseline));
 }

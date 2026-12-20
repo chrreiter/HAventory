@@ -54,18 +54,11 @@ from custom_components.haventory.validation import (
     validate_tags,
 )
 
+from record_helpers import make_location
+
 UUID4_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", re.I
 )
-
-
-def _make_location(id: str, name: str, parent_id: str | None) -> Location:
-    return Location(
-        id=uuid.UUID(id),
-        parent_id=(uuid.UUID(parent_id) if parent_id is not None else None),
-        name=name,
-        path=EMPTY_LOCATION_PATH,
-    )
 
 
 def test_create_with_defaults_and_optionals() -> None:
@@ -136,9 +129,9 @@ def test_denormalized_location_path_generation() -> None:
     root_id = str(uuid.uuid4())
     mid_id = str(uuid.uuid4())
     leaf_id = str(uuid.uuid4())
-    root = _make_location(root_id, "Garage", None)
-    mid = _make_location(mid_id, "Shelf A", root_id)
-    leaf = _make_location(leaf_id, "Bin 3", mid_id)
+    root = make_location(root_id, "Garage", None)
+    mid = make_location(mid_id, "Shelf A", root_id)
+    leaf = make_location(leaf_id, "Bin 3", mid_id)
     path = build_location_path([root, mid, leaf])
 
     assert isinstance(path, LocationPath)
@@ -170,8 +163,8 @@ def test_the_chain_walk_ends_on_a_loop_instead_of_following_it() -> None:
     first_id = str(uuid.uuid4())
     second_id = str(uuid.uuid4())
     by_id = {
-        first_id: _make_location(first_id, "First", second_id),
-        second_id: _make_location(second_id, "Second", first_id),
+        first_id: make_location(first_id, "First", second_id),
+        second_id: make_location(second_id, "Second", first_id),
     }
 
     walked = list(walk_location_chain(first_id, locations_by_id=by_id))
@@ -195,7 +188,7 @@ def test_a_chain_that_reaches_no_root_is_refused(parent_id: str | None, message:
 
     leaf_id = str(uuid.uuid4())
     missing_id = str(uuid.uuid4())
-    leaf = _make_location(leaf_id, "Bin 3", missing_id if parent_id is None else leaf_id)
+    leaf = make_location(leaf_id, "Bin 3", missing_id if parent_id is None else leaf_id)
 
     with pytest.raises(ValidationError, match=message):
         build_location_path_from_map(leaf_id, locations_by_id={leaf_id: leaf})

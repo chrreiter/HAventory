@@ -16,10 +16,11 @@ import {
 import type { PathSegment } from '../ui/location-path';
 import { icon } from '../ui/icons';
 import { onDayChange } from '../ui/day-clock';
-import { formatDate, isDue, isOverdue } from '../ui/relative-time';
+import { formatDate } from '../ui/relative-time';
 import { statusLabel } from '../ui/status';
 import {
   checkedOutText,
+  dueState,
   isLowStock,
   renderContentsBadge,
   renderNameChips,
@@ -411,10 +412,7 @@ export class HVListRow extends LitElement {
   override render() {
     const item = this.item;
     if (!item) return null;
-    const low = isLowStock(item);
-    const overdue = isOverdue(item.due_date);
-    // Inclusive, unlike the due date: the inspection day is already asking.
-    const inspectionDue = isDue(item.inspection_date);
+    const { low, overdue, inspectionDue } = dueState(item);
     const parts = itemPathParts(item, this.areas);
     const areaMark = areaMarkName(parts.areaName, parts.path);
     const secondary = this._pathAndCategory(parts.segments, item.category);

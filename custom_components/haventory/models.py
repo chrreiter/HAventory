@@ -717,6 +717,12 @@ def serialize_status_definition(definition: StatusDefinition) -> dict[str, Any]:
     }
 
 
+def serialize_status_definitions(definitions: Iterable[StatusDefinition]) -> list[dict[str, Any]]:
+    """Serialize an ordered run of status definitions, keeping their order."""
+
+    return [serialize_status_definition(d) for d in definitions]
+
+
 _SEED_STATUSES: Final[tuple[tuple[str, str, str, str], ...]] = (
     ("ok", "OK", "green", "check"),
     ("missing", "Missing", "amber", "alert"),

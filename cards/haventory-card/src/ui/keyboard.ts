@@ -25,15 +25,29 @@ export function hasCommandKey(nav: KeyboardPlatform = navigator): boolean {
 }
 
 /**
- * A `keydown` listener that closes a surface on Escape and stops the key there,
- * so one Escape dismisses one thing.
+ * Closes a surface on Escape and stops the key, so one Escape dismisses one
+ * thing. Returns whether it handled the key.
  */
-export function onEscape(close: () => void): (e: KeyboardEvent) => void {
+export function onEscape(close: () => void): (e: KeyboardEvent) => boolean {
   return (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape') return false;
     e.preventDefault();
     e.stopPropagation();
     close();
+    return true;
+  };
+}
+
+/**
+ * Submits a one-line field on Enter, preventing an enclosing form's submit.
+ * The key still bubbles, so the editor's save chord hears it.
+ */
+export function onEnter(submit: () => void): (e: KeyboardEvent) => boolean {
+  return (e: KeyboardEvent) => {
+    if (e.key !== 'Enter') return false;
+    e.preventDefault();
+    submit();
+    return true;
   };
 }
 
