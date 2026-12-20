@@ -160,6 +160,11 @@ A comment earns its place by saying something the code cannot: a browser or plat
 an API contract, a required ordering, an accessibility requirement, a deliberate tradeoff.
 Write it in the present tense, about the code as it stands.
 
+Keep it short. A docstring or JSDoc block is one summary line, plus a short paragraph only
+when a constraint needs one. A comment is a line or two. If a block grows past that, it is
+usually explaining a design that belongs in `docs/` or in the PR description, or listing
+cases a test already names.
+
 - Do **not** narrate development history: what a component replaced, what an earlier
   version did, which work package introduced it. That context dies with the branch. Git
   history is where it belongs.
