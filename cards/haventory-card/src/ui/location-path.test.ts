@@ -141,9 +141,7 @@ describe('pathTitle', () => {
   });
 });
 
-// The pair a surface picks between: the title keeps the pairing whole because
-// it is the fallback for everything the label elides, and the label drops the
-// area once the path has opened with it.
+// The title keeps the full path as the fallback; the label drops the area once the path starts with it.
 describe('pathLabel', () => {
   it('drops an area the path opens with, where the title keeps it', () => {
     const parts = { areaName: 'Kitchen', path: 'Kitchen › Pantry' };
@@ -179,10 +177,7 @@ describe('elideSegments', () => {
     expect(names(elideSegments(segs('Garage › Shelf A')))).toBe('Garage › Shelf A');
   });
 
-  // The leaf is the whole point: it is the segment that says where the item
-  // actually is, and right-clipping was dropping exactly that. A phone row has
-  // ~200px for this line, and three real segments plus a category needs well
-  // over that, so three has to elide as well.
+  // The leaf is what elision must keep; a phone row has about 200px, so three segments elide too.
   it.each([
     [
       'drops the middle rather than the leaf',
@@ -213,9 +208,7 @@ describe('elideSegments', () => {
 });
 
 describe('elideMobileSegments', () => {
-  // The area still has to travel through the elision as the leading segment, or
-  // a deep path would drop it; what comes back is the same line with the area
-  // separated out for the row to mark instead of punctuate.
+  // The area stays as the leading segment through elision and is returned separately for the row to mark.
   it('keeps the room and the bin, and hands the room back on its own', () => {
     const result = elideMobileSegments('Garage', segs('Workshop › Parts Cabinet › Drawer A › Small Bin'));
     expect(result.area).toBe('Garage');
@@ -308,10 +301,7 @@ describe('renderAreaChip', () => {
     expect(chipOf('Kitchen')?.querySelector('.hv-sr-only')?.textContent).toContain('Area');
   });
 
-  // A household names its areas in Home Assistant, so the name can outrun the
-  // box the chip lands in. The wrapper is what the shared rule in ui/chip.ts
-  // elides — without it text-overflow has nothing to act on inside an
-  // inline-flex chip, and the name paints over whatever sits to its right.
+  // The wrapper is what `ui/chip.ts` elides; text-overflow does not act inside an inline-flex chip.
   it('wraps the name so it can elide inside a narrow box', () => {
     const label = chipOf('Ground Floor Utility Room')?.querySelector('.hv-chip-text');
     expect(label?.textContent).toBe('Ground Floor Utility Room');

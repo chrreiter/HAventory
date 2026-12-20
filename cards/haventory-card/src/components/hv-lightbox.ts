@@ -11,9 +11,8 @@ import { OverlayLayer } from '../ui/modal';
 import { onEscape } from '../ui/keyboard';
 
 /**
- * An item's photos at full size, with the arrows, the counter and Escape. The
- * host sets the index to open at and nulls it on `close`. Focus returns to the
- * opener, or to `onOpenerGone` once that control has left the document.
+ * An item's photos at full size. The host sets the index and nulls it on `close`; focus returns to the opener
+ * or `onOpenerGone`.
  */
 @customElement('hv-lightbox')
 export class HVLightbox extends LitElement {

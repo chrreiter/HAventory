@@ -1,7 +1,5 @@
-"""Planning an import and building an export document, with no Home Assistant.
-
-Covers the round trip, per-policy classification, what a document may omit or exceed, the
-refusal sentences the import sheet prints, and the name-collision warnings.
+"""Import planning and export documents without Home Assistant: round trip, policies, limits,
+refusal sentences, name collisions.
 """
 
 from __future__ import annotations
@@ -429,10 +427,8 @@ def test_a_document_refused_as_a_whole(doc: Any, path: str, fragment: str) -> No
     ]
 
 
-#: Every field-level refusal an item document can earn, spelled the way the
-#: import sheet prints it. The card renders each entry as "path: message"
-#: verbatim, so both halves are the contract: a row changing is a user-visible
-#: change whether or not the code still refuses.
+#: Every field-level refusal an item document can earn, as the import sheet prints "path: message";
+#: both halves are user-visible.
 _ITEM_REFUSALS: tuple[tuple[dict, str, str], ...] = (
     ({"id": None}, "items[0].id", "must be a non-empty UUID v4 string"),
     ({"id": "not-a-uuid"}, "items[0].id", "items[0].id must be a UUID v4 string"),

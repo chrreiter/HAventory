@@ -62,22 +62,14 @@ interface WorkspaceState {
   /** The container it files its item in, when it was opened from one. */
   newContainer: ContainerPick | null;
   editorBusy: boolean;
-  /**
-   * A refused save, shown inside the form: the store queues failures rather
-   * than throwing, and a tall form can scroll the banners out of sight.
-   */
+  /** A refused save, shown inside the form, since a tall form can scroll the banners out of sight. */
   editorError: string | null;
   /**
-   * Why a form or the read sheet here just closed: a delete this store did not
-   * send took its item. `unsaved` when the form held typing that went with it,
-   * `clean` for an untouched form or the read view. Cleared once dismissed, or
-   * once a form or sheet opens or closes again.
+   * Why a form or read sheet just closed: another member's delete took its item. `unsaved` if it held typing,
+   * `clean` otherwise; cleared on dismiss or the next open/close.
    */
   deletedElsewhere: 'unsaved' | 'clean' | null;
-  /**
-   * The last copy of the row being edited. A refetch can drop it from the list,
-   * and handing the editor `null` would wipe the typed edits.
-   */
+  /** The last copy of the row being edited, so a refetch dropping it does not wipe the typing. */
   pinnedItem: Item | null;
   /** Item shown in the read sheet, which is the phone's read surface. */
   detailItemId: string | null;
@@ -85,18 +77,13 @@ interface WorkspaceState {
   detailBack: { id: string; name: string } | null;
   /** Item whose check-out / due-date step is open, with where to anchor it. */
   checkout: Checkout | null;
-  /**
-   * Per item, how often `showLatest` started its form over. Part of the form's
-   * key, so a bump is a new form, built from the item as it now stands.
-   */
+  /** Per item, how often `showLatest` restarted its form; part of the form's key. */
   formResets: Readonly<Record<string, number>>;
 }
 
 /**
- * Everything both of the card's shells do to one item: the edit form and the
- * row it is open on, saving, the phone read sheet and the check-out step. Held
- * here once, as `HostSurfaces` holds the dialogs, so the compact card and the
- * expanded view cannot drift apart.
+ * Everything both card shells do to one item: the edit form, saving, the phone read sheet and the check-out
+ * step. Shared like `HostSurfaces` so the two cannot drift.
  */
 export class ItemWorkspace implements ReactiveController {
   private readonly ui: HostState<WorkspaceState>;
@@ -179,10 +166,7 @@ export class ItemWorkspace implements ReactiveController {
     this.subscribe();
   }
 
-  /**
-   * A notice raised in this update is on the page now. The page may have
-   * scrolled the host's banners out of view while the form or sheet was up.
-   */
+  /** A notice raised in this update is on the page now, though the banners may have scrolled away. */
   hostUpdated(): void {
     if (!this.noticeRaised) return;
     this.noticeRaised = false;
@@ -251,9 +235,8 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /**
-   * Hold on to the row being edited, and close what is open on an item the
-   * store says was removed rather than filtered off the page. Runs before the
-   * render that drops the form, so the form can still say whether it held typing.
+   * Keep the edited row, and close surfaces on an item the store says was removed (not just filtered off). Runs
+   * before the render drops the form, so it can still report typing.
    */
   syncPinnedItem(): void {
     const { detailItemId } = this.ui.value;
@@ -275,11 +258,7 @@ export class ItemWorkspace implements ReactiveController {
     if (listed) this.ui.set({ pinnedItem: listed });
   }
 
-  /**
-   * A form or the read sheet is closing because `itemId` is gone. A delete sent
-   * from here was asked for, so it says nothing; one made elsewhere is the only
-   * explanation the user gets for the surface vanishing.
-   */
+  /** A surface is closing because `itemId` is gone; only a delete made elsewhere is announced. */
   private noteClosedByDelete(itemId: string, unsaved: boolean): void {
     if (!this.getStore()?.wasRemovedElsewhere(itemId)) return;
     // The sheet and the inline form can both close in one pass; typing in either counts.
@@ -289,8 +268,8 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /**
-   * Open a form, closing the one that is open; only one row edits at a time.
-   * `newLocationId` files a new item in that location, `newAreaId` directly in that area.
+   * Open a form, closing any other; one row edits at a time. `newLocationId` / `newAreaId` file a new item
+   * there.
    */
   startEdit(
     next: string | 'new' | null,
@@ -347,9 +326,8 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /**
-   * Show an item reached by a link, a container or an item inside, fetching it
-   * when the list does not hold it. In the read sheet it takes the sheet's place
-   * and remembers one step back; elsewhere it opens as a row does.
+   * Show an item reached by a link or container, fetching it if the list lacks it. In the read sheet it
+   * replaces the sheet with one step back.
    */
   async openRelated(itemId: string): Promise<void> {
     const store = this.getStore();
@@ -379,9 +357,8 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /**
-   * "View latest" brought the server's copy of `itemId` in. A form open on it,
-   * inline or in the read sheet, starts over from that copy, without its typing
-   * or the refused save's message. A form on another item keeps both.
+   * "View latest" loaded the server's copy of `itemId`: a form on it restarts from that copy; forms on other
+   * items keep their state.
    */
   showLatest(itemId: string): void {
     const { editing, detailItemId, formResets } = this.ui.value;
@@ -393,12 +370,8 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /**
-   * "Re-apply" landed the refused save's changes on `itemId`. A form open on
-   * it, inline or in the read sheet, already holds that typing and anything
-   * typed since, so it keeps all of it and drops only the refused save's
-   * message. Its `item` is the saved copy from the store's list, so a further
-   * Save is checked against the version Re-apply made. A form on another item
-   * keeps its message.
+   * "Re-apply" saved the refused changes on `itemId`: a form on it keeps its typing and drops the refused
+   * message; its `item` is now the saved copy.
    */
   reapplied(itemId: string): void {
     const { editing, detailItemId } = this.ui.value;
@@ -442,9 +415,8 @@ export class ItemWorkspace implements ReactiveController {
     } finally {
       this.ui.set({ editorBusy: false });
     }
-    // A new error-queue entry means the save was refused, so the form stays open.
-    // `busy` and the message settle in one synchronous run: the read sheet takes
-    // `busy` falling with no message as a landed save and drops the form.
+    // A new error-queue entry means the save was refused and the form stays. `busy` and the message settle in
+    // one run, since the read sheet reads `busy` falling with no message as a landed save.
     const queue = this.st?.errorQueue ?? [];
     const failed = queue.length > before;
     const latest = failed ? queue[queue.length - 1] : undefined;
@@ -516,10 +488,8 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /**
-   * The edit form. `noHeader` is for the phone add sheet, which draws its own title bar.
-   * Keyed by item id and `showLatest` count: a different item, a create's hop to
-   * a real id, or a "View latest" is a new form. A create form is keyed by the
-   * location it was opened for, so opening it for another location builds it anew.
+   * The edit form; `noHeader` for the phone add sheet. Keyed by item id and `showLatest` count (or, for a
+   * create, its location), so each change is a new form.
    */
   renderEditor(opts: SurfaceOptions & { noHeader?: boolean }): unknown {
     const st = this.st;
@@ -565,11 +535,7 @@ export class ItemWorkspace implements ReactiveController {
     );
   }
 
-  /**
-   * What the host says, beside its banner stacks, when a form or the read sheet
-   * closed because a delete made elsewhere took its item. Drawn by the host, not
-   * inside the sheet, which is gone by then; the host's `bannerStack` lays it out.
-   */
+  /** The host's notice when a form or read sheet closed because a delete elsewhere took its item. */
   renderDeletedNotice(): TemplateResult | null {
     const notice = this.ui.value.deletedElsewhere;
     if (notice === null) return null;
@@ -602,21 +568,15 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /**
-   * Whether the read sheet draws `entry` instead of the host's stack: a conflict
-   * with its ways out, about the item the sheet is up on. The sheet's scrim
-   * covers the stack, and the banner's heading says "this item", so a conflict
-   * about any other item stays with the host.
+   * Whether the read sheet draws `entry` instead of the host: a conflict about the item the sheet shows, since
+   * the scrim covers the host's stack.
    */
   drawsInSheet(entry: ErrorEntry): boolean {
     const itemId = this.sheetItemId;
     return itemId !== null && entry.itemId === itemId && isRecoverableConflict(entry);
   }
 
-  /**
-   * The phone read sheet, where the host draws one. Its footer carries the
-   * conflicts `drawsInSheet` takes from the host's stack, acted on through the
-   * host's `banners` hooks and laid out by its `bannerStack`.
-   */
+  /** The phone read sheet; its footer carries the conflicts `drawsInSheet` takes from the host. */
   renderDetailSheet(opts: Pick<SurfaceOptions, 'testid'> & { banners: BannerHooks }): TemplateResult | null {
     if (!this.hooks.drawsSheet()) return null;
     const st = this.st;
@@ -670,10 +630,7 @@ export class ItemWorkspace implements ReactiveController {
     </hv-detail-sheet>`;
   }
 
-  /**
-   * The check-out step for one row, anchored to the row when it hands a
-   * rectangle over, else centred (the table's ⋮ can scroll out of view).
-   */
+  /** The check-out step for one row, anchored to its rectangle if given, else centred. */
   renderCheckoutPopover(opts: SurfaceOptions): TemplateResult {
     const close = () => this.ui.set({ checkout: null });
     const { checkout } = this.ui.value;

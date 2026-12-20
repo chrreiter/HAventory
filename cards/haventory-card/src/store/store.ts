@@ -127,12 +127,10 @@ export class Store {
 
   // ---------- Initialization and subscriptions ----------
   /**
-   * Load everything, then start watching for the ways it can go stale.
+   * Load everything, then start the staleness watches.
    *
-   * The watches are wired in a `finally`: HA rebuilds the view on reconnect
-   * before a restarting instance has set the integration up, so the first load
-   * can be refused wholesale, and the refused subscribe is what retries and
-   * re-reads the inventory once it lands.
+   * The watches are wired in a `finally`: on reconnect the first load can be refused while the integration
+   * restarts, and the refused subscribe is what retries and re-reads.
    */
   async init() {
     try {
@@ -162,10 +160,7 @@ export class Store {
     }
   }
 
-  /**
-   * (Re)open the four topic subscriptions as one round. Live updates count as
-   * restored only once every subscribe in the newest round has been accepted.
-   */
+  /** (Re)open the four subscriptions as one round; live updates count as restored once all are accepted. */
   subscribeTopics(resetRetryBudget = true) {
     this.subscriptions.subscribeTopics(resetRetryBudget);
   }
@@ -235,8 +230,7 @@ export class Store {
   }
 
   // ---------- Data fetchers ----------
-  // Every command goes through `run`, so transport failures on any of them grade
-  // the connection. The attachment family is the exception, and says why.
+  // Every command goes through `run` so its transport failures grade the connection (attachments excepted).
   async refreshStats() {
     return this.reference.refreshStats();
   }
@@ -250,10 +244,7 @@ export class Store {
     return this.facets.refresh();
   }
 
-  /**
-   * Name a category or tag before any item carries it. Returns false for a
-   * blank name or one that already exists.
-   */
+  /** Name a category or tag before any item has it. False for blank or existing names. */
   addDraftValue(kind: 'category' | 'tag', raw: string): boolean {
     return this.facets.addDraftValue(kind, raw);
   }
@@ -322,10 +313,7 @@ export class Store {
     return this.list.signMediaPath(path, expires);
   }
 
-  /**
-   * The tree's counts are measured against every filter except location, which
-   * the tree itself chooses, and are priced whenever any filter is on.
-   */
+  /** Tree counts use every filter but location, which the tree chooses. */
   async refreshLocationTree() {
     return this.reference.refreshLocationTree();
   }
@@ -349,10 +337,7 @@ export class Store {
     return this.list.listAllMatching(filter);
   }
 
-  /**
-   * Load every match of the current filter into the list, in one request. True
-   * when the list now holds them all.
-   */
+  /** Load every match of the current filter in one request; true when the list holds them all. */
   async loadAll(): Promise<boolean> {
     return this.list.loadAll();
   }
@@ -520,8 +505,8 @@ export class Store {
   }
 
   /**
-   * Delete a status, moving its items to `reassignTo`; refused while items still
-   * carry it and no target is given. A reassignment re-reads items and counts.
+   * Delete a status, moving its items to `reassignTo` (required while items carry it); re-reads items and
+   * counts.
    */
   async deleteStatus(slug: string, reassignTo?: string): Promise<number> {
     const { reassigned } = await this.reference.deleteStatus(slug, reassignTo);
@@ -530,10 +515,7 @@ export class Store {
   }
 
   // ---------- Bulk operations ----------
-  /**
-   * Run a batch of item operations in chunks, reporting progress. Partial
-   * failure is normal: successes persist and nothing is rolled back.
-   */
+  /** Run item operations in chunks with progress. Partial failure is normal: nothing rolls back. */
   async bulkExecute(ops: BulkOperation[], opts: BulkOptions = {}): Promise<BulkOutcome> {
     const deleteIds = ops.flatMap((op) => (op.kind === 'item_delete' ? (opTargetId(op) ?? []) : []));
     const { succeeded, failed, cancelled, succeededOpIds } = await this.list.sendingBatch(deleteIds, () =>
@@ -611,10 +593,7 @@ export class Store {
     return this.list.wasRemoved(itemId);
   }
 
-  /**
-   * True when this id was removed by a delete this store did not send: another
-   * device, tab or card, an automation, a service call.
-   */
+  /** True when the id was removed by a delete this store did not send. */
   wasRemovedElsewhere(itemId: string): boolean {
     return this.list.wasRemovedElsewhere(itemId);
   }

@@ -4,16 +4,14 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 export const MOBILE_BREAKPOINT = 600;
 
 /**
- * Viewport width at or below which a `position: fixed` overlay takes its phone
- * form. A second breakpoint because an overlay ignores the card's own width.
- * `hv-full-view` and `hv-overflow-menu` spell it as `@media`; tests pin the two.
+ * Viewport width at or below which fixed overlays take their phone form (they ignore the card's width).
+ * Mirrored as `@media` in `hv-full-view` and `hv-overflow-menu`; tests pin them.
  */
 export const NARROW_QUERY = '(max-width: 700px)';
 
 /**
- * Follows `NARROW_QUERY` for a component drawing its own fixed overlay; a
- * `mobile` property measures the card, not the window. Without `matchMedia`
- * (jsdom) the answer stays `false`, the desktop form.
+ * Follows `NARROW_QUERY` for a component drawing its own fixed overlay. Stays `false` without `matchMedia`
+ * (jsdom).
  */
 export class ViewportNarrow implements ReactiveController {
   private readonly host: ReactiveControllerHost;
@@ -52,9 +50,8 @@ export class ViewportNarrow implements ReactiveController {
 }
 
 /**
- * Drives the card's mobile mode from its own rendered width, since a card can be
- * narrow in a wide viewport. `ResizeObserver` rather than `@container`, so a
- * jsdom test can stand one in that reports the width it wants.
+ * Drives the card's mobile mode from its own width. `ResizeObserver` rather than `@container` so tests can stub
+ * it.
  */
 export class ResponsiveController implements ReactiveController {
   private readonly host: ReactiveControllerHost & Element;

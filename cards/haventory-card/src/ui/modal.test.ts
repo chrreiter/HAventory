@@ -5,10 +5,7 @@ import '../components/hv-import-sheet';
 import '../components/hv-organize-dialog';
 import { mountComponent, settle } from '../test.utils';
 
-/**
- * The five centred dialogs, which have to come out alike: one backdrop, one
- * centring layer, one panel box and one answer to "who closes this?".
- */
+/** The five centred dialogs share one backdrop, centring layer, panel box and close rule. */
 const DIALOGS = [
   'hv-column-picker',
   'hv-confirm',
@@ -53,9 +50,8 @@ describe('the modal chrome', () => {
     }
   });
 
-  // One convention, because the host binds `open` from its own state: Lit
-  // compares against the value it last committed, so a dialog that wrote its own
-  // `open` would leave that binding unable to put it back up.
+  // Dialogs never write their own `open`; Lit compares against its last committed value, so the host could not
+  // reopen one.
   it('reports every dismissal and leaves the closing to the host', async () => {
     for (const tag of DIALOGS) {
       for (const trigger of ['backdrop', 'escape'] as const) {

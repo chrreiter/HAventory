@@ -6,8 +6,7 @@ import { onEscape } from './keyboard';
 import { nextZBase } from '../utils/zindex';
 
 /**
- * The chrome every centred dialog is drawn in: backdrop, centring layer, panel.
- * `modalSheet` restyles `.wrap` and `.panel`, so a host must keep those names.
+ * The chrome for centred dialogs: backdrop, centring layer, panel. `modalSheet` restyles `.wrap` and `.panel`.
  */
 export const modalChrome = css`
   :host {
@@ -39,10 +38,8 @@ export const modalChrome = css`
 `;
 
 /**
- * The phone form of a centred dialog: a bottom sheet, like every other phone
- * surface. A restyle rather than an `hv-bottom-sheet` wrapper, so `Modal` keeps
- * the focus, Escape and stacking; separate because the organize dialog, a
- * full-bleed page on a phone, takes the chrome without it.
+ * The phone form of a centred dialog: a bottom sheet, as a restyle so `Modal` keeps focus, Escape and stacking.
+ * Separate since the organize dialog goes full-bleed instead.
  */
 export const modalSheet = css`
   :host([mobile]) .wrap {
@@ -81,10 +78,7 @@ export interface ModalOptions {
   label: string;
   /** The panel's `data-testid`, which is what a harness locates it by. */
   testid: string;
-  /**
-   * Every dismissal calls this, and it reports rather than closes: the host
-   * binds `open`, and Lit would never write back a value it thinks unchanged.
-   */
+  /** Every dismissal reports rather than closes, since the host binds `open`. */
   onClose: () => void;
   /** `alertdialog` where the dialog is a question the user has to settle. */
   role?: 'dialog' | 'alertdialog';
@@ -109,8 +103,8 @@ export interface OverlayLayerOptions {
 }
 
 /**
- * Stacking and focus for an overlay: the last one raised sits on top, and
- * focus moves into its panel and back. `z` is the scrim's z-index.
+ * Overlay stacking and focus: the last raised is on top, and focus moves in and back. `z` is the scrim's
+ * z-index.
  */
 export class OverlayLayer implements ReactiveController {
   private readonly _opts: OverlayLayerOptions;

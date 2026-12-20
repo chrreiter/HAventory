@@ -86,10 +86,8 @@ describe('hv-lightbox: opening and closing', () => {
     }
   });
 
-  // The URL is signed over the connection, so the update that opens this draws
-  // nothing at all; focus has to land once the photo is there. Waiting for one
-  // update only would compare a null panel against a null activeElement and
-  // pass while nothing was focused.
+  // The URL signs asynchronously, so focus lands once the photo is drawn; waiting one update would pass
+  // vacuously.
   it('takes focus so Escape reaches it, and hands it back on close', async () => {
     const opener = document.createElement('button');
     document.body.appendChild(opener);
@@ -106,9 +104,7 @@ describe('hv-lightbox: opening and closing', () => {
     opener.remove();
   });
 
-  // Focus was on the panel that has just gone, so the browser drops it on
-  // <body> — outside whatever surface is still on screen, and out of reach of
-  // its Escape. Only the host knows where it belongs instead.
+  // Focus on the removed panel falls to <body>; only the host knows where it belongs.
   it('asks the host where focus goes when the opener went with the photo', async () => {
     const opener = document.createElement('button');
     document.body.appendChild(opener);
@@ -173,9 +169,7 @@ describe('hv-lightbox: navigation', () => {
     expect(shown(el)).toBe('Drill — photo 1 of 3');
   });
 
-  // The next photo's URL is signed over the connection, so there is an update
-  // with nothing to draw. Standing the surface down for it would flash the page
-  // underneath and drop focus on <body>, which takes Escape with it.
+  // While the next URL signs, the surface stays up so focus and Escape are kept.
   it('stays up, and keeps focus, while the next photo is still being signed', async () => {
     const el = await mount({ id: 'i-1', name: 'Drill', attachments: shots(3) }, 0);
     const before = panel(el);
@@ -222,9 +216,7 @@ describe('hv-lightbox: navigation', () => {
   });
 });
 
-// The chrome floats on the photo, so a white frame is the worst case its scrim
-// has to survive: the counter is 13px text and wants 4.5:1 against whatever it
-// lands on, which the chevrons beside it do not.
+// The counter keeps 4.5:1 over a white photo.
 describe('hv-lightbox: chrome over any photo', () => {
   it('keeps the controls readable over a white photo', () => {
     const alpha = Number(/--hv-lightbox-scrim: rgba\(0, 0, 0, ([\d.]+)\)/.exec(lightboxCss())?.[1]);
@@ -255,11 +247,7 @@ describe('hv-lightbox: chrome over any photo', () => {
   });
 });
 
-/**
- * The tiles that open this refuse to open a picture whose file is gone, so this
- * covers the file that goes missing while the photo is on screen — and any host
- * that opens the lightbox by index without looking.
- */
+/** A file that goes missing while shown, or a host opening by index without checking. */
 describe('hv-lightbox: a picture whose file is gone', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

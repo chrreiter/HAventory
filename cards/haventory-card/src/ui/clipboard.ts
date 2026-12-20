@@ -5,10 +5,8 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 export const COPIED_MS = 2000;
 
 /**
- * Copy one short string; `true` only when it got there, so a caller never
- * announces a copy that did not happen. `navigator.clipboard` needs a secure
- * context, which a HA reached over plain `http://` is not, so `execCommand`
- * stands behind it.
+ * Copy one short string; `true` only on success. Falls back to `execCommand` since `navigator.clipboard` needs
+ * a secure context and HA is often plain `http://`.
  */
 export async function copyText(text: string): Promise<boolean> {
   const clipboard = navigator.clipboard as Clipboard | undefined;
@@ -24,8 +22,7 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /**
- * Select the text in an off-screen `<textarea>` (a hidden one is unselectable)
- * and copy the selection; `readonly` keeps a mobile keyboard closed.
+ * Copy via an off-screen `<textarea>` (hidden ones are unselectable); `readonly` keeps mobile keyboards closed.
  */
 function selectionCopy(text: string): boolean {
   const exec = (document as Document & { execCommand?: (command: string) => boolean }).execCommand;
@@ -52,11 +49,10 @@ function selectionCopy(text: string): boolean {
 }
 
 /**
- * Whether a "Copy" button has just copied, for `COPIED_MS`. It belongs to the id
- * it was raised on: a surface that moves to another id calls {@link reset}.
+ * Whether a "Copy" button just copied, for `COPIED_MS`, tied to its id; call {@link reset} when the surface
+ * changes id.
  *
- * Usage: `private readonly _copyFlash = new CopyFlash(this);`, then
- * `.copy(id)` from the button and `.copied` in its label.
+ * Usage: `private readonly _copyFlash = new CopyFlash(this);`, then `.copy(id)` and `.copied`.
  */
 export class CopyFlash implements ReactiveController {
   private readonly host: ReactiveControllerHost;
@@ -102,12 +98,11 @@ export class CopyFlash implements ReactiveController {
 }
 
 /**
- * An id printed in full beside the button that copies it. `user-select: all`
- * takes the whole uuid in one click when there is no clipboard API, and it may
- * break anywhere rather than push the button out of its row.
+ * An id printed in full beside its copy button; `user-select: all` selects it in one click, and it may break
+ * anywhere.
  *
- * Usage: `static styles = [tokens, base, idRow, css\`...\`]`, with `id-row` on
- * the row, a `<code>` for the id and a text button beside it.
+ * Usage: `static styles = [tokens, base, idRow, css\`...\`]`, with `id-row` on the row, a `<code>` for the id
+ * and a text button.
  */
 export const idRow = css`
   .id-row {

@@ -1,17 +1,12 @@
 // Does a mutation nobody in the browser made repaint every open card?
 //
-// Two `context.newPage()` tabs are two independent HA WebSocket connections. The
-// mutation goes out over a THIRD connection — by default as a core `call_service`
-// frame, which is exactly what Developer Tools -> Actions sends — so neither tab
-// is the one that made the change and both have to repaint on their own. Each tab
-// searches for the probe name first, so the oracle is a row appearing out of
-// nothing rather than a number nobody can attribute.
+// Two tabs (two WS connections) search for a probe name; the mutation goes over a third connection as a
+// `call_service`, so both must repaint from the broadcast.
 //
 // Usage (from the skill dir):
 //   node two_tab.mjs [--ws] [--path /dashboard-dev/wide] [--out two-tab]
 //
-// --ws sends `haventory/item/create` instead of the service call: the control for
-// anything observed here that is not specific to the service path.
+// --ws sends `haventory/item/create` instead, as the control.
 
 import { chromium } from "playwright";
 import { fileURLToPath } from "node:url";
@@ -112,11 +107,7 @@ async function openTab(label) {
 const tabA = await openTab("tab A");
 const tabB = await openTab("tab B");
 
-/**
- * How many rows the card's list holds, read off the list element: it renders
- * only the rows near its viewport, so counting `hv-list-row` elements stops
- * at a screenful.
- */
+/** Row count read off the list element, since it renders only rows near the viewport. */
 async function rowCount(tab) {
   return tab.page.locator("haventory-card hv-list").first().evaluate((list) => list.items.length);
 }

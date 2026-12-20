@@ -1,7 +1,5 @@
-"""Tests for the in-memory Repository (locations focus).
-
-Verify location CRUD, move/rename invariants, subtree path propagation,
-and denormalization of item.location_path upon moves/renames.
+"""Tests for the in-memory Repository (locations): CRUD, move and rename, path propagation to
+items.
 """
 
 from __future__ import annotations
@@ -106,12 +104,8 @@ def test_location_item_counts_and_no_location_count() -> None:
 
 
 def test_moving_a_subtree_to_the_top_level_files_it_under_a_new_area() -> None:
-    """One update does both halves of "move this subtree into an area".
-
-    The parent change commits before the area propagates, so the area lands on
-    the moved location — a root of its own by then — instead of rewriting the
-    tree it is leaving. The area the old tree carries is untouched, and the
-    items under the moved subtree follow by inheritance.
+    """One update moves a subtree and sets its area: the parent change lands first, so the area
+    goes on the new root.
     """
 
     repo = Repository()
@@ -134,11 +128,7 @@ def test_moving_a_subtree_to_the_top_level_files_it_under_a_new_area() -> None:
 
 
 def test_the_tree_is_readable_without_reaching_into_the_indexes() -> None:
-    """`location/list` and `location/tree` are ordinary reads, not introspection.
-
-    The two commands the card opens with read these accessors, not the location
-    index and the private child map behind them.
-    """
+    """`location/list` and `location/tree` read the public accessors."""
 
     repo = Repository()
     garage = repo.create_location(name="Garage")

@@ -2,9 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { makeItem, mountStore, withFakeTimers, callCount } from '../test.utils';
 
 /**
- * What arrives on the open subscriptions and what the card does with it: a row
- * another browser created, a path a location rename moved, counts pushed from
- * the backend, and the totals the footer prints beside them.
+ * Subscription events: rows created elsewhere, paths moved by renames, pushed counts, and the footer totals.
  */
 
 /** Let queued microtasks and any zero-delay timers run. */
@@ -102,9 +100,7 @@ describe('Store: import reload signalling', () => {
     expect(store.state.value.degraded.reloading).toBe(false);
   });
 
-  // Deleting a status with a reassignment target moves every item carrying it
-  // in one call, so the backend announces the move with no item to merge. Read
-  // as a per-item event this threw and the card kept showing the old rows.
+  // A status reassignment arrives as a row-less items event and triggers a refetch.
   it('refetches on an item event that carries no item', async () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1', name: 'Ladder' })] });
     hass.__setItems([makeItem({ id: '1', name: 'Ladder', status: 'ok' }), makeItem({ id: '2' })]);
@@ -121,12 +117,7 @@ describe('Store: import reload signalling', () => {
   });
 });
 
-/**
- * The number under the list has to survive a row nobody in this browser asked
- * for. `total` comes off the last `item/list` reply and the event path patches
- * `items`, so with a filter on the two can drift apart and the footer read
- * "Showing 1 of 0 matching items".
- */
+/** The footer total survives rows created elsewhere under a filter. */
 describe('Store: the filtered total after an event-inserted row', () => {
   const spanner = makeItem({ id: 'sp', name: 'Spanner' });
   const hammer = makeItem({ id: 'ha', name: 'Hammer' });
@@ -139,9 +130,7 @@ describe('Store: the filtered total after an event-inserted row', () => {
     return { hass, store };
   }
 
-  // An automation, another tab or another device creating an item announces it
-  // to every list, whatever its search says. The card has no matcher, so the
-  // server answers whether the row belongs.
+  // Under a search, a row created elsewhere is checked with the server, since the card has no matcher.
   it(
     'brings in a row created elsewhere once the server says it matches',
     withFakeTimers(async () => {
@@ -212,9 +201,7 @@ describe('Store: the filtered total after an event-inserted row', () => {
     }),
   );
 
-  // An item on a page nobody has scrolled to leaves the match set without
-  // touching the loaded rows, so there is no delta to apply — only the server
-  // knows the set got smaller.
+  // An unloaded item leaving the match set changes only the server's total.
   it(
     're-prices a change the loaded list cannot see',
     withFakeTimers(async () => {
@@ -231,9 +218,7 @@ describe('Store: the filtered total after an event-inserted row', () => {
     }),
   );
 
-  // `updated` rather than `created`, so the number below counts one thing: a
-  // create also books a tree refetch, which prices its own filtered count
-  // through the same command and cannot be told apart from this one.
+  // `updated`, not `created`, since a create also books a tree refetch through the same command.
   it(
     'asks once for a burst, and not at all with no filter on',
     withFakeTimers(async () => {
@@ -321,19 +306,14 @@ describe('Store: the filtered total after an event-inserted row', () => {
     }),
   );
 
-  // The filter can change while the count for the previous one is on the wire.
-  // `listItems` has already answered for the new filter by then, so the late
-  // answer would replace a right number with a stale one — held open here so
-  // the two really do overlap.
+  // A count answer for the previous filter must not replace the current one (held open so they overlap).
   it('drops a recount whose filter moved while it was in flight', async () => {
     const small = makeItem({ id: 'ha2', name: 'Hammer, small' });
     const { hass, store } = await mountStore({ items: [spanner, hammer, small] });
     store.setFilters({ q: 'spanner' });
     await vi.waitUntil(() => store.state.value.total === 1);
 
-    // Every count-shaped list is held, because the tree refetch an event also
-    // books prices its own through the same command: holding "the first one"
-    // would be holding whichever won the race.
+    // Every count-shaped list is held, since the tree refetch prices its own through the same command.
     const original = hass.callWS.bind(hass);
     const held: (() => void)[] = [];
     hass.callWS = async (msg: Record<string, unknown>) => {

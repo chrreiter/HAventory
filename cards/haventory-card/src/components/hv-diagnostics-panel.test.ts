@@ -117,9 +117,7 @@ describe('hv-diagnostics-panel: actions', () => {
     expect(button.textContent?.trim()).toBe('Copied');
   });
 
-  // A report the household is told it has, and has not, is worse than a button
-  // that stayed put: Home Assistant over plain http:// is not a secure context,
-  // and an old browser there has no fallback either.
+  // A copy that failed must not be reported as done (plain-http HA is not a secure context).
   it('says nothing about a copy the browser refused', async () => {
     vi.mocked(copyText).mockResolvedValueOnce(false);
     const el = await mount();

@@ -9,17 +9,16 @@ import type { IconName } from './icons';
 import { luminanceOf } from './theme';
 
 /**
- * One vocabulary for the item status wherever a surface names it. A household
- * defines its own statuses, so every function takes the store's definitions,
- * falling back to the built-in three until `haventory/config` answers.
+ * One status vocabulary everywhere. Functions take the store's definitions, falling back to the built-in three
+ * until `haventory/config` answers.
  */
 
 /** What an item carries when nothing set its status. */
 export const DEFAULT_STATUS = 'ok';
 
 /**
- * The backend's seed, held to it by `tests/test_frontend_registration.py`. Its
- * labels are also the English `displayLabel` measures a rename against.
+ * The backend's seed, held equal by `tests/test_frontend_registration.py`; its labels are the English
+ * `displayLabel` checks for a rename.
  */
 export const BUILT_IN_STATUSES: readonly StatusDefinition[] = [
   { slug: 'ok', label: 'OK', order: 0, color: 'green', icon: 'check' },
@@ -38,8 +37,7 @@ const BUILT_IN_LABEL_KEYS: ReadonlyMap<string, TranslationKey> = new Map<string,
 const SEEDED_LABELS: ReadonlyMap<string, string> = new Map(BUILT_IN_STATUSES.map((d) => [d.slug, d.label]));
 
 /**
- * Every colour a status may take, hue-major so a hue's two strengths stay
- * adjacent in the picker. Pinned to the backend's `STATUS_COLORS` by
+ * Every status colour, hue-major so a hue's two strengths sit together. Pinned to `STATUS_COLORS` by
  * `tests/test_frontend_registration.py`.
  */
 export const STATUS_COLORS: readonly StatusColor[] = [
@@ -82,9 +80,8 @@ function definitionOf(
 }
 
 /**
- * What a definition reads as on screen. A built-in still carrying its seeded
- * English prints in the reader's language; any other label, renamed built-ins
- * included, prints as stored. Display only: nothing is written back.
+ * A definition's display label: an unrenamed built-in prints in the reader's language, anything else as stored.
+ * Never written back.
  */
 export function displayLabel(def: StatusDefinition): string {
   const key = BUILT_IN_LABEL_KEYS.get(def.slug);
@@ -98,21 +95,14 @@ export function statusLabel(slug: string, defs: readonly StatusDefinition[] | nu
   return def ? displayLabel(def) : slug;
 }
 
-/**
- * How many items carry a slug, for every surface that prices a status. `null`
- * means no number to show, never zero: no counts yet, or a slug the counts do
- * not define yet.
- */
+/** Items carrying a slug; `null` means nothing to show, never zero. */
 export function statusCount(counts: StatsCounts | null | undefined, slug: string): number | null {
   return counts?.status_counts[slug] ?? null;
 }
 
 /**
- * How many of the active filter's matches carry a slug, read off
- * `distinct_values`' `statuses`. `null` when that answer was not priced
- * against a filter, or came from a backend that sends no statuses. The list
- * names only the slugs some item carries, so a slug a priced list leaves out
- * matches nothing.
+ * Filter matches carrying a slug, from `distinct_values`' `statuses`; `null` when unpriced or unsupported. A
+ * slug the priced list omits matches nothing.
  */
 export function statusMatchingCount(
   statuses: readonly DistinctValue[] | undefined,
@@ -130,10 +120,7 @@ export function isHexColor(value: string | null | undefined): boolean {
   return typeof value === 'string' && HEX_COLOR_RE.test(value);
 }
 
-/**
- * Black or white, whichever has the greater WCAG contrast on a `#rrggbb` fill.
- * The worst case is 4.58:1, so every hex a household can enter is legible.
- */
+/** Black or white, whichever contrasts more on a `#rrggbb` fill; worst case 4.58:1. */
 export function inkOn(hex: string): string {
   const luminance = luminanceOf(hex) ?? 0;
   const onBlack = (luminance + 0.05) / 0.05;
@@ -154,10 +141,7 @@ export interface StatusTone {
   toneStyle: string | undefined;
 }
 
-/**
- * How to paint a slug: a kebab-cased `tone-*` class for a token, or an inline
- * style for a `#rrggbb` literal. A caller must apply both halves.
- */
+/** How to paint a slug: a `tone-*` class for a token, an inline style for `#rrggbb`. Apply both halves. */
 export function statusTone(slug: string, defs: readonly StatusDefinition[] | null | undefined): StatusTone {
   const color = definitionOf(slug, defs)?.color ?? 'neutral';
   if (isHexColor(color)) return { toneClass: '', toneStyle: hexToneStyle(color) };
@@ -177,10 +161,7 @@ export function statusIconName(
   return knownIcon(definitionOf(slug, defs)?.icon);
 }
 
-/**
- * A slug from a label: lowercase ASCII letters, digits and underscores, with a
- * numeric suffix when the vocabulary already carries it.
- */
+/** A slug from a label: lowercase ASCII letters, digits and underscores, suffixed when taken. */
 export function slugFromLabel(label: string, defs: readonly StatusDefinition[] | null | undefined): string {
   const base =
     label
@@ -199,10 +180,7 @@ export function slugFromLabel(label: string, defs: readonly StatusDefinition[] |
   }
 }
 
-/**
- * The status mark wherever the card shows one. The glyph is decorative; the
- * label has its own element so `ui/chip` can elide it.
- */
+/** The status mark: a decorative glyph and a label element `ui/chip` can elide. */
 export function renderStatusChip(
   slug: string,
   defs: readonly StatusDefinition[] | null | undefined,

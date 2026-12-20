@@ -1,8 +1,5 @@
-"""Integration: the count sensors on the HAventory device.
-
-Covers the entities on an entity platform and device registry, loaded through
-`hass.config_entries` and moved by service calls. The catalog they are built
-from is tested on its own (`tests/test_sensor_catalog.py`).
+"""Integration: the count sensors on the HAventory device. The catalog is tested in
+`tests/test_sensor_catalog.py`.
 """
 
 from __future__ import annotations
@@ -31,12 +28,7 @@ NZ_TODAY = "2026-08-23"
 
 
 def _local_day_offset(days: int) -> str:
-    """A calendar date `days` from today in the instance's zone, as YYYY-MM-DD.
-
-    Every date-derived count compares against Home Assistant's own day, and this
-    harness does not run in UTC, so a UTC offset would name a different date for
-    part of every day.
-    """
+    """A date `days` from today in the instance's zone, as YYYY-MM-DD; the harness is not in UTC."""
 
     return (dt_util.now().date() + timedelta(days=days)).isoformat()
 
@@ -57,12 +49,7 @@ def _entity_ids(hass: HomeAssistant, entry: MockConfigEntry) -> list[str]:
 
 
 def _entity_id_for(hass: HomeAssistant, entry: MockConfigEntry, key: str) -> str:
-    """Find a sensor by the count it reports rather than by its entity_id.
-
-    `unique_id` is the entry_id plus the count's key, and neither moves. The
-    entity_id is generated once, from whatever the entity was named at first
-    creation, so matching on it would tie these tests to the wording of a name.
-    """
+    """Find a sensor by its count key via `unique_id`, not by the generated entity_id."""
 
     registry = er.async_get(hass)
     return next(
@@ -89,9 +76,8 @@ async def test_every_sensor_lands_on_one_device(hass: HomeAssistant, setup_entry
     assert device.identifiers == {(DOMAIN, entry.entry_id)}
     assert {e.device_id for e in entries} == {device.id}
 
-    # `_attr_has_entity_name` plus a translation key: HA builds the friendly name
-    # from the device name and the `entity.sensor` block, so a missing entry is
-    # visible as an entity_id where a name should be.
+    # The friendly name comes from the device name and the `entity.sensor` translation; a missing
+    # entry shows as an entity_id.
     for entity_id in _entity_ids(hass, entry):
         state = hass.states.get(entity_id)
         assert state is not None, entity_id
@@ -129,11 +115,7 @@ async def test_a_stored_model_is_cleared_on_the_next_setup(
 async def test_items_total_moves_on_a_service_call_with_no_polling(
     hass: HomeAssistant, setup_entry
 ) -> None:
-    """`haventory.item_create` repaints the sensor — the path that emitted nothing.
-
-    No `async_update_entity`, no time travel: if the push were missing the state
-    would still read 0 here.
-    """
+    """`haventory.item_create` repaints the sensor without polling."""
 
     entry = await setup_entry()
     total = _entity_id_for(hass, entry, "items_total")
@@ -216,11 +198,7 @@ async def test_each_sensor_reports_its_count(hass: HomeAssistant, descriptor, se
 async def test_an_item_due_back_today_is_due_and_not_overdue(
     hass: HomeAssistant, setup_entry
 ) -> None:
-    """The two check-out sensors differ by exactly the items due back today.
-
-    Driven through `item_check_out`, which is the only way a due date can exist,
-    so the count is read off the same path a household uses.
-    """
+    """The two check-out sensors differ by exactly the items due back today."""
 
     entry = await setup_entry()
     due = _entity_id_for(hass, entry, "checked_out_due_count")
@@ -267,11 +245,7 @@ async def test_an_item_due_back_today_is_due_and_not_overdue(
 async def test_an_inspection_due_today_is_due_and_not_overdue(
     hass: HomeAssistant, setup_entry
 ) -> None:
-    """The two inspection sensors differ by exactly the items due today.
-
-    `due` includes today and `overdue` does not — the distinction the counts are
-    named for, read off the entities a dashboard actually shows.
-    """
+    """`due` includes today and `overdue` does not."""
 
     entry = await setup_entry()
     due = _entity_id_for(hass, entry, "inspection_due_count")
@@ -303,13 +277,7 @@ async def test_an_inspection_due_today_is_due_and_not_overdue(
 async def test_the_inspection_due_sensor_reads_the_instances_day(
     hass: HomeAssistant, freezer, setup_entry
 ) -> None:
-    """The issue's reproduction, east of Greenwich (#568).
-
-    At 01:30 on the 23rd in Auckland it is still the 22nd in UTC. A count that
-    read the UTC day answered 0 here while the row's chip, the calendar and the
-    card's pill all called the same item due — for the first twelve hours of
-    every day.
-    """
+    """#568: a count uses the local day east of UTC (01:30 on the 23rd in Auckland)."""
 
     await hass.config.async_set_time_zone(NZ_ZONE)
     freezer.move_to(NZ_EARLY_MORNING)
@@ -329,13 +297,8 @@ async def test_the_inspection_due_sensor_reads_the_instances_day(
 async def test_the_inspection_due_sensor_rolls_over_at_the_instances_midnight(
     hass: HomeAssistant, freezer, setup_entry
 ) -> None:
-    """A date-derived count rewrites on the rollover, with nothing mutated.
-
-    Tomorrow's inspection becomes today's without anybody touching the item, so
-    a sensor that only listened for mutations would sit at yesterday's figure
-    all day. Pinned to a zone ahead of UTC, where the household's midnight comes
-    first: a rewrite scheduled for UTC's would not have fired yet at this
-    instant, which is what makes this the rollover and not just the clock.
+    """A date-derived count rewrites at the local rollover with nothing mutated (zone ahead of
+    UTC).
     """
 
     await hass.config.async_set_time_zone(NZ_ZONE)
@@ -360,11 +323,7 @@ async def test_the_inspection_due_sensor_rolls_over_at_the_instances_midnight(
 async def test_the_location_sensor_moves_on_a_location_mutation(
     hass: HomeAssistant, hass_ws_client, setup_entry
 ) -> None:
-    """A location create touches no item, and the count is still a sensor.
-
-    Only `events.notify_location_mutation` moves it; without that call the entity
-    reports the old figure until something happens to edit an item.
-    """
+    """A location create moves `locations_total` via `notify_location_mutation`."""
 
     entry = await setup_entry()
     locations = _entity_id_for(hass, entry, "locations_total")
@@ -396,11 +355,7 @@ async def test_the_location_sensor_moves_on_a_location_mutation(
 async def test_a_write_repaints_every_sensor_from_one_pass_over_the_inventory(
     hass: HomeAssistant, setup_entry, monkeypatch
 ) -> None:
-    """The sensors read their value off the counts the signal carries.
-
-    Eight entities each computing their own would walk the inventory once
-    apiece per write, and a bulk batch once apiece per row.
-    """
+    """Sensors read the counts the signal carries instead of walking the inventory each."""
 
     entry = await setup_entry()
     repo = find_runtime(hass).repository

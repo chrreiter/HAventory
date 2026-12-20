@@ -1,6 +1,5 @@
 /**
- * The full view's optional table columns, between the always-shown Name and
- * trailing actions. The choice is persisted in localStorage, per browser.
+ * The full view's optional table columns between Name and the actions, persisted per browser in localStorage.
  */
 
 import { t } from '../i18n';
@@ -56,10 +55,7 @@ export const COLUMN_DEFS: readonly ColumnDef[] = [
 
 const COLUMN_ORDER: ColumnKey[] = COLUMN_DEFS.map((c) => c.key);
 
-/**
- * A browser with no stored choice gets every column but Reminder: the panel's
- * table has no width left for another fixed track, and most items carry none.
- */
+/** Default: every column but Reminder, which the panel table has no width for and most items lack. */
 export const DEFAULT_COLUMNS: readonly ColumnKey[] = COLUMN_ORDER.filter((key) => key !== 'reminder_date');
 
 export const COLUMN_PREFS_STORAGE_KEY = 'haventory:columns:v1';
@@ -93,21 +89,14 @@ const COLUMN_TABLE_SIZE = Object.fromEntries(COLUMN_DEFS.map((c) => [c.key, c.ta
 >;
 
 /**
- * The name track. Its floor outranks every flexible column: with the full set
- * every flexible track sits on its floor, and 250px holds a ~35-character name
- * beside its inline chip (~31 when a thumbnail takes 42px of it; widening it for
- * that would push the panel's default set into a sideways scroll). A longer
- * name wraps rather than elides. Past the floors, surplus goes to Location and
- * Tags, whose cells wrap.
+ * The name track. Its 250px floor outranks the flexible columns and holds ~35 characters beside the chip (~31
+ * with a thumbnail); longer names wrap. Surplus goes to Location and Tags.
  */
 export const NAME_COLUMN_SIZE = 'minmax(250px, 2fr)';
 
 /**
- * The name track when neither Location nor Tags is shown. With nothing beside it
- * that wraps, an `fr` name took every spare pixel and pushed Qty and Status to
- * the row's far end, so its ceiling is a length. It is not the track in every
- * set because a bounded track grows to its ceiling before any `fr` track grows:
- * beside Location and Tags it would take the first 110px they wrap with.
+ * The name track without Location or Tags: a length ceiling so Qty and Status do not drift to the far end. Not
+ * used beside them, since a bounded track grows before `fr` tracks.
  */
 export const NAME_COLUMN_SIZE_CAPPED = 'minmax(250px, 360px)';
 
@@ -117,10 +106,7 @@ const SURPLUS_COLUMNS: readonly ColumnKey[] = ['location', 'tags'];
 /** The selection track; the table pins the name cell right of it while scrolling. */
 export const SELECT_COLUMN_WIDTH = '40px';
 
-/**
- * Holds two 26px quantity buttons, a 30px Edit and the 34px menu plus gaps: a
- * shorter track squashes the fixed-width circles into ovals.
- */
+/** Fits two 26px quantity buttons, a 30px Edit and the 34px menu; narrower squashes the circles. */
 export const ACTIONS_COLUMN_WIDTH = '140px';
 
 export function tableTemplateFor(columns: ColumnKey[], opts: { selectable: boolean }): string {
@@ -134,10 +120,7 @@ export function tableTemplateFor(columns: ColumnKey[], opts: { selectable: boole
   return cols.join(' ');
 }
 
-/**
- * The persisted selection, `{ expanded: [...] }`, or the defaults on any
- * problem. Storage access itself can throw (sandboxed iframe, blocked cookies).
- */
+/** The persisted selection, or the defaults on any problem (storage access itself can throw). */
 export function loadColumnPrefs(): ColumnKey[] {
   try {
     const raw = localStorage.getItem(COLUMN_PREFS_STORAGE_KEY);

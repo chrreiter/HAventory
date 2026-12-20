@@ -1,7 +1,6 @@
 /**
- * Signed URLs for item attachments: an `<img src>` carries no auth header, so
- * core's `auth/sign_path` signs each one, and an expiring signature is renewed.
- * Components read URLs synchronously out of a `MediaUrls`.
+ * Signed URLs for attachments (an `<img src>` carries no auth): signed via `auth/sign_path` and renewed before
+ * expiry. Read synchronously from a `MediaUrls`.
  */
 
 import { t } from '../i18n';
@@ -11,16 +10,14 @@ import type { Attachment, AttachmentKind, Item } from '../store/types';
 export const MEDIA_URL_TEMPLATE = '/api/haventory/media/{item_id}/{attachment_id}';
 
 /**
- * Versions a URL by the name the file is served under, since a retitle changes
- * `Content-Disposition` and the backend caches only a URL that names it. Pinned
- * to the backend by `tests/test_frontend_registration.py`.
+ * Versions a URL by its served name, since a retitle changes `Content-Disposition`. Pinned by
+ * `tests/test_frontend_registration.py`.
  */
 export const MEDIA_NAME_TOKEN_PARAM = 'v';
 
 /**
- * A row tile asks for the `thumb` variant rather than an up-to-8 MB original;
- * the backend falls back to the original. Pinned to the backend's
- * `MEDIA_SIZE_PARAM` / `MEDIA_SIZE_THUMB` by `tests/test_frontend_registration.py`.
+ * Rows ask for the `thumb` variant; the backend falls back to the original. Pinned by
+ * `tests/test_frontend_registration.py`.
  */
 export const MEDIA_SIZE_PARAM = 'size';
 export type MediaVariant = 'thumb';
@@ -83,10 +80,7 @@ function urlKey(itemId: string, attachmentId: string, variant?: MediaVariant): s
   return variant === undefined ? base : `${base}#${variant}`;
 }
 
-/**
- * A short token that changes exactly when the served filename would: an
- * FNV-1a hash of `attachmentTitle`, the backend's `Content-Disposition` source.
- */
+/** A short token that changes exactly when the served filename does: FNV-1a of `attachmentTitle`. */
 export function attachmentNameToken(attachment: Attachment): string {
   const name = attachmentTitle(attachment);
   let hash = 0x811c9dc5;
@@ -160,8 +154,8 @@ interface Entry {
 }
 
 /**
- * A component's signed URLs. `get` is synchronous for a template: a live URL,
- * or null while signing, with a re-render when it lands. A failure is remembered.
+ * A component's signed URLs: `get` returns a live URL or null while signing, re-rendering when it lands.
+ * Failures are remembered.
  */
 export class MediaUrls {
   private readonly host: MediaHost;
@@ -184,9 +178,8 @@ export class MediaUrls {
   }
 
   /**
-   * The signed URL for one attachment, or null while there is not one yet. A
-   * `nameToken` the held URL was not signed for re-signs it. Entries are keyed
-   * by ids and variant, so what is known about the bytes survives a re-sign.
+   * The signed URL for one attachment, or null. A different `nameToken` re-signs; entries are keyed by ids and
+   * variant.
    */
   get(itemId: string, attachmentId: string, nameToken?: string, variant?: MediaVariant): string | null {
     const key = urlKey(itemId, attachmentId, variant);
@@ -201,10 +194,7 @@ export class MediaUrls {
     return entry?.url ?? null;
   }
 
-  /**
-   * Whether one attachment's file is really there, starting the check if not
-   * yet asked. The probe asks for one byte; a missing file answers 404.
-   */
+  /** Whether an attachment's file exists, probing one byte (404 when missing). */
   presence(itemId: string, attachmentId: string): Presence {
     const key = `${itemId}/${attachmentId}`;
     const url = this.get(itemId, attachmentId);
@@ -295,10 +285,7 @@ export class MediaUrls {
 /** `errored`: the `<img>` failed and the probe has not proven the file missing. */
 export type PictureState = 'ok' | 'errored' | 'missing';
 
-/**
- * The missing-file state for rows, which probe only after an `<img>` fails:
- * one probe per broken tile rather than one per row.
- */
+/** Missing-file state for rows, probed only after an `<img>` fails. */
 export class PictureFallback {
   private readonly host: MediaHost;
   private readonly urls: MediaUrls;

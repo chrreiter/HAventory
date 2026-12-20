@@ -1,12 +1,7 @@
-"""Integration: the low-stock bridge against a real to-do list.
+"""Integration: the low-stock bridge against a real to-do entity.
 
-A pass is judged by the lines that end up on a real `todo` entity, so Home
-Assistant's own dispatch is in the loop: entity targeting, the feature gate on
-`add_item` / `remove_item`, summary matching, and the bus listeners.
-
-The list is a to-do entity of this suite's own rather than `local_todo`, whose
-`ical` requirement the test environment does not install. It models the contract
-`TodoListEntity` states: items with uids the entity itself assigns.
+Home Assistant's dispatch is in the loop. The list is this suite's own entity, not `local_todo` (its
+`ical` requirement is not installed); it assigns its own uids as `TodoListEntity` states.
 """
 
 from __future__ import annotations
@@ -67,10 +62,8 @@ class _TestTodoList(TodoListEntity):
         self._attr_todo_items: list[TodoItem] = []
         self._issued = 0
         self.creates = 0
-        # Methods ("create", "update", "delete") that raise until a test lifts
-        # them, as a list that is busy or has lost the line does. One mutation
-        # can run two passes, so a refusal that lapsed after one call would be
-        # retried inside the same step.
+        # Methods ("create", "update", "delete") that raise until a test lifts them. Kept raising,
+        # since one mutation can run two passes.
         self.refuse: set[str] = set()
 
     def _maybe_refuse(self, method: str) -> None:
@@ -138,9 +131,8 @@ async def todo_lists(hass: HomeAssistant) -> tuple[_TestTodoList, _TestTodoList]
         f"{LIST_DOMAIN}.{Platform.TODO}",
         MockPlatform(async_setup_entry=_setup_platform),
     )
-    # Home Assistant imports an entry's `config_flow` platform before setting it
-    # up, and refuses the entry when there is none to import — registering an
-    # empty one is what lets `mock_config_flow` below supply the handler.
+    # Home Assistant refuses an entry with no `config_flow` platform to import; an empty one lets
+    # `mock_config_flow` supply the handler.
     mock_platform(hass, f"{LIST_DOMAIN}.config_flow", None)
 
     with mock_config_flow(LIST_DOMAIN, _ListFlow):
@@ -263,12 +255,7 @@ async def test_an_unconfigured_list_leaves_every_list_alone(
 async def test_a_list_that_is_not_there_does_not_fail_the_mutation(
     hass: HomeAssistant, todo_list: _TestTodoList, setup_entry, create_low_item
 ) -> None:
-    """An inventory write must never fail because a to-do list did.
-
-    Home Assistant answers a service call naming a missing entity with a log
-    line rather than an error, so the bridge checks the state machine itself,
-    and either way the item is created and stays created.
-    """
+    """An inventory write never fails because the to-do list did, including a missing entity."""
 
     await setup_entry({CONF_TODO_ENTITY_ID: "todo.does_not_exist"})
     item_id = await create_low_item()
@@ -336,11 +323,7 @@ async def test_a_refused_removal_gives_up_the_link(
     create_low_item,
     call_service,
 ) -> None:
-    """A line deleted by hand is gone for good.
-
-    Holding the link would keep the item off the list for good; giving it up
-    costs at most one line the user clears themselves.
-    """
+    """A line deleted by hand gives up its link, so the item can be listed again."""
 
     await setup_entry({CONF_TODO_ENTITY_ID: LIST_ENTITY_ID})
     item_id = await create_low_item()
@@ -417,10 +400,8 @@ async def test_a_stored_row_missing_half_of_itself_is_dropped_on_load(
     todo_list: _TestTodoList,
     setup_entry,
 ) -> None:
-    """A row that cannot be retracted would hold its item off the list for good.
-
-    The three malformed rows leave their items without a line, so each gets one;
-    the well-formed row's line is already on the list and is not written again.
+    """Malformed link rows leave their items unlisted, so each gets a line; the well-formed one
+    is not rewritten.
     """
 
     repo = Repository()
@@ -458,11 +439,7 @@ async def test_a_stored_row_missing_half_of_itself_is_dropped_on_load(
 async def test_unloading_the_entry_stops_the_bridge_listening(
     hass: HomeAssistant, todo_list: _TestTodoList, setup_entry, create_low_item
 ) -> None:
-    """The listeners are released with the entry, not left on the bus.
-
-    Left behind, they would run a pass against an emptied bucket on every
-    mutation for the rest of the Home Assistant run.
-    """
+    """The listeners are released with the entry."""
 
     entry = await setup_entry({CONF_TODO_ENTITY_ID: LIST_ENTITY_ID})
     await create_low_item()
@@ -488,14 +465,8 @@ async def test_the_boot_time_start_listener_is_gone_once_it_has_fired(
     setup_entry,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A restart and then a reload must leave nothing at ERROR carrying our name.
-
-    Set up while Home Assistant is still starting, the bridge defers its first
-    pass to the start event: a low item already in the store has no line before
-    it and one after. Home Assistant's own bookkeeping is what makes a stale
-    second removal visible: the bus refuses a listener it cannot match with
-    `Unable to remove unknown job listener`, at ERROR, quoting the frame that
-    asked.
+    """A restart then a reload logs nothing at ERROR (a stale listener removal would), and the
+    deferred first pass runs at start.
     """
 
     repo = Repository()
@@ -531,11 +502,7 @@ async def test_an_unload_before_the_start_event_releases_the_listener(
     setup_entry,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The other order, stopped or reloaded mid-boot, and the bus is left clean.
-
-    Left on it, the listener would run a pass against a runtime Home Assistant
-    has already taken back, the moment startup finished.
-    """
+    """Stopped or reloaded mid-boot, the start listener is removed."""
 
     hass.set_state(CoreState.not_running)
     before = _started_listeners(hass)
@@ -563,9 +530,8 @@ async def test_the_options_flow_offers_the_shopping_list_field(
     assert result["step_id"] == "init"
     assert "todo" in result["data_schema"].schema
 
-    # And the picker only offers lists this bridge can take a line back off.
-    # Home Assistant resolves the feature name by importing the module, so a
-    # wrong string is refused when the selector is built, not when it is drawn.
+    # The picker offers only lists that support deletion; a wrong feature name fails when the
+    # selector is built.
     section = result["data_schema"].schema["todo"]
     selector = next(iter(section.schema.schema.values()))
     assert selector.config["filter"] == [
@@ -583,12 +549,8 @@ async def test_a_list_that_cannot_delete_keeps_one_line_rather_than_stacking_the
     create_low_item,
     call_service,
 ) -> None:
-    """An option set before the picker was filtered still names such a list.
-
-    Home Assistant refuses `todo.remove_item` on an entity without
-    `DELETE_TODO_ITEM`, and a bridge reading that refusal as permanent would
-    give up the link, so the next crossing wrote a second line, and the one
-    after that a third, with nothing HAventory offers able to clear them.
+    """A list without `DELETE_TODO_ITEM` keeps its links, so crossings never write duplicate
+    lines.
     """
 
     todo_list._attr_supported_features = TodoListEntityFeature.CREATE_TODO_ITEM

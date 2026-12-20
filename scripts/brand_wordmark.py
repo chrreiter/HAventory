@@ -1,18 +1,7 @@
 """The word "HAventory" as outlines, so rendering the logo needs no font.
 
-``scripts/render_brand_assets.py`` draws paths only; live text would need a font
-and a shaper at the same versions on every machine that regenerates the artwork.
-
-The type is Roboto, which is Home Assistant's own typeface, converted glyph by glyph
-with fontTools. What was set:
-
-- ``HAventory``, with ``HA`` in Roboto Bold and ``ventory`` in Roboto Light — the same
-  pairing ``docs/assets/social-preview.html`` asks the browser for
-- font size 168, which is the size these coordinates are stated at
-- tracking -3, applied after every glyph, with the pen starting at x=0 and the baseline
-  at y=0, so the leading ``H`` shows its own left side bearing
-
-Rewording the mark means redoing that conversion. Roboto is licensed Apache-2.0.
+Roboto Bold "HA" plus Roboto Light "ventory" (as in `docs/assets/social-preview.html`), size 168,
+tracking -3, baseline at y=0, converted with fontTools. Roboto is Apache-2.0.
 """
 
 from __future__ import annotations

@@ -3,25 +3,18 @@ import type { TemplateResult } from 'lit';
 import { icon, ICON_SIZE } from './icons';
 
 /**
- * The chevron `.hv-select` draws over its field. It goes after a select in the
- * wrapper, because the disabled rule reaches it as the select's next sibling.
+ * The chevron `.hv-select` draws, placed after the select so the disabled rule reaches it as the next sibling.
  *
- * `overlay` is for a field whose chevron is also a button: it sits inside the
- * glyph's box, centred on it, and takes the taps the chevron itself passes
- * through. The category field's toggle is one.
+ * `overlay` is for a chevron that is also a button (e.g. the category toggle).
  */
 export const selectChevron = (overlay: TemplateResult | typeof nothing = nothing) =>
   html`<span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}${overlay}</span>`;
 
 /**
- * The field chrome the item editor and its child elements share: the trigger
- * button a picker opens from, the disabled and invalid states, the error line,
- * the in-flow holder a disclosure opens into and the wrapper that gives a
- * select the filter panel's chevron. Shadow roots do not pass styles on, so
- * each element lists this sheet beside `tokens` and `base`.
+ * Field chrome shared by the item editor and its children: picker triggers, disabled and invalid states, error
+ * lines, disclosure holders and the select wrapper. Each shadow root lists it beside `tokens` and `base`.
  *
- * The `:host([mobile])` rules expect the element to reflect a `mobile`
- * attribute, as the editor and every child it renders do.
+ * `:host([mobile])` rules need a reflected `mobile` attribute.
  */
 export const editorFields = css`
   label.hv-label {
@@ -60,9 +53,8 @@ export const editorFields = css`
     -webkit-text-fill-color: var(--hv-text-tertiary);
     cursor: not-allowed;
   }
-  /* The wrapper is the grid or flex item, so a placement rule goes on it and the
-     select just fills it. The browser's own arrow is heavier than the drawn one.
-     A text input takes the same wrapper when its chevron is a drop-down toggle. */
+  /* The wrapper is the grid or flex item, so placement goes on it. Also used by a text input whose chevron is a
+     toggle. */
   .hv-select {
     position: relative;
     display: block;

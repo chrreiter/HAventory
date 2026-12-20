@@ -7,10 +7,7 @@ import { quickFilterAllowed } from './quick-filters';
 import type { QuickFilterKey } from './quick-filters';
 import type { StatsCounts, StoreFilters } from '../store/types';
 
-/**
- * The five counts as pressable filters, for the card's header badges and the
- * expanded view's pills alike; each surface passes its own test-id prefix.
- */
+/** The five counts as pressable filters, for the card's badges and the full view's pills. */
 
 /** The hue a pill carries; what each one means is `ui/chip`'s vocabulary. */
 export type BadgeTone = 'warning' | 'error' | 'state';

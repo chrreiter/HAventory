@@ -66,10 +66,7 @@ const FIELD_CHILDREN = [
   'hv-editor-attachments',
 ] as const;
 
-/**
- * A field by test id, wherever the form draws it: in the editor's own shadow
- * root or one level down, in a child element's.
- */
+/** A field by test id, in the editor's shadow root or one level down. */
 function field<T extends HTMLElement = HTMLElement>(el: HVItemEditor, testid: string): T | null {
   const selector = `[data-testid="${testid}"]`;
   const own = q<T>(el, selector);
@@ -82,10 +79,7 @@ function field<T extends HTMLElement = HTMLElement>(el: HVItemEditor, testid: st
   return null;
 }
 
-/**
- * The editor as a host renders it: `keyed` by item id, so another id is
- * another element. `editor()` is whichever one is mounted now.
- */
+/** The editor as a host renders it, `keyed` by item id; `editor()` is the one mounted now. */
 async function keyedHost(initial: Item | null) {
   const root = document.createElement('div');
   document.body.appendChild(root);
@@ -184,9 +178,7 @@ describe('hv-item-editor: field parity', () => {
     expect(q(el, '[data-testid="editor-heading"]')?.textContent).toContain('Multimeter — editing');
   });
 
-  // The header chip said "Out", which reads as out of stock — the opposite of a
-  // borrowed item that is still in the inventory. Every list and table already
-  // said "Checked out"; this header and the detail sheet were the holdouts.
+  // The header says "Checked out", like every list and table.
   it('names the check-out state the way every list does', async () => {
     const el = await mount(makeItem({ id: '1', checked_out: true, due_date: '2099-07-31' }));
     expect(q(el, '[data-testid="editor-out-chip"]')?.textContent?.trim()).toMatch(/^Checked out · due /);
@@ -320,11 +312,7 @@ describe('hv-item-editor: saving', () => {
     expect(saves[0]?.changes?.name).toBe('B');
   });
 
-  // The row under the form is live: another member's quantity change arrives as
-  // a fresh `item` while the description is being typed, and the version it
-  // carries is the one the save is checked against. So the save must send what
-  // was typed here and nothing else — the form's own copy of their field would
-  // be accepted and would undo them.
+  // The save sends only what was typed, so another member's concurrent change is not undone.
   it('sends the field the edit touched, not the copy the form was opened on', async () => {
     const el = await mount(makeItem({ id: 'item-1', name: 'A', quantity: 10, version: 2 }));
     const saves = onSave(el);
@@ -383,9 +371,7 @@ describe('hv-item-editor: saving', () => {
     expect(cancels).toBe(1);
   });
 
-  // The hint names no key the keyboard in front of the user lacks — ⌘↵ on a PC
-  // names nothing. jsdom reports no Apple platform, so this is the fallback
-  // branch.
+  // The shortcut hint names only keys the keyboard has; jsdom is not Apple, so this is the fallback.
   it('names the save chord for the keyboard it can actually detect', async () => {
     const el = await mount(makeItem({ id: '1', name: 'A' }));
     const hint = q(el, '[data-testid="editor-key-hint"]')?.textContent ?? '';
@@ -409,9 +395,7 @@ describe('hv-item-editor: saving', () => {
     expect(saves).toHaveLength(1);
   });
 
-  // Measured at 375px in the panel's detail sheet: the row has 343px and the
-  // three German labels plus their gaps want 352.2, so Save dropped onto a line
-  // of its own at the left edge. The verb alone costs the row 78px.
+  // At 375px in German the action row overflows, so Save uses the short verb.
   it('shows Delete as the bare verb on a phone and the whole phrase elsewhere', async () => {
     const narrow = await mount(makeItem({ id: '1', name: 'A' }), { mobile: true });
     const wide = await mount(makeItem({ id: '1', name: 'A' }));
@@ -437,9 +421,7 @@ describe('hv-item-editor: saving', () => {
 });
 
 describe('hv-item-editor: location and tags', () => {
-  // Location renders a pin and "No location" when nothing is set; Category beside
-  // it drew an empty box with a bare chevron, which reads as broken rendering
-  // rather than as nothing selected — loudest on the phone add-sheet.
+  // An empty Category shows a placeholder, like "No location".
   it('names the empty category the way the location field names an empty location', async () => {
     const el = await mount(makeItem({ id: '1', category: '' }));
     const category = field(el, 'editor-category') as HTMLInputElement;
@@ -474,9 +456,7 @@ describe('hv-item-editor: location and tags', () => {
     expect(saves[0]?.changes?.location_id).toBe('garage');
   });
 
-  // The modal had a dedicated Clear button next to the location field; here the
-  // same job belongs to the tree's own clear row, and it has to reach the save
-  // payload as a null rather than being quietly dropped.
+  // The tree's clear row reaches the save payload as null.
   it('puts an item back to no location at all', async () => {
     const el = await mount(makeItem({ id: '1', name: 'A', location_id: 'garage' }));
     const saves = onSave(el);
@@ -530,9 +510,8 @@ describe('hv-item-editor: location and tags', () => {
   });
 });
 
-// The combobox itself is `hv-editor-category`'s spec. What the form owes is
-// the wiring: the suggestions go in, a pick lands in the save, and Escape
-// takes the list back before the form.
+// The combobox is `hv-editor-category`'s spec; here, the wiring: suggestions in, pick saved, Escape closes the
+// list first.
 describe('hv-item-editor: category picker', () => {
   const category = (el: HVItemEditor) => q(el, 'hv-editor-category') as HVEditorCategory;
   const inCategory = (el: HVItemEditor, testid: string) =>
@@ -631,10 +610,7 @@ describe('hv-item-editor: typed custom fields', () => {
     ).toEqual(['editor-cf-key', 'editor-cf-type', 'editor-cf-value', 'editor-cf-remove']);
   });
 
-  // Every host that can scroll the form puts the actions below the fold — the
-  // card's list, the phone sheet, and the expanded view, which caps the form at
-  // 70dvh — so the editor keeps them in reach itself rather than each host
-  // growing a footer of its own.
+  // The editor keeps its actions in reach itself, since every host can scroll them below the fold.
   it('keeps Save and Cancel in reach on every host', async () => {
     const css = editorCss();
 
@@ -713,9 +689,7 @@ describe('hv-item-editor: typed custom fields', () => {
 });
 
 describe('hv-item-editor: mobile layout', () => {
-  // The wide form shows every field and is scrolled to the bottom; the phone
-  // form is the same form in one column. A field the phone reaches only through
-  // a control of its own is a field a household has to know is there.
+  // The phone form shows the same fields as the wide form, in one column.
   it('stacks every field into one column, with nothing to open first', async () => {
     const el = await mount(makeItem({ id: '1', name: 'A' }), { mobile: true });
 
@@ -791,9 +765,7 @@ describe('hv-item-editor: dirty tracking', () => {
     expect(el.dirty).toBe(true);
   });
 
-  // A different id is a new form, and so a new element: hosts render this one
-  // keyed by item id (their own tests hold them to it). An id swapped under a
-  // live form would save one item's typing onto another, so it is refused.
+  // Hosts key the editor by item id, so an id swapped under a live form is refused.
   it('refuses a different item under an open form', async () => {
     const el = await mount(makeItem({ id: '1', name: 'A' }));
     el.item = makeItem({ id: '2', name: 'C' });
@@ -814,9 +786,7 @@ describe('hv-item-editor: dirty tracking', () => {
 });
 
 describe('hv-item-editor: opening', () => {
-  // The editor's own footer promises "Esc discards", but that is a keydown
-  // handler on the editor root: it never fires while focus is still on the
-  // page body, which is where it stayed when a row expanded.
+  // An expanded row moves focus into the editor, so its Escape works.
   it.each([
     ['lands focus on the name field so Escape and typing work immediately', makeItem({ name: 'Multimeter' })],
     ['focuses the name field for a new item too', null],
@@ -1059,9 +1029,7 @@ describe('hv-item-editor: creating the first location from the picker', () => {
   });
 });
 
-// Every host re-binds `.item` from a fresh lookup on each store broadcast, so
-// an upload landing — or anyone else editing the same row — hands the open form
-// a new object for the item it is already on.
+// Hosts rebind `.item` on every broadcast, so the open form gets a new object for the same item.
 describe('hv-item-editor: same-item refreshes', () => {
   /** The broadcast arriving: same id, new object, version moved on. */
   const refreshed = (el: HVItemEditor, partial: Partial<Item>) => {
@@ -1081,9 +1049,7 @@ describe('hv-item-editor: same-item refreshes', () => {
     expect(el.dirty).toBe(true);
   });
 
-  // The phone form renders the description from the other branch of the grid,
-  // so it is worth its own pass: the typing has to survive the refresh there
-  // as well, and be on screen rather than merely held in the model.
+  // The phone form's description survives the refresh too, on screen.
   it('keeps typing on the phone form when the same item comes back', async () => {
     const el = await mount(makeItem({ id: 'i-1', name: 'Drill', version: 3 }), { mobile: true });
     await type(el, 'editor-description', 'typed on a phone');
@@ -1121,9 +1087,7 @@ describe('hv-item-editor: same-item refreshes', () => {
     expect(saves[1]?.expectedVersion).toBe(9);
   });
 
-  // The create form's hop from no id to a real one is a new form too. A host
-  // closes the form on a landed create, so in practice nobody sees the hop; a
-  // host that kept it open would get a fresh form with focus on the name.
+  // A create's hop to a real id is a new form, focused on the name.
   it('rebuilds the form when the create form saves into a real item', async () => {
     const host = await keyedHost(null);
     await type(host.editor(), 'editor-name', 'Drill');
@@ -1410,10 +1374,7 @@ describe('hv-item-editor: why attachments wait for the first save', () => {
   });
 });
 
-// "0 of 2 keys in use" reads as a quota. There is none: the denominator was the
-// count of distinct keys anywhere in the inventory, and the fallback made it
-// the numerator whenever that lookup was empty, so it could only ever say
-// "N of N".
+// The custom-field line reports keys in use, not a quota.
 describe('hv-item-editor: the custom-fields tally states a fact', () => {
   it('counts the fields that are set, and nothing else', async () => {
     const el = await mount(
@@ -1567,11 +1528,7 @@ describe('hv-item-editor: the id an automation names', () => {
     expect(q(el, '[data-testid="editor-copy-id"]')).toBeNull();
   });
 
-  // What raising the label takes and how it goes away are `CopyFlash`'s own
-  // spec in `ui/clipboard.test.ts`. What the form owes is the wiring: the id it
-  // is editing goes in, the label comes back off the controller, and the move
-  // to another item takes it back — a label left standing would name the id of
-  // the item before this one.
+  // `CopyFlash` is specced in `ui/clipboard.test.ts`; here, the wiring and the reset on moving to another item.
   it('copies the id it is editing', async () => {
     const el = await mount(makeItem({ id: UUID }));
     expect(button(el).textContent?.trim()).toBe('Copy');
@@ -1619,9 +1576,7 @@ describe('hv-item-editor: the day turning over', () => {
   const mounted: HVItemEditor[] = [];
 
   beforeEach(() => {
-    // The clock is module-level and arms on its first subscriber, so every
-    // editor this file mounted earlier has to be disconnected before the fake
-    // clock is installed.
+    // The day clock is module-level, so disconnect earlier editors before installing the fake clock.
     document.body.innerHTML = '';
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 22, 23, 59, 58));

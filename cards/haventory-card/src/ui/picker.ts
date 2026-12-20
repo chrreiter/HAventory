@@ -3,10 +3,8 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import type { ReactiveControllerHost, TemplateResult } from 'lit';
 
 /**
- * A trigger button, the holder it opens and the `aria-expanded` /
- * `aria-controls` pair between them, drawn into the host's own template so the
- * host's stylesheet dresses both. The holder stays in the DOM while shut, so
- * `aria-controls` always names an element.
+ * A trigger, the holder it opens, and the `aria-expanded` / `aria-controls` pair, drawn into the host's
+ * template. The holder stays in the DOM so `aria-controls` resolves.
  */
 
 export interface PickerOptions {

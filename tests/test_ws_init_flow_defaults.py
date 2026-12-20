@@ -1,11 +1,5 @@
-"""The dev-setup script answers the config flow with the form's own defaults.
-
-``scripts/ws_init_haventory.py`` exists to stand up a working instance with no
-questions asked. The user step's fields are required, so an empty submission is
-refused with HTTP 400; the script instead builds its payload from the defaults
-in the serialized schema the flow returns. These tests pin that extraction, and
-pin the flow-side property it depends on: every field the user step requires
-offers a default the script can read.
+"""``scripts/ws_init_haventory.py`` answers the config flow with the form's own defaults, and
+every required field offers one.
 """
 
 from __future__ import annotations
@@ -28,10 +22,8 @@ from ws_init_haventory import build_user_input  # noqa: E402
 
 
 def test_answers_the_user_step_with_its_defaults() -> None:
-    """The two required fields are answered with the values the form prefills.
-
-    The descriptor list mirrors what the REST flow API returns for the user
-    step: ``voluptuous_serialize`` output, one dict per field, defaults inline.
+    """The two required fields get the values the form prefills (descriptors as the REST flow API
+    returns them).
     """
     data_schema = [
         {"name": "card_title", "type": "string", "required": True, "default": DEFAULT_CARD_TITLE},
@@ -106,13 +98,7 @@ def test_a_missing_or_malformed_schema_yields_an_empty_payload() -> None:
 
 
 def test_every_required_user_step_field_offers_a_default() -> None:
-    """The flow-side half of the contract the script leans on.
-
-    The script answers required fields from their defaults, so a field added to
-    the user step must ship one: without it, headless setup is back to the 400
-    this arrangement exists to prevent. This fails on the flow change itself,
-    not on the next fresh-instance provisioning.
-    """
+    """Every required user-step field ships a default, or headless setup gets a 400."""
     for marker in _user_schema().schema:
         assert isinstance(marker, vol.Optional | vol.Required)
         assert marker.default is not vol.UNDEFINED, (

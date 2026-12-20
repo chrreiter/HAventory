@@ -2,18 +2,15 @@
 # Exploratory agent stress harness — deliberately NOT held to the product lint gate.
 r"""HAventory online stress-test regimen (adversarial "break-it" driver).
 
-Connection-per-worker WS client: one connection per concurrent task;
-send_no_wait + dedup-by-id for in-flight bursts; no count-tolerance oracles;
-every send wrapped. Every scenario prefixes its data with `stress_test_` so
-`cleanup` can sweep it, and
-cross-checks `haventory/health` counts against `haventory/stats` before/after
-as the pass gate.
+One WS connection per concurrent task. Scenario data is prefixed `stress_test_`
+so `cleanup` can sweep it, and `haventory/health` is cross-checked against
+`haventory/stats` as the pass gate.
 
 Subcommands (run one at a time; non-destructive first, `restart` last):
   baseline     counts + version snapshot
   fuzz         adversarial malformed single-mutation inputs (+ dataset-untouched oracle)
   bulkfuzz     adversarial haventory/item/bulk (whole-batch + per-op + dup op_id)
-  subteardown  Fix #2: HA-core unsubscribe_events + dedicated unsubscribe teardown
+  subteardown  HA-core unsubscribe_events + dedicated unsubscribe teardown
   statsprobe   subscribe stats, mutate on another conn, count broadcast events
   bulk [N]     bulk create scale 250->500->1000 (latency curve) + bulk delete (default 1000)
   races        rename->version invalidation, concurrent rename, adjust serialization
@@ -21,12 +18,9 @@ Subcommands (run one at a time; non-destructive first, `restart` last):
   restart      DESTRUCTIVE: mid-load storm + docker restart + on-disk store cross-check
   cleanup      delete everything with the stress_test_ prefix
 
-HA_BASE_URL / HA_TOKEN are resolved by `dev_env`, which decides between the .env
-beside this checkout and an inherited export and names the instance before every
-command acts; a command that writes says so and proceeds without prompting.
-HA_CONTAINER (default "home-assistant") is only needed by `restart`. Set
-HAVENTORY_REPO to override which checkout's .env is read (otherwise derived from
-this file's location).
+HA_BASE_URL / HA_TOKEN are resolved and printed by `dev_env`. HA_CONTAINER
+(default "home-assistant") is needed by `restart`. HAVENTORY_REPO overrides
+which checkout's .env is read.
 
 Run:  uv run --no-project --with aiohttp python .claude/skills/test-haventory/stress.py <cmd> [args]
 """
@@ -47,10 +41,8 @@ from typing import Any
 import aiohttp
 
 PREFIX = "stress_test_"
-# This file's committed location is <repo>/.claude/skills/test-haventory/, so it
-# always knows its own checkout -- that is where the shared target resolution
-# lives, and it is read from there even when HAVENTORY_REPO points the .env
-# lookup at a different tree.
+# Shared target resolution comes from this file's own checkout, even when HAVENTORY_REPO points
+# elsewhere.
 CHECKOUT = Path(__file__).resolve().parents[3]
 _env_repo = os.environ.get("HAVENTORY_REPO")
 REPO_ROOT = Path(_env_repo) if _env_repo else CHECKOUT
@@ -58,9 +50,7 @@ sys.path.insert(0, str(CHECKOUT / "scripts"))
 
 import dev_env
 
-# Every command mutates the instance except these two: `baseline` reads health and
-# version, `subteardown` only subscribes and unsubscribes. The rest create or delete
-# stress_test_-prefixed fixtures, or restart the container.
+# Read-only commands; every other one writes or restarts.
 READ_ONLY_COMMANDS = frozenset({"baseline", "subteardown"})
 
 
@@ -128,11 +118,8 @@ async def connect() -> WSConn:
     base = os.environ["HA_BASE_URL"]
     token = os.environ["HA_TOKEN"]
     session = aiohttp.ClientSession()
-    # The session is this function's to own until a WSConn takes it: every failure
-    # path has to close it. Callers legitimately retry connect() against an HA that
-    # is down (the restart layer's ready-poll) and swallow the failure, so an
-    # abandoned session there surfaces as an "Unclosed client session" warning — and
-    # the log sweep is an oracle whose value is that a clean run is silent.
+    # Close the session on every failure path; callers retry connect() and an unclosed session would
+    # warn.
     try:
         ws = await session.ws_connect(
             dev_env.ws_url(base),
@@ -156,17 +143,10 @@ async def connect() -> WSConn:
 
 @contextlib.asynccontextmanager
 async def keepalive(conn: WSConn, interval: float = 30.0):
-    """Keep an otherwise idle control connection alive across a long workload.
+    """Keep an idle control connection alive across a long workload.
 
-    aiohttp only answers the server's WebSocket pings while a receive() is in
-    flight. Nothing awaits the control connection while the workers run, so HA
-    closes it after ~90s and the post-run health check dies with
-    ClientConnectionResetError("Cannot write to closing transport") — which reads
-    as a backend fault and is not one. Pumping a cheap command keeps a receive()
-    in flight.
-
-    Nothing else may use `conn` for the duration: WSConn is single-task by
-    design, and two callers interleaving on one socket would cross their frames.
+    aiohttp answers server pings only during a receive(), so HA would close the idle connection
+    after ~90 s. Nothing else may use `conn` meanwhile.
     """
 
     async def _pump() -> None:
@@ -188,11 +168,7 @@ async def health(conn: WSConn) -> dict:
 
 
 async def assert_counts_agree(conn: WSConn, phase: str) -> dict:
-    """Oracle: `haventory/health` and `haventory/stats` describe the same repository.
-
-    `healthy` and `issues` are constants: the index cross-checks run after every
-    test in the suite, so the online gate is the numbers. Two read commands over one repository disagreeing is a real find.
-    """
+    """Oracle: `haventory/health` and `haventory/stats` describe the same repository."""
     h = await health(conn)
     stats = (await conn.call("haventory/stats"))["result"]
     counts = h.get("counts") or {}
@@ -844,9 +820,8 @@ async def cmd_races() -> None:
             f"({'OK, token survived the rename' if code == 'SUCCESS' else '**INVALIDATED**'})"
         )
 
-        # The path rewrite is derived data: every subtree item keeps the version
-        # it had before the rename. The one just updated is the exception —
-        # that was a real mutation — and every path must carry the new name.
+        # A rename leaves subtree item versions unchanged (except the item just updated), and every
+        # path carries the new name.
         held = 0
         repathed = 0
         for iid, v0 in item_versions.items():
@@ -1099,19 +1074,15 @@ async def cmd_restart() -> None:
         print("\n  waiting for HA to come back ...")
         control = None
         ready = False
-        # A `docker restart` is a kill as far as Home Assistant is concerned, so the boot
-        # that follows repairs the recorder's unfinished session before it loads a single
-        # integration -- about 100 s on the dev host with a few hundred items. The budget
-        # has to outlast that, or the on-disk cross-check below never runs.
+        # After a `docker restart`, HA repairs the recorder before loading integrations (~100 s), so
+        # the budget must outlast it.
         for _ in range(80):
             await asyncio.sleep(3)
             try:
                 c = await connect()
             except Exception:  # noqa: BLE001
                 continue
-            # Past this point the connection is ours: it is either adopted as the new
-            # control connection or closed here, including when health() fails on a
-            # half-booted HA.
+            # From here the connection is either adopted as the control connection or closed.
             try:
                 ready = (await health(c)).get("counts") is not None
             except Exception:  # noqa: BLE001
@@ -1241,10 +1212,8 @@ async def cmd_statsprobe() -> None:
 
 
 async def cmd_subteardown() -> None:
-    """Fix #2 (PR #94): a subscription must be torn down cleanly via HA's generic
-    `unsubscribe_events` — the exact path the card's subscribeMessage uses — with no
-    'Subscription not found' rejection. Pre-fix, the backend tracked subs only in its
-    own bucket, never in `ActiveConnection.subscriptions`, so core could not find them.
+    """A subscription must tear down via HA's generic `unsubscribe_events` (the card's path)
+    without "Subscription not found".
     """
     conn = await connect()
     try:

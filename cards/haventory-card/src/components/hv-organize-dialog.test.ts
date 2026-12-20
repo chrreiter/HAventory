@@ -154,9 +154,7 @@ describe('hv-organize-dialog: shell', () => {
     expect(q(sr, '[data-testid="organize-close"]')).toBe(null);
   });
 
-  // The surface answered to three names — "Organize…" in the menu, "Organize
-  // inventory" on a wide screen and "Organize" on a narrow one — so the heading
-  // never confirmed which thing the menu entry had opened.
+  // The dialog has one name, matching the menu entry.
   it('calls itself Organize at every width', async () => {
     for (const mobile of [false, true]) {
       const { el, sr } = await mount({ mobile });
@@ -196,18 +194,14 @@ describe('hv-organize-dialog: shell', () => {
   });
 });
 
-// Every disclosure renders after the row that opened it, inside a `.body` that
-// scrolls, so one opened from a row near the bottom lands below the fold and
-// the tap reads as having done nothing.
+// A disclosure opened near the bottom of the scrolling `.body` scrolls into view.
 describe('hv-organize-dialog: disclosures come into view', () => {
   const items = [
     makeItem({ id: '1', location_id: 'shelf-a', tags: ['battery'], category: 'Tools' }),
     makeItem({ id: '2', tags: ['aa'], category: 'Consumables', status: 'missing' }),
   ];
 
-  // jsdom performs no layout and implements no `scrollIntoView`, so these pin
-  // the call and its options; whether the element ends up visible is a live
-  // check.
+  // jsdom has no layout or `scrollIntoView`, so pin the call and its options.
   type Scrollable = { scrollIntoView?: (options?: unknown) => void };
   let scrolls: { el: Element; options: unknown }[] = [];
   beforeEach(() => {
@@ -221,10 +215,8 @@ describe('hv-organize-dialog: disclosures come into view', () => {
     document.body.innerHTML = '';
   });
 
-  // The statuses tab keeps a half-typed status across a tab switch and a close,
-  // and coming back to the tab brings it into view again. Re-opening the dialog
-  // is DialogFocus's moment instead: it puts focus on the panel, and the
-  // carried-over disclosure must not pull it away.
+  // A carried-over statuses disclosure scrolls into view on return but does not take focus when the dialog
+  // reopens.
   it('moves nothing when the dialog re-opens with a disclosure still expanded', async () => {
     const { el, sr } = await mount({ tab: 'statuses', items });
     const tab = q(sr, 'hv-organize-statuses') as HTMLElement;

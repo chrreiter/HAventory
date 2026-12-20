@@ -43,12 +43,8 @@ const MERGE_TARGET_TREE_ID = 'merge-target-tree-holder';
 type MergeTarget = { kind: 'location'; id: string } | { kind: 'area'; id: string };
 
 /**
- * The organize dialog's Locations tab: the managed tree with counts, edit in
- * place (name, area with its consequence spelled out, parent, the id
- * automations use), merge into another location as a batch with progress, and
- * a delete guarded by an inline explanation. It owns the open editor, merge,
- * sheet, guard and rewrite; it talks to the store directly and sends `browse`
- * when a location or its count is picked.
+ * The Locations tab: tree with counts, in-place edit (name, area, parent, id), batch merge with progress, and a
+ * guarded delete. Talks to the store and sends `browse` when a location or count is picked.
  */
 @customElement('hv-organize-locations')
 export class HVOrganizeLocations extends LitElement {
@@ -86,10 +82,7 @@ export class HVOrganizeLocations extends LitElement {
 
   @property({ attribute: false }) store!: Store;
   @property({ type: Boolean, reflect: true }) mobile = false;
-  /**
-   * True during the update that puts the dialog on screen, when the dialog's
-   * Modal owns focus, so a disclosure re-attached then must not take it.
-   */
+  /** True during the update that shows the dialog, when its Modal owns focus. */
   @property({ attribute: false }) opening: () => boolean = () => false;
 
   private readonly _view = new SliceWatch(this, ['locations']);
@@ -161,9 +154,8 @@ export class HVOrganizeLocations extends LitElement {
   }
 
   /**
-   * Only a root holds an area: one that stays at the top level keeps its own,
-   * and anything placed under a location takes that tree's. An area the user
-   * chose stands.
+   * Only a root holds an area: a top-level location keeps its own, a nested one takes its tree's. A user choice
+   * stands.
    */
   private _pickParent(node: LocationTreeNode | null, parentId: string | null) {
     this._locParent = parentId;
@@ -185,10 +177,8 @@ export class HVOrganizeLocations extends LitElement {
         const node = this._findNode(this.st?.locationTreeCache ?? [], this._editingLocation);
         await this.store?.updateLocation(this._editingLocation, {
           name,
-          // Only an area that differs from what the save leaves anyway is sent:
-          // the backend refuses one Home Assistant no longer has, which would
-          // refuse a plain rename, and a cleared area clears the whole tree the
-          // location joins.
+          // Send the area only when it changes: the backend refuses a removed area, and clearing it clears the
+          // whole tree.
           ...(node && this._locAreaUntouched === this._locArea ? {} : { areaId: this._locArea }),
           // Re-parenting moves the whole subtree; sending it with the rename
           // keeps the edit to a single round trip.
@@ -240,12 +230,8 @@ export class HVOrganizeLocations extends LitElement {
   }
 
   /**
-   * Fold one location into another, or into an area, and delete it, as the
-   * three moves it decomposes into: re-file its direct items in one batch,
-   * re-parent each child subtree, delete the emptied location. Into an area,
-   * the items stand directly in it and each child becomes a root of that area.
-   * The delete is skipped if anything before it failed, so the error reported
-   * is the real one.
+   * Merge a location into another or into an area, then delete it: re-file direct items in one batch, re-parent
+   * each child, delete. The delete is skipped if anything failed.
    */
   private async _runLocationMerge(source: LocationTreeNode, target: MergeTarget) {
     this._mergingLocation = null;
@@ -259,9 +245,7 @@ export class HVOrganizeLocations extends LitElement {
       return;
     }
 
-    // The location's list includes what sits inside its boxes. Only the
-    // outermost items get a row: the rest go with their box, and a row of
-    // their own would take them out of it.
+    // Only outermost items get a row; contents travel with their box.
     const ops = items
       .filter((i) => i.container_id === null)
       .map((i) =>
@@ -314,11 +298,7 @@ export class HVOrganizeLocations extends LitElement {
     this._emit('add-item');
   }
 
-  /**
-   * The consequence of the area select, spelled out before Save: an area
-   * belongs to a whole location tree, so a change reaches locations the editor
-   * does not show.
-   */
+  /** The area change's consequence, shown before Save: it reaches the whole tree. */
   private _renderAreaPreview(preview: AreaChangePreview) {
     const areas = this.st?.areasCache ?? AREAS_NOT_LOADED;
     const chip = renderAreaChip(areaNameById(areas, preview.effectiveAreaId));

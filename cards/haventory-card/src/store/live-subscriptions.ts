@@ -5,8 +5,7 @@ import type { AnyEventPayload, LiveEventPayload, LiveUpdatePause, StoreFilters, 
 import type { WSClient } from './ws';
 
 /**
- * Re-subscribes while the backend reports itself unavailable. Generous, because
- * a config-entry reload refuses for as long as setup takes.
+ * Re-subscribe delay while the backend is unavailable; generous, since a reload refuses until setup finishes.
  */
 const SUBSCRIBE_UNAVAILABLE_ATTEMPTS = 7;
 
@@ -15,10 +14,7 @@ const SUBSCRIBE_RETRY_MAX_MS = 30_000;
 /** Topics `subscribeTopics` opens as one round: items, stats, locations, statuses. */
 const SUBSCRIBE_TOPIC_COUNT = 4;
 
-/**
- * Re-opens after HA refuses the area-registry watch. Spent quietly: a refusal
- * costs only area freshness, and the card keeps the areas it fetched at boot.
- */
+/** Re-opens after HA refuses the area-registry watch; quiet, since it costs only area freshness. */
 const AREA_REGISTRY_RETRY_ATTEMPTS = 3;
 
 /** Event action the backend sends every open subscription as its entry tears down. */
@@ -42,9 +38,8 @@ export interface LiveHandlers {
 }
 
 /**
- * The live topic subscriptions (items, stats, locations, statuses) opened as
- * one round, the re-subscribe retry ladder, the backend-unavailable handling,
- * and the area-registry watch with its quiet retries.
+ * The live subscriptions (items, stats, locations, statuses) as one round, their retry ladder, unavailable
+ * handling, and the area-registry watch.
  */
 export class LiveSubscriptions {
   private itemsUnsub: Unsubscribe | null = null;
@@ -100,10 +95,7 @@ export class LiveSubscriptions {
     this.areaRegistryRetry.schedule(delay, () => this.watchAreaRegistry(false));
   }
 
-  /**
-   * (Re)open the four topic subscriptions as one round. Live updates count as
-   * restored only once every subscribe in the newest round has been accepted.
-   */
+  /** (Re)open the four subscriptions as one round; live updates count as restored once all are accepted. */
   subscribeTopics(resetRetryBudget = true) {
     this.subscribeRetry.cancel();
     if (resetRetryBudget) this.subscribeAttempt = 0;
@@ -152,11 +144,7 @@ export class LiveSubscriptions {
     );
   }
 
-  /**
-   * The config entry serving these subscriptions is tearing down. A reload ends
-   * by itself, so the card waits it out on the retry backoff; the first attempt
-   * is scheduled because the backend mid-teardown would refuse it.
-   */
+  /** The serving entry is tearing down; wait it out on the backoff, starting with a scheduled attempt. */
   private onBackendUnavailable() {
     if (this.health.slice.value.degraded.liveUpdatesReason === 'unavailable') return;
     this.health.setConnected(false);
@@ -186,10 +174,8 @@ export class LiveSubscriptions {
   }
 
   /**
-   * A refused subscribe means live updates are gone, silently. Two refusals are
-   * waited out on the backoff: `storage_error` (no config entry, which a reload
-   * clears) and `unknown_command` (a restarting instance serves the view before
-   * the integration is set up). Any other refusal is reported at once.
+   * A refused subscribe silently ends live updates. `storage_error` and `unknown_command` (restart or reload)
+   * are waited out; anything else is reported at once.
    */
   private onSubscribeRefused(err: unknown) {
     this.health.setConnected(false);

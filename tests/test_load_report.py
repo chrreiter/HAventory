@@ -1,18 +1,7 @@
-"""What ``load_state`` refuses to make sense of, and how it says so.
+"""What ``load_state`` refuses to make sense of, and how it reports it.
 
-A corrupt or hand-edited ``haventory_store`` is the only way these paths are
-reached: the import route rebuilds paths through ``build_location_path_from_map``,
-whose own guard rejects a cyclic document before any state swap, and
-``update_location`` refuses a move under a descendant. So everything here is about
-the setup path reading a file somebody else wrote.
-
-Two properties have to hold:
-
-- the walk **terminates** — a cyclic parent chain is followed once per item
-  during Home Assistant startup, so a walk that does not end never lets the
-  instance finish booting;
-- the damage is **reported** — entries that cannot be loaded are dropped from
-  memory, and the next save would write the store without them.
+Only a corrupt or hand-edited store reaches these paths. The walk must terminate (a cycle would hang
+startup), and damage must be reported (the next save would erase dropped rows).
 """
 
 from __future__ import annotations
@@ -80,11 +69,7 @@ def _cyclic_payload() -> dict[str, object]:
 
 
 def test_a_cyclic_parent_chain_terminates() -> None:
-    """The load completes at all, on a payload whose parents point in a circle.
-
-    Asserted by the call returning rather than by a wall-clock bound, which is
-    what makes it meaningful in CI.
-    """
+    """The load completes on a cyclic parent chain."""
 
     payload = _cyclic_payload()
 
@@ -95,11 +80,8 @@ def test_a_cyclic_parent_chain_terminates() -> None:
 
 
 def test_a_subtree_filter_on_a_tree_a_lossy_load_left_behind() -> None:
-    """A loop answers as one subtree, and a parent the load dropped has none.
-
-    The dropped parent's id is still in the saved path of the location below
-    it, so a path match alone would find that location's items under it. The
-    load makes the location a root, which no longer sits below the parent.
+    """A loop answers as one subtree, and a dropped parent has none, even though its id remains
+    in the child's saved path.
     """
 
     a, b, below, dropped, orphan = (str(uuid.uuid4()) for _ in range(5))
@@ -278,11 +260,7 @@ def test_a_broken_item_is_reported_and_logged_at_error(caplog) -> None:
 
 
 def test_a_stored_key_with_a_percent_sign_still_reaches_the_log(caplog) -> None:
-    """The key comes from the file, and the log line is passed `%`-args.
-
-    A `%` in it once made `logging` fail to format the record, which dropped the
-    one line naming the corrupt row.
-    """
+    """A row key containing `%` is passed as an argument, so the log line still formats."""
 
     key = "50%s off %d"
     payload = {
@@ -318,11 +296,7 @@ def test_a_broken_location_is_reported_and_logged_at_error(caplog) -> None:
 
 
 def test_a_cycle_is_reported_without_dropping_anything() -> None:
-    """Cyclic locations are reported, not removed.
-
-    Dropping one cascades into its children and their items, and setup refuses on
-    the report anyway — so nothing is rewritten and the file stays repairable.
-    """
+    """Cyclic locations are reported, not removed, so the file stays repairable."""
 
     payload = _cyclic_payload()
 
@@ -336,14 +310,7 @@ def test_a_cycle_is_reported_without_dropping_anything() -> None:
 
 
 def test_only_the_cycle_members_are_named_as_cyclic() -> None:
-    """A branch hanging off a cycle is reported apart from the cycle itself.
-
-    Only a member's own ``parent_id`` closes the loop, so it is the only row an
-    edit can fix; the descendants are unreachable purely as a consequence. Naming
-    them together sends the user to rows where there is nothing to change — and
-    because ids sort arbitrarily, the members can fall outside a truncated sample
-    entirely, which is what a real two-location cycle with three descendants did.
-    """
+    """Branches below a cycle are reported apart from its members, the only rows an edit can fix."""
 
     payload = _cyclic_payload()
     a, b = sorted(payload["locations"])  # type: ignore[arg-type]
@@ -361,12 +328,7 @@ def test_only_the_cycle_members_are_named_as_cyclic() -> None:
 
 
 def test_a_wholesale_item_corruption_does_not_flood_the_log(caplog) -> None:
-    """Every broken row is counted; only the first few are named.
-
-    The log is where the refusal message sends the user, so a store with a
-    thousand unreadable rows must not bury every other line under a thousand
-    ERROR records.
-    """
+    """Every broken row is counted; only the first few are named in the log."""
 
     broken = {f"not-a-uuid-{n}": {"id": f"not-a-uuid-{n}", "name": "Broken"} for n in range(200)}
     payload = {
@@ -419,12 +381,7 @@ def test_has_corruption_covers_every_kind(report: LoadReport, expected: bool) ->
 
 
 def test_a_reload_leaves_exactly_what_a_fresh_repository_holds() -> None:
-    """One list of fields, so neither construction path can outgrow the other.
-
-    A field only ``__init__`` sets survives a reload carrying the previous
-    load's content; a field only the reset sets is missing until the first
-    load. Both show up here as a difference between the two repositories.
-    """
+    """``__init__`` and the reset share one field list, so neither can drift."""
 
     used = Repository()
     where = used.create_location(name="Garage")
@@ -435,9 +392,7 @@ def test_a_reload_leaves_exactly_what_a_fresh_repository_holds() -> None:
     assert vars(used) == vars(Repository())
 
 
-#: Marks a key a case wants *absent* rather than set to something unreadable.
-#: The two are different bugs — a missing key read as ``""``, a stored ``null``
-#: as the literal ``"None"`` — so both have to be reachable from one table.
+#: Marks a key a case wants absent, as opposed to set to something unreadable.
 ABSENT = object()
 
 
@@ -463,9 +418,7 @@ def _item(item_id: str, **overrides: object) -> dict[str, object]:
     return _without_absent(row)
 
 
-#: Every spelling of "this row has no name". ``.get("name", "")`` answered the
-#: first with ``""`` and the second with the literal string ``"None"``; the rest
-#: are what a third-party writer or a hand-edit produces.
+#: Every spelling of "this row has no name", including a missing key and a stored ``null``.
 UNREADABLE_NAMES: list[tuple[str, dict[str, object]]] = [
     ("missing", {"name": ABSENT}),
     ("null", {"name": None}),
@@ -479,13 +432,7 @@ UNREADABLE_IDS = [label for label, _ in UNREADABLE_NAMES]
 
 @pytest.mark.parametrize(("label", "overrides"), UNREADABLE_NAMES, ids=UNREADABLE_IDS)
 def test_an_item_with_no_readable_name_is_dropped(label: str, overrides: dict[str, object]) -> None:
-    """A row no write path could have produced is corrupt, not an item named "".
-
-    The write paths all refuse a name that is empty after a trim, so the load
-    path drops such a row rather than coercing it: a coerced row is one the model
-    itself rejects, made permanent by the next save, and an empty name indexes no
-    search tokens, so it is unfindable as well as unnameable.
-    """
+    """A row with an empty name is corrupt and dropped, never coerced."""
 
     item_id = str(uuid.uuid4())
     payload = {
@@ -523,12 +470,7 @@ def test_a_location_with_no_readable_name_is_dropped(
 
 
 def test_an_unreadable_name_is_logged_at_error_like_any_other_corrupt_row(caplog) -> None:
-    """It reaches the same report and the same log line the Repairs card reads.
-
-    No new wiring was needed: ``ValidationError`` is already what both ``except``
-    blocks in ``load_state`` catch, so the row lands in ``dropped_item_ids`` and
-    feeds the corrupt-store repair that shipped with the load report.
-    """
+    """An empty name reaches the same load report and log line as other corruption."""
 
     item_id = str(uuid.uuid4())
     payload = {
@@ -546,12 +488,7 @@ def test_an_unreadable_name_is_logged_at_error_like_any_other_corrupt_row(caplog
 
 
 def test_a_name_that_only_needs_trimming_still_loads() -> None:
-    """Padding is not corruption, and the row keeps the name a write would give it.
-
-    Every write path trims, so a padded stored name is a hand-edit rather than
-    something this codebase wrote — and the honest reading of it is the trimmed
-    name, not a refusal.
-    """
+    """A padded stored name loads trimmed."""
 
     item_id, loc_id = str(uuid.uuid4()), str(uuid.uuid4())
     location = _loc(loc_id, "Garage", None)
@@ -570,12 +507,7 @@ def test_a_name_that_only_needs_trimming_still_loads() -> None:
 
 
 def test_a_stored_name_over_the_cap_still_loads() -> None:
-    """The cap binds what an edit may add, not what a store may already hold.
-
-    Deliberate, and the reason the load path checks non-emptiness only: an
-    over-cap name predates the cap, so refusing it here would drop rows this
-    integration itself wrote — and a corrupt-store refusal blocks setup.
-    """
+    """An over-cap stored name loads; the cap limits edits, and refusing would block setup."""
 
     item_id = str(uuid.uuid4())
     long_name = "L" * (NAME_MAX_LENGTH + 50)

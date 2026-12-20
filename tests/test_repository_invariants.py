@@ -1,10 +1,4 @@
-"""Tests for the index checks the rest of the suite is measured against.
-
-An oracle nothing tests is an oracle that passes everything. These pin the
-healthy answer, one index drift, and each of the four count comparisons, so a
-check that stopped looking would be caught here rather than by the refactor it
-was supposed to guard.
-"""
+"""Tests for the index checks the suite relies on: healthy, one drift, and each count comparison."""
 
 from __future__ import annotations
 
@@ -38,11 +32,7 @@ def test_a_consistent_repository_reports_nothing() -> None:
 
 @pytest.mark.index_drift
 def test_an_item_missing_from_the_checked_out_index_is_reported() -> None:
-    """Drift between an item and the index that is supposed to list it.
-
-    Nothing in the repository can produce this; the checks exist because a bug
-    in it could, and a silent disagreement is the kind that survives a release.
-    """
+    """Drift between an item and its index entry is detected."""
 
     repo, borrowed_id = _seeded()
     internal_indexes(repo)["checked_out_item_ids"].discard(borrowed_id)
@@ -51,12 +41,7 @@ def test_an_item_missing_from_the_checked_out_index_is_reported() -> None:
 
 
 def test_every_count_is_compared_against_the_collection_it_summarises() -> None:
-    """All five count checks fire when the served numbers stop matching.
-
-    The counts come off the same collections the checks measure, so a genuine
-    disagreement is unreachable from outside — which is the point of asserting
-    the comparison itself rather than hoping it is exercised elsewhere.
-    """
+    """All five count checks fire when the served numbers stop matching the collections."""
 
     repo, _ = _seeded()
     served = {

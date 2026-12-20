@@ -48,10 +48,8 @@ const TAG_CHIP_LIMIT = 8;
 /**
  * Which values of a facet the panel draws, and in which order.
  *
- * The cut ranks by `count` (ties by value), not by the alphabetical answer or
- * by `matching_count`, which moves while a filter is built and would reshuffle
- * the chips. A selected value past the cut is drawn anyway. Expanded, the group
- * draws the answer's alphabetical order.
+ * Ranked by `count` (ties by value), not `matching_count`, which would reshuffle chips while filtering.
+ * Selected values past the cut are kept. Expanded, the group is alphabetical.
  */
 const cutChips = (
   all: readonly DistinctValue[],
@@ -90,9 +88,8 @@ const DATE_KEYS = {
 } as const;
 
 /**
- * Every filter the backend accepts, in one panel, and the same set as a staged
- * bottom-sheet body on mobile. Desktop applies each change at once; mobile
- * stages edits until the priced apply button commits them.
+ * Every backend filter in one panel; on mobile the same set as a staged sheet. Desktop applies each change at
+ * once; mobile on Apply.
  */
 @customElement('hv-filter-panel')
 export class HVFilterPanel extends LitElement {
@@ -377,10 +374,7 @@ export class HVFilterPanel extends LitElement {
     this._patch({ tags: [...this.working.tags, tag] });
   }
 
-  /**
-   * A labelled on/off filter row. `aria-pressed`, not a checkbox role, so it
-   * announces as the same toggle as the chip it replaces on a wider screen.
-   */
+  /** A labelled on/off filter row, `aria-pressed` to announce like the chip it replaces. */
   private _renderCheckbox(
     label: string,
     on: boolean,
@@ -617,10 +611,7 @@ export class HVFilterPanel extends LitElement {
     `;
   }
 
-  /**
-   * The stored item status, as one single-select chip row (the backend filter
-   * takes one status). Each chip carries its household tone and its tally.
-   */
+  /** The item status as one single-select chip row with tone and tally. */
   private _renderStatusGroup() {
     const f = this.working;
     const c = this.counts;
@@ -651,10 +642,7 @@ export class HVFilterPanel extends LitElement {
     `;
   }
 
-  /**
-   * Which way a date row compares. An applied bound decides it; an empty row
-   * remembers the last flip, so pressing ≥ before picking a date does something.
-   */
+  /** A date row's direction: an applied bound decides it, else the last flip is remembered. */
   private _dateDirectionOf(field: DateField): 'after' | 'before' {
     const f = this.working;
     if (f[DATE_KEYS[field].before]) return 'before';

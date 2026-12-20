@@ -1,9 +1,4 @@
-"""Integration: HAventory events on the real Home Assistant bus, and at midnight.
-
-A listener on the bus — and so an automation trigger — receives what `events.py`
-fires. The same goes for the day rollover: the instance's own midnight reaches a
-subscriber.
-"""
+"""Integration: events on the real bus, and the midnight rollover reaching a subscriber."""
 
 from __future__ import annotations
 
@@ -134,11 +129,8 @@ async def test_low_stock_fires_entered_and_cleared(hass: HomeAssistant, setup_en
 
 
 async def test_a_real_automation_triggers_on_low_stock(hass: HomeAssistant, setup_entry) -> None:
-    """The story #218 promises, through HA's automation engine rather than a listener.
-
-    An event trigger with an `action: entered` filter, and a template that reads
-    the payload — which is what pins the event's field names as a public API and
-    not just as a dict this integration happens to fire.
+    """#218 through HA's automation engine: the trigger filter and template pin the event fields
+    as public API.
     """
 
     await setup_entry()
@@ -223,13 +215,7 @@ async def test_a_restart_re_announces_nothing(
 async def test_a_status_reassignment_reaches_the_bus_once_per_item(
     hass: HomeAssistant, setup_entry, ws_connect
 ) -> None:
-    """A bulk rewrite is still a set of item edits, and each one is announced.
-
-    `status/delete` with `reassign_to` gives every affected item a new version
-    and a new `updated_at`, but announced only the vocabulary change — so an
-    automation triggered on `haventory_item_changed` saw nothing while a whole
-    set moved underneath it.
-    """
+    """A status reassignment announces each item it rewrote."""
 
     await setup_entry()
     ws = await ws_connect()
@@ -329,10 +315,7 @@ async def test_a_bulk_batch_announces_each_row_and_settles_once(
 async def test_an_import_announces_the_low_stock_crossings_it_makes(
     hass: HomeAssistant, setup_entry, ws_connect
 ) -> None:
-    """An import announces no row of its own, so each crossing is named from the store.
-
-    A restock done by importing an edited export is still a restock.
-    """
+    """An import names each low-stock crossing from the store."""
 
     await setup_entry()
     ws = await ws_connect()
@@ -409,10 +392,8 @@ async def test_a_failing_announcement_does_not_fail_the_write(
     )
 
 
-# 11:00 UTC on 22 August is 23:00 the same day in New Zealand, and 12:00:30 UTC
-# is half a minute past that household's midnight — while UTC is still on the
-# 22nd. A tick scheduled for UTC's midnight would not have fired at that
-# instant, which is what makes this the household's rollover and not the clock.
+# 12:00:30 UTC on 22 August is just past midnight in New Zealand while UTC is still on the 22nd, so
+# only a local rollover fires here.
 NZ_ZONE = "Pacific/Auckland"
 NZ_LATE_EVENING = datetime(2026, 8, 22, 11, 0, tzinfo=UTC)
 NZ_JUST_PAST_MIDNIGHT = datetime(2026, 8, 22, 12, 0, 30, tzinfo=UTC)
@@ -422,12 +403,8 @@ STATS_SUB = 21
 
 
 async def _frozen_clock_client(hass: HomeAssistant, hass_ws_client: Any, user: Any) -> Any:
-    """A socket authenticated under the clock the test froze.
-
-    The harness's own token is minted before the freeze, and a jump of years is
-    what these cases are made of — so the token is re-minted here, where "now"
-    is the frozen instant, and the socket is opened after the entry so the entry
-    can still register its views on a router the test client has not started.
+    """A socket authenticated under the frozen clock, opened after the entry so views can still
+    register.
     """
 
     refresh_token = await hass.auth.async_create_refresh_token(user, CLIENT_ID)
@@ -441,14 +418,8 @@ async def _subscribe_stats(client: Any) -> None:
 
 
 async def _events_before_a_ping(client: Any, ping_id: int) -> list[dict[str, Any]]:
-    """Every event frame already queued, drained behind a fresh command's reply.
-
-    An ordering barrier rather than a read with a timeout, because these cases
-    freeze the clock and `asyncio.timeout` is measured on a monotonic clock
-    freezegun stops as well — a bounded read never returns at all. Frames are
-    delivered in order, so anything broadcast before the ping was sent arrives
-    before its reply, and "no event at all" reads back as an empty list instead
-    of hanging the run.
+    """Drain queued event frames behind a command's reply; a timeout read would hang under
+    freezegun.
     """
 
     await client.send_json({"id": ping_id, "type": "haventory/ping"})
@@ -464,13 +435,7 @@ async def _events_before_a_ping(client: Any, ping_id: int) -> list[dict[str, Any
 async def test_the_counts_roll_over_at_the_instances_midnight(
     hass: HomeAssistant, hass_ws_client: Any, hass_admin_user: Any, freezer: Any, setup_entry
 ) -> None:
-    """#584: an open subscription hears the day turn, with nothing mutated.
-
-    The date-derived counts move on the day boundary, and until this tick the
-    only thing that told a subscriber was the next mutation — so a card left
-    open across midnight disagreed with the sensors beside it on the same
-    dashboard, once a day.
-    """
+    """#584: an open subscription hears the day turn with nothing mutated."""
 
     await hass.config.async_set_time_zone(NZ_ZONE)
     freezer.move_to(NZ_LATE_EVENING)

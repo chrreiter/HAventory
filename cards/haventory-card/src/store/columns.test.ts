@@ -56,10 +56,7 @@ describe('columns model', () => {
     expect(loadColumnPrefs()).toEqual(DEFAULT_COLUMNS);
   });
 
-  // A fresh browser shows the whole record; thinning it down is the picker's job.
-  // Reminder is the one column that starts off: the panel's grid at 1920 is
-  // already spent, and one more fixed track puts Location and Tags on their
-  // floors. Every other column is on, which is what makes them discoverable.
+  // Every column defaults on except Reminder, which the 1920px panel grid has no room for.
   it('defaults to every column but Reminder', () => {
     expect(DEFAULT_COLUMNS).toEqual(COLUMN_DEFS.map((c) => c.key).filter((key) => key !== 'reminder_date'));
     expect(DEFAULT_COLUMNS).not.toContain('reminder_date');
@@ -96,9 +93,7 @@ describe('columns model', () => {
     expect(loadColumnPrefs()).toEqual(['tags']);
   });
 
-  // Preferences written by the POC card carried a `standard` set beside this
-  // one. Nothing renders it now, so it is read straight past rather than
-  // migrated — the selection that survives still comes back intact.
+  // An older stored `standard` set is ignored, not migrated; the surviving selection is intact.
   it('reads a selection stored alongside the retired standard set', () => {
     localStorage.setItem(
       COLUMN_PREFS_STORAGE_KEY,
@@ -159,12 +154,7 @@ describe('columns model', () => {
   });
 });
 
-/**
- * Sum the smallest width each track can take: the first argument of a
- * `minmax()`, or the whole track when it is a fixed pixel size. A grid cannot
- * lay out narrower than this, and below it the tracks overflow the container
- * instead of shrinking — which is why `hv-data-table` has to scroll sideways.
- */
+/** The template's minimum width: each `minmax()` floor or fixed track. Below it the table scrolls sideways. */
 function minWidthOf(template: string): number {
   return template
     .split(/\s+(?![^(]*\))/)
@@ -173,19 +163,10 @@ function minWidthOf(template: string): number {
 }
 
 /**
- * The widths a grid would give these tracks inside a content box of
- * `contentWidth`, so the distribution can be asserted as pixels rather than as
- * a set of `fr` numbers whose outcome nobody can read off the template.
+ * The track widths a grid gives inside `contentWidth`, so distribution is asserted in pixels.
  *
- * jsdom lays nothing out, so this is the sizing algorithm itself: the leftover
- * space after the fixed tracks and the gaps is shared out in proportion to the
- * flex factors, and a flexible track whose share comes out under its floor is
- * frozen at the floor and the rest shared again without it. That freezing is
- * the whole mechanism here — it is why a growth factor alone says nothing about
- * who actually ends up with the surplus.
- *
- * A box narrower than the template's minimum returns the floors, which is the
- * overflow the table answers by scrolling sideways.
+ * Mirrors the algorithm: leftover space is shared by flex factor, and a track whose share falls under its floor
+ * is frozen there and the rest re-shared. Below the minimum, the floors are returned.
  */
 function resolveTracks(template: string, contentWidth: number, gap = 8): number[] {
   const tracks = template.split(/\s+(?![^(]*\))/).map((t) => {
@@ -224,19 +205,12 @@ function nameWidthOf(contentWidth: number): number {
 }
 
 /**
- * What the sidebar panel at 1920 leaves the table's grid: HA's docked sidebar
- * takes 256px and the full view's locations rail another 264, which puts the
- * table's box at 1400 and its content box — inside the row's own 20px padding
- * either side — here.
+ * The table's content box in the 1920px panel: minus HA's 256px sidebar, the 264px rail and 20px row padding
+ * either side.
  */
 const PANEL_GRID_AT_1920 = 1360;
 
-/**
- * An ordinary name, in pixels. Measured in the row's own 13.5px/500 text: a
- * 32-character name draws 223px and a 28-character one 189px, so ~7px a
- * character, and the ~35 characters an ordinary household item needs come to
- * about this.
- */
+/** An ordinary ~35-character name in pixels, at ~7px per character in the row's 13.5px/500 text. */
 const ORDINARY_NAME_WIDTH = 245;
 
 describe('table column widths', () => {
@@ -247,10 +221,7 @@ describe('table column widths', () => {
     expect(minWidthOf(tableTemplateFor([...DEFAULT_COLUMNS], { selectable: true }))).toBe(1294);
   });
 
-  // With every column on, the flexible tracks all sit at their floor and the
-  // name loses to a column of tags: the audit frame read "Kärc…" beside two
-  // full tag chips. The name also carries the inline Low and Checked-out chips,
-  // which take their width before it gets any.
+  // With every column on, the name keeps room beside the tags (it also carries the inline chips).
   it('floors the name column above every flexible column beside it', () => {
     const template = tableTemplateFor([...DEFAULT_COLUMNS], { selectable: false });
     const tracks = template.split(/\s+(?![^(]*\))/);
@@ -266,12 +237,7 @@ describe('table column widths', () => {
     for (const min of flexible) expect(nameMin).toBeGreaterThan(min);
   });
 
-  // The measurement behind this: at 1920 with all eight columns on and room to
-  // spare, Location sat on a 110px floor showing an area mark and three letters
-  // of a five-segment path, and Tags showed one chip of six cut in half — while
-  // the name track, on 3fr against everyone else's 1fr, took the surplus it had
-  // no use for. Pixels rather than fr numbers, because which track a factor
-  // actually feeds depends on who freezes at their floor first.
+  // At 1920 with all columns, Location and Tags get the surplus rather than the name.
   it('hands a wide table its surplus width to wrap paths and tags with', () => {
     // The sidebar panel at 1920, give or take the HA sidebar's own width.
     expect(widthOf(1560, 'location')).toBeGreaterThan(230);
@@ -282,24 +248,13 @@ describe('table column widths', () => {
     expect(widthOf(1560, 'tags')).toBeGreaterThan(widthOf(1560, 'category'));
   });
 
-  // The panel is where the full column set is actually read, and there the
-  // fixed columns take enough that every flexible track sits on its floor —
-  // the growth factors never get a say. So the name's floor is the whole
-  // answer to whether a name ends or elides: at 220 a 32-character one needed
-  // 223px and lost its last three characters to an ellipsis, beside a Due and
-  // an Updated column holding nothing but "—".
+  // In the panel the name's floor decides whether a name elides, since every flexible track sits on its floor.
   it('renders an ordinary name whole at the width the sidebar panel gets', () => {
     expect(nameWidthOf(PANEL_GRID_AT_1920)).toBeGreaterThanOrEqual(ORDINARY_NAME_WIDTH);
   });
 
-  // The panel is also where the whole default set has to fit, and it does, with
-  // room over — which is what keeps Location and Tags off their floors and the
-  // table free of a sideways scroll at the width it is most often read at.
-  //
-  // That room is smaller than a row's leading thumbnail, which is why the name
-  // column's floor is not widened to hold one: the picture comes out of the
-  // name's own floor on the rows that have a picture, rather than out of every
-  // row's Location and Tags. See NAME_COLUMN_SIZE.
+  // The default set fits the panel with room over, but less than a thumbnail, so the picture comes out of the
+  // name's floor (see NAME_COLUMN_SIZE).
   it('fits the whole default set inside the box the sidebar panel gives it', () => {
     const template = tableTemplateFor([...DEFAULT_COLUMNS], { selectable: false });
     const gaps = 8 * (template.split(/\s+(?![^(]*\))/).length - 1);
@@ -308,19 +263,14 @@ describe('table column widths', () => {
     expect(slack).toBeLessThan(ROW_THUMB_SIZE + 8);
   });
 
-  // The name is fed from Category, the flexible column carrying one word, and
-  // not from the two whose content has no natural end: at the same width they
-  // stay above their floors, so a path still breaks between segments and a tag
-  // set still wraps whole chips.
+  // The name is fed from Category, so Location and Tags stay above their floors.
   it('leaves Location and Tags growing while the name takes its floor', () => {
     expect(widthOf(PANEL_GRID_AT_1920, 'location')).toBeGreaterThan(150);
     expect(widthOf(PANEL_GRID_AT_1920, 'tags')).toBeGreaterThan(150);
     expect(widthOf(PANEL_GRID_AT_1920, 'category')).toBeLessThan(widthOf(PANEL_GRID_AT_1920, 'location'));
   });
 
-  // Beside Qty and Status alone an `fr` name took every spare pixel: about 750px
-  // at 1100, with the two columns at the row's far end. Without a column that
-  // wraps it stops at a length; with one, it keeps the share tuned above.
+  // Without a wrapping column the name stops at a length, so Qty and Status stay near.
   it('caps the name only when neither Location nor Tags can use the surplus', () => {
     const nameTrack = (columns: ColumnKey[]) =>
       tableTemplateFor(columns, { selectable: false }).split(/\s+(?![^(]*\))/)[0];
@@ -339,10 +289,7 @@ describe('table column widths', () => {
     expect(widthOf(1400, 'tags')).toBeGreaterThan(170);
   });
 
-  // Narrower than the template's own minimum every track sits on its floor and
-  // the table scrolls sideways — the same answer as before, with Location and
-  // Tags standing on floors that hold a segment and a chip rather than a stub
-  // of one.
+  // Below the template minimum every track sits on its floor and the table scrolls sideways.
   it('puts every track on its floor once the table is scrolling', () => {
     const template = tableTemplateFor([...DEFAULT_COLUMNS], { selectable: false });
     const tracks = resolveTracks(template, 1016);
@@ -350,9 +297,7 @@ describe('table column widths', () => {
     expect(tracks.reduce((a, b) => a + b, 0)).toBe(minWidthOf(template));
   });
 
-  // The pinned name cell offsets itself by the checkbox track, and an offset
-  // that disagreed with the template would sit over the checkboxes or short of
-  // them.
+  // The pinned name cell's offset matches the checkbox track.
   it('leads a selectable table with the track the sticky offset is built from', () => {
     expect(tableTemplateFor([], { selectable: true }).startsWith(`${SELECT_COLUMN_WIDTH} `)).toBe(true);
     expect(tableTemplateFor([], { selectable: false }).startsWith('minmax(')).toBe(true);

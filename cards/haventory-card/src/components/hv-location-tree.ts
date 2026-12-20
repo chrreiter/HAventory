@@ -22,9 +22,8 @@ import { onEnter, onEscape } from '../ui/keyboard';
 const NO_AREA_KEY = 'no-area';
 
 /**
- * The container a row discloses, which stays in the tree empty while collapsed
- * so `aria-controls` resolves. Every character outside the id alphabet, `_`
- * included, becomes `_<code point>_`, so the id is selector-safe and one-to-one.
+ * The container a row discloses, kept while collapsed so `aria-controls` resolves. Characters outside the id
+ * alphabet (including `_`) become `_<code point>_`.
  */
 const containerId = (prefix: string, key: string) =>
   `${prefix}-${key.replace(/[^A-Za-z0-9-]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}`;
@@ -61,10 +60,8 @@ const nodeChildrenId = (nodeId: string) => containerId('tree-children', nodeId);
 const areaRootsId = (key: string) => containerId('tree-area-roots', key);
 
 /**
- * Where an open create field puts the location it names. `key` says which row
- * the field opened under (`loc:<id>`, `area:<id>`, or `top` for the foot of the
- * tree). A nested location is sent no area: the backend files an area given for
- * a nested location on its root, which would move the whole tree.
+ * Where an open create field puts its location: `key` is `loc:<id>`, `area:<id>` or `top`. Nested locations are
+ * sent no area, or the backend would move the whole tree.
  */
 interface CreateTarget {
   key: string;
@@ -75,11 +72,8 @@ interface CreateTarget {
 const TOP_TARGET: CreateTarget = { key: 'top', parentId: null, areaId: null };
 
 /**
- * The backend's nested location tree, rendered as served, for the full-view
- * sidebar, the filter panel, the item editor and the organize dialog.
- *
- * Top-level locations are banded under their HA area; an inventory with no
- * areas renders flat. Counts come from the nodes themselves.
+ * The backend's location tree as served, for the sidebar, filter panel, editor and organize dialog. Roots are
+ * banded under their HA area; no areas renders flat.
  */
 @customElement('hv-location-tree')
 export class HVLocationTree extends LitElement {
@@ -270,10 +264,7 @@ export class HVLocationTree extends LitElement {
   @property({ type: String }) selectedAreaId: string | null = null;
   /** The placement is another item, so no row, the one that files nowhere included, is current. */
   @property({ type: Boolean }) placedInItem = false;
-  /**
-   * Items placed directly in an area, so an area with no location is banded
-   * while it holds one, and each band's count includes them.
-   */
+  /** Items placed directly in an area, so an area with no location is banded while it holds one. */
   @property({ attribute: false }) areaItemCounts: AreaItemCount[] = [];
   /** An area to band even when it holds nothing, such as the one an open item form is in. */
   @property({ type: String }) keepAreaId: string | null = null;
@@ -288,8 +279,7 @@ export class HVLocationTree extends LitElement {
   /** Substring filter over name and display path. */
   @property({ type: String }) filterText = '';
   /**
-   * Offer to create a location, emitting `create-location`: a + on every row and
-   * area band for one inside it, and a row at the foot for one at the top level.
+   * Offer to create a location (`create-location`): a + per row and area band, and a top-level row at the foot.
    */
   @property({ type: Boolean }) allowCreate = false;
   /** Resolves the area ids on the nodes to names for the group headers. */
@@ -315,10 +305,7 @@ export class HVLocationTree extends LitElement {
     this._syncRovingTabindex();
   }
 
-  /**
-   * Every node the arrows walk, read from the DOM, which already holds exactly
-   * what is visible. Excluded rows cannot be chosen and are left out.
-   */
+  /** Every node the arrows walk, read from the DOM; excluded rows are skipped. */
   private _walk(): HTMLElement[] {
     // Only location rows and area headers are tree items; "All" and "No location" are not.
     const rows = this.renderRoot.querySelectorAll<HTMLElement>('[role="treeitem"]');
@@ -743,10 +730,7 @@ export class HVLocationTree extends LitElement {
     return this._renderCreateField(undefined, this._renderAreaChoice(this._creating), this._creating.areaId);
   }
 
-  /**
-   * The top-level field's area, so an area no location is filed under yet can
-   * get its first one: the picker bands only areas that hold something.
-   */
+  /** The top-level field's area, so an empty area can get its first location. */
   private _renderAreaChoice(target: CreateTarget) {
     if (!this.areas.length) return null;
     return html`<select

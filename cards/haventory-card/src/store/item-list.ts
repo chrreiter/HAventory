@@ -30,10 +30,7 @@ export type ListSlice = Pick<
 /** Items opened from a link while off the list: enough for a sheet and the one it came from. */
 const PEEKED_MAX = 8;
 
-/**
- * The loaded rows and their paging, the filters and the selection, the
- * optimistic item writes, and the memory of which ids were removed.
- */
+/** The loaded rows and paging, filters and selection, optimistic item writes, and removed ids. */
 export class ItemList {
   readonly slice = new Slice<ListSlice>({
     items: [],
@@ -45,18 +42,11 @@ export class ItemList {
     peeked: [],
   });
   private inflight: Map<string, Promise<unknown>> = new Map();
-  /**
-   * Ids removed since this store connected, each mapped to whether this store
-   * sent the delete — see `noteRemoved`.
-   */
+  /** Ids removed since connecting, mapped to whether this store sent the delete (see `noteRemoved`). */
   private readonly removedIds = new Map<string, boolean>();
   /** Deletes this store has sent in a batch that has not answered yet. */
   private readonly batchDeletes = new Set<string>();
-  /**
-   * Creates this store has sent that have not answered yet. The server
-   * announces an item before it answers, so the `created` event of this
-   * store's own create can arrive before its id is known.
-   */
+  /** Creates sent but unanswered; the `created` event can arrive before the answer. */
   private creating = 0;
   /** The deferred work: every one of these is cancelled by `dispose`. */
   private readonly totalRefresh = new Coalesced();
@@ -78,10 +68,7 @@ export class ItemList {
     this.relist.cancel();
   }
 
-  /**
-   * Swap in new filters and reset the paging and selection; the caller
-   * refetches.
-   */
+  /** Swap in new filters and reset paging and selection; the caller refetches. */
   applyFilters(next: StoreFilters) {
     // Loaded rows stay until the refetch replaces them: blanking them would tear
     // the scroller, and an open editor with it, down mid-edit.
@@ -94,10 +81,7 @@ export class ItemList {
     return items.find((i) => i.id === itemId) ?? peeked.find((i) => i.id === itemId);
   }
 
-  /**
-   * Keep an item the list does not hold within reach, so a sheet can open it
-   * from a link without adding it to a list its filter may not match.
-   */
+  /** Hold an item the list lacks, so a sheet can open it without adding it to a filtered list. */
   peek(item: Item) {
     if (this.slice.value.items.some((i) => i.id === item.id)) return;
     const peeked = [item, ...this.slice.value.peeked.filter((i) => i.id !== item.id)].slice(0, PEEKED_MAX);
@@ -130,10 +114,8 @@ export class ItemList {
       case 'checked_out':
       case 'checked_in':
       case 'quantity_changed': {
-        // A change to a row on a page not yet loaded is not a new row: it
-        // arrives with its page, in its place.
-        // The client has no matcher for a filter, so under one an unloaded row
-        // is not added on a guess: the server is asked for the matches again.
+        // A change to a row on an unloaded page is not a new row. Under a filter the client cannot match, so it
+        // refetches.
         const filtered = activeFilterCount(this.slice.value.filters) > 0;
         // A create of this store's own shows at once, matching or not, so a
         // save is seen to land.
@@ -152,9 +134,7 @@ export class ItemList {
         break;
       }
     }
-    // Move `total` by what the event did to the loaded list, so the footer
-    // agrees at once. That is a guess: the subscription is filtered by location
-    // only, so with any filter on the server is asked for the real count.
+    // Adjust `total` by what the event did, a guess; with any filter on the server is asked for the real count.
     const total = this.slice.value.total;
     const delta = items.length - loadedBefore;
     this.slice.set(total !== null && delta !== 0 ? { items, total: Math.max(0, total + delta) } : { items });
@@ -163,9 +143,8 @@ export class ItemList {
   }
 
   /**
-   * Coalesced, so a burst of events asks once. Every match is asked for, as
-   * `loadAll` does, because the list held every match when the event came;
-   * a first page would drop the rows below it and jump the scroll.
+   * Coalesced. Every match is fetched, as `loadAll` does, since a first page would drop rows and jump the
+   * scroll.
    */
   private scheduleRelist(delayMs = 250) {
     this.relist.schedule(delayMs, () => void this.relistAll().catch(() => undefined));
@@ -204,9 +183,7 @@ export class ItemList {
     const limit = PAGE_LIMIT;
     const cursor = reset ? undefined : st.cursor || undefined;
 
-    // A next page while every match is already on its way would claim the
-    // newest answer and drop the whole list; it waits for that list instead.
-    // A reset is a new filter or sort, and still wins over it.
+    // A next page while every match is already loading would drop the list, so it waits; a reset still wins.
     if (!reset && this.loadingAll?.current()) {
       await this.loadingAll.done;
       return;
@@ -257,13 +234,9 @@ export class ItemList {
   }
 
   /**
-   * Load every match of the current filter into the list in one request: with
-   * no `limit` the backend answers every match in order, where paging would
-   * cost a round trip, and a full sort on the backend, per page.
+   * Load every match in one request (no `limit`), avoiding a round trip and backend sort per page.
    *
-   * True when the list now holds every match of the current filter. False when
-   * the request failed, or when a filter or sort change superseded it: the rows
-   * on screen are then a page of the old view, kept until the refetch lands.
+   * True when the list now holds every match; false on failure or when a filter change superseded it.
    */
   async loadAll(): Promise<boolean> {
     if (!this.slice.value.cursor) return !this.slice.value.loading;
@@ -315,20 +288,14 @@ export class ItemList {
     this.setSelected(this.slice.value.items.map((i) => i.id));
   }
 
-  /**
-   * Page in every remaining match, then select the lot. Without the whole list
-   * the selection is left as the user made it: the rows on screen may belong
-   * to a view the user has already left.
-   */
+  /** Page in every match, then select all; without the whole list the selection is left alone. */
   async loadAllThenSelectAll(): Promise<void> {
     if (await this.loadAll()) this.selectAllLoaded();
   }
 
   /**
-   * Show `patch` on the row while the call is in flight, then take the server's
-   * copy, or restore the row when refused. A null `patch` means the answer
-   * cannot be guessed. `details` lets a conflict banner offer the edit again.
-   * True once the server's copy is in the list; a refusal is queued instead.
+   * Show `patch` while the call runs, then take the server's copy or restore on refusal (null `patch`: no
+   * guess). `details` lets a conflict banner offer the edit again. True once the server copy is in.
    */
   private async optimisticWrite(
     itemId: string,
@@ -418,11 +385,9 @@ export class ItemList {
   }
 
   /**
-   * Take the answered item into the list and hand it back, one version on, so
-   * the caller's form does not save against a stale version.
+   * Take the answered item into the list and return it, so the form saves against the new version.
    *
-   * Attachment calls skip `run`: their failures are shown per file, and an
-   * upload's HTTP errors carry no code, so they would read as a lost connection.
+   * Attachment calls skip `run`: failures show per file, and upload HTTP errors carry no code.
    */
   private async applyResult(call: Promise<Item>): Promise<Item> {
     const updated = await call;
@@ -498,10 +463,7 @@ export class ItemList {
     this.slice.set({ items });
   }
 
-  /**
-   * Run a batch with its deletes counted as this store's. The backend announces
-   * each row before it answers the batch, so their events land while it runs.
-   */
+  /** Run a batch with its deletes counted as this store's; their events land while it runs. */
   async sendingBatch<T>(deleteIds: readonly string[], send: () => Promise<T>): Promise<T> {
     for (const id of deleteIds) this.batchDeletes.add(id);
     try {
@@ -512,12 +474,9 @@ export class ItemList {
   }
 
   /**
-   * Remember an id the backend no longer has, bounded, and whether this store
-   * sent the delete. An open editor must tell a row filtered off the page from
-   * an item that is gone, and a delete from here from one made elsewhere; a
-   * refetch that stops listing an id is not a removal. The event for a delete
-   * sent from here can come after the removal it answers, so it never turns
-   * that removal into someone else's.
+   * Remember a removed id (bounded) and whether this store sent the delete, so an editor can tell a
+   * filtered-off row from a deleted item, and its own delete from another's. A refetch dropping an id is not a
+   * removal.
    */
   private noteRemoved(itemId: string, here: boolean) {
     this.removedIds.set(itemId, here || this.removedIds.get(itemId) === true);

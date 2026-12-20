@@ -1,9 +1,4 @@
-// Screenshot HAventory's options screen (and, with --config, a fresh config
-// flow) in whatever language the Home Assistant profile is set to.
-//
-// Both dialogs are opened by clicking through HA's own UI, because neither has
-// a URL of its own — the options flow is a dialog on the integration page and
-// the config flow is one on the integrations list.
+// Screenshot HAventory's options screen in the profile's language, opened by clicking through HA's UI.
 //
 // Usage (from the skill dir):
 //   node shot_options.mjs [--out <prefix>] [--dark] [--scheme light|dark]
@@ -61,9 +56,7 @@ if (atLoginPage(page)) {
 await page.waitForTimeout(3000);
 await page.screenshot({ path: path.join(skillDir, `${prefix}-entry.png`) });
 
-// The entry card's "Configure" / "Konfigurieren" link. Role selectors pierce
-// shadow DOM, and the label is whatever language the profile is in — so match
-// on either spelling rather than on one.
+// The "Configure" link, matched in English or German.
 const configure = page.getByRole("link", { name: /Konfigurieren|Configure/i }).first();
 const configureButton = page.getByRole("button", { name: /Konfigurieren|Configure/i }).first();
 const target = (await configure.count()) ? configure : configureButton;

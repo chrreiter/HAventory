@@ -1,10 +1,8 @@
-"""The setup refusals as Settings → Repairs issues, and the corrupt-store opt-in.
+"""Setup refusals as Repairs issues, and the one-boot corrupt-store opt-in.
 
-A schema refusal is reported but cannot be fixed from Repairs. A store with
-unreadable rows gets the fixable issue, whose flow in ``repairs.py`` copies the
-store aside and sets ``CONF_ALLOW_LOSSY_LOAD``. That option is good for one boot:
-setup spends it on any load that gets through. No issue is persistent, because
-each describes only the last setup attempt.
+Only the unreadable-rows issue is fixable: ``repairs.py`` copies the store aside and sets
+``CONF_ALLOW_LOSSY_LOAD``, which setup spends on the next load. Issues are not persistent; each
+describes the last setup attempt.
 """
 
 from __future__ import annotations
@@ -25,20 +23,14 @@ from .const import (
 from .load_report import LoadReport, PlaceBreak
 from .validation import CONTAINER_MAX_DEPTH
 
-# How many ids of each kind the corrupt-store refusal quotes. Enough to grep the
-# file with, few enough that a wholesale corruption does not paste thousands of
-# uuids into the config entry's error state.
+# How many ids of each kind the refusal quotes: enough to grep for, without pasting thousands.
 _CORRUPT_SAMPLE_IDS = 3
 
 
 def create_refusal_issue(
     hass: HomeAssistant, issue_id: str, exc: Exception, *, store_key: str
 ) -> None:
-    """Put a schema refusal in Settings → Repairs as well as the entry's error state.
-
-    Not persistent: the issue describes the last setup attempt, and a stored copy
-    would outlive a store the user has since restored.
-    """
+    """Raise a schema refusal as a non-persistent Repairs issue."""
 
     ir.async_create_issue(
         hass,

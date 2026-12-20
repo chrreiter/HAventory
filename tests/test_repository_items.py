@@ -1,7 +1,5 @@
-"""Tests for the in-memory Repository (items focus).
-
-Scenarios cover CRUD, optimistic concurrency, filtering/sorting/pagination,
-and derived counts (checked_out and low_stock).
+"""Tests for the in-memory Repository (items): CRUD, concurrency, filter/sort/pagination, derived
+counts.
 """
 
 from __future__ import annotations
@@ -173,11 +171,7 @@ def test_overdue_count_and_filter_track_check_in() -> None:
 
 
 def test_checked_out_due_count_includes_today_where_overdue_does_not() -> None:
-    """The two counts differ by exactly the items due back today.
-
-    `due` includes today and `overdue` does not — the same vocabulary
-    `inspection_due_count` uses, asked of `due_date`.
-    """
+    """`due` includes today and `overdue` does not, for `due_date`."""
 
     repo = Repository()
     repo.create_item(ItemCreate(name="Late Drill", checked_out=True, due_date=day_offset(-1)))
@@ -272,11 +266,7 @@ def test_inspection_overdue_count_follows_the_stored_date() -> None:
 
 
 def test_inspection_due_count_includes_today_where_overdue_does_not() -> None:
-    """The two counts differ by exactly the items due today.
-
-    `due` includes today and `overdue` does not — the vocabulary
-    `reminder_due_count` already uses, asked of `inspection_date`.
-    """
+    """`due` includes today and `overdue` does not, for `inspection_date`."""
 
     repo = Repository()
     repo.create_item(ItemCreate(name="Ladder", inspection_date=day_offset(-1)))
@@ -360,13 +350,7 @@ def test_prefilter_by_area_with_non_uuid_ids_and_update_rebuckets() -> None:
 
 
 def test_an_area_that_names_no_bucket_matches_nothing() -> None:
-    """The area block answers every present value but `None`: no bucket, no items.
-
-    The WebSocket refuses a blank area before it reaches here, so this is the
-    repository's own door — a caller that skips the validator gets the empty
-    answer rather than an unfiltered one, because nothing further down applies
-    an area at all.
-    """
+    """An area value that matches no bucket answers empty, not unfiltered."""
 
     repo = Repository()
     kitchen = repo.create_location(name="Kitchen", area_id="kitchen")
@@ -447,11 +431,7 @@ def test_list_items_total_counts_all_matches() -> None:
     ],
 )
 def test_a_malformed_cursor_raises_rather_than_returning_page_one(bad_cursor: str) -> None:
-    """The footgun this closes: an unreadable cursor answered with a full page.
-
-    A caller paging through the inventory would loop over page one forever and
-    never be told the cursor stopped being understood.
-    """
+    """An unreadable cursor is refused, never answered with page one."""
 
     repo = Repository()
     for i in range(5):
@@ -525,12 +505,8 @@ def _walk_pages(repo: Repository, *, flt: ItemFilter, sort: Sort, limit: int) ->
 )
 @pytest.mark.parametrize("limit", [1, 3, 4, 7])
 def test_low_stock_first_pages_deliver_every_item(sort: Sort, limit: int) -> None:
-    """Paging with low_stock_first on delivers exactly ``total`` items.
-
-    The regroup breaks the (sort value, id) ordering the cursor scan otherwise
-    assumes: after the low-stock block every remaining item compares *before*
-    the cursor, which would leave page two empty and most of the list
-    unreachable while ``total`` still reported all of it.
+    """Paging with low_stock_first delivers exactly ``total`` items despite the regroup breaking
+    cursor order.
     """
 
     repo = Repository()
@@ -784,11 +760,7 @@ def test_matching_by_location_counts_a_multi_select_the_same_way() -> None:
 
 
 def test_location_sort_paginates_on_a_cursor_that_round_trips() -> None:
-    """The cursor's key comes from the same helper the sort does.
-
-    A page boundary minted under one rule and read under another is what makes
-    an item repeat or go missing between pages.
-    """
+    """The cursor key comes from the same helper the sort uses."""
 
     repo = Repository()
     garage = repo.create_location(name="Garage")

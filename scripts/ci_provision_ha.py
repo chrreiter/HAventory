@@ -1,19 +1,13 @@
 r"""Onboard a blank Home Assistant and put the HAventory card on a dashboard.
 
-For the scheduled card smoke, which boots a stock Home Assistant image in the CI
-runner and needs an owner account, a long-lived token and a dashboard view holding
-a ``custom:haventory-card``. Onboarding is REST and the rest is the WebSocket API.
-The config entry is left to ``scripts/ws_init_haventory.py``, which runs afterwards
-with the token printed here.
-
-Writes ``token`` and ``card-path`` to the file named by ``GITHUB_OUTPUT`` when that
-is set, and prints the token on stdout otherwise. Everything else goes to stderr.
+Used by the scheduled card smoke in CI. The config entry is left to
+``scripts/ws_init_haventory.py``. Writes ``token`` and ``card-path`` to
+``GITHUB_OUTPUT`` when set, otherwise prints the token.
 
 Usage:
   uv run python scripts/ci_provision_ha.py --base-url http://localhost:8123
 
-For a **blank** instance only: onboarding refuses after the first answer, so an
-instance in use fails rather than changes.
+Blank instances only: onboarding refuses after the first answer.
 """
 
 from __future__ import annotations
@@ -82,12 +76,7 @@ async def _post_json(
 
 
 async def onboard(session: aiohttp.ClientSession, base_url: str) -> str:
-    """Walk Home Assistant's onboarding steps, returning an access token.
-
-    The first step mints the owner and the code it returns is traded for a bearer.
-    The other three only flip done-flags, but any outstanding one shows the
-    onboarding screen instead of a dashboard.
-    """
+    """Walk Home Assistant's onboarding steps and return an access token."""
     client_id = base_url + CLIENT_ID_SUFFIX
     password = secrets.token_urlsafe(24)
 

@@ -91,9 +91,7 @@ describe('hv-import-sheet: step 1', () => {
   });
 
   it('promises no deletion, because no policy deletes', async () => {
-    // `replace` overwrites the ids the file carries and leaves every other item
-    // alone; a user who reads it as a whole-inventory swap would import a small
-    // file expecting a prune and silently keep everything else.
+    // The `replace` copy says other items are kept.
     const el = await mount();
     for (const policy of all(el, '[data-testid="import-policy"]')) {
       expect(policy.textContent?.toLowerCase()).not.toMatch(/delete|remove|wipe|erase/);
@@ -310,10 +308,7 @@ describe('hv-import-sheet: preview', () => {
     expect(text).toContain('and 3 more');
   });
 
-  // An export carries attachment metadata and not the bytes, so restoring one
-  // onto a fresh machine leaves every reference pointing at nothing. The
-  // count is already on the wire; not showing it is the difference between a
-  // decision and a surprise.
+  // The preview shows how many attachment files are missing.
   it.each([
     [
       'says how many attachments name files this install does not hold',
@@ -376,9 +371,7 @@ describe('hv-import-sheet: preview', () => {
     expect(q(itemsOnly, '[data-testid="import-execute"]')?.textContent).not.toContain('location');
   });
 
-  // `import/execute` lays the document's statuses over the stored ones under
-  // every policy, so a file that writes no item or location can still change
-  // a label or a colour: the button stays, and the line says what it does.
+  // With only statuses to write, the import button stays and says what it does.
   it('says what an import still writes when no item or location would change', async () => {
     const el = await mount({
       preview: preview({
@@ -482,9 +475,7 @@ describe('hv-import-sheet: invalid document', () => {
     expect(copy.textContent).toContain('Copied');
   });
 
-  // Home Assistant on the LAN over plain http:// is not a secure context, and
-  // an old browser there has no fallback either. Saying "Copied" would send the
-  // household off to paste whatever was on the clipboard before.
+  // A failed copy is not reported as copied.
   it('says nothing about a copy the browser refused', async () => {
     vi.mocked(copyText).mockResolvedValueOnce(false);
     const el = await mount({ preview: invalid });

@@ -1,9 +1,4 @@
-"""Integration: the setup flow and the options flow, driven through Home Assistant.
-
-Every flow here is started and answered through ``hass.config_entries``, so the
-schema a submission is validated against, the defaults it is filled with and the
-entry that comes out are the ones a household's browser gets.
-"""
+"""Integration: the setup and options flows driven through ``hass.config_entries``."""
 
 from __future__ import annotations
 
@@ -80,11 +75,7 @@ async def _save_options(hass: HomeAssistant, entry: Any, user_input: dict[str, A
 
 
 async def test_a_second_entry_is_refused(hass: HomeAssistant, setup_entry) -> None:
-    """A second setup aborts, and the manifest keeps the integration off the picker.
-
-    `single_config_entry` is what removes HAventory from "Add integration" once
-    an entry exists; the in-flow abort covers the paths that bypass the picker.
-    """
+    """A second setup aborts, and `single_config_entry` hides the integration from the picker."""
 
     await setup_entry()
 
@@ -279,11 +270,8 @@ async def test_saving_the_options_drops_retired_keys(hass: HomeAssistant, setup_
 async def test_the_options_flow_stores_a_pill_choice_the_card_then_reads(
     setup_entry, ws_connect, hass: HomeAssistant
 ) -> None:
-    """The pill picker is a real selector, and only real HA applies it.
-
-    This walks the whole path: the form Home Assistant builds, a submission
-    through it, and what `haventory/config` then reports to the card, a renamed
-    title included, with no reload in between.
+    """The pill picker round-trip: HA's form, a submission, and `haventory/config` with no
+    reload.
     """
 
     entry = await setup_entry()

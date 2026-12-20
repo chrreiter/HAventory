@@ -30,9 +30,8 @@ export interface MockConfig {
   /** What `haventory/config` reports as the configured card heading. */
   cardTitle?: string;
   /**
-   * What `haventory/config` reports as the integration-wide pill choice.
-   * Omitted means the key is absent from the response, as an older backend
-   * leaves it; `null` is a backend saying it has no opinion.
+   * The integration-wide pill choice `haventory/config` reports. Omitted means the key is absent (older
+   * backend); `null` means no opinion.
    */
   quickFilters?: string[] | null;
   /** What `haventory/area/list` reports — the HA area registry, read-only. */
@@ -67,21 +66,15 @@ export interface MockHass extends HassLike {
   /** Open core-event subscriptions for `eventType` — 0 once a store disposes. */
   __haEventSubscriberCount(eventType: string): number;
   /**
-   * Open `haventory/subscribe` subscriptions: for one topic, or across all of
-   * them when none is named. Every live store holds one per topic, so this is
-   * what a host that leaks its store shows — the count climbs with each
-   * navigation instead of staying at one round.
+   * Open `haventory/subscribe` subscriptions for one topic, or all. A leaking host shows the count climbing
+   * with each navigation.
    */
   __topicSubscriberCount(topic?: AnyEventPayload['topic']): number;
   /** Replace what `haventory/area/list` reports, as an HA area edit would. */
   __setAreas(areas: AreaRef[]): void;
   /**
-   * Drop the socket and bring it back, the way Home Assistant does.
-   *
-   * The order is the point: HA re-issues the subscriptions it was holding and
-   * only then fires `ready`, so a live watch survives a reconnect without ever
-   * reporting a refusal — and any event fired while the socket was down is
-   * simply gone. Subscribers stay registered; nothing is replayed.
+   * Drop the socket and bring it back as HA does: subscriptions are re-issued before `ready`, nothing is
+   * replayed.
    */
   __reconnect(): void;
   /** Close the socket and leave it closed, the way a stopped server does. */
@@ -298,12 +291,9 @@ export function makeMockHass(initial?: MockConfig): MockHass {
           return summary as unknown as T;
         }
         case 'haventory/item/distinct_values': {
-          // Mirror the backend: distinct categories (case-insensitive), tags and
-          // the statuses items carry, each with a usage count, sorted
-          // case-insensitively by value. With a filter each entry also carries
-          // `matching_count`, and no entry is dropped — the list is
-          // autocomplete's vocabulary, not a result set. Statuses are priced
-          // with the filter's own `status` left out.
+          // Mirror the backend's distinct values: case-insensitive categories, tags and carried statuses with
+          // counts, sorted; with a filter each gets `matching_count` and none is dropped (statuses priced
+          // without their own filter).
           const facetFilter = (msg as any).filter as Record<string, unknown> | undefined;
           const pricedAgainst = (filter: Record<string, unknown> | undefined) => {
             const matchedIds = filter && new Set(applyMockFilter(items, filter).map((i) => i.id));
@@ -603,9 +593,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
               message: 'a reminder with no interval has no next occurrence; clear it instead',
             };
           }
-          // The real backend counts the next occurrence from the series anchor;
-          // the stand-in only has to move the date and leave the anchor alone,
-          // which is the property a caller can observe.
+          // The stand-in only moves the date and keeps the anchor, which is what a caller can observe.
           const days = { days: 1, weeks: 7, months: 30 }[it.reminder_interval.unit] ?? 1;
           const next = new Date(`${it.reminder_date}T00:00:00Z`);
           next.setUTCDate(next.getUTCDate() + days * it.reminder_interval.count);
@@ -718,9 +706,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
     },
     connection: {
       subscribeMessage(cb: SubCb, msg: Record<string, unknown>) {
-        // Home Assistant's own event bus, not a `haventory/subscribe` topic:
-        // core events are not part of a subscribe round, so they stay out of
-        // `__subscribeCalls` too.
+        // Core bus events are not part of a subscribe round, so they stay out of `__subscribeCalls`.
         if ((typeof msg.type === 'string' ? msg.type : '') === 'subscribe_events') {
           const eventType = String((msg as any).event_type || '');
           haEventSubs[eventType] ||= [];
@@ -821,12 +807,8 @@ export function makeMockHass(initial?: MockConfig): MockHass {
 }
 
 /**
- * Today in this machine's zone, the day every one of these rules compares against.
- *
- * `toIsoDate` is what the components themselves read, and the backend now names
- * the instance's own day rather than a UTC one. Slicing an ISO string would give
- * the UTC day instead, which agrees with neither for part of every day — a mock
- * that disagreed with the code it stands in for on any machine outside UTC.
+ * Today in this machine's zone, via `toIsoDate` as the components use; slicing an ISO string would give the UTC
+ * day.
  */
 function mockToday(): string {
   return toIsoDate();
@@ -936,9 +918,8 @@ function applyMockFilter(list: Item[], rawFilter: unknown): Item[] {
     if (filter.created_after && !(it.created_at > filter.created_after)) return false;
     if (filter.created_before && !(it.created_at < filter.created_before)) return false;
     if (locationIds.length) {
-      // One include_subtree flag for the whole selection, as the backend has it.
-      // An item inside another sits where its outermost container does, whose
-      // path the item carries.
+      // One include_subtree flag for the whole selection; contained items sit where their outermost container
+      // does.
       const placed = it.container_id !== null ? (it.location_path?.id_path.at(-1) ?? null) : it.location_id;
       const matches = locationIds.some((id) =>
         filter.include_subtree
@@ -958,9 +939,7 @@ function applyMockSort(list: Item[], rawSort: unknown): Item[] {
   const order = sort.order === 'desc' ? 'desc' : 'asc';
   const dir = order === 'desc' ? -1 : 1;
   const dateKey = (v: string | null) => v ?? (order === 'asc' ? '~' : '');
-  // Unlocated items sort last in both orders. The ascending sentinel is the
-  // highest code point rather than a printable one, because a path key is built
-  // from location names and any accented name would outrank "~".
+  // Unlocated items sort last both ways; the highest code point outranks any folded location name.
   const pathKey = (v: string) => v || (order === 'asc' ? '\u{10FFFF}' : '');
   const key = (it: Item): string | number => {
     switch (sort.field) {
@@ -992,21 +971,12 @@ function applyMockSort(list: Item[], rawSort: unknown): Item[] {
 }
 
 /**
- * Fixture stamps are fixed rather than "now".
- *
- * The default item order is `updated_at` descending with an id-ascending
- * tie-break, so two wall-clock fixtures order by id only while both stamps land
- * inside the same millisecond, and by construction order when they straddle
- * one — the same list, two orders, decided by how busy the machine is. A
- * constant makes every default fixture tie, so the tie-break always decides. A
- * test that needs a distinct stamp passes one; the mock backend still stamps
- * its own mutations from the clock, so a mutated item still sorts above these.
+ * Fixed fixture stamps, so default-ordered fixtures always tie and the id tie-break decides. The mock backend
+ * still stamps its own mutations from the clock.
  */
 const FIXTURE_TS = '2026-01-01T00:00:00.000Z';
 
-/** Counts anonymous fixtures, which the clock cannot number uniquely: two
- * `makeItem()` calls in one millisecond would share an id. Zero-padded so
- * lexical order — what the id tie-break compares — follows creation order. */
+/** Counter for anonymous fixture ids, zero-padded so lexical order follows creation order. */
 let anonymousItems = 0;
 
 /** A full counts payload: every count the backend always sends, all zero. */
@@ -1091,12 +1061,8 @@ export function makeManual(partial?: Partial<Attachment>): Attachment {
 }
 
 /**
- * A `MediaBindings` whose calls are recorded and whose answers are scripted.
- *
- * Signing resolves immediately, so a mounted component has its URLs after one
- * more `updateComplete`. `uploads`, `removals` and `retitles` record what was
- * asked for; any of them can be made to reject, which is how the per-file error
- * paths are exercised.
+ * A `MediaBindings` with recorded calls and scripted answers. Signing resolves immediately; `uploads`,
+ * `removals` and `retitles` can be made to reject.
  */
 export function makeMediaBindings(
   options: {
@@ -1121,9 +1087,8 @@ export function makeMediaBindings(
     sign: async (path: string) => {
       signed.push(path);
       if (options.signFails) throw new Error('signing refused');
-      // Core appends to whatever query the path already has — a media URL
-      // carries the name token — so the separator has to follow suit or every
-      // signed URL here is malformed in a way no real one is.
+      // Core appends to the path's existing query (media URLs carry the name token), so pick the separator
+      // accordingly.
       return `${path}${path.includes('?') ? '&' : '?'}authSig=test`;
     },
     upload: async (itemId: string, file: File, kind: AttachmentKind = 'picture') => {
@@ -1153,16 +1118,8 @@ export function makeMediaBindings(
 export type ViewportStub = (() => void) & { announce: (matches: boolean) => void };
 
 /**
- * Pin `window.matchMedia` to one answer for the length of a test, and hand back
- * the restore.
- *
- * jsdom performs no layout, so every media query it is asked about reports
- * `false` — which reads as "desktop viewport" to the overlays that switch on
- * one, and leaves their phone form untestable. Call the restore in a `finally`
- * so the next test starts from the real implementation.
- *
- * `announce` changes the answer and tells the listeners, which is the only way
- * to reach a host that drops state when the width stops being a phone's.
+ * Pin `window.matchMedia` to one answer and return the restore (call it in a `finally`). jsdom answers `false`
+ * to everything otherwise. `announce` changes the answer and notifies listeners.
  */
 export function stubViewport(matches: boolean): ViewportStub {
   const original = window.matchMedia;
@@ -1195,14 +1152,8 @@ export function stubViewport(matches: boolean): ViewportStub {
 }
 
 /**
- * Stand in a `ResizeObserver` that reports one width, and hand back the restore.
- *
- * `ResponsiveController` decides the card's mobile mode from the element's own
- * measured width, and jsdom lays nothing out — its observer would never call
- * back, leaving every card at the unmeasured default. The stub answers the
- * moment a target is observed, which is inside `hostConnected`, so the first
- * render already draws the mode the width implies. Install it before mounting
- * and call the restore afterwards.
+ * Stub `ResizeObserver` to report one width and return the restore. Answers on observe, inside `hostConnected`,
+ * so the first render has the right mode.
  */
 export function stubElementWidth(width: number): () => void {
   const original = globalThis.ResizeObserver;
@@ -1224,14 +1175,8 @@ export function stubElementWidth(width: number): () => void {
 export type ClipboardStub = (() => void) & { writes: string[] };
 
 /**
- * Stand in the async clipboard jsdom does not implement, and hand back the
- * restore.
- *
- * A copy button reaches the clipboard through `ui/clipboard`'s `CopyFlash`,
- * which calls `copyText` inside that same module — a module mock replaces what
- * importers see and not that call, so the seam a surface test holds is the
- * browser API underneath. Without the stub both routes are missing, the copy
- * fails, and the button correctly claims nothing.
+ * Stub the async clipboard and return the restore. `CopyFlash` calls `copyText` inside its own module, which a
+ * module mock cannot replace.
  */
 export function stubClipboard(): ClipboardStub {
   const writes: string[] = [];
@@ -1260,12 +1205,8 @@ export interface DiscardAsker {
 }
 
 /**
- * The host's discard question, captured instead of drawn.
- *
- * The dialog belongs to `HostSurfaces`, so a form or a sheet mounted on its own
- * has no way to put one on screen — what it owes is asking, waiting, and acting
- * on the answer, which is what this pins. `hv-card-shell`'s own tests are where
- * the real prompt and its wording are asserted.
+ * The host's discard question, captured instead of drawn. The real prompt is asserted in `hv-card-shell`'s
+ * tests.
  */
 export function discardAsker(): DiscardAsker {
   const pending: (() => void)[] = [];
@@ -1295,26 +1236,14 @@ export interface Mounted<T extends HTMLElement> {
 export interface MountOptions {
   /** Light-DOM markup, set before the element is connected. */
   light?: string;
-  /**
-   * Render passes to await after connecting. One is enough for a component that
-   * draws itself; a component that renders another Lit element and then reads
-   * it needs two, because the child's first update is queued by the parent's.
-   */
+  /** Render passes to await after connecting: two when the component reads a child Lit element. */
   renders?: number;
 }
 
 /** A Lit element seen from a test: the render-settled promise is all we need. */
 type Renderable = HTMLElement & { updateComplete?: Promise<unknown> };
 
-/**
- * Create a component, set its properties, connect it, and wait for it to draw.
- *
- * Every component test mounts through here, so the ordering is the same
- * everywhere: properties are assigned *before* the element is connected, which
- * is what a Lit component's first render sees, and the custom element is
- * awaited as defined before the first `updateComplete` is read — an element
- * that has not been upgraded yet has no such property.
- */
+/** Create a component, set properties before connecting, await its definition, then its render. */
 export async function mountComponent<T extends HTMLElement>(
   tag: string,
   props: Partial<T> = {},
@@ -1331,11 +1260,7 @@ export async function mountComponent<T extends HTMLElement>(
   return { el, sr: el.shadowRoot as ShadowRoot };
 }
 
-/**
- * A mock hass and an initialised `Store` over it, for the components that take
- * one. The whole `MockConfig` is forwarded — statuses and areas included — so a
- * test that needs a household vocabulary does not have to build its own hass.
- */
+/** A mock hass and an initialised `Store`, forwarding the whole `MockConfig`. */
 export async function mountStore(config: MockConfig = {}): Promise<{
   hass: MockHass;
   store: Store;
@@ -1347,10 +1272,7 @@ export async function mountStore(config: MockConfig = {}): Promise<{
   return { hass, store };
 }
 
-/**
- * `mountStore` with the store's own options, for a test that needs a real retry
- * delay (a fake-timer test waiting out a backoff) rather than none.
- */
+/** `mountStore` with store options, for tests needing a real retry delay. */
 export async function mountStoreWith(
   config: MockConfig,
   options: StoreOptions,
@@ -1362,12 +1284,8 @@ export async function mountStoreWith(
 }
 
 /**
- * Mount one of the host components over a store of its own.
- *
- * `hv-card-shell`, `hv-full-view` and `hv-organize-dialog` each take a `store`
- * property and are asserted against both halves, so their specs need the store
- * and the mock hass back alongside the element. The two things a caller varies
- * are the dataset the store answers with and the host's own properties.
+ * Mount a host component (`hv-card-shell`, `hv-full-view`, `hv-organize-dialog`) over its own store, returning
+ * the store and mock hass too.
  */
 export async function mountHost<T extends HTMLElement>(
   tag: string,
@@ -1398,15 +1316,8 @@ function queryRoot(root: Element | DocumentFragment): ParentNode {
 }
 
 /**
- * Wait for everything a click or a property write set in motion.
- *
- * The macrotask boundary is what separates this from awaiting `updateComplete`
- * alone: it drains the microtask queue first, so a render that another render
- * queued has already been scheduled by the time the element is awaited.
- *
- * Under fake timers that boundary has to be driven rather than waited on —
- * nothing advances a fake clock on its own, so a real zero-delay wait there
- * never resolves and the test hangs until vitest kills it.
+ * Wait for everything an action set in motion: a macrotask boundary drains queued renders before awaiting the
+ * element. Under fake timers the boundary is advanced, since a real wait would hang.
  */
 export async function settle(el: HTMLElement): Promise<void> {
   if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
@@ -1415,11 +1326,8 @@ export async function settle(el: HTMLElement): Promise<void> {
 }
 
 /**
- * Everything a component draws with: its own block plus every shared fragment,
- * whitespace-normalized so a rule reads as one line.
- *
- * jsdom lays nothing out, so a layout or type-size rule is asserted against the
- * stylesheet rather than against a measured box.
+ * Everything a component draws with, whitespace-normalized; jsdom lays nothing out, so layout rules are
+ * asserted on the stylesheet.
  */
 export function componentCss(tag: string): string {
   return sheetsOf(tag)
@@ -1428,32 +1336,20 @@ export function componentCss(tag: string): string {
     .replace(/\s+/g, ' ');
 }
 
-/**
- * A component's style fragments, in the order it lists them.
- *
- * The fragments themselves rather than their text, so a test can assert that a
- * shared sheet *is* one of them rather than that its rules appear somewhere.
- */
+/** A component's style fragments in order, so a test can assert a shared sheet is one of them. */
 export function sheetsOf(tag: string): CSSResult[] {
   const ctor = customElements.get(tag) as { styles?: CSSResult | CSSResult[] } | undefined;
   if (!ctor?.styles) throw new Error(`${tag} has no styles`);
   return Array.isArray(ctor.styles) ? ctor.styles : [ctor.styles];
 }
 
-/**
- * A value the test has just arranged to exist, such as the first recorded call
- * or the third rendered row. A miss throws with `what` in the message, so the
- * test fails at the read rather than on a `TypeError` further down.
- */
+/** A value the test just arranged to exist; a miss throws with `what` so the test fails at the read. */
 export function defined<T>(value: T | undefined, what = 'value'): T {
   if (value === undefined) throw new Error(`expected ${what} to be defined`);
   return value;
 }
 
-/**
- * Run a test body on fake timers and put the real ones back however it ends,
- * so a failing body cannot leave the next test on a frozen clock.
- */
+/** Run a body on fake timers and always restore the real ones. */
 export function withFakeTimers(body: () => Promise<void>): () => Promise<void> {
   return async () => {
     vi.useFakeTimers();

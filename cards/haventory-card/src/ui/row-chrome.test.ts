@@ -181,13 +181,7 @@ describe('renderRowThumb', () => {
   const picture = makeAttachment({ id: 'att-1' });
   const item = makeItem({ id: 'i-1', name: 'Cordless drill', attachments: [picture] });
 
-  /**
-   * The tile once the signing and the presence probe have both landed.
-   *
-   * Each render asks one more question — sign the tile's URL, sign the one the
-   * probe reads, then run the probe — and a component gets those turns from its
-   * host's `requestUpdate`. Here they are taken by hand.
-   */
+  /** Renders until the signing and the presence probe have both landed (three host updates, driven by hand). */
   async function settled(urls: MediaUrls, thumbs: PictureFallback) {
     let box = draw(null);
     for (let turn = 0; turn < 4; turn += 1) {
@@ -215,9 +209,7 @@ describe('renderRowThumb', () => {
     expect(renderRowThumb(item, urls, new PictureFallback(host(), urls))).toBe(null);
   });
 
-  // `size=thumb`: a 34px tile served the stored file is up to 8 MB of download
-  // per row. The parameter is signed with the path, so it has to be on the URL
-  // before signing rather than appended to a signed one.
+  // `size=thumb` must be on the URL before signing, since the parameter is signed with the path.
   it('asks for the thumb variant of the first picture', async () => {
     const { urls, thumbs } = signed();
     renderRowThumb(item, urls, thumbs);

@@ -1,10 +1,4 @@
-"""Tests for repository text search.
-
-``q`` is a substring test: every word of the normalized query must appear
-somewhere in the normalized name, description, category, tags or location
-display path of an item. These tests are what that contract means in cases a
-faster shortcut over words or fragments would get wrong.
-"""
+"""``q`` is a substring test: every query word appears somewhere in the item's folded text."""
 
 from custom_components.haventory.repository import Repository
 
@@ -107,12 +101,7 @@ def test_text_search_multi_word_and_logic() -> None:
 
 
 def test_text_search_short_fragment_matches_mid_word() -> None:
-    """A one- or two-character fragment matches mid-word like any other.
-
-    The contract is a substring test over the item's text, so query length
-    carries no meaning of its own — a fragment too short to be a word is
-    answered exactly like a long one.
-    """
+    """A one- or two-character fragment matches mid-word."""
     repo = Repository()
     i1 = repo.create_item({"name": "Kiwi"})
     repo.create_item({"name": "Hammer"})
@@ -127,11 +116,7 @@ def test_text_search_short_fragment_matches_mid_word() -> None:
 
 
 def test_short_fragment_matches_beyond_the_word_starts_it_hits() -> None:
-    """A fragment returns mid-word matches alongside the word-start ones.
-
-    "wi" starts "Wine" and sits inside "Kiwi"; both are matches, and an answer
-    holding only the word-start one is the shape a word-keyed shortcut produces.
-    """
+    """ "wi" matches both "Wine" and "Kiwi"."""
     repo = Repository()
     kiwi = repo.create_item({"name": "Kiwi"})
     wine = repo.create_item({"name": "Wine"})
@@ -163,11 +148,7 @@ def test_punctuation_only_query_is_matched_literally() -> None:
 
 
 def test_mid_word_match_survives_a_word_start_hit_elsewhere() -> None:
-    """A fragment that is one item's whole word still matches inside others.
-
-    The answer is a substring test per item, so what any other item is called
-    cannot decide whether this one matches.
-    """
+    """Another item's name never decides whether this one matches."""
     repo = Repository()
     light = repo.create_item({"name": "Light"})
     flashlight = repo.create_item({"name": "Flashlight"})

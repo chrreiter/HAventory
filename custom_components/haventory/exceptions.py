@@ -1,17 +1,9 @@
 """Exception taxonomy for the HAventory integration.
 
-Every exception extends ``HomeAssistantError``, and the ones a caller can fix
-extend ``ServiceValidationError`` as well: Home Assistant logs a traceback for
-any other error a service raises, which an automation author cannot act on.
-
-``str(exception)`` is English and is what the log and the WebSocket ``message``
-carry. A refusal a person can meet also names a translation key and its
-placeholders: Home Assistant's frontend renders a service error from
-``strings.json`` → ``exceptions`` by them, and the card from its own catalog,
-which ``tests/test_exception_translations.py`` holds to the same keys.
-
-The taxonomy also owns how each error is logged, so the WebSocket and service
-boundaries agree on severity.
+Caller-fixable errors extend ``ServiceValidationError`` so Home Assistant logs no traceback for
+them. ``str(exception)`` is the English log and WebSocket message; refusals a person can meet also
+carry a translation key, kept in step with the card by ``tests/test_exception_translations.py``. The
+taxonomy also decides log severity for both boundaries.
 """
 
 from __future__ import annotations
@@ -25,11 +17,8 @@ from .const import DOMAIN
 
 
 class HaventoryError(HomeAssistantError):
-    """Base exception for HAventory-related errors.
-
-    ``key`` names an entry under ``exceptions`` in ``strings.json``. Home
-    Assistant wants every placeholder value as a string, so each is converted
-    here rather than at forty raise sites.
+    """Base HAventory error. ``key`` names an entry under ``exceptions`` in ``strings.json``;
+    placeholders are stringified here.
     """
 
     def __init__(
@@ -68,12 +57,8 @@ class StorageError(HaventoryError):
 
 
 class NotLoadedError(StorageError, ServiceValidationError):
-    """Raised when no config entry owns the data: unloaded, disabled or removed.
-
-    The client sees ``storage_error``. The subclass exists for the log: a
-    dashboard that keeps retrying must not fill the log with tracebacks, and a
-    service call made in this state is the caller's to retry once the entry is
-    loaded, not a fault.
+    """No config entry owns the data. Maps to ``storage_error`` but is logged without a
+    traceback.
     """
 
 
@@ -83,9 +68,8 @@ DOMAIN_ERRORS = (ValidationError, NotFoundError, ConflictError, StorageError)
 
 
 def translation_fields(exc: BaseException) -> dict[str, object]:
-    """A refusal's translation fields, under the names Home Assistant's own error envelope uses.
-
-    Empty for a refusal that names no key; a client shows its ``message`` then.
+    """The translation fields under Home Assistant's error-envelope names; empty when no key is
+    set.
     """
 
     key = getattr(exc, "translation_key", None)
@@ -120,11 +104,7 @@ def error_code(exc: BaseException) -> str:
 
 
 def _is_client_recoverable(code: str, exc: BaseException | None) -> bool:
-    """Whether the rejection is the caller's to act on rather than an operator's.
-
-    ``NotLoadedError`` maps to ``storage_error`` but is a chosen state, not a
-    fault, so it is graded on the exception rather than on the code.
-    """
+    """Whether the caller, not an operator, can act on the rejection."""
 
     if isinstance(exc, NotLoadedError):
         return True
@@ -138,22 +118,16 @@ def log_severity(code: str, exc: BaseException | None = None) -> int:
 
 
 def log_exc_info(code: str, exc: BaseException | None = None) -> bool | None:
-    """Return the ``exc_info`` argument for a boundary log carrying ``code``.
-
-    A traceback only for the operator codes, whose cause chain is the record of
-    what broke. ``None`` rather than ``False``: ``logging`` copies the argument
-    onto the record, and ``False`` would leave a present-but-falsy slot.
+    """The ``exc_info`` for a boundary log: a traceback only for operator codes. ``None``, not
+    ``False``, so the record has no falsy slot.
     """
 
     return None if _is_client_recoverable(code, exc) else True
 
 
 class SchemaDowngradeError(StorageError):
-    """Raised when persisted data carries a schema version this build cannot read.
-
-    Not transient: callers stop and leave the stored payload untouched.
-    ``stored_version`` is the stamp the data carries, so the caller's log line
-    can name it beside the version this build supports.
+    """Stored data carries a schema version this build cannot read. Not transient; the payload is
+    left untouched.
     """
 
     def __init__(self, message: str, *, stored_version: int | None = None) -> None:
@@ -162,11 +136,8 @@ class SchemaDowngradeError(StorageError):
 
 
 class CorruptSchemaVersionError(StorageError):
-    """Raised when persisted data carries a ``schema_version`` that is not an integer.
-
-    Not transient either: callers stop and leave the payload for a human to repair.
-    ``stored_version`` is the stamp's ``repr`` as the message quotes it, so
-    ``"4"`` reads differently from ``4``.
+    """Stored ``schema_version`` is not an integer. ``stored_version`` is its ``repr``, so
+    ``"4"`` and ``4`` differ.
     """
 
     def __init__(self, message: str, *, stored_version: str | None = None) -> None:

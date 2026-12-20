@@ -18,12 +18,8 @@ const SEARCH_DEBOUNCE_MS = 200;
 export type ItemSearch = (q: string) => Promise<Item[]>;
 
 /**
- * A search field with its matches listed under it, each with the item's path,
- * so two items of one name are told apart. Picking one sends `pick`; the field
- * stays open for the next, and the host closes it when one pick is enough.
- *
- * Items `exclude` names are left out rather than shown disabled: an item the
- * backend would refuse is never offered.
+ * A search field with matches listed by path; picking sends `pick` and leaves the field open. Items in
+ * `exclude` are omitted, not disabled.
  */
 @customElement('hv-item-search')
 export class HVItemSearch extends LitElement {

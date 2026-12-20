@@ -9,11 +9,8 @@ declare global {
 }
 
 /**
- * The next base z-index for a modal, so the last one opened sits on top.
- *
- * Allocated in pairs: the backdrop takes this value and the surface takes
- * base + 1. The counter lives on `window` because each card instance has its
- * own module scope but they share one stacking context.
+ * The next modal base z-index, so the last opened is on top. Allocated in pairs (backdrop, surface + 1); the
+ * counter is on `window` because card instances share one stacking context.
  */
 export function nextZBase(): number {
   const stored = window[GLOBAL_KEY];

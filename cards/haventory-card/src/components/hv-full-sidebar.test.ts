@@ -43,10 +43,7 @@ async function mount(
   );
 }
 
-/**
- * Stands in for the full view, which owns which sections are open: it applies
- * each request the sidebar sends and returns them in order.
- */
+/** Stands in for the full view, applying the section requests in order. */
 function follow(el: HVFullSidebar) {
   const asked: { section: SidebarSection; open: boolean }[] = [];
   el.addEventListener('toggle-section', (e) => {
@@ -160,9 +157,7 @@ describe('hv-full-sidebar: locations', () => {
     expect(store.state.value.filters.locationIds).toEqual([]);
   });
 
-  // The tree is the sidebar's own multi-select; a second pick has to add to the
-  // first, the way a category row does, or the two halves of one column
-  // disagree about what picking means.
+  // Tree picks accumulate, like category rows.
   it('accumulates locations in the tree and clears them from "All items"', async () => {
     const { el, store, sr } = await mount({ items: [makeItem({ id: '1' })], locations });
     const tree = q(sr, '[data-testid="sidebar-tree"]') as HTMLElement;
@@ -240,9 +235,7 @@ describe('hv-full-sidebar: locations', () => {
     expect(q(sr, '[data-testid="sidebar-location-error"]')?.textContent).toContain('name already used here');
   });
 
-  // One event, one sentence: the editor's inline creator reports a failure the
-  // backend put no message on in these words too, and a reader who meets it on
-  // both surfaces meets the same wording.
+  // The same failure wording as the editor's inline creator.
   it('falls back to the card own sentence when the failure carries no message', async () => {
     const { el, store, sr } = await mount({ items: [], locations });
     store.createLocation = async () => {
@@ -262,10 +255,7 @@ describe('hv-full-sidebar: locations', () => {
   });
 });
 
-// The sidebar held locations and nothing else. An inventory with a handful of
-// them, or one browsed with every root collapsed, left most of a 264px column
-// empty while the two other facets people navigate by sat inside the filter
-// panel behind a button.
+// The sidebar shows status, category and tag facets beside the locations.
 describe('hv-full-sidebar: facets', () => {
   const faceted = [
     makeItem({ id: '1', category: 'Tools', tags: ['metric', 'heavy'] }),
@@ -282,11 +272,7 @@ describe('hv-full-sidebar: facets', () => {
     await settle(el);
   }
 
-  // A facet row and a location row are the same control in two shadow roots,
-  // one list under the other in the same column, and they had drifted apart on
-  // both height and label inset. The row that carries the shared class is what
-  // makes them one; the slot is what holds the inset, so it is reserved on a
-  // row with nothing to put in it rather than left out.
+  // Facet and location rows share one class and a reserved lead slot, so height and inset match.
   it('draws a facet row as the shared browse row, slot and all', async () => {
     const { el, sr } = await mount({ items: faceted, locations: [loc('garage', 'Garage')] });
     const all = [...rows(sr, 'categories'), ...rows(sr, 'tags')];
@@ -324,9 +310,7 @@ describe('hv-full-sidebar: facets', () => {
     ]);
   });
 
-  // One sidebar column, one meaning for the grey number: with a filter on, the
-  // location rows read "matches / total" and these two read whole-inventory
-  // counts that never moved.
+  // With a filter, facet rows read matches over total like location rows.
   it('reads matches over total once a filter is narrowing the list', async () => {
     const checkedOut = [
       makeItem({ id: '1', category: 'Tools', tags: ['metric'], checked_out: true }),
@@ -375,9 +359,7 @@ describe('hv-full-sidebar: facets', () => {
     expect(store.state.value.filters.categories).toEqual([]);
   });
 
-  // The sidebar and the filter panel are one control in two places, so a
-  // category row that replaced the selection while the panel's chip added to it
-  // would make "picked" mean two things.
+  // Category rows accumulate, matching the filter panel's chips.
   it('accumulates categories rather than replacing the selection', async () => {
     const { el, store, sr } = await mount({ items: faceted });
 
@@ -417,9 +399,7 @@ describe('hv-full-sidebar: facets', () => {
     expect(store.state.value.filters.tags).toEqual(['heavy']);
   });
 
-  // The sidebar accumulated tags but never said which way they combined, so a
-  // mode set to "all" in the filter panel silently governed every tag picked
-  // here. Only shown from the second tag on — that is when the two differ.
+  // From the second tag on, the sidebar shows the tag combination mode.
   it('shows the tag match mode once two tags are selected', async () => {
     const { el, store, sr } = await mount({ items: faceted });
     expect(q(sr, '[data-testid="sidebar-tags-mode"]')).toBe(null);
@@ -560,9 +540,7 @@ describe('hv-full-sidebar: status', () => {
     expect(tallies(sr)).toEqual(['1', '1', '2']);
   });
 
-  // Each slug is priced on its own: inheriting "everything that is not missing
-  // or needs_repair" lets an empty status claim the whole inventory and then
-  // show no rows when it is clicked.
+  // Each slug is priced on its own, so an empty status reads zero.
   it('prices a household vocabulary per slug, including one nothing carries', async () => {
     const statuses: StatusDefinition[] = [
       { slug: 'ok', label: 'OK', order: 0, color: 'green', icon: 'check' },
@@ -630,9 +608,7 @@ describe('hv-full-sidebar: status', () => {
   const matchingOf = (store: Store, slug: string) =>
     store.state.value.distinctValuesCache?.statuses?.find((e) => e.value === slug)?.matching_count;
 
-  // The category and location rows beside these read matches over total under
-  // a filter, so a status row keeping its whole-inventory number disagreed
-  // with the list it sits next to.
+  // Under a filter, status rows read matches over total like their neighbours.
   it('reads matches over total once a filter is narrowing the list', async () => {
     const statuses: StatusDefinition[] = [
       { slug: 'ok', label: 'OK', order: 0, color: 'green', icon: 'check' },
@@ -857,9 +833,7 @@ describe('hv-full-sidebar: one tab stop per facet list', () => {
     expect(stops(sr, 'tags')).toHaveLength(1);
   });
 
-  // The measurement the issue is about: the walk grew with the household's
-  // vocabulary, so a sidebar holding 40 labels offered 40 more stops than one
-  // holding 3. Both now offer the same number.
+  // The tab walk no longer grows with the vocabulary.
   it('holds the sidebar walk steady as the vocabulary grows', async () => {
     const vocabulary = (size: number) =>
       Array.from({ length: size }, (_, i) =>
@@ -871,12 +845,7 @@ describe('hv-full-sidebar: one tab stop per facet list', () => {
 
     expect(rows(large.sr, 'tags')).toHaveLength(40);
     expect(walk(large.sr)).toBe(walk(small.sr));
-    // Not a vacuous match: the sidebar does still offer its headings, its
-    // three "+" buttons, the locations tree and one stop per facet list.
-    // 13 stops either way as this is written; with every row back in the tab
-    // order the same two sidebars offered 19 and 93. The bounds are what the
-    // claim needs — a sidebar that had stopped drawing its facets would match
-    // itself at zero.
+    // Not vacuous: the bounds require the headings, "+" buttons, tree and one stop per facet list.
     expect(walk(small.sr)).toBeGreaterThan(6);
     expect(walk(small.sr)).toBeLessThan(20);
   });

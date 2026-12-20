@@ -1,21 +1,9 @@
-"""The declared minimum supported Home Assistant version must agree everywhere.
+"""The minimum Home Assistant version agrees everywhere.
 
-``hacs.json`` carries the number HACS enforces at install time, so it is the
-source of truth here; every other spelling of it is a copy that silently goes
-stale. The copies are enumerated explicitly rather than discovered — a grep for
-version-shaped tokens also matches example versions (the bug-report placeholder)
-and unrelated pins.
-
-``requirements-integration.txt`` is the one that makes the claim testable: the
-test suite runs against exactly that pin, so pinning it to the floor is
-what turns "minimum supported" from an assertion into something CI defends.
-
-That is also why there is one floor and not two. A lower "runs on" number beside
-a higher "recommended" one could not be pinned here — the releases below the
-current floor carry the advisory ``dependency-review`` rejects — so the declared
-minimum would become the one version CI never runs at. The README is therefore
-held to a single Home Assistant version, by a guard that reads the shape rather
-than the two registered sentences.
+``hacs.json`` is the source of truth; the copies are listed explicitly, since a version grep matches
+unrelated pins. ``requirements-integration.txt`` pins the tests to the floor so CI defends it, which
+is also why there is one floor: a lower one could not be pinned. The README is held to a single
+version by shape.
 """
 
 from __future__ import annotations
@@ -48,9 +36,7 @@ DECLARATION_SITES: tuple[tuple[str, str, int], ...] = (
 )
 
 
-# A Home Assistant version as the README writes one. Prose wraps, so the mention
-# and the number often land on different lines; whitespace is flattened before
-# the window in front of a number decides whether it is Home Assistant's.
+# A Home Assistant version as the README writes one; whitespace is flattened because prose wraps.
 BOLD_VERSION = re.compile(rf"\*\*({VERSION})\*\*")
 HOME_ASSISTANT = re.compile(r"\b(?:Home Assistant|HA)\b")
 CONTEXT_CHARS = 120
@@ -72,12 +58,7 @@ def declared_floor() -> str:
 
 
 def test_floor_is_on_the_python_314_side_of_the_split() -> None:
-    """A floor below 2026.3 would be unusable, not merely optimistic.
-
-    HA raised its Python floor to 3.14 in 2026.3. The integration's source uses
-    PEP 758 unparenthesized ``except A, B:``, which does not parse on 3.13, so
-    an older HA could not import it at all.
-    """
+    """The floor is at least 2026.3, where HA moved to the interpreter PEP 758 syntax needs."""
     year, month, _ = (int(part) for part in declared_floor().split("."))
     assert (year, month) >= (2026, 3)
 
@@ -99,13 +80,7 @@ def test_declaration_sites_match_hacs_json(
 
 
 def test_readme_names_one_home_assistant_version() -> None:
-    """A second version in the README would be a floor nothing keeps true.
-
-    ``DECLARATION_SITES`` pins the two sentences that state the floor today, by
-    the wording they use. A "recommended version" written anywhere else, in any
-    wording, is the copy that goes stale — and this project decided there is one
-    number, so the guard reads the shape instead of a sentence.
-    """
+    """The README names no second Home Assistant version in any wording."""
     stated = home_assistant_versions_in((REPO_ROOT / "README.md").read_text(encoding="utf-8"))
 
     assert set(stated) == {declared_floor()}, (

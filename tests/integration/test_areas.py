@@ -1,9 +1,4 @@
-"""Integration: areas on a real core.
-
-Areas are Home Assistant's. A location tree is anchored to one, every item under it carries
-the derived `effective_area_id`, and the area filter on `item/list` and on `subscribe` reads
-that same field.
-"""
+"""Integration: areas on a real core, `effective_area_id`, and the area filters."""
 
 from __future__ import annotations
 

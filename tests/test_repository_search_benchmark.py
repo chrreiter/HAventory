@@ -1,15 +1,9 @@
 """Timing floor for a `q` list at a size no household reaches.
 
-Opt-in with ``ASSERT_BUDGETS=1``: a wall-clock assertion on a shared CI runner
-fails for reasons that have nothing to do with the code, so the gate never runs
-it and a person measuring the search path asks for it by name.
+Opt-in, since wall-clock asserts are flaky on shared runners::
 
     ASSERT_BUDGETS=1 scripts/test.sh -s \\
         tests/test_repository_search_benchmark.py
-
-The number this defends is the cost of answering ``q`` by scanning every item —
-five fields per item through ``normalize_text_for_sort`` — which is what
-``list_items`` does once no index pre-filters ``q``.
 """
 
 import os
@@ -23,9 +17,7 @@ from custom_components.haventory.repository import Repository
 #: still runs smoothly, which is past any household this ships to.
 BENCHMARK_ITEM_COUNT = 10_000
 
-#: What one `q` list must stay under at that size, in seconds. A search runs
-#: while a person waits on a card, so the ceiling is a human one, not a
-#: machine one.
+#: The ceiling for one `q` list at that size, in seconds: a person is waiting.
 Q_LIST_BUDGET_SECONDS = 0.5
 
 #: Timed passes; the fastest is reported, because a slower pass measures the
@@ -43,12 +35,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def _seeded_repository(count: int) -> Repository:
-    """A repository holding ``count`` items spread over a small location tree.
-
-    Every text field ``q`` reads is populated — name, description, category,
-    tags and, through the location, the denormalized display path — so the scan
-    pays for all five rather than for a name alone.
-    """
+    """A repository of ``count`` items with every field ``q`` reads populated."""
 
     repo = Repository()
     warehouse = repo.create_location(name="Warehouse")

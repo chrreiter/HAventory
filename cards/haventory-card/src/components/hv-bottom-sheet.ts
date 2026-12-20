@@ -8,9 +8,8 @@ import { focusPanel } from '../ui/dialog-focus';
 import { emitter } from '../events';
 
 /**
- * The mobile surface for everything that would be a popup on desktop. Nested
- * content expands inside it rather than opening a second dialog. An optional
- * `slot="footer"` sticks to the bottom and does not scroll.
+ * The mobile surface for anything that would be a popup on desktop; nested content expands inside it.
+ * `slot="footer"` stays pinned.
  */
 @customElement('hv-bottom-sheet')
 export class HVBottomSheet extends LitElement {
@@ -110,11 +109,8 @@ export class HVBottomSheet extends LitElement {
   @state() private _dragY = 0;
 
   /**
-   * How much of the page's bottom the visual viewport leaves out, in px, and
-   * its height: an on-screen keyboard when the browser shrinks only the visual
-   * viewport for it. Android's Chrome does that by default, and the Home
-   * Assistant app's WebView can miss resizing the page when the keyboard opens.
-   * 0 and null while the two viewports agree.
+   * The px the visual viewport leaves out at the bottom (an on-screen keyboard the page did not resize for) and
+   * its height; 0 and null while the viewports agree.
    */
   @state() private _keyboard: { inset: number; height: number } | null = null;
 
@@ -168,11 +164,7 @@ export class HVBottomSheet extends LitElement {
 
   private readonly _emit = emitter<'hv-bottom-sheet'>(this);
 
-  /**
-   * Report the dismissal and leave the closing to the host. A sheet that closed
-   * itself would fall out of step with the host's `open` binding, which Lit
-   * then never sets back, so a host that asks first could not keep it up.
-   */
+  /** Report the dismissal and let the host close it, so the host's `open` binding stays in step. */
   private _cancel = () => {
     this._emit('cancel');
   };

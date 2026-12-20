@@ -100,9 +100,7 @@ describe('DialogFocus', () => {
     expect(() => f.sync(false, () => null)).not.toThrow();
   });
 
-  // A surface whose content arrives over the connection draws nothing on the
-  // update that opened it — the lightbox has no image URL until the signature
-  // comes back. Focus has to land when the panel appears, not be given up on.
+  // Content that arrives over the connection renders later than the open; focus lands when it appears.
   it('waits for a surface that appears an update later', () => {
     const trigger = focusedTrigger();
 
@@ -169,10 +167,8 @@ describe('DialogFocus', () => {
     expect(rescue).not.toHaveBeenCalled();
   });
 
-  // A hover-revealed opener is still connected but no longer drawn once the
-  // pointer sits on the dialog it opened, and a real browser silently refuses
-  // to focus it. jsdom performs no layout and accepts any focus, so the
-  // refusal is modelled by stubbing the opener's `focus`.
+  // A browser refuses focus on an opener that is no longer drawn; jsdom accepts any focus, so `focus` is
+  // stubbed.
   it('rescues focus when a connected opener refuses the return', () => {
     const { trigger, p, f } = openFromTrigger();
 
@@ -274,10 +270,7 @@ describe('deepFocusables', () => {
   });
 
   it('leaves out light DOM that no slot is showing', () => {
-    // The expanded view hands its whole empty state to the table as light DOM,
-    // and the table only slots it in when it has no rows. Written but not
-    // rendered is not focusable, and a trap that ended on a Clear all button
-    // parked beside 50 rows would be pointing at nothing on screen.
+    // The empty state is slotted only when the table has no rows; a hidden one is not focusable.
     const root = build(`<div data-shadow="<button id='own'></button>">
       <button id="unslotted"></button>
     </div>`);
@@ -298,11 +291,8 @@ describe('deepFocusables', () => {
   });
 
   it('leaves out what the browser is not drawing', () => {
-    // The table's row actions sit in the layout at `visibility: hidden` until
-    // their row is hovered or focused, and `.focus()` on one is a silent no-op
-    // — a trap ending there leaves focus on its sentinel and never wraps.
-    // jsdom lays nothing out and implements no `checkVisibility`, so the two
-    // states have to be stood in for.
+    // Row actions are `visibility: hidden` until hover or focus, so `.focus()` on them is a no-op. jsdom has no
+    // layout or `checkVisibility`, so both states are stubbed.
     const root = build(`<button id="drawn"></button><button id="painted-over"></button>`);
     const hidden = root.querySelector('#painted-over') as HTMLElement & { checkVisibility: () => boolean };
     hidden.checkVisibility = () => false;

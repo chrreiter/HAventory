@@ -1,12 +1,8 @@
 import { css } from 'lit';
 
 /**
- * The tokens a host's placeholder paints with, declared once for it and for
- * `tokens`, so the placeholder and the tree that replaces it bind the same
- * surface, ink, line, accent, ink on the accent, corner, type and gutter.
- *
- * A host imports this, so it is in the eager core that every Home Assistant page
- * loads; it holds only what a placeholder draws.
+ * The tokens a host's placeholder paints with, shared with `tokens` so placeholder and tree bind the same
+ * values. Eager on every HA page, so keep it minimal.
  */
 export const hostTokens = css`
   :host {

@@ -1,9 +1,5 @@
-"""Integration: the status WebSocket commands and the item field they describe, on a real core.
-
-`status/delete` is the one command that can orphan data, so its refusal, its
-reassign escape hatch and the two topics a reassignment reaches are pinned over
-a real socket. The item's own `status` follows through every command a card uses
-to flag an item and find it again.
+"""Integration: the status commands and the item `status` field on a real core, including
+delete's refusal and reassignment.
 """
 
 from __future__ import annotations
@@ -181,10 +177,8 @@ async def test_delete_with_a_target_moves_the_items_and_broadcasts_both(
     assert [e["action"] for e in ws.events("statuses")] == ["deleted"]
     (items_event,) = ws.events("items")
     assert items_event["action"] == "updated"
-    # The reassignment is one bulk rewrite, so the items event names no item.
-    # Clients key on that absence to mean "refetch, there is nothing to merge";
-    # attaching a payload here would silently turn a refetch into a one-item
-    # patch and strand every other moved row.
+    # A reassignment's items event names no item, meaning "refetch"; a payload would turn it into a
+    # one-item patch.
     assert set(items_event) == {"domain", "topic", "action", "ts"}
     moved = await ws.send("haventory/item/get", item_id=item_id)
     assert moved["result"]["status"] == "ok"

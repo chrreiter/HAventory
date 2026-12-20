@@ -1,10 +1,4 @@
-"""Integration: a service call dispatched by Home Assistant reaches a subscriber.
-
-The call goes through `hass.services.async_call` and the events come back down a
-real WebSocket — which is the shape the bug was reported in: an automation runs,
-the sensors move, and the card left open on another tab keeps showing the old
-list.
-"""
+"""Integration: a service call dispatched by Home Assistant reaches a WebSocket subscriber."""
 
 from __future__ import annotations
 

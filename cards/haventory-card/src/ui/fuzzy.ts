@@ -24,8 +24,8 @@ export function editDistance(a: string, b: string): number {
 }
 
 /**
- * The closest candidate other than `value` itself, within a distance of a third
- * of the longer string (min 1); null when nothing is that close.
+ * The closest candidate other than `value`, within a third of the longer string's length (min 1); null
+ * otherwise.
  */
 export function closestMatch(value: string, candidates: readonly string[]): string | null {
   const needle = value.trim().toLowerCase();

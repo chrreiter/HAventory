@@ -1,35 +1,16 @@
 #!/usr/bin/env python3
 """Audit the dev container's Home Assistant log against HAventory's severity policy.
 
-An online run is not clean until the server's own log agrees. The test suite
-runs on a real core but never reads a long-running instance's log, so a path
-that raises only there stays green in
-the suite and shows up here — and the taxonomy makes a second, quieter promise
-that no test asserts at all: a rejection the caller can fix and resend
-(``validation_error``, ``not_found``, ``conflict``) is logged
-at WARNING, and only ``storage_error`` / ``unknown_error`` — the codes an
-operator has to act on — reach ERROR with a traceback. A support burden hides in
-the difference.
+Recoverable rejections (``validation_error``, ``not_found``, ``conflict``)
+belong at WARNING; only ``storage_error`` / ``unknown_error`` reach ERROR.
 
-Three findings are reported separately, because they mean different things:
-
-  BLOCKING    an HAventory traceback, an ERROR carrying a client-recoverable
-              code, or an ``unknown_error`` — an unmapped exception reaching the
-              boundary, which is what the taxonomy exists to prevent.
-  EXPECTED    contract-defined WARNING rejections. Fuzz layers produce these by
-              the hundred; they are the policy working. Also the ERROR lines the
-              policy prescribes: an operator-actionable storage error, and
-              setup's one line refusing a store it will not load.
-  KNOWN       ERROR lines HA core writes on its own account for a rejection
-              this integration already logged: type-loose frames rejected by
-              core's schema check before ``ws_guard`` runs, a ``haventory.*``
-              service call the handler refused (the WebSocket
-              ``call_service`` command logs every ``HomeAssistantError`` at
-              ERROR, core's own ``ServiceValidationError`` included), the REST
-              ``/api/services`` view's 500 for the same refusal, and core's
-              "Error setting up entry", with a traceback, for the
-              ``ConfigEntryError`` a refused setup raises. Surfaced without
-              failing the sweep, because no change here can quiet them.
+  BLOCKING    an HAventory traceback, an ERROR with a recoverable code, or an
+              ``unknown_error``.
+  EXPECTED    contract WARNING rejections, plus the prescribed ERROR lines
+              (storage errors and setup refusing a store).
+  KNOWN       ERROR lines HA core writes itself for a rejection already logged
+              here (core schema rejections, refused service calls, the REST
+              services view's 500, "Error setting up entry"). Not failures.
 
 Usage (from the repo root):
   uv run python .claude/skills/run-haventory/log_sweep.py                 # last 30m
@@ -38,9 +19,8 @@ Usage (from the repo root):
   uv run python .claude/skills/run-haventory/log_sweep.py --file run.log  # a saved capture
   uv run python .claude/skills/run-haventory/log_sweep.py --show 20       # more samples
 
-Exit code is 1 when anything BLOCKING was found, 0 otherwise. Reads
-HA_CONTAINER from the environment (default "home-assistant"); nothing else is
-needed, and it never writes to the container.
+Exits 1 when anything BLOCKING was found. Reads HA_CONTAINER (default
+"home-assistant"); never writes to the container.
 """
 # Dev/agent harness script. It shells out to `docker logs` by design (S603), and
 # classify() is a chain of guards whose readability is the point (PLR0911,
@@ -60,9 +40,8 @@ from pathlib import Path
 # Codes the caller can fix and resend. The taxonomy logs these at WARNING; an
 # ERROR carrying one is the finding.
 RECOVERABLE_CODES = ("validation_error", "not_found", "conflict")
-# The exceptions those codes are mapped from, as they appear on a traceback's
-# last line. A traceback ending in one of these is a rejection; a traceback
-# ending in anything else is a fault.
+# Exception names those codes map from; a traceback ending in one is a rejection, anything else a
+# fault.
 RECOVERABLE_EXCEPTIONS = ("ValidationError", "NotFoundError", "ConflictError")
 # The operator-actionable half of the taxonomy. ERROR *with* a traceback is what
 # the policy prescribes for these, so finding one means the policy held.
@@ -79,38 +58,22 @@ HAVENTORY = re.compile(r"haventory", re.IGNORECASE)
 CORE_SCHEMA_REJECT = re.compile(
     r"websocket_api\.http\.connection.*(expected |invalid |required key|extra keys)", re.IGNORECASE
 )
-# HA core's own ERROR for a `haventory.*` service call the handler refused: the
-# WebSocket `call_service` command logs every `HomeAssistantError` at ERROR —
-# its own `ServiceValidationError` included — and the script engine logs every
-# failed action the same way, so the line is core's severity policy, not this
-# integration's. The integration's own WARNING for the same rejection sits
-# beside it; that one is what the taxonomy judges.
+# Core logs every refused service call at ERROR; the integration's own WARNING beside it is what is
+# judged.
 CORE_SERVICE_CALL_REJECT = re.compile(
     r"websocket_api\.http\.connection.*Error during service call to haventory\."
 )
-# The REST `/api/services` view maps only `vol.Invalid` and `ServiceNotFound`
-# to 400 and lets every other `HomeAssistantError` reach aiohttp as a 500 with a
-# traceback — for core's services as much as for these. A traceback under
-# `aiohttp.server` that ends on a recoverable HAventory exception is that view.
+# The REST `/api/services` view turns most `HomeAssistantError`s into a 500 with a traceback.
 CORE_REST_SERVICE_REJECT = re.compile(r"\[aiohttp\.server\] Error handling request")
 # HA prints this for every custom integration at every startup.
 LOADER_NOTICE = re.compile(r"homeassistant\.loader\].*custom integration")
-# The storage layer only ever raises StorageError and its subclasses, so ERROR is
-# the severity the taxonomy prescribes for everything it logs. It logs before it
-# raises, so the exception's name is in none of its lines (a save failure's
-# traceback ends on the error underneath); the module is.
+# The storage layer logs at ERROR before raising, so it is matched by module, not exception name.
 STORAGE_LOGGER = re.compile(r"custom_components\.haventory\.storage\]")
-# Setup's line when it refuses a store it will not load (a schema stamp this
-# build does not read, or rows it cannot): ERROR, one line, no traceback, since
-# a Repairs card carries the way out.
+# Setup refusing a store: one ERROR line, no traceback.
 SETUP_REFUSAL = re.compile(
     r"\[custom_components\.haventory\] Refusing to set up .*\bop=setup_storage\b"
 )
-# Core logs every `ConfigEntryError` a setup raises with `logger.exception` and
-# the error's message after the colon, so a refused setup always leaves this
-# traceback beside setup's own line. The logger is core's own at boot and the
-# integration's on a reload. An unexpected exception gets the same header
-# without the message, and a traceback ending on something else.
+# Core logs every `ConfigEntryError` from setup with a traceback beside setup's own line.
 CORE_SETUP_REFUSAL = re.compile(
     r"\[(?:custom_components\.haventory|homeassistant\.config_entries)\] "
     r"Error setting up entry .* for haventory: "
@@ -145,11 +108,8 @@ def to_records(text: str) -> list[list[str]]:
 
 
 def raised(record: list[str]) -> str:
-    """The line naming the exception the record's last traceback ends on, or "".
-
-    It is the first unindented line after that traceback's last frame, not the
-    record's last line: a container restart right after a traceback writes the
-    supervisor's own lines, which carry no timestamp and so join the record.
+    """The line naming the exception the last traceback ends on, or "" (trailing untimestamped
+    lines may follow it).
     """
     starts = [i for i, line in enumerate(record) if line.startswith(TRACEBACK)]
     if not starts:
@@ -160,14 +120,7 @@ def raised(record: list[str]) -> str:
 
 
 def classify(record: list[str]) -> tuple[str, str]:
-    """Return (bucket, reason) for one log record.
-
-    Severity is judged against the taxonomy, not against the mere presence of a
-    traceback: a rejection the caller can fix and resend belongs at WARNING, and
-    the same rejection at ERROR is the finding. What decides which one a record
-    is, is the exception a traceback ends on — the header text alone cannot tell
-    a rejected quantity from a broken store.
-    """
+    """Return (bucket, reason) for one log record, judged by the exception its traceback ends on."""
     head = record[0]
     body = "\n".join(record)
     level_match = LEVEL.search(head)

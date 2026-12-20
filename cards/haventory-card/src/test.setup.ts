@@ -1,19 +1,12 @@
 import { afterAll, beforeEach } from 'vitest';
 import { setLanguage } from './i18n';
 
-/*
- * The card's language is a module singleton, and a spec file shares one module
- * registry across its tests — so a test that switches to German leaves every
- * test after it in German. Reset before each, which also means a spec need only
- * say `setLanguage('de')` and not clean up after itself.
- */
+/* The language is a module singleton shared across a spec file's tests, so reset it before each. */
 beforeEach(() => {
   setLanguage('en');
 });
 
-// Minimal polyfills for jsdom environment used in Vitest.
-// `ui/responsive.ts` observes the card element's own width, so jsdom needs a
-// ResizeObserver it does not ship.
+// jsdom polyfills: `ui/responsive.ts` needs a ResizeObserver.
 class RO {
   observe() {}
   unobserve() {}
@@ -21,16 +14,8 @@ class RO {
 }
 globalThis.ResizeObserver = globalThis.ResizeObserver || RO;
 
-/*
- * Card code deliberately schedules work that outlives a single test —
- * `register.ts` re-asserts the custom-element definition every 250 ms for 15 s,
- * because Home Assistant swaps `window.customElements` while it boots. jsdom is
- * torn down as soon as a spec file finishes, and a tick landing after that
- * reaches a window whose globals are gone: vitest reports the ReferenceError as
- * an *uncaught exception* and exits non-zero with every test passing. The
- * scheduling is correct, so the suite is what has to stop it — every interval,
- * not just that one, since the same tick can come from any module a spec loads.
- */
+/* Clear intervals still pending when a spec file ends (e.g. register.ts re-asserts every 250 ms for 15 s); a
+   tick after jsdom teardown fails the run with an uncaught ReferenceError. */
 const liveIntervals = new Set<number>();
 const scheduleInterval = window.setInterval.bind(window);
 const cancelInterval = window.clearInterval.bind(window);
@@ -52,14 +37,8 @@ export function stopPendingIntervals(): void {
   liveIntervals.clear();
 }
 
-/*
- * A `setTimeout` still pending when the environment goes away fails exactly the
- * same way an interval does, so it is swept the same way. One difference decides
- * the shape: a timeout fires once and is then gone, and nothing tells the set
- * that. The wrapper therefore wraps the handler and drops the id as it runs, so
- * the set holds what is still pending rather than every zero-delay wait the
- * spec file has ever made.
- */
+/* Pending timeouts fail the same way; the wrapper drops each id as it fires so the set holds only what is
+   pending. */
 const liveTimeouts = new Set<number>();
 const scheduleTimeout = window.setTimeout.bind(window);
 const cancelTimeout = window.clearTimeout.bind(window);
@@ -92,9 +71,8 @@ export function stopPendingTimeouts(): void {
   liveTimeouts.clear();
 }
 
-// Per spec file, immediately before the environment goes away. Fake timers
-// install their own timer functions over the wrappers above and clean up after
-// themselves, so what reaches here is the real-timer work only.
+// Per spec file, just before teardown. Fake timers clean up after themselves, so only real-timer work reaches
+// here.
 afterAll(() => {
   stopPendingIntervals();
   stopPendingTimeouts();

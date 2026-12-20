@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
-"""Assert every version string in the repository agrees — and matches the tag.
+"""Assert every version string in the repository agrees, and matches the tag.
 
-Seven files carry the release version and release-please rewrites each through a
-different mechanism. A moved line or a renamed key silently stops one being
-rewritten (a jsonpath that matches nothing is a no-op), and the result is a
-release that ships mismatched versions.
-
-Run with no arguments to check the files against each other. Pass ``--tag`` (or
-set ``GITHUB_REF_NAME`` on a tag build) to also require the tag to name the same
-version.
+release-please rewrites seven files by different mechanisms, and a rule that matches nothing is a
+silent no-op. Pass ``--tag`` (or set ``GITHUB_REF_NAME`` on a tag build) to also check the tag.
 """
 
 from __future__ import annotations
@@ -44,9 +38,8 @@ def _uv_lock_version() -> str:
 
 
 def _package_lock_version() -> str:
-    """The version the card's lockfile records, which npm writes twice.
-
-    It takes one ``extra-files`` entry per copy: the top level and ``packages[""]``.
+    """The version in the card's lockfile, which npm records twice (top level and
+    ``packages[""]``).
     """
     path = "cards/haventory-card/package-lock.json"
     data = json.loads((REPO_ROOT / path).read_text(encoding="utf-8"))

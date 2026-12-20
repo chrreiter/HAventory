@@ -1,26 +1,14 @@
 """Attachment files on disk, and the authenticated view that serves them.
 
-Only metadata is persisted in the HA ``Store`` (see ``models.AttachmentMeta``);
-the bytes live under ``<config>/haventory/attachments/<item_id>/<attachment_id><ext>``.
-The store is one JSON document rewritten in full on every mutation, so base64
-content would multiply every save and every ``haventory/export`` result.
+Only metadata is stored; bytes live under
+``<config>/haventory/attachments/<item_id>/<attachment_id><ext>``.
 
-Three rules hold everything here together:
+* A file's type is sniffed from its bytes, never the declared content type.
+* Paths are built from stored metadata and re-checked for containment before any read or unlink.
+* Filesystem calls block, so they run in the executor.
 
-* **What a file is, is decided by its bytes.** The content type the browser
-  declares is attacker-controlled; the allow-list is checked against the sniffed
-  leading bytes instead, per attachment kind.
-* **A path is built from metadata, never from a request.** Both ids are matched
-  against a stored entry first, and every path built here is re-checked for
-  containment in the media root before anything reads or unlinks it.
-* **Every filesystem call blocks**, so it runs through
-  ``hass.async_add_executor_job``.
-
-A picture also has a derived form: ``?size=thumb`` serves a 256px WebP written
-beside the original the first time a row asks for one. Pillow is imported for
-that and is not a dependency — every reason it cannot be used falls back to the
-original, so an install without it renders the same pages and only pays the
-bytes.
+``?size=thumb`` serves a 256px WebP made on first request. Pillow is optional; without it the
+original is served.
 """
 
 from __future__ import annotations
@@ -83,9 +71,7 @@ _EXTENSION_BY_MIME: dict[str, str] = {
 # Enough bytes for every signature below: WebP's marker ends at byte 12.
 SNIFF_BYTES = 16
 
-# How much of a served name reaches the response header. A filename carries no
-# length limit of its own, and a client is entitled to refuse an oversized
-# header line rather than the file behind it.
+# Cap on the served name in the response header, which a client may refuse when oversized.
 DISPOSITION_NAME_MAX_CHARS = 200
 
 # Where the thumbnail encode locks and refusals live on `hass.data`.
@@ -93,13 +79,7 @@ _THUMBNAIL_STATE_KEY = f"{DOMAIN}_thumbnails"
 
 
 def sniff_mime(head: bytes) -> str | None:
-    """Identify a file from its leading bytes, or ``None`` for anything else.
-
-    Deliberately not :mod:`mimetypes` or the declared content type: both answer
-    from a *name* the uploader chose. Only the formats the allow-lists name are
-    recognised, so an unknown or text-shaped file (SVG, HTML) has no answer here
-    at all and is refused by the caller.
-    """
+    """Identify a file from its leading bytes, or ``None``; never from the uploader-chosen name."""
 
     if head.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
@@ -116,10 +96,8 @@ def sniff_mime(head: bytes) -> str | None:
 
 
 def validate_upload(*, kind: str, head: bytes, size: int) -> str:
-    """Check an upload against its kind's allow-list and the byte cap.
-
-    Returns the sniffed content type, which is what gets stored — never the one
-    the client declared. Raises :class:`ValidationError` otherwise.
+    """Check an upload against its kind's allow-list and the byte cap; returns the sniffed
+    content type.
     """
 
     allowed = MIME_TYPES_BY_KIND.get(kind)
@@ -156,12 +134,7 @@ def media_root(hass: HomeAssistant) -> Path:
 
 
 def attachment_path(root: Path, item_id: str, attachment_id: str, mime: str) -> Path:
-    """Where one attachment's bytes live, refusing anything outside ``root``.
-
-    Both ids come from stored metadata by the time they reach here, so only a
-    bug gets past the containment check — but this path is handed to ``unlink``
-    and to a file response, and the config tree around it is the user's.
-    """
+    """Path of one attachment's bytes, refusing anything outside ``root``."""
 
     extension = _EXTENSION_BY_MIME.get(mime, "")
     resolved_root = root.resolve()
@@ -172,10 +145,8 @@ def attachment_path(root: Path, item_id: str, attachment_id: str, mime: str) -> 
 
 
 def thumbnail_path(root: Path, item_id: str, attachment_id: str) -> Path:
-    """Where one picture's row tile lives, beside the original it comes from.
-
-    The suffix carries the encoder generation, so a tile an earlier generation
-    wrote is named by nothing and is swept at the next setup.
+    """Path of a picture's thumbnail. The suffix carries the encoder generation so older tiles
+    get swept.
     """
 
     resolved_root = root.resolve()
@@ -186,12 +157,9 @@ def thumbnail_path(root: Path, item_id: str, attachment_id: str) -> Path:
 
 
 def _encode_thumbnail_blocking(source: Path, target: Path) -> bool:
-    """Write ``source`` down to a row tile at ``target``. Blocks — executor only.
+    """Write a thumbnail of ``source`` to ``target`` (executor only).
 
-    False, never an exception, for every reason this cannot be done (no Pillow,
-    an animated GIF, a corrupt file, an unwritable directory): the caller then
-    serves the original. Staged and moved into place, so a reader never finds a
-    half-written tile.
+    Returns False instead of raising on any failure, so the original is served. Written atomically.
     """
 
     try:
@@ -204,13 +172,10 @@ def _encode_thumbnail_blocking(source: Path, target: Path) -> bool:
         with Image.open(source) as image:
             if getattr(image, "is_animated", False):
                 return False
-            # EXIF orientation is a tag, not a rotation of the pixels, and
-            # `thumbnail` drops the tag — so a phone photo would come out on
-            # its side against an original the browser turns upright.
+            # `thumbnail` drops the EXIF orientation tag, so apply it first.
             oriented = ImageOps.exif_transpose(image) or image
-            # Keep alpha, or a transparent PNG comes out as a shape on black. A
-            # palette image carries its transparency in `info` rather than as a
-            # band, and the premultiplied modes spell the band lowercase.
+            # Keep alpha. Palette images carry transparency in `info`, and premultiplied modes spell
+            # the band lowercase.
             bands = set(oriented.getbands())
             has_alpha = not bands.isdisjoint({"A", "a"}) or "transparency" in oriented.info
             oriented = oriented.convert("RGBA" if has_alpha else "RGB")
@@ -232,11 +197,8 @@ def _encode_thumbnail_blocking(source: Path, target: Path) -> bool:
 
 
 def _thumbnail_state(hass: HomeAssistant) -> tuple[dict[str, asyncio.Lock], set[str]]:
-    """Per-attachment encode locks, and the ones that cannot be encoded at all.
-
-    Neither survives a restart, so an install that gains Pillow gets its
-    thumbnails on the next boot. The refusal set stops a file that will never
-    decode from being decoded again on every render.
+    """Per-attachment encode locks and the ones that never decode. In memory only, so gaining
+    Pillow takes effect on restart.
     """
 
     state: dict[str, Any] = hass.data.setdefault(_THUMBNAIL_STATE_KEY, {})
@@ -298,11 +260,7 @@ def _read_head_blocking(source: Path) -> tuple[bytes, int]:
 
 
 def _prune_emptied_blocking(root: Path, directories: Iterable[Path]) -> None:
-    """Remove each directory the caller has just emptied. Blocks — executor only.
-
-    ``rmdir`` refuses a directory still holding anything, and any refusal leaves
-    the directory in place. Only directories resolving under ``root`` qualify.
-    """
+    """Remove each directory the caller emptied, under ``root`` only (executor only)."""
 
     resolved_root = root.resolve()
     for directory in directories:
@@ -316,10 +274,7 @@ def _prune_emptied_blocking(root: Path, directories: Iterable[Path]) -> None:
 
 
 def _delete_blocking(root: Path, targets: Iterable[Path]) -> None:
-    """Unlink each path that is present, then drop what that empties.
-
-    Blocks — run it in the executor.
-    """
+    """Unlink each present path, then remove directories that empties (executor only)."""
 
     emptied: set[Path] = set()
     for target in targets:
@@ -340,12 +295,10 @@ def _delete_blocking(root: Path, targets: Iterable[Path]) -> None:
 def _sweep_blocking(
     root: Path, referenced: frozenset[str], held_dirs: frozenset[str] = frozenset()
 ) -> list[str]:
-    """Delete every file under ``root`` no metadata claims. Blocks — executor only.
+    """Delete every file under ``root`` no metadata claims (executor only).
 
-    Only files resolving inside ``root``: ``rglob`` follows a symlinked
-    directory. A file directly inside one of ``held_dirs`` stays whatever the
-    metadata says. A directory the sweep itself emptied goes too; one that was
-    already empty is left alone.
+    Skips paths resolving outside ``root`` (``rglob`` follows symlinks) and files directly inside
+    ``held_dirs``. Only directories the sweep emptied are removed.
     """
 
     if not root.is_dir():
@@ -404,10 +357,8 @@ async def async_report_unswept(hass: HomeAssistant) -> int:
 
 
 def referenced_paths(root: Path, pairs: Iterable[tuple[str, AttachmentMeta]]) -> frozenset[str]:
-    """Resolve every (item, attachment) pair to the files it names, thumbnails included.
-
-    An entry whose path would escape the media root is dropped rather than
-    raised on, so one bad row cannot stop the whole sweep.
+    """Resolve every (item, attachment) pair to its files; an entry escaping the media root is
+    dropped.
     """
 
     paths: set[str] = set()
@@ -463,12 +414,7 @@ async def async_delete_attachments(
 
 
 async def async_delete_item_files(hass: HomeAssistant, items: Iterable[Mapping[str, Any]]) -> None:
-    """Delete the attachment files of every deleted item body passed in.
-
-    Callers run this **after** their save succeeded: an orphaned file is swept
-    at the next setup, while a file deleted ahead of a failed save would leave
-    stored metadata naming nothing.
-    """
+    """Delete the attachment files of deleted items. Call after the save succeeded."""
 
     pairs: list[tuple[str, AttachmentMeta]] = []
     for body in items:
@@ -486,11 +432,7 @@ async def async_sweep_orphans(
     *,
     held_item_ids: Iterable[str] = (),
 ) -> tuple[str, ...]:
-    """Remove media files no metadata references, and what that empties.
-
-    The directories of ``held_item_ids`` are left whole: files that belong to
-    items the store does not hold right now but a backup can bring back.
-    """
+    """Remove unreferenced media files; the directories of ``held_item_ids`` are left whole."""
 
     root = media_root(hass)
     keep = referenced_paths(root, pairs)
@@ -505,12 +447,8 @@ async def async_sweep_orphans(
 
 
 def _content_disposition(meta: AttachmentMeta) -> str:
-    """The ``Content-Disposition`` value one attachment is served under.
-
-    ``inline``, so a document opens in a tab, named by the title or else the
-    filename, as the card labels the row. The real name travels as RFC 5987
-    ``filename*``; the quoted ``filename`` is cut to printable US-ASCII without
-    quotes or backslashes, which also stops a CR or LF splitting the header.
+    """The ``Content-Disposition`` value: ``inline``, with the real name as RFC 5987
+    ``filename*`` and a sanitized ASCII ``filename``.
     """
 
     name = (meta.title.strip() or meta.filename)[:DISPOSITION_NAME_MAX_CHARS]
@@ -521,10 +459,8 @@ def _content_disposition(meta: AttachmentMeta) -> str:
 
 
 def _cache_control(request: web.Request) -> str:
-    """How long a client may hold this response without asking again.
-
-    The bytes an id names never change, but a retitle changes the
-    ``Content-Disposition``, so only a URL carrying the name token is immutable.
+    """How long a client may cache the response; immutable only for URLs carrying the name token,
+    since a retitle changes ``Content-Disposition``.
     """
 
     if request.query.get(MEDIA_NAME_TOKEN_PARAM):
@@ -533,10 +469,8 @@ def _cache_control(request: web.Request) -> str:
 
 
 class HaventoryMediaView(HomeAssistantView):
-    """Serve one attachment, to an authenticated Home Assistant user.
-
-    Not `/local` and not `/haventory_static`: both are served without
-    authentication, and an inventory photo is as private as the inventory.
+    """Serve one attachment to an authenticated user (inventory photos are private, unlike
+    `/local`).
     """
 
     url = MEDIA_URL_TEMPLATE
@@ -546,9 +480,8 @@ class HaventoryMediaView(HomeAssistantView):
     async def get(
         self, request: web.Request, item_id: str, attachment_id: str
     ) -> web.StreamResponse:
-        """Return the file the two ids name, or 404 if no metadata claims it.
-
-        ``?size=thumb`` asks for the row tile; any other size is a 400.
+        """Return the file the two ids name, or 404. ``?size=thumb`` serves the thumbnail; any
+        other size is a 400.
         """
 
         hass: HomeAssistant = request.app["hass"]

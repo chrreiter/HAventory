@@ -41,11 +41,7 @@ function loc(id: string, name: string, parentId: string | null = null): Location
   };
 }
 
-/**
- * Every mount stands a host beside the surface, the way the card and the panel
- * do: the discard dialog is the host's, and a surface mounted without one would
- * answer its own question by not asking it.
- */
+/** Every mount stands a host beside the surface, since the discard dialog is the host's. */
 async function mount(
   opts: {
     items?: Item[];
@@ -95,9 +91,7 @@ async function withViewport(narrow: boolean, run: (viewport: ViewportStub) => Pr
 }
 
 describe('hv-full-view: phone-width context bar and panel', () => {
-  // The crumb and its count can fill a phone-width row on their own. The
-  // filter toggle and the column picker then have to move down together:
-  // as separate flex items the picker wrapped alone under the toggle.
+  // The filter toggle and column picker wrap together.
   it('moves the filter toggle and the column picker as one unit', async () => {
     const { sr } = await mount({ items: [makeItem({ id: '1' })] });
     const toggle = q(sr, '[data-testid="full-filters-toggle"]') as HTMLElement;
@@ -165,9 +159,7 @@ describe('hv-full-view: shell', () => {
   });
 });
 
-// The same surface, hosted by a Home Assistant panel rather than by the card.
-// It is a page there: nothing sits behind it, it has nowhere to close to, and
-// it shares the tab order and the Escape key with the rest of the frontend.
+// Embedded in an HA panel: a page with no close, sharing tab order and Escape with the frontend.
 describe('hv-full-view: embedded', () => {
   it('renders neither backdrop nor focus sentinels', async () => {
     const { sr } = await mount({ embedded: true });
@@ -231,10 +223,7 @@ describe('hv-full-view: embedded', () => {
     expect(q(barOf(sr), '[data-testid="expand-toggle"]')).toBeTruthy();
   });
 
-  // The trap's two ends came from a query rooted in this shadow root, which
-  // stops at every `hv-*` boundary below it. The rows, the sidebar tree and the
-  // editor were all past one, so "last focusable" landed in the middle of the
-  // surface and Tab walked out through everything behind it.
+  // The focus trap's ends are found through nested shadow roots, so Tab cannot walk out.
   it('bounces off the end of the trap into a child component, not out of it', async () => {
     const { el, sr } = await mount({ items: [makeItem({ id: '1' }), makeItem({ id: '2' })] });
     const table = q(sr, '[data-testid="full-table"]') as HTMLElement;
@@ -337,9 +326,7 @@ describe('hv-full-view: context bar and table', () => {
     expect(crumb?.textContent?.replace(/\s+/g, ' ')).toContain('garage › Shelf A');
   });
 
-  // Browsing into a root named after its own room must not write the room
-  // twice — "Kitchen  Kitchen › Pantry". The crumb elides like every other
-  // surface that marks an area, and the pairing stays in the title.
+  // A root named after its area appears once in the crumb.
   it('drops the area mark when the crumb already opens with the area name', async () => {
     const kitchen = { ...loc('kitchen', 'Kitchen'), area_id: 'area-kitchen' };
     const pantry: Location = {
@@ -457,10 +444,7 @@ describe('hv-full-view: context bar and table', () => {
   });
 });
 
-// The card's list named the situation, explained it and offered a way out. This
-// table answered with one bare sentence and nothing to press — on the surface
-// with a sidebar, an app-bar search and a filter panel, where you are most
-// likely to filter yourself down to nothing.
+// The table's empty state names the situation, explains it and offers a way out, like the card's.
 describe('hv-full-view: empty table', () => {
   it('offers a way out of an over-filtered table', async () => {
     const { el, store, sr } = await mount({ items: [makeItem({ id: '1', name: 'Wood Glue' })] });
@@ -535,10 +519,7 @@ describe('hv-full-view: empty table', () => {
   });
 
   it('waits for the fetch instead of blaming the filters for the gap', async () => {
-    // Changing a filter clears the rows and asks for the next page, so between
-    // the two the table has nothing to show and no answer yet. Filling that gap
-    // with "No items match these filters" and a Clear all button blames a
-    // filter nothing has been counted for.
+    // Between a filter change and its answer, show loading rather than "no matches".
     const { el, store, sr } = await mount({ items: [makeItem({ id: '1', name: 'Wood Glue' })] });
     store.setFilters({ q: 'wood' });
     await el.updateComplete;
@@ -565,9 +546,7 @@ describe('hv-full-view: editing', () => {
     expect(editor.shadowRoot?.textContent).toContain('Wood Glue — editing');
   });
 
-  // What reaches the server is the whole point of the diff: the household's
-  // ordinary case is two members on one item, and the frame is where the other
-  // one's change is either kept or quietly written back.
+  // Only typed fields reach the server, so the other member's change is kept.
   it('sends the edited field and the version it was checked against, nothing more', async () => {
     const { el, store, hass, sr } = await mount({
       items: [makeItem({ id: '1', name: 'Wood Glue', quantity: 10, version: 2 })],
@@ -641,10 +620,8 @@ describe('hv-full-view: editing', () => {
     expect(q(sr, '[data-testid="full-editor"]')).toBe(null);
   });
 
-  // Without this the editor renders `.item` as null once the row is gone —
-  // and a null item is the create form. On the panel there is no shell to
-  // clean up after the editor, so the view closes it itself, and says why when
-  // the delete was not sent from here.
+  // On the panel the view closes the editor for a deleted row itself (a null item would be the create form),
+  // with a notice if the delete came from elsewhere.
   it.each([
     { from: 'this view', embedded: false, typed: true, notice: null },
     { from: 'another device', embedded: false, typed: false, notice: DELETED_ELSEWHERE },
@@ -770,9 +747,7 @@ describe('hv-full-view: editing', () => {
     expect(next.shadowRoot?.activeElement).toBe(nextName);
   });
 
-  // This surface fills the screen, so the card's banner list is not behind it:
-  // without a sentence inside the form the user is left with a form that did not
-  // close and no account of why.
+  // This surface covers the card's banners, so the refusal shows inside the form.
   describe('a rejected save', () => {
     const openEditor = async (el: HVFullView, sr: ShadowRoot) => {
       await openFirstEdit(el, sr);
@@ -1023,10 +998,7 @@ describe('hv-full-view: leaving a dirty form always asks', () => {
   });
 });
 
-// This surface switches its own layout on a media query, but its two biggest
-// children switch theirs on a `mobile` property that only the card ever set —
-// so at 375px the expanded view drew the editor's three-column desktop grid in
-// 156px + 78px + 78px, with "Low-stock at" wrapping over its own field.
+// The view passes `mobile` to its children at phone width.
 describe('hv-full-view: phone-width children', () => {
   it.each([
     ['tells the item editor when it is on a phone', true],
@@ -1040,9 +1012,7 @@ describe('hv-full-view: phone-width children', () => {
     });
   });
 
-  // The table is scrolled sideways at this width, so its LOCATION column is off
-  // the screen — and a wrapped path there was still setting the row's height.
-  // The table cannot read the media query itself; this is where it learns.
+  // The table learns the phone width from the view, so the off-screen Location column takes one line.
   it('tells the table when it is on a phone', async () => {
     for (const narrow of [true, false]) {
       await withViewport(narrow, async () => {
@@ -1052,9 +1022,7 @@ describe('hv-full-view: phone-width children', () => {
     }
   });
 
-  // The panel stages its edits on a phone and drops its own footer, expecting
-  // its host to provide one. Telling it "phone" without that would stage every
-  // edit with no way to apply it.
+  // The panel is told "phone" only together with a host footer to apply its staged edits.
   it('stages the phone filter panel behind a commit row', async () => {
     await withViewport(true, async () => {
       const { el, store, sr } = await mount({
@@ -1133,11 +1101,7 @@ describe('hv-full-view: phone-width children', () => {
     });
   });
 
-  // Three controls on one 375px row is one too many for a language that spells
-  // `hv.action.clearAll` in two long words: the clear button broke over two
-  // lines and stacked the primary button's count sentence over three. The
-  // card's filter sheet already carries the clear in a head row; this is that
-  // shape.
+  // The clear button sits in a head row, since three controls do not fit 375px in German.
   it('carries the clear-all in a head row and leaves the phone footer two buttons', async () => {
     await withViewport(true, async () => {
       const { el, sr } = await mount({ items: [makeItem({ id: '1' })] });
@@ -1184,10 +1148,7 @@ describe('hv-full-view: phone-width children', () => {
     });
   });
 
-  // Turn the phone sideways with the panel open and the panel drops its own
-  // draft, because it is no longer the surface that stages one. A staged set
-  // held across that flip would leave the head row counting filters the
-  // controls under it no longer carry.
+  // Leaving phone width drops the panel's staged draft.
   it('drops the staged set when the viewport stops being narrow', async () => {
     await withViewport(true, async (viewport) => {
       const { el, sr } = await mount({
@@ -1297,9 +1258,7 @@ describe('hv-full-view: selection and bulk actions', () => {
   });
 });
 
-// A lost connection, paused live updates and a refused operation showed on the
-// card and nowhere else — and this surface and the panel are the ones that fill
-// the screen, so the card's copy is not behind them to be read.
+// Connection, live-update and refusal banners show on this surface too.
 describe('hv-full-view: failures are visible here too', () => {
   const banner = (sr: ShadowRoot, testid: string) => q(sr, `[data-testid="${testid}"]`);
 
@@ -1345,9 +1304,7 @@ describe('hv-full-view: failures are visible here too', () => {
     expect(banner(sr, 'banner-entry')).toBe(null);
   });
 
-  // Re-apply resends what the refused save carried, on whatever version the
-  // server now holds. That payload is the diff, so the retry lands the typed
-  // field and leaves the change that caused the conflict standing.
+  // Re-apply resends the diff, leaving the conflicting change standing.
   it('re-applies only the field the refused save changed', async () => {
     const { el, store, hass, sr } = await mount({
       items: [makeItem({ id: '1', name: 'A', quantity: 10, version: 2 })],
@@ -1378,11 +1335,8 @@ describe('hv-full-view: failures are visible here too', () => {
     expect(store.state.value.items.find((i) => i.id === '1')?.quantity).toBe(15);
   });
 
-  // "View latest" is how the member whose save lost the race sees what the
-  // other one wrote, and starts the form over from it; "Re-apply" lands the
-  // typing over it, and the form keeps the typing. Either way the form stands on
-  // the server's version and stops saying the save failed. The panel renders
-  // this view embedded, so both carry it.
+  // "View latest" restarts the form from the server's copy; "Re-apply" keeps the typing. Either way the failure
+  // clears.
   it.each([
     { button: 'banner-view-latest', shows: 'Theirs', variant: 'the overlay', embedded: false },
     { button: 'banner-view-latest', shows: 'Theirs', variant: 'the panel', embedded: true },
@@ -1500,13 +1454,8 @@ describe('hv-full-view: table row actions', () => {
     expect(store.state.value.items.find((i) => i.id === '1')?.checked_out).toBe(true);
   });
 
-  // The popover's inline step is a static card meant to sit inside the body of
-  // the surface that opened it — and this call site is a sibling at the end of
-  // the shell with no body around it, so the step landed stranded and unscrimmed
-  // at the foot of the page. Anchoring is no better here: the ⋮ it would hang
-  // from sits in a column the table scrolls sideways out of view. It presents
-  // the way the bulk popover does. How big its controls are is a separate ask,
-  // which is why `touch` follows the narrow branch while the placement does not.
+  // The check-out step is centred here (no body to sit in, and the ⋮ can scroll away), with `touch` following
+  // the narrow branch.
   it('presents the single-row check-out centred and scrimmed at every width', async () => {
     for (const narrow of [false, true]) {
       await withViewport(narrow, async () => {
@@ -1582,9 +1531,7 @@ describe('hv-full-view: table row actions', () => {
   });
 });
 
-// The card answers a tap on a row with the detail sheet; this surface answered
-// it with the edit form, so the sidebar page at phone width had no read view at
-// all — the table it would have been is off the side of the screen.
+// At phone width a row tap opens the read sheet, as on the card.
 describe('hv-full-view: the detail sheet is the narrow read view', () => {
   const sheet = (sr: ShadowRoot) =>
     q<HTMLElement & { open: boolean; item: Item | null; updateComplete: Promise<unknown> }>(

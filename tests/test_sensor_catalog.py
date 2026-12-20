@@ -1,9 +1,5 @@
-"""Tests for the sensor catalog.
-
-The catalog `sensor.py` builds its entities from: every descriptor names a real
-count, the `unique_id` suffixes cannot collide, and the names the frontend shows
-exist in both translation files. The entities themselves are tested in
-`tests/integration/test_sensor.py`.
+"""Tests for the sensor catalog: real count keys, unique suffixes, translated names. Entities are
+in `tests/integration/test_sensor.py`.
 """
 
 from __future__ import annotations
@@ -70,11 +66,7 @@ def test_the_forwarded_platforms_are_the_two_this_integration_owns() -> None:
 
 
 def test_every_translation_key_is_named_in_both_translation_files() -> None:
-    """A missing entry shows the entity_id in the UI instead of a name.
-
-    `test_translation_flow_sections_match_strings` holds the two files equal;
-    this holds them to the catalog, which that equality cannot see.
-    """
+    """Every catalog entry has a translated name."""
 
     for name in ("strings.json", "translations/en.json"):
         catalog = json.loads((PACKAGE / name).read_text(encoding="utf-8"))

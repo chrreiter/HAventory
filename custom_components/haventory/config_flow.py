@@ -46,10 +46,8 @@ def clean_card_title(value: Any) -> str:
 
 
 def clean_quick_filters(value: Any) -> list[str]:
-    """Normalize a submitted pill list to the known names, in canonical order.
-
-    An empty list is kept: unticking everything means no pills, which differs
-    from never having chosen.
+    """Normalize a submitted pill list to known names in canonical order; an empty list means no
+    pills.
     """
     if not isinstance(value, list):
         return list(DEFAULT_QUICK_FILTERS)
@@ -58,10 +56,8 @@ def clean_quick_filters(value: Any) -> list[str]:
 
 
 def _todo_schema(current: dict[str, Any]) -> vol.Schema:
-    """Build the shopping-list section's schema: one to-do entity, or nothing.
-
-    `suggested_value`, not `default`: voluptuous re-inserts a default for the
-    absent key a cleared field submits, so the list could never be unpicked.
+    """The shopping-list schema. `suggested_value`, not `default`, or a cleared field could never
+    be unpicked.
     """
     chosen = clean_todo_entity_id(current.get(CONF_TODO_ENTITY_ID))
     return vol.Schema(

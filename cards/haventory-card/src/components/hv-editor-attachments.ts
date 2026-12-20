@@ -26,10 +26,7 @@ import { docIcon, renderDocumentRow, renderLightboxHost, renderPhotoFigure } fro
 import type { AttachmentKind, Item, MediaConfig } from '../store/types';
 import './hv-confirm';
 
-/**
- * One file the picker is working through. A failed entry keeps the `File` so
- * Retry sends exactly what was picked, even a photo never written to disk.
- */
+/** One file being uploaded; a failed entry keeps its `File` so Retry resends exactly what was picked. */
 interface UploadEntry {
   id: string;
   name: string;
@@ -54,10 +51,8 @@ const removeCopy = (kind: AttachmentKind): { heading: string; message: string } 
 /** The refusal on a rejected command, whatever shape the rejection arrived in. */
 
 /**
- * The item editor's photo strip and document list, with the upload queue under
- * each, the remove confirmation and the lightbox. It owns every attachment
- * write; the editor passes the item and the media bindings in and reads back
- * `current`, the item to save against.
+ * The editor's photo strip and document list, with upload queues, remove confirmation and lightbox. Owns every
+ * attachment write; `current` is the item to save against.
  */
 @customElement('hv-editor-attachments')
 export class HVEditorAttachments extends LitElement {
@@ -386,9 +381,8 @@ export class HVEditorAttachments extends LitElement {
   }
 
   /**
-   * Why this file cannot be uploaded, or null when it can: a courtesy check
-   * against the reported caps, so a doomed file fails before it is sent. The
-   * backend decides from the file's own bytes.
+   * Why the file cannot be uploaded, or null: a courtesy check against the caps. The backend decides from the
+   * bytes.
    */
   private _preflight(file: File, kind: AttachmentKind, alreadyAttached: number): string | null {
     const config = this.mediaConfig;
@@ -433,10 +427,7 @@ export class HVEditorAttachments extends LitElement {
     ];
   }
 
-  /**
-   * Upload the picked files one at a time: each upload bumps the version and
-   * returns the whole attachment list, so two in flight would race.
-   */
+  /** Upload one at a time: each bumps the version, so concurrent uploads would race. */
   private async _uploadFiles(files: File[], kind: AttachmentKind) {
     const queued: UploadEntry[] = files.map((file) => ({
       id: `upload-${(this._uploadSeq += 1)}`,
@@ -450,10 +441,7 @@ export class HVEditorAttachments extends LitElement {
     for (const entry of queued) await this._sendOne(entry);
   }
 
-  /**
-   * One file from preflight to attached, for the picker and Retry alike. The
-   * shrink comes first so the byte cap measures the size actually sent.
-   */
+  /** One file from preflight to attached; shrink first so the byte cap measures what is sent. */
   private async _sendOne(entry: UploadEntry) {
     const media = this.media;
     const item = this.current;
@@ -518,10 +506,7 @@ export class HVEditorAttachments extends LitElement {
     }
   }
 
-  /**
-   * Move and cover buttons under one thumbnail, keyboard-usable like the
-   * organize dialog's. The star is inert on the cover and a button elsewhere.
-   */
+  /** Move and cover buttons under one thumbnail; the star is inert on the cover. */
   private _renderPhotoControls(attachmentId: string, index: number, total: number) {
     const move = (delta: number) => () => void this._moveAttachment(attachmentId, 'picture', delta);
     return html`<div class="tile-controls">
@@ -659,10 +644,7 @@ export class HVEditorAttachments extends LitElement {
     void this._uploadFiles(files, kind);
   }
 
-  /**
-   * Attach dropped files, each routed by its own type rather than where it
-   * landed: pictures first, then manuals, so the two queues never interleave.
-   */
+  /** Attach dropped files by their own type, pictures first, so the queues never interleave. */
   private async _onDrop(e: DragEvent) {
     e.preventDefault();
     this._dropTarget = null;
@@ -701,11 +683,7 @@ export class HVEditorAttachments extends LitElement {
     }
   }
 
-  /**
-   * The documents already attached, each with a title field that falls back to
-   * the filename, and the picker that adds one (no `capture`: a document comes
-   * from the file system).
-   */
+  /** Attached documents with title fields (falling back to filename), and the picker (no `capture`). */
   private _renderDocuments() {
     const item = this.current;
     if (!item || !this.media) return null;
@@ -830,9 +808,7 @@ export class HVEditorAttachments extends LitElement {
   }
 
   /**
-   * Ctrl/Cmd+Enter saves the form, and the form hears keys from everything
-   * inside this element. Neither overlay is part of the form, so the chord
-   * stops here; every other key, Tab included, still reaches a host's focus trap.
+   * Stop Ctrl/Cmd+Enter here so an overlay does not save the form; other keys still reach a host's focus trap.
    */
   private _stopSaveChord(e: KeyboardEvent) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.stopPropagation();

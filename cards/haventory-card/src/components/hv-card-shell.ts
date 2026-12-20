@@ -45,16 +45,10 @@ const FILTER_PANEL_STORAGE_KEY = 'haventory:filter-panel-open:v1';
 /** What the expand button discloses; the surface stays in the tree so `aria-controls` resolves. */
 const FULL_VIEW_ID = 'card-full-view-surface';
 
-/**
- * What the filter button discloses: the desktop panel or the phone sheet. Only
- * one is ever rendered, so both carry this id.
- */
+/** Shared id for the filter panel or sheet; only one is rendered. */
 const FILTER_SURFACE_ID = 'card-filter-surface';
 
-/**
- * The standard card. A container that holds the `Store` and drives it
- * directly; presentation stays in the leaf components.
- */
+/** The standard card: holds the `Store` and drives it; presentation stays in leaf components. */
 @customElement('hv-card-shell')
 export class HVCardShell extends LitElement {
   static override styles = [
@@ -171,9 +165,7 @@ export class HVCardShell extends LitElement {
       .chips-row {
         padding: 0 var(--hv-gutter) 10px;
       }
-      /* The open panel and the list split the room the frame leaves, the panel
-         taking no more than its own height, and each scrolls inside its share,
-         so the rows it filters stay in view. */
+      /* The open panel takes at most its own height and the list the rest, each scrolling in its share. */
       .panel-holder {
         flex: 1 1 0;
         min-height: 0;
@@ -274,12 +266,8 @@ export class HVCardShell extends LitElement {
   }
 
   /**
-   * Move `_editorEpoch` on when the inline editor's inputs have.
-   *
-   * `hv-list` renders the editor from a template callback and re-runs it only
-   * when its own properties change, so this is the signal for store state the
-   * list does not bind. The store replaces each input wholesale, so identity is
-   * enough, and comparing keeps unrelated re-renders from redrawing every row.
+   * Bump `_editorEpoch` when the inline editor's inputs change; `hv-list` only re-runs the template on its own
+   * property changes.
    */
   private _syncEditorEpoch() {
     const st = this.st;

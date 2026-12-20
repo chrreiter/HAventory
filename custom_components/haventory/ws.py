@@ -1,14 +1,8 @@
 """WebSocket command handlers for HAventory.
 
-Most payload fields are typed `object` rather than concretely, so a wrong type
-is answered by the model as `validation_error` naming the field. A concrete
-schema type has Home Assistant refuse the frame as `invalid_format` before the
-guard runs, and log the client's payload at ERROR while naming nothing.
-
-A mutation announces itself through `events.py`, never `subscriptions.py`.
-
-Frame-shape refusals carry no translation key: the card never sends such a
-frame, so only a client author sees them.
+Payload fields are typed `object` so a wrong type gets a `validation_error` naming the field; a
+concrete type would make HA answer `invalid_format` and log the payload at ERROR. Frame-shape
+refusals carry no translation key: the card never sends one.
 """
 
 from __future__ import annotations
@@ -85,11 +79,7 @@ def _repo(hass: HomeAssistant) -> Repository:
 def _error_envelope(
     iden: int, error: dict[str, Any], context: dict[str, Any] | None
 ) -> dict[str, Any]:
-    """The contract's error envelope, built by hand.
-
-    ``websocket_api.error_message`` has no ``data`` parameter (its 4th
-    positional is ``translation_key``), so it cannot carry the context.
-    """
+    """The error envelope built by hand: ``websocket_api.error_message`` takes no ``data``."""
     if context:
         error = {**error, "data": context}
     return {"id": iden, "type": "result", "success": False, "error": error}
@@ -102,11 +92,7 @@ def _log_rejection(exc: Exception, context: dict[str, Any]) -> dict[str, Any]:
 
 
 def _context_from_msg(op: str, msg: _Msg, fields: tuple[str, ...]) -> dict[str, Any]:
-    """The refused request's fields, each under the one name the logs use for it.
-
-    `name` is a reserved LogRecord key, so it is logged under the entity's name;
-    `unsubscribe`'s `subscription` is the id `subscribe` logs as `subscription_id`.
-    """
+    """The refused request's fields under their log names (`name` is a reserved LogRecord key)."""
 
     renamed = {
         "name": "item_name" if op.startswith("item_") else "location_name",
@@ -118,12 +104,8 @@ def _context_from_msg(op: str, msg: _Msg, fields: tuple[str, ...]) -> dict[str, 
 def ws_guard(
     op: str, context_fields: tuple[str, ...] = ()
 ) -> Callable[[AsyncWebSocketCommandHandler], AsyncWebSocketCommandHandler]:
-    """Map a handler's exceptions to the contract's error envelope.
-
-    Every command refuses once no loaded entry owns the data: Home Assistant
-    cannot unregister a WebSocket command, and the commands that read no
-    inventory must go quiet with the rest. A non-domain exception answers
-    `unknown_error` with a generic message and its traceback in the log.
+    """Map a handler's exceptions to the error envelope. Every command refuses while unloaded; a
+    non-domain exception is `unknown_error` with its traceback logged.
     """
 
     def decorator(func: AsyncWebSocketCommandHandler) -> AsyncWebSocketCommandHandler:
@@ -150,9 +132,8 @@ def ws_guard(
 def _command(
     command: str, fields: dict[Any, Any] | None = None, context: tuple[str, ...] = ()
 ) -> Callable[[AsyncWebSocketCommandHandler], WebSocketCommandHandler]:
-    """Declare a command: its schema, HA's async wrapper and `ws_guard`.
-
-    The guard's `op` is the command type after `haventory/`, with `/` as `_`.
+    """Declare a command: schema, async wrapper and `ws_guard`, whose `op` is the type after
+    `haventory/` with `/` as `_`.
     """
 
     op = command.removeprefix("haventory/").replace("/", "_")
@@ -242,12 +223,7 @@ async def _mutate(
     name: str,
     payload: dict[str, Any] | None = None,
 ) -> None:
-    """Commit one op, then answer.
-
-    The payload is the command's fields unless the handler built its own. The
-    reply is sent after `ops.commit` returns, so an answer means the write is on
-    disk and announced.
-    """
+    """Commit one op, then reply, so a reply means the write is on disk and announced."""
 
     if payload is None:
         payload = {k: v for k, v in msg.items() if k not in {"id", "type"}}
@@ -273,10 +249,8 @@ async def ws_version(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
 
 @_command("haventory/config")
 async def ws_config(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    """Return what the card cannot know on its own, not the whole options set.
-
-    The attachment caps let the picker refuse an oversized file before sending
-    it; the backend enforces them regardless.
+    """Only the options the card cannot know: the attachment caps, for an early client-side
+    refusal.
     """
     runtime = loaded_runtime(hass)
     result = {
@@ -605,10 +579,8 @@ async def ws_item_set_low_stock_threshold(hass: HomeAssistant, conn: _Conn, msg:
 
 @contextlib.asynccontextmanager
 async def _opened_upload(hass: HomeAssistant, file_id: str) -> AsyncIterator[Path]:
-    """The file core's `/api/file_upload` holds under ``file_id``, deleted on exit.
-
-    Both halves of `file_upload`'s context manager run in the executor: its
-    teardown walks and deletes the temp directory, which would stall the loop.
+    """The file core's `/api/file_upload` holds under ``file_id``, deleted on exit. Both halves
+    run in the executor.
     """
 
     handle = process_uploaded_file(hass, file_id)
@@ -642,12 +614,7 @@ async def _opened_upload(hass: HomeAssistant, file_id: str) -> AsyncIterator[Pat
     ("item_id", "kind", "expected_version"),
 )
 async def ws_item_attachment_add(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    """Consume an uploaded file and attach it to an item.
-
-    The bytes ride core's ``file_upload``, not the WebSocket. Nothing the client
-    claimed is trusted: the type is sniffed from the file's leading bytes and
-    both caps are enforced here.
-    """
+    """Attach an uploaded file to an item. The type is sniffed and both caps are enforced here."""
 
     kind = msg.get("kind", "picture")
     if kind not in ATTACHMENT_KINDS:
@@ -732,10 +699,7 @@ async def ws_item_attachment_update(hass: HomeAssistant, conn: _Conn, msg: _Msg)
     ("item_id", "kind", "expected_version"),
 )
 async def ws_item_attachment_reorder(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    """Renumber one kind's attachments; the first named becomes position 0.
-
-    A picture at position 0 is the item's cover, so "make cover" is this command.
-    """
+    """Renumber one kind's attachments; position 0 is the cover, so this is "make cover"."""
 
     await _mutate(hass, conn, msg, "item_attachment_reorder")
 
@@ -952,10 +916,7 @@ async def ws_status_reorder(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None
     ("slug", "reassign_to"),
 )
 async def ws_status_delete(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    """Remove a status, optionally moving the items that carry it first.
-
-    Refused while items still carry the slug and no target is given.
-    """
+    """Remove a status, moving its items to a target, which is required while items carry it."""
     await _mutate(hass, conn, msg, "status_delete")
 
 
@@ -967,11 +928,7 @@ async def ws_area_list(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
 
 @_command("haventory/area/item_counts", {vol.Optional("filter"): object})
 async def ws_area_item_counts(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    """Per area, the items placed directly in it; `location/tree` cannot carry these.
-
-    The tree is an array of locations, which names no area that holds no
-    location, and an item directly in an area belongs to no location.
-    """
+    """Per area, the items placed directly in it, which `location/tree` cannot carry."""
 
     item_filter = msg.get("filter")
     validate_item_filter(item_filter)
@@ -997,10 +954,8 @@ async def ws_export(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
 
 
 async def _count_missing_attachments(hass: HomeAssistant, target: dict[str, Any]) -> dict[str, int]:
-    """How many attachment references the planned dataset has no file for.
-
-    An export carries metadata, not bytes, so preview reports the gap rather
-    than refusing the document; the card renders a "file missing" state.
+    """How many attachment references have no file. Reported rather than refused, since exports
+    carry metadata only.
     """
 
     pairs = import_export.referenced_attachments(target)
@@ -1042,10 +997,8 @@ _IMPORT_FIELDS = {
 
 
 async def _import_document(hass: HomeAssistant, msg: _Msg) -> Any:
-    """The document a command names, inline or uploaded; consumes the upload.
-
-    An uploaded file that is not JSON reads as no document, which the plan
-    refuses as such.
+    """The document a command names, inline or uploaded (consumed). Non-JSON reads as no
+    document.
     """
 
     if ("document" in msg) == ("file_id" in msg):

@@ -51,10 +51,8 @@ import type { Item, Sort, SortField } from '../store/types';
 export const ROW_ESTIMATE_PX = 52;
 
 /**
- * The full view's table. Only columns the backend can sort by get a clickable
- * header. Only the rows near the viewport are in the DOM (`RowWindow`), so
- * scrolling and a selection change cost the same at ten thousand loaded rows
- * as at fifty.
+ * The full view's table. Only sortable columns get clickable headers; rows are windowed (`RowWindow`) so cost
+ * does not grow with the list.
  */
 @customElement('hv-data-table')
 export class HVDataTable extends LitElement {
@@ -73,10 +71,7 @@ export class HVDataTable extends LitElement {
         --hv-table-gap: 8px;
         --hv-table-pad-x: var(--hv-gutter-page);
         --hv-table-pad-y: 10px;
-        /* The one scroll container, in both axes. The column template has a hard
-           minimum wider than a phone, and a sticky cell resolves against the
-           nearest scroll container, so one box for both is what makes the
-           pinned name column hold. */
+        /* The one scroll container for both axes, so the sticky name column has a single scroll ancestor. */
         overflow-x: auto;
         overflow-y: auto;
         overscroll-behavior: contain;
@@ -86,9 +81,7 @@ export class HVDataTable extends LitElement {
       .body {
         min-width: min-content;
       }
-      /* A spacer is never the scroll anchor. Right after a jump it can be all
-         the viewport shows, and the rows rendered above it would then make the
-         browser scroll on past them to keep the spacer still. */
+      /* A spacer is never the scroll anchor, or the browser would scroll past freshly rendered rows. */
       .gap {
         overflow-anchor: none;
       }
@@ -175,23 +168,16 @@ export class HVDataTable extends LitElement {
       .name-cell {
         gap: 8px;
       }
-      /* Wraps at the column's ceiling rather than eliding: a touch screen
-         cannot open the title. A compound longer than the column hyphenates
-         by the page's language, which Home Assistant sets; where the browser
-         has no dictionary for it, the word breaks where the line fills. */
+      /* Wraps rather than eliding, since touch cannot reveal a title; long compounds hyphenate by page
+         language. */
       .name {
         font-weight: 500;
         min-width: 0;
         overflow-wrap: anywhere;
         hyphens: auto;
       }
-      /*
-       * The name column holds while the rest scrolls under it, at every width:
-       * the table is wider than its box on a laptop too, and the row's actions
-       * sit at its far end. The pinned cells carry the row's padding and an
-       * opaque full-height fill, so nothing shifts and nothing shows through,
-       * and the edge below runs unbroken from row to row.
-       */
+      /* The pinned name column, at every width. Pinned cells carry the row padding and an opaque full-height
+         fill so nothing shifts or shows through. */
       .name-head,
       .name-cell,
       .select-cell {
@@ -228,12 +214,8 @@ export class HVDataTable extends LitElement {
           1px 0 0 var(--hv-divider),
           4px 0 6px -3px light-dark(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.6));
       }
-      /* A right-edge shade (scroll) that a cover at the content's end (local)
-         hides once there is nothing further right, so it shows only while the
-         table overflows, at any width: a phone in landscape is past 700px and
-         still pans. Light mode matches the pinned name's short edge; on a dark
-         surface that would barely show, so there it runs the full 28px. A
-         length cannot follow the scheme, so the stop colours do. */
+      /* A right-edge shade hidden by a cover at the content's end, so it shows only while the table overflows.
+         Runs the full 28px on dark surfaces. */
       :host {
         background:
           linear-gradient(var(--hv-surface), var(--hv-surface)) right / 28px 100% no-repeat local,
@@ -263,9 +245,8 @@ export class HVDataTable extends LitElement {
         align-items: center;
         row-gap: 2px;
       }
-      /* On a phone the column is off screen, so it takes one elided line rather
-         than setting the row's height; a block, since text-overflow cannot act
-         inside a flex container. */
+      /* On a phone the column is off screen, so it takes one elided line (a block, since text-overflow does not
+         work in flex). */
       :host([narrow]) .cell.path,
       :host([narrow]) .cell.path > .hv-chip-line-text {
         flex-wrap: nowrap;
@@ -402,11 +383,8 @@ export class HVDataTable extends LitElement {
   }
 
   /**
-   * With no rows the header alone still holds the table's full width, so the
-   * browser keeps a sideways pan: the pinned name would sit over a clipped
-   * header cell, and the empty state, only as wide as the box, out of view.
-   * A table with any row left keeps its pan, or every -, + and Edit at the far
-   * end would throw it back to the start.
+   * With no rows, drop the sideways pan so the empty state stays in view; with any rows keep it, so the far-end
+   * actions do not jump back.
    */
   protected override updated(changed: PropertyValues<this>) {
     // Every matching item, loaded or not, plus the header row.
@@ -417,10 +395,7 @@ export class HVDataTable extends LitElement {
     }
   }
 
-  /**
-   * The host carries `role="table"`, the ancestor `row` and `cell` need;
-   * not `grid`, which promises cell-by-cell arrow keys.
-   */
+  /** `role="table"` for the `row` and `cell` descendants; not `grid`, which implies arrow-key navigation. */
   override connectedCallback(): void {
     super.connectedCallback();
     if (!this.hasAttribute('role')) this.setAttribute('role', 'table');
@@ -443,10 +418,8 @@ export class HVDataTable extends LitElement {
   private _dayUnsub?: () => void;
 
   /**
-   * The window, and paging, off the host's own scroll, which does not bubble;
-   * and `panned`, which draws the pinned name column's edge while cells pass
-   * under it. Paging reads how far down the rows the viewport reaches, since
-   * the scroll height is partly an estimate.
+   * Windowing and paging from the host's own scroll (it does not bubble), plus `panned` for the pinned column's
+   * edge. Paging uses viewport position since the scroll height is estimated.
    */
   private _onScroll = () => {
     this.toggleAttribute('panned', this.scrollLeft > 0);

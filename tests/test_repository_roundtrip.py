@@ -1,13 +1,5 @@
-"""Tests for what must survive an export_state/load_state round trip.
-
-- LocationPath.sort_key, which is derived rather than typed and so is rebuilt
-  on load, whatever key the payload carries or lacks.
-- Cursor pagination returns an empty page when everything after the cursor was
-  deleted between pages, rather than falling back to the first one.
-- Status definitions, against the two traps that would silently lose them: the
-  loader ordering (items coerced against the built-ins alone) and the save path
-  (a collection the repository reads but does not emit).
-- Attachment metadata, which is the only record of where a file on disk is.
+"""What survives an export_state/load_state round trip: derived sort keys, empty pages after
+deletes, status definitions, attachment metadata.
 """
 
 from __future__ import annotations
@@ -102,12 +94,7 @@ def _payload_with_custom_status() -> dict:
 
 
 def test_a_custom_status_survives_load_export_load() -> None:
-    """The loader-ordering trap.
-
-    the tolerant status read maps an unknown value to "ok". Definitions therefore
-    have to load before the item loop, or the first restart after the upgrade
-    that introduced a custom status silently rewrites every item carrying it.
-    """
+    """Status definitions load before items, or custom statuses would be coerced to "ok"."""
 
     payload = _payload_with_custom_status()
 
@@ -119,12 +106,7 @@ def test_a_custom_status_survives_load_export_load() -> None:
 
 
 def test_a_loaded_repository_still_emits_its_statuses() -> None:
-    """The erase-on-save trap.
-
-    `async_persist_repo` saves exactly `export_state()`, and `async_save` only
-    backfills a missing collection with `{}`. A collection the repository reads
-    but does not emit is therefore correct at boot and gone after the first save.
-    """
+    """Status definitions are emitted by `export_state`, or the first save erases them."""
 
     repo = Repository.from_state(_payload_with_custom_status())
 

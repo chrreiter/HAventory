@@ -1,11 +1,7 @@
-"""Integration: attachment upload, the attachment commands and serving, on a real core.
+"""Integration: attachment upload, commands and serving on a real core.
 
-An upload crosses core's `/api/file_upload`, the commands consume it and edit the
-item, and the media view serves the bytes to an authenticated request only.
-
-The sniffed allow-list and the path containment are also tabled without Home
-Assistant in `tests/test_media.py`; what is here is the transport, the view and
-the sweep at setup.
+Sniffing and containment are tabled without Home Assistant in `tests/test_media.py`; this covers the
+transport, the view and the setup sweep.
 """
 
 from __future__ import annotations
@@ -59,15 +55,10 @@ PDF_BYTES = (
 
 
 async def _upload(client, content: bytes = PNG_BYTES, filename: str = "drill.png") -> str:
-    """POST bytes to core's file_upload and return the handle it hands back.
+    """POST bytes to core's file_upload and return the handle.
 
-    A real `FormData`, not a plain dict: `file_upload` reads the request with
-    `request.multipart()`, which needs a `multipart/form-data` body and a part
-    that carries both the field name `file` and a filename.
-
-    The part declares `application/octet-stream` on purpose. Every accepted type
-    the backend records is one it sniffed out of the bytes, so a test that
-    declared `image/png` here could not tell the two apart.
+    Multipart with field `file` and a filename, as `file_upload` requires. Declared
+    `application/octet-stream` so only sniffing can produce the recorded type.
     """
 
     form = FormData()
@@ -78,11 +69,7 @@ async def _upload(client, content: bytes = PNG_BYTES, filename: str = "drill.png
 
 
 def _rfc5987_filename(disposition: str) -> str:
-    """Decode the ``filename*=UTF-8''…`` half of a Content-Disposition value.
-
-    The half a current browser reads, and the only one that can carry a name
-    outside US-ASCII.
-    """
+    """Decode the ``filename*=UTF-8''…`` half of a Content-Disposition value."""
 
     marker = "filename*=UTF-8''"
     assert marker in disposition, disposition
@@ -91,11 +78,7 @@ def _rfc5987_filename(disposition: str) -> str:
 
 @pytest.fixture(autouse=True)
 def clean_media_root(hass: HomeAssistant):
-    """Start and leave every test with no attachment files.
-
-    The test config directory is shared between tests and runs, and a leftover
-    file would change what the setup sweep and its report see.
-    """
+    """Start and end every test with no attachment files; the config directory is shared."""
 
     root = media.media_root(hass)
     shutil.rmtree(root, ignore_errors=True)
@@ -107,12 +90,7 @@ def clean_media_root(hass: HomeAssistant):
 def upload_teardowns(monkeypatch) -> list[tuple[int, Path]]:
     """Record every temp-directory teardown as (thread id, directory).
 
-    Core's `file_upload` ends its context manager with a synchronous
-    `shutil.rmtree`, and which thread pays for that walk is the whole question.
-    Home Assistant's own blocking-call detector cannot answer it here: it skips
-    the `os.scandir`, `os.listdir` and `open` protections whenever `unittest` is
-    imported, which is every pytest run. A live instance is where that log line
-    appears, so this records the thread directly instead.
+    HA's blocking-call detector is disabled under unittest, so the thread is recorded directly.
     """
 
     calls: list[tuple[int, Path]] = []
@@ -131,29 +109,20 @@ def upload_teardowns(monkeypatch) -> list[tuple[int, Path]]:
 PHOTO_SIZE = (1200, 800)
 ASPECT_TOLERANCE = 0.01
 
-# What one pixel of a transparent picture's tile has to look like. WebP stores
-# alpha losslessly, so an opaque pixel comes back exactly opaque; the colour
-# under it goes through a lossy pass and is only asked to still be red rather
-# than the black a flattened tile would show.
+# WebP keeps alpha losslessly, so an opaque pixel stays opaque; the lossy colour only needs to stay
+# red, not black.
 OPAQUE_ALPHA = 255
 RED_FLOOR = 200
 OTHER_CHANNEL_CEILING = 80
 
 
 def _photograph(size: tuple[int, int] = PHOTO_SIZE) -> bytes:
-    """A PNG a decoder will actually open, the shape a phone camera produces.
-
-    Built rather than embedded: the tile is checked for its dimensions and its
-    size against the original, and a few-byte fixture can carry neither. Pillow
-    is here because Home Assistant brings it — the same reason this file is
-    where the encoder is exercised at all.
+    """A real PNG of a phone photo's shape, built so the tile's size and dimensions can be
+    checked.
     """
 
-    # Incompressible content, from a fixed seed so the run is repeatable. A
-    # pattern would make the PNG a few KB and "the tile is a fraction of the
-    # picture" true because the fixture was tiny rather than because the tile
-    # is small — and noise is the worst case for the encoder, so the ratio a
-    # real photograph gets is better than the one asserted here.
+    # Seeded noise: the encoder's worst case, so the asserted ratio is not an artifact of a tiny
+    # fixture.
     wanted = size[0] * size[1] * 3
     raw = bytearray()
     digest = b"haventory"
@@ -166,12 +135,7 @@ def _photograph(size: tuple[int, int] = PHOTO_SIZE) -> bytes:
 
 
 def _transparent_logo(size: tuple[int, int] = (600, 600)) -> bytes:
-    """A PNG with a transparent background and one opaque shape in the middle.
-
-    What a picture saved off a manufacturer's page looks like, as opposed to
-    one taken with a camera — which is why the photograph above cannot show
-    whether the encode keeps an alpha channel.
-    """
+    """A PNG with a transparent background and one opaque shape."""
 
     picture = Image.new("RGBA", size, (0, 0, 0, 0))
     inset = (size[0] // 4, size[1] // 4)
@@ -209,11 +173,7 @@ def _jpeg(size: tuple[int, int], orientation: int | None = None) -> bytes:
 
 @pytest.fixture
 def encodes(monkeypatch) -> list[Path]:
-    """The targets of every thumbnail encode, which the real encoder still runs.
-
-    Counting is the one private reference here: nothing a client sees tells an
-    encode from a read of the tile an earlier request wrote.
-    """
+    """Record each thumbnail encode target while the real encoder runs."""
 
     calls: list[Path] = []
     real = media._encode_thumbnail_blocking
@@ -358,11 +318,7 @@ async def test_size_thumb_serves_a_real_webp_tile_and_writes_it_once(
     setup_entry,
     encodes: list[Path],
 ) -> None:
-    """The whole `?size=thumb` path against the real encoder.
-
-    Pillow is not a dependency of this integration, but Home Assistant brings
-    it, so this is where the bytes a row actually downloads can be looked at.
-    """
+    """The whole `?size=thumb` path against the real encoder (Pillow ships with Home Assistant)."""
 
     photo = _photograph()
     await setup_entry()
@@ -389,9 +345,7 @@ async def test_size_thumb_serves_a_real_webp_tile_and_writes_it_once(
     with Image.open(io.BytesIO(tile)) as decoded:
         assert decoded.format == "WEBP"
         assert max(decoded.size) == THUMBNAIL_MAX_EDGE
-        # 1200x800 down to 256 on its longest edge, keeping the shape it had:
-        # a tile that squared off a photograph would crop what the row shows.
-        # Scaled to whole pixels, so the ratio lands within one of them.
+        # 1200x800 down to 256 on its longest edge, keeping the aspect ratio within a pixel.
         wide, high = decoded.size
         assert abs(wide / high - PHOTO_SIZE[0] / PHOTO_SIZE[1]) < ASPECT_TOLERANCE
 
@@ -456,10 +410,8 @@ async def test_a_tile_keeps_the_channels_and_orientation_of_its_picture(  # noqa
     tile_size: tuple[int, int] | None,
     red: bool,
 ) -> None:
-    """Flattening a transparent picture would show its shape on the encoder's black.
-
-    The row and the opened item would then show two different pictures. A photo
-    gets no alpha it never had, and a tagged one comes out upright.
+    """A transparent picture keeps alpha, a photo gains none, and an EXIF-tagged one comes out
+    upright.
     """
 
     await setup_entry()
@@ -499,14 +451,7 @@ async def test_a_picture_the_decoder_refuses_serves_the_original(
     setup_entry,
     encodes: list[Path],
 ) -> None:
-    """Fail open, with a file that really does defeat the decoder.
-
-    `PNG_BYTES` carries a genuine PNG signature — which is all the upload
-    allow-list reads — and Pillow cannot identify it, which is what a truncated
-    or corrupt upload looks like. The row shows the picture the browser can
-    still render, and the page is slower rather than broken. The refusal is
-    remembered, so a second request does not decode the same bytes again.
-    """
+    """An undecodable PNG serves the original, and the refusal is remembered."""
 
     await setup_entry()
     client = await hass_client()
@@ -568,12 +513,7 @@ async def test_the_upload_handle_is_consumed_off_the_event_loop(
     upload_teardowns: list[tuple[int, Path]],
     setup_entry,
 ) -> None:
-    """Every byte of the temp directory's teardown is paid by a worker thread.
-
-    On the loop it stalls every other connection for as long as the walk takes,
-    and the stall grows with the file — worst on the phone burst-uploading
-    photos, which is the case the feature exists for.
-    """
+    """The temp directory teardown runs on a worker thread, never the loop."""
 
     await setup_entry()
     client = await hass_client()
@@ -602,11 +542,8 @@ async def test_the_upload_handle_is_consumed_off_the_event_loop(
 async def test_a_consumed_handle_cannot_be_used_again(
     hass: HomeAssistant, hass_client: ClientSessionGenerator, hass_ws_client, setup_entry
 ) -> None:
-    """The upload is destroyed with the command, so the second call is a 404.
-
-    The same envelope an expired handle gets: `file_upload` no longer knows the
-    id, and the message tells the card to upload the bytes again rather than
-    retry a handle that can never come back.
+    """The upload is consumed by the command, so a second call is a 404 telling the card to
+    re-upload.
     """
 
     await setup_entry()
@@ -911,9 +848,8 @@ async def test_the_item_delete_service_deletes_the_item_files(
     assert not path.exists()
 
 
-#: What the corrupt-store backup holds a row for, each named a different way: a
-#: key that is not a uuid, a key that differs from the `id` inside the row (both
-#: name the item), and a row with no body.
+#: Rows the corrupt-store backup holds, named three ways: a non-uuid key, a key differing from the
+#: row's `id`, and a row with no body.
 BACKUP_ROWS = {
     "not-a-uuid": {"id": "not-a-uuid", "name": "Broken"},
     "keyed": {"id": "named-inside", "name": "Moved"},
@@ -974,11 +910,7 @@ async def test_setup_keeps_the_files_of_every_item_the_backup_holds_a_row_for(
 async def test_setup_keeps_every_file_when_the_store_holds_no_items(
     hass: HomeAssistant, hass_storage: dict, setup_entry, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A store that was lost, or restored without the inventory, references nothing.
-
-    Every explicit delete removes its own files, so a repository holding no items
-    has nothing a sweep could be protecting and the files are the only copy left.
-    """
+    """With no items stored, nothing is protected: every file is swept."""
 
     hass_storage[STORAGE_KEY] = stored_payload(
         {"schema_version": CURRENT_SCHEMA_VERSION, "items": {}, "locations": {}}
@@ -999,11 +931,8 @@ async def test_setup_keeps_every_file_when_the_store_holds_no_items(
 async def test_a_pdf_round_trips_as_a_manual_and_can_be_retitled(
     hass: HomeAssistant, hass_client: ClientSessionGenerator, hass_ws_client, setup_entry
 ) -> None:
-    """The document half of the same path: kind, sniffed type, and the title.
-
-    The retitle is written back through ``Store`` and hands the card the item it
-    then renders from, and the served name follows the title in a response
-    header.
+    """Document attachments: kind, sniffed type and title, with the served name following the
+    title.
     """
 
     await setup_entry()
@@ -1062,13 +991,8 @@ async def test_a_pdf_round_trips_as_a_manual_and_can_be_retitled(
 async def test_only_a_name_versioned_url_may_be_cached(
     hass: HomeAssistant, hass_client: ClientSessionGenerator, hass_ws_client, setup_entry
 ) -> None:
-    """A retitle rewrites the served name for a URL that did not change.
-
-    The card versions its URL by that name, so its responses can be held for as
-    long as the bytes live. A URL without the token has no way to say which name
-    it was fetched under, and a browser that stored one would keep saving the
-    file under a title the user has already replaced — for the half hour a
-    signature lives, which is not a window anyone waits out.
+    """A retitle changes the served name for an unchanged URL, so only the name-token URL may be
+    cached long.
     """
 
     await setup_entry()
@@ -1214,9 +1138,8 @@ async def test_a_picture_whose_file_is_gone_is_a_404_and_can_still_be_removed(
     assert removed["result"]["attachments"] == []
 
 
-# (title, the quoted fallback or None to skip). "<id>" stands for the attachment
-# id, which a title with nothing printable falls back to. A stored title is user
-# text and this is a header.
+# (title, the quoted fallback or None to skip). "<id>" stands for the attachment id, the fallback
+# for a title with nothing printable.
 DISPOSITION_ROWS = [
     ("Dishwasher manual", "Dishwasher manual"),
     ("   ", "scan_0142.pdf"),

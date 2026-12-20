@@ -1,35 +1,19 @@
 /**
  * German.
  *
- * Register and vocabulary follow Home Assistant's own German, which is what
- * surrounds the card on every screen it renders on: informal address ("du"),
- * `Bereich` for an area, `Kategorie`, `Label`, a space before an ellipsis and
- * no ellipsis on a placeholder, an en dash where the English writes an em
- * dash, and German quotation marks („…“) where the English writes straight
- * ones.
+ * Follows Home Assistant's German: "du", `Bereich`, `Kategorie`, `Label`, a space before an ellipsis, none on
+ * placeholders, en dashes for em dashes, „…“ quotes.
  *
- * Words the card had to choose for itself, because Home Assistant has no
- * equivalent:
+ * Choices HA has no word for:
  *
- * - an item is a **Gegenstand** — a physical thing a household owns, not an
- *   `Eintrag` (which is what Home Assistant calls a to-do line, and HAventory
- *   writes those onto a shopping list beside its own items) and not an
- *   `Artikel` (which is stock in a shop). Where a text means items and
- *   locations together, it names both;
- * - a location is an **Ort**, short enough to carry a nesting level in front of
- *   it in the tree and not tied to geography the way `Standort` is, and never
- *   an `Aufbewahrungsort`;
- * - checking out is **Ausleihen**, checking in **Zurückgeben** — what a
- *   household actually does when someone takes a drill away;
- * - the due date is the **Rückgabedatum**, shortened to `Rückgabe` where a
- *   slot is too narrow for it, and `fällig` is the state beside a date;
- * - the low-stock threshold is the **Mindestbestand** wherever the field is
- *   named, and `niedriger Bestand` is the state of being at or below it.
+ * - item: **Gegenstand** (not `Eintrag`, HA's to-do line, nor `Artikel`, shop stock);
+ * - location: **Ort** (not `Standort` or `Aufbewahrungsort`);
+ * - check out / in: **Ausleihen** / **Zurückgeben**;
+ * - due date: **Rückgabedatum**, `Rückgabe` when narrow; `fällig` for the state;
+ * - low-stock threshold: **Mindestbestand**; `niedriger Bestand` for the state.
  *
- * Typed complete rather than as a `Dictionary`, so an English string added
- * without a German one fails to compile instead of quietly falling back. A
- * counted noun German does not inflect is written once, as `.other`: `tn`
- * reaches it for every count.
+ * Typed complete, so a missing German string fails to compile. An uninflected counted noun is written once as
+ * `.other`.
  */
 
 import type { CompleteDictionary } from './en';

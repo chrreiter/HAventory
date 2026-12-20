@@ -8,9 +8,8 @@ import { icon } from '../ui/icons';
 import './hv-banner';
 
 /**
- * In-app confirmation dialog, which unlike a browser confirm can carry a
- * warning strip. The caller supplies the copy and listens for `confirm` /
- * `cancel`. Focus lands on the accepting button and returns to the opener.
+ * In-app confirmation dialog that can carry a warning strip; emits `confirm` / `cancel`, and focus returns to
+ * the opener.
  */
 /** One way a confirm dialog can carry its action out. */
 export interface ConfirmChoice {

@@ -8,10 +8,8 @@ import type { ErrorEntry, StoreState } from '../store/types';
 import '../components/hv-banner';
 
 /**
- * The two stacks that say something is wrong: the connection, and refused
- * operations. Every surface renders them from here; a refused save is also
- * reported inside the open form. The phone read sheet draws the conflicts about
- * its own item, since its scrim covers the stack and their ways out with it.
+ * The two problem stacks: connection, and refused operations. The phone read sheet draws conflicts about its
+ * own item, since its scrim covers the stack.
  */
 
 /** Layout for the two stacks. Hosts add this to their own styles. */
@@ -35,22 +33,16 @@ export interface BannerHooks {
   /** Re-read everything. */
   onRefresh: () => void;
   /**
-   * "View latest" brought the server's copy of this item in: a form open on it
-   * starts over from that copy. A failed re-read never calls it, so typing is
-   * dropped only for something newer to show.
+   * "View latest" loaded the server's copy: a form on the item restarts from it. Not called on a failed
+   * re-read.
    */
   onLatestShown: (itemId: string) => void;
   /**
-   * "Re-apply" landed the refused changes on this item: a form open on it holds
-   * that typing already, so it keeps it and drops the refusal. A retry refused
-   * again never calls it, so the form keeps saying its save did not land.
+   * "Re-apply" saved the refused changes: a form on the item keeps its typing and drops the refusal. Not called
+   * if refused again.
    */
   onReapplied: (itemId: string) => void;
-  /**
-   * An entry a surface drawn over the stack shows instead, so the stack leaves
-   * it out: the phone read sheet's scrim covers the stack, and the sheet draws
-   * the conflicts about its own item.
-   */
+  /** An entry another surface draws instead (the phone read sheet's own conflicts), so the stack omits it. */
   drawnElsewhere: (entry: ErrorEntry) => boolean;
 }
 

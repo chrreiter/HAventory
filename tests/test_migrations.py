@@ -31,12 +31,7 @@ def test_noop_when_already_current_and_idempotent() -> None:
 
 
 def test_downgrade_is_refused_rather_than_relabelled() -> None:
-    """A backwards migration raises instead of passing the payload through.
-
-    Passing it through is the dangerous half: the caller stamps ``to_version``
-    onto whatever comes back, so data written by a schema this build cannot read
-    would be relabelled as one it can.
-    """
+    """A backwards migration raises instead of passing the payload through to be restamped."""
 
     newer = CURRENT_SCHEMA_VERSION + 1
     payload = {"schema_version": newer, "items": {}, "locations": {}}

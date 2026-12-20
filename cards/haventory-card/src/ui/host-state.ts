@@ -1,11 +1,8 @@
 import type { ReactiveControllerHost } from 'lit';
 
 /**
- * A controller's own UI state, held so that every change renders. `value` is
- * read-only to the type checker; `set` is the one way to change it, and it asks
- * the host for an update when a patched key holds a new value. Lit batches the
- * requests, so several `set` calls in one synchronous run render once, and a
- * `set` from `willUpdate` joins the update already under way.
+ * A controller's UI state that renders on change. `set` is the only writer and requests an update when a value
+ * changes; Lit batches the requests.
  */
 export class HostState<T extends object> {
   private current: T;

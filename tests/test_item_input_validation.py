@@ -1,9 +1,7 @@
 """Item field-type and size validation at the model and repository boundary.
 
-A non-scalar category or description, a boolean quantity or threshold, and a value
-over a cap are refused before anything is stored. An item that predates a cap
-loads as it was written, may be resent or trimmed, and is refused only growth.
-The WebSocket side is rows in `tests/integration/test_ws_items.py`.
+An item that predates a cap loads as written and may be resent or trimmed; only growth is refused.
+The WebSocket side is in `tests/integration/test_ws_items.py`.
 """
 
 from __future__ import annotations
@@ -27,9 +25,8 @@ from custom_components.haventory.validation import (
 
 
 def _repo_with_legacy_item(**stored_fields: Any) -> tuple[Repository, str]:
-    """A repository holding one item whose stored row carries values no write could now make.
-
-    Loading does not re-validate, so this is how a store written before a cap reads.
+    """A repository with one item over today's caps, as a pre-cap store loads (loading does not
+    re-validate).
     """
 
     repo = Repository()
@@ -171,12 +168,7 @@ def test_an_item_over_the_custom_field_cap_may_not_grow_further() -> None:
 
 
 def test_a_pre_cap_description_may_be_resent_or_trimmed_but_not_grown() -> None:
-    """The growth rule covers the scalar caps too.
-
-    A client that hands an item back whole re-sends the over-cap description it
-    read, and trimming some of the excess is the first edit a user digging out of
-    it makes. Both are accepted; only growth is refused.
-    """
+    """Resending or trimming an over-cap scalar is accepted; only growth is refused."""
 
     legacy = "d" * (DESCRIPTION_MAX_LENGTH + 500)
     repo, item_id = _repo_with_legacy_item(description=legacy)

@@ -2,10 +2,8 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { COPIED_MS, CopyFlash, copyText } from './clipboard';
 
 /**
- * jsdom ships neither half of the browser's clipboard: `navigator.clipboard` is
- * absent and `document.execCommand` is unimplemented. So each case installs the
- * shape it is about and the teardown takes it away again — which also makes the
- * bare environment the honest "no clipboard at all" case.
+ * jsdom has neither `navigator.clipboard` nor a working `execCommand`, so each case installs what it needs and
+ * teardown removes it.
  */
 function withClipboard(writeText: (text: string) => Promise<void>) {
   const spy = vi.fn(writeText);
@@ -19,9 +17,7 @@ function withClipboard(writeText: (text: string) => Promise<void>) {
 function withExecCommand(result: boolean) {
   const selected: string[] = [];
   const spy = vi.fn((command: string) => {
-    // What the browser copies is the current selection, so the value under test
-    // is the one on the element this helper put in the document — not the
-    // argument, which is only ever the word "copy".
+    // The browser copies the current selection, so assert on the element the helper inserted.
     if (command === 'copy') selected.push(document.querySelector('textarea')?.value ?? '');
     return result;
   });
@@ -97,9 +93,8 @@ describe('copyText', () => {
 });
 
 /**
- * The half of a Lit host a controller reaches for: it collects what is added to
- * it, counts the redraws it is asked for, and disconnects the way
- * `ReactiveElement` does.
+ * The part of a Lit host a controller uses: collects controllers, counts update requests, disconnects like
+ * `ReactiveElement`.
  */
 class Host implements ReactiveControllerHost {
   readonly controllers: ReactiveController[] = [];
@@ -143,9 +138,7 @@ describe('CopyFlash', () => {
     expect(host.updates).toBe(1);
   });
 
-  // Home Assistant on the LAN over plain http:// is not a secure context, and
-  // an old browser there has no fallback either. "Copied" would name whatever
-  // was on the clipboard before, so the value stays on screen and unclaimed.
+  // Plain-http HA on the LAN is not a secure context; with no fallback either, the value stays on screen.
   it('claims nothing when neither route copied it', async () => {
     const host = new Host();
     const flash = new CopyFlash(host);

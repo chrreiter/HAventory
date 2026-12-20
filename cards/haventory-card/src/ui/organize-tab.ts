@@ -9,21 +9,16 @@ import type { IconName } from './icons';
 import { counted } from './plural';
 
 /**
- * The chevron `.hv-select` draws over a `select.control`, the size the picker
- * triggers beside it draw. It goes after the select in the wrapper.
+ * The `.hv-select` chevron for a `select.control`, sized to match the picker triggers; place it after the
+ * select.
  */
 export const selectChevron = () => html`<span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}</span>`;
 
 /**
- * What the organize dialog's three tab elements share: the toolbar, the
- * scrolling body, the row and its actions, the inline disclosure and its commit
- * row, the guard, the batch-rewrite status and the touch action sheet. Shadow
- * roots do not pass styles on, so each tab lists this sheet after `searchBox`,
- * whose search field it restyles.
+ * Shared by the organize dialog's tabs: toolbar, scrolling body, rows and actions, disclosures and commit rows,
+ * guard, rewrite status, touch sheet. Listed after `searchBox`, which it restyles.
  *
- * The `:host([mobile])` rules expect the element to reflect a `mobile`
- * attribute, as every tab does. Row padding reads `--hv-organize-row-pad`,
- * which the dialog declares and the tabs inherit.
+ * `:host([mobile])` needs a reflected `mobile` attribute. Row padding reads `--hv-organize-row-pad`.
  */
 export const organizeTab = css`
   /* The tab stands where the dialog's scrolling body stood in its column, so
@@ -262,12 +257,8 @@ export const organizeTab = css`
 export { errorText } from '../store/server-error';
 
 /**
- * Scroll a disclosure into view as it opens, and give a form's field the
- * caret: `data-field` holds a selector for it inside the disclosure. Called
- * from a `ref`, which fires only when the element is built (so each disclosure
- * is `keyed` on its subject) and again when it is re-attached. `held` is true
- * on the update that puts the dialog on screen, where `Modal` owns focus. The
- * work is deferred a microtask because a ref fires while its subtree is still
+ * Scroll an opening disclosure into view and focus its `data-field`. Called from a `ref` (so disclosures are
+ * `keyed`); skipped while `held`, when `Modal` owns focus. Deferred a microtask since the subtree is still
  * detached.
  */
 export function reveal(el: Element | undefined, held: boolean): void {
@@ -354,10 +345,7 @@ export interface SheetAction {
   onPick: () => void;
 }
 
-/**
- * Touch has no hover, so a row's actions live in a sheet instead of beside it.
- * Keyed on the row, so a second row's sheet is a new disclosure to reveal.
- */
+/** Touch has no hover, so a row's actions live in a sheet, keyed on the row. */
 export function renderActionSheet(
   testid: string,
   key: string,

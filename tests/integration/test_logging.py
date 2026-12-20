@@ -1,8 +1,5 @@
-"""Integration: what a person reading a pasted Home Assistant log depends on.
-
-The line names the operation it is about, its level says whether anyone has to
-act, and a traceback appears only where it adds something. The fields also have
-to survive Home Assistant's own logging chain.
+"""Integration: log lines name their operation, use a level that says whether to act, and keep
+fields through HA's logging chain.
 """
 
 from __future__ import annotations
@@ -176,11 +173,8 @@ def _populated() -> Repository:
 async def test_the_setup_line_carries_the_numbers_a_boot_is_diagnosed_from(
     hass: HomeAssistant, caplog, setup_entry, stored, counts
 ) -> None:
-    """The line an operator reads first after a start-up that looks wrong.
-
-    DEBUG, and nothing at WARNING beside it: every fresh install boots empty, and
-    Home Assistant shows WARNING with no logger configured, so a new household's
-    first line about HAventory must not be a warning about nothing.
+    """The start-up health line is DEBUG with no WARNING beside it, since every fresh install
+    boots empty.
     """
 
     caplog.set_level(logging.DEBUG, logger="custom_components.haventory")

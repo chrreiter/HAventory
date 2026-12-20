@@ -83,9 +83,7 @@ describe('defineCardElement', () => {
   });
 });
 
-// Both of the bundle's Home Assistant-facing elements go through the helper
-// above. A bare `customElements.define` would land in whichever registry
-// happened to be current and stay there.
+// Both HA-facing elements register through the helper, not a bare `customElements.define`.
 describe('the elements Home Assistant instantiates', () => {
   it.each([
     ['./index', 'haventory-card'],

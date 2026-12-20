@@ -94,9 +94,7 @@ describe('chipsFor', () => {
     expect(chipsFor(filters, { locations: nested(null), areas: [] })[0]?.label).toBe('Garage › Shelf A');
   });
 
-  // Browsing a root named after its own room wrote the room twice on one chip:
-  // "Area: Garage · Garage › Shelf A + sub". The area drops out when the path
-  // has already said it, the way the chip beside a path does.
+  // The area drops from a chip when the path already names it.
   it('drops the area from the chip when the path opens with that name', () => {
     for (const [subtree, label] of [
       [false, 'Garage › Shelf A'],
@@ -128,9 +126,7 @@ describe('chipsFor', () => {
     expect(chipsFor(all)[0]?.label).toBe('all of: #a, #b');
   });
 
-  // Nothing above this row says which filter a chip clears, so a bare value
-  // could be the category, the location or the search box. Every facet that
-  // would otherwise print one names itself.
+  // Each facet chip names its facet.
   it('names the facet on a chip that would otherwise be a bare value', () => {
     const filters = { ...defaultFilters(), categories: ['Hardware'], tags: ['metric'] };
     expect(chipsFor(filters).map((c) => c.label)).toEqual(['Category: Hardware', 'any of: #metric']);
@@ -158,17 +154,13 @@ describe('chipsFor', () => {
     expect(byKey).toMatchObject({ lowStockOnly: 'warning', overdueOnly: 'warning', checkedOutOnly: 'primary' });
   });
 
-  // Pressing the app-bar pill sets a server-side filter; without a chip the
-  // list would be narrowed with nothing on screen saying so, and no way back
-  // except finding the pill again.
+  // An app-bar pill filter shows a chip, so the narrowing is visible and clearable.
   it('shows the inspection filter as its own removable chip', () => {
     const chips = chipsFor({ ...defaultFilters(), inspectionDueOnly: true });
     expect(chips).toEqual([{ key: 'inspectionDueOnly', label: 'Inspection due', tone: 'warning' }]);
   });
 
-  // Amber means "chore" everywhere else on the card, so painting every
-  // non-default status with it said something about the household's vocabulary
-  // that the household never said.
+  // Non-default statuses use their own colour, not the chore amber.
   it('names the status filter and carries the status own tone, not the chore hue', () => {
     expect(chipsFor({ ...defaultFilters(), status: 'missing' })).toEqual([
       {
@@ -309,9 +301,7 @@ describe('hv-filter-chips', () => {
     expect(fired).toBe(1);
   });
 
-  // The status chip is the one on this row whose colour is the household's, so
-  // it is drawn as the same status chip the rows below carry rather than out of
-  // the fixed primary/warning pair every other applied filter uses.
+  // The status chip is drawn as the rows' status chip, in the household's colour.
   it('draws the status chip in the status vocabulary and the rest in the fixed one', async () => {
     const el = await mount({
       filters: { ...defaultFilters(), status: 'sold', overdueOnly: true },
@@ -369,10 +359,7 @@ describe('hv-filter-chips', () => {
     expect(chip.getAttribute('aria-label')).toBe('Filter Überfällig entfernen');
   });
 
-  // A search term, a list of tags or a nested location path has no length this
-  // row can rely on, and the row shares a phone-width line with the filter
-  // toggle. The chip summarizes; the whole value stays readable on hover and
-  // in the accessible name.
+  // Long values elide on the chip; the full value stays in the title and accessible name.
   it('holds a long label to the cap and keeps the whole of it on the title', async () => {
     const term = 'x'.repeat(60);
     const el = await mount({ filters: { ...defaultFilters(), q: term } });

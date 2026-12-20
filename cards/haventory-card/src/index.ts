@@ -16,42 +16,25 @@ import './haventory-panel';
 export const MASONRY_ROW_PX = 50;
 
 /**
- * The card's height in a masonry view, in those rows, whatever the inventory
- * holds: the masonry view places cards by `getCardSize` before they have drawn
- * anything. 500px is, to the nearest row, the 504px of the eight rows
- * `getGridOptions` asks a sections view for at Home Assistant's 56px row and
- * 8px gap, so the card is one size on either kind of view.
+ * The card's masonry height in rows, fixed because masonry places cards before they draw. 500px matches the
+ * 504px of the eight sections-view rows `getGridOptions` asks for.
  */
 export const MASONRY_ROWS = 10;
 
-/**
- * hv-card-shell's header row: 14px and 10px of padding around its 36px buttons,
- * or around the 44px ones it takes on a card `ui/responsive` calls mobile.
- */
+/** hv-card-shell's header row: 14px and 10px of padding around 36px buttons, or 44px on mobile. */
 export const PLACEHOLDER_HEAD_PX = { wide: 60, mobile: 68 } as const;
 
-/**
- * `MOBILE_BREAKPOINT`, which the shell measures on its content box, as the
- * host's width: the shell's two 1px borders wider.
- */
+/** `MOBILE_BREAKPOINT` as the host's width: the shell's two 1px borders wider. */
 export const PLACEHOLDER_MOBILE_MAX_PX = 602;
 
 export class HAventoryCard extends StoreHostElement {
   /**
-   * The placeholder is hv-card-shell's frame and header row, so the swap moves
-   * neither, and one rule sizes the two: whichever is drawn is the host's one
-   * flex item. The host takes `height: 100%`, which in a sections view is the
-   * cell getGridOptions sized, the nearest block ancestor with a definite
-   * height, since HA's `hui-card` wrapper between them is inline; the frame
-   * grows or shrinks to fill it exactly. Anywhere else 100% is auto, and the
-   * frame's flex basis makes it the MASONRY_ROWS rows getCardSize reports.
-   * Inside the shell the list takes what the rows above it leave, and scrolls.
+   * The placeholder is hv-card-shell's frame and header row, so the swap moves neither. The host takes `height:
+   * 100%` (the sections-view cell; HA's inline `hui-card` sits between), else the frame's flex basis gives the
+   * MASONRY_ROWS height.
    *
-   * The host is a size container only while it waits: one would be the
-   * containing block for the real tree's `position: fixed` surfaces.
-   *
-   * These rules explain themselves here rather than in the css`` body, which
-   * ships as written in the entry every Home Assistant page loads.
+   * The host is a size container only while waiting, since it would capture the real tree's `position: fixed`
+   * surfaces. These notes live here because css`` ships as written in the entry every HA page loads.
    */
   static override styles = [
     hostTokens,
@@ -119,10 +102,7 @@ export class HAventoryCard extends StoreHostElement {
     return { type: 'custom:haventory-card', title: 'HAventory' };
   }
 
-  /**
-   * The visual editor the picker opens, created by tag so HA owns its lifecycle.
-   * HA awaits this, which is what lets the editor live in the lazy runtime.
-   */
+  /** The picker's visual editor, created by tag; HA awaits this, so it can live in the lazy runtime. */
   public static async getConfigElement(): Promise<HTMLElement> {
     await loadRuntime();
     return document.createElement('haventory-card-editor');
@@ -147,11 +127,7 @@ export class HAventoryCard extends StoreHostElement {
     return MASONRY_ROWS;
   }
 
-  /**
-   * Sections-view sizing. `min_rows` is the smallest cell that still shows a
-   * few full list rows on a narrow card; below the minimums the list has room
-   * for none.
-   */
+  /** Sections-view sizing; `min_rows` still shows a few list rows on a narrow card. */
   public getGridOptions(): {
     columns: number;
     rows: number;
@@ -162,9 +138,8 @@ export class HAventoryCard extends StoreHostElement {
   }
 
   /**
-   * The card's frame, with the dashboard's `title:` and nothing else: the
-   * integration's title and the default arrive with the store and the catalogs,
-   * and a heading that changed at the swap would be the flash this avoids.
+   * The frame with only the dashboard's `title:`; the integration's title arrives with the store, so the
+   * heading does not flash at the swap.
    */
   protected override renderPlaceholder() {
     const title = this.config?.title;
@@ -191,8 +166,8 @@ export class HAventoryCard extends StoreHostElement {
   }
 
   /**
-   * The dashboard's `quick_filters:`, then the integration's choice, then null
-   * (every pill). An explicit `[]` is a choice of no pills and stops the search.
+   * The dashboard's `quick_filters:`, then the integration's choice, then null (every pill). An explicit `[]`
+   * means no pills.
    */
   private _quickFilters(): QuickFilterKey[] | null {
     return this.config?.quickFilters ?? this.store?.state.value.quickFilters ?? null;

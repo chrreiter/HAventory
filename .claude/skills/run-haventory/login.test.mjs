@@ -1,11 +1,5 @@
-// The login bypass, checked without a browser.
-//
-// Every browser harness depends on this one entry being shaped the way Home
-// Assistant's frontend reads it, and a wrong shape fails silently: the page
-// loads, HA drops the entry, the run redirects to the login form and every
-// selector times out. So the three properties that decide acceptance —
-// `access_token`, a future `expires`, and `clientId` as the origin with its
-// trailing slash — are asserted here rather than discovered in a timeout.
+// The login entry's shape, checked without a browser: `access_token`, a future `expires`, and `clientId` as the
+// origin with a trailing slash.
 
 import assert from "node:assert/strict";
 import test from "node:test";

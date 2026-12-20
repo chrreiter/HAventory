@@ -1,7 +1,6 @@
 /**
- * Naming the save shortcut. The binding accepts either modifier, so only the
- * printed hint varies: ⌘ only where a Command key is positively identified,
- * because Ctrl on a Mac still works and ⌘ on a PC names a missing key.
+ * The save shortcut's printed hint: ⌘ only where a Command key is positively identified; the binding accepts
+ * either modifier.
  */
 
 import { t } from '../i18n';
@@ -24,10 +23,7 @@ export function hasCommandKey(nav: KeyboardPlatform = navigator): boolean {
   return /\b(Macintosh|Mac OS X|iPhone|iPad|iPod)\b/.test(nav.userAgent ?? '');
 }
 
-/**
- * Closes a surface on Escape and stops the key, so one Escape dismisses one
- * thing. Returns whether it handled the key.
- */
+/** Close on Escape and stop the key, so one Escape dismisses one thing. Returns whether it handled the key. */
 export function onEscape(close: () => void): (e: KeyboardEvent) => boolean {
   return (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return false;
@@ -39,8 +35,8 @@ export function onEscape(close: () => void): (e: KeyboardEvent) => boolean {
 }
 
 /**
- * Submits a one-line field on Enter, preventing an enclosing form's submit.
- * The key still bubbles, so the editor's save chord hears it.
+ * Submit a one-line field on Enter without the enclosing form submitting; the key still bubbles to the save
+ * chord.
  */
 export function onEnter(submit: () => void): (e: KeyboardEvent) => boolean {
   return (e: KeyboardEvent) => {

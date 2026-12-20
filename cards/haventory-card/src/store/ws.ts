@@ -130,11 +130,7 @@ export class WSClient {
   }
 
   // ---------- Attachments ----------
-  /**
-   * Upload a file and attach it to an item. The bytes go to core's
-   * `/api/file_upload` over HTTP rather than base64 over the socket, and the
-   * `file_id` it answers is what `attachment/add` consumes.
-   */
+  /** Upload a file via core's `/api/file_upload`, then `attachment/add` consumes the `file_id`. */
   async uploadAttachment(
     itemId: string,
     file: File,
@@ -168,10 +164,7 @@ export class WSClient {
     return this.itemCommand('item/attachment/update', itemId, fields, expectedVersion);
   }
 
-  /**
-   * Renumber one kind's attachments; the first id named takes position 0, the
-   * cover for pictures. The backend refuses a list that misses one.
-   */
+  /** Renumber one kind's attachments; the first takes position 0 (the cover). The list must be complete. */
   reorderAttachments(itemId: string, kind: AttachmentKind, attachmentIds: string[], expectedVersion?: number) {
     const fields = { kind, attachment_ids: attachmentIds };
     return this.itemCommand('item/attachment/reorder', itemId, fields, expectedVersion);
@@ -182,10 +175,7 @@ export class WSClient {
     return this.itemCommand('item/attachment/remove', itemId, fields, expectedVersion);
   }
 
-  /**
-   * Sign a path so an `<img>`, which sends no Authorization header, can load
-   * it. Unlike a blob URL, a signed URL leaves caching to the browser.
-   */
+  /** Sign a path so an `<img>` (no Authorization header) can load it, with normal browser caching. */
   async signPath(path: string, expires: number): Promise<string> {
     const signed = await callWS<{ path: string }>(this.hass, { type: 'auth/sign_path', path, expires });
     return signed.path;
@@ -253,9 +243,8 @@ export class WSClient {
   }
 
   /**
-   * A backup goes to the backend as an upload, never inside a frame: Home
-   * Assistant drops the socket on any frame over 4 MiB, about 5 000 items.
-   * Each command consumes its upload, so preview and execute upload once each.
+   * A backup goes as an upload, never in a frame: HA drops frames over 4 MiB (about 5 000 items). Each command
+   * consumes its upload.
    */
   async importPreview(document: unknown, policy: ImportPolicy) {
     const fileId = await this.upload(importFile(document));
@@ -306,10 +295,8 @@ export class WSClient {
 
   // ---------- Subscriptions ----------
   /**
-   * Open one subscription. HA hands back the unsubscribe function or a promise
-   * of one, and a refused promise is the only notice that live updates never
-   * started. Called before the promise resolves, the returned closure records
-   * the intent and the resolution unsubscribes at once.
+   * Open one subscription. A refused promise is the only notice it never started; unsubscribing before it
+   * resolves is recorded and applied on resolution.
    */
   private openSubscription(
     msg: Record<string, unknown>,
@@ -370,10 +357,7 @@ export class WSClient {
     return this.openSubscription(msg, cb, opts);
   }
 
-  /**
-   * Called each time the connection comes back. HA re-issues its subscriptions
-   * before `ready`, so this is the only notice that events may have been missed.
-   */
+  /** Called on each reconnect, the only notice that events may have been missed. */
   onConnectionReady(cb: () => void): Unsubscribe {
     return this.onConnectionEvent('ready', cb);
   }
@@ -396,9 +380,8 @@ export class WSClient {
   }
 
   /**
-   * Watch HA's area registry, which no `haventory/subscribe` topic covers. The
-   * callback takes no payload: the caller refetches. A refusal goes to
-   * `onError`, and `onOpen` fires once the watch is established.
+   * Watch HA's area registry; the callback takes no payload (refetch). Refusals go to `onError`; `onOpen` fires
+   * once established.
    */
   subscribeAreaRegistry(
     cb: () => void,

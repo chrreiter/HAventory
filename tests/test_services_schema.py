@@ -1,8 +1,5 @@
-"""Tests for service ingress schemas (voluptuous).
-
-These tests verify required fields, defaults, and basic typing at the
-Home Assistant services boundary, avoiding duplication of domain rules
-which are covered by model/repository tests.
+"""Service ingress schemas: required fields, defaults and basic types. Domain rules are tested
+elsewhere.
 """
 
 from __future__ import annotations

@@ -1,8 +1,4 @@
-"""Checks across the Python/TypeScript boundary that neither side can make alone.
-
-Each reads the card's source or build config and compares it with the constant, vocabulary
-or filename the backend holds, so a rename on one side fails here instead of in a browser.
-"""
+"""Checks across the Python/TypeScript boundary that neither side can make alone."""
 
 from __future__ import annotations
 
@@ -31,11 +27,7 @@ def _vite_config() -> str:
 
 
 def test_the_card_build_names_its_entry_after_the_loaded_file() -> None:
-    """The entry keeps the one fixed name every loader and ``_CARD_FILENAME`` use.
-
-    A hashed entry name would leave the extra module URL, the Lovelace resource and
-    the static-path check pointing at a file the build no longer writes.
-    """
+    """The entry keeps the fixed name every loader and ``_CARD_FILENAME`` use."""
     config = _vite_config()
 
     match = re.search(r"entryFileNames: '([^']+)'", config)
@@ -44,11 +36,8 @@ def test_the_card_build_names_its_entry_after_the_loaded_file() -> None:
 
 
 def test_the_card_build_puts_hashed_chunks_under_chunks() -> None:
-    """Chunks live in ``www/chunks/`` and carry a content hash.
-
-    The setup sweep and the build's own cleanup only look inside ``chunks/``, so a
-    chunk written beside the entry would never be removed. The hash is what makes
-    a changed chunk a new URL; without it a browser keeps the old one.
+    """Chunks live in ``www/chunks/`` with a content hash, where the sweeps look and so changed
+    chunks get new URLs.
     """
     config = _vite_config()
 
@@ -59,10 +48,8 @@ def test_the_card_build_puts_hashed_chunks_under_chunks() -> None:
 
 
 def test_the_card_build_writes_its_manifest_where_the_sweep_reads_it() -> None:
-    """The build manifest goes to ``chunks/manifest.json``.
-
-    The setup sweep decides which chunks are stale from it, and the release check
-    requires it in the zip. Both read that exact path.
+    """The build manifest goes to ``chunks/manifest.json``, the path the sweep and release check
+    read.
     """
     config = _vite_config()
 
@@ -70,11 +57,8 @@ def test_the_card_build_writes_its_manifest_where_the_sweep_reads_it() -> None:
 
 
 def test_the_card_build_keeps_the_eager_graph_out_of_the_entry() -> None:
-    """``manualChunks`` moves everything the entry imports into a separate chunk.
-
-    A chunk that imports the entry loads it a second time without its ``?v=`` and
-    defines every custom element twice, so the entry must import chunks and never
-    the other way round.
+    """``manualChunks`` keeps chunks from importing the entry, which would define every element
+    twice.
     """
     config = _vite_config()
 
@@ -82,11 +66,8 @@ def test_the_card_build_keeps_the_eager_graph_out_of_the_entry() -> None:
 
 
 def test_the_sidebar_icon_is_the_one_the_card_bundle_publishes() -> None:
-    """``PANEL_ICON`` names an icon set that only the card bundle registers.
-
-    A non-``mdi:`` prefix is resolved against the frontend's icon registry, so
-    the sidebar shows the mark only while the two spellings agree — and a
-    disagreement is silent, costing the entry its icon and nothing else.
+    """``PANEL_ICON`` names an icon set only the card registers; a mismatch silently drops the
+    sidebar icon.
     """
     source = (REPO_ROOT / "cards" / "haventory-card" / "src" / "ui" / "brand-icon.ts").read_text(
         encoding="utf-8"
@@ -101,12 +82,7 @@ def test_the_sidebar_icon_is_the_one_the_card_bundle_publishes() -> None:
 
 
 def test_the_card_builds_media_urls_on_the_route_the_backend_serves() -> None:
-    """The attachment route is a constant on both sides and checked by neither.
-
-    The card builds a media path itself, signs it, and puts the result straight
-    into an ``<img src>``; a disagreement here is a 404 per photo, with nothing
-    in any log to say the two spellings drifted apart.
-    """
+    """The attachment route matches on both sides."""
     source = (REPO_ROOT / "cards" / "haventory-card" / "src" / "ui" / "media.ts").read_text(
         encoding="utf-8"
     )
@@ -117,13 +93,8 @@ def test_the_card_builds_media_urls_on_the_route_the_backend_serves() -> None:
 
 
 def test_the_card_versions_media_urls_under_the_parameter_the_backend_reads() -> None:
-    """The name-token parameter is a constant on both sides and checked by neither.
-
-    Drift here fails silently in the direction that matters least at first: the
-    card keeps working, the backend simply stops seeing the token and serves
-    every attachment uncacheable. The visible symptom is a photo grid that
-    refetches on every render, which reads as a performance problem rather than
-    a renamed constant.
+    """The name-token parameter matches on both sides; drift would silently make attachments
+    uncacheable.
     """
     source = (REPO_ROOT / "cards" / "haventory-card" / "src" / "ui" / "media.ts").read_text(
         encoding="utf-8"
@@ -135,13 +106,7 @@ def test_the_card_versions_media_urls_under_the_parameter_the_backend_reads() ->
 
 
 def test_the_card_asks_for_a_row_tile_by_the_name_the_backend_accepts() -> None:
-    """The size parameter and its one value are constants on both sides.
-
-    Neither side can see the other, and the view answers an unknown ``size``
-    with a 400 — so a rename on the card turns every row tile into a broken
-    image, and a rename on the backend quietly serves the whole picture again
-    with nothing but the download size to say so.
-    """
+    """The size parameter and value match on both sides."""
     source = (REPO_ROOT / "cards" / "haventory-card" / "src" / "ui" / "media.ts").read_text(
         encoding="utf-8"
     )
@@ -157,12 +122,7 @@ def test_the_card_asks_for_a_row_tile_by_the_name_the_backend_accepts() -> None:
 
 
 def test_every_status_icon_has_a_glyph_in_the_bundle() -> None:
-    """``STATUS_ICONS`` names glyphs only the card defines.
-
-    The backend validates a status's icon against this vocabulary and the card
-    looks it up in ``ICONS``; neither can see the other. A name the card lacks
-    stores fine and then renders nothing, with no error anywhere to say why.
-    """
+    """``STATUS_ICONS`` names only glyphs the card defines."""
     source = (REPO_ROOT / "cards" / "haventory-card" / "src" / "ui" / "icons.ts").read_text(
         encoding="utf-8"
     )
@@ -172,13 +132,8 @@ def test_every_status_icon_has_a_glyph_in_the_bundle() -> None:
 
 
 def test_the_card_offers_exactly_the_vocabularies_the_backend_accepts() -> None:
-    """The management picker enumerates colours and glyphs from its own arrays.
-
-    These are the *offered* palettes, and they have to match: a card offering
-    one token more hands the user a control that fails on save, and one
-    offering fewer hides a colour the store may already hold. Beside them the
-    backend also accepts a `#rrggbb` literal, which is not a vocabulary either
-    side enumerates — the card's own picker produces it.
+    """The picker's offered colours and glyphs match the backend's vocabularies (`#rrggbb`
+    literals aside).
     """
     source = (REPO_ROOT / "cards" / "haventory-card" / "src" / "ui" / "status.ts").read_text(
         encoding="utf-8"
@@ -194,15 +149,10 @@ def test_the_card_offers_exactly_the_vocabularies_the_backend_accepts() -> None:
 
 
 def test_the_cards_built_in_statuses_are_the_ones_the_backend_seeds() -> None:
-    """``BUILT_IN_STATUSES`` mirrors ``seed_status_definitions()``, label included.
+    """``BUILT_IN_STATUSES`` mirrors ``seed_status_definitions()``, labels included.
 
-    The card draws that array until ``haventory/config`` answers, so a label
-    that differs reworded three chips for the first moment of every page load.
-    The label carries a second job since #536: a built-in still storing the
-    English the seed wrote is printed in the reader's language, and the card
-    decides that by comparing the stored label against this copy. A seed the
-    card does not know the wording of translates nowhere — every language keeps
-    the English, silently, which is the state that issue was filed about.
+    The card shows it until ``haventory/config`` answers, and (#536) translates a built-in only
+    while its stored label equals this English copy.
     """
     source = (REPO_ROOT / "cards" / "haventory-card" / "src" / "ui" / "status.ts").read_text(
         encoding="utf-8"
@@ -242,12 +192,7 @@ def test_the_cards_built_in_statuses_are_the_ones_the_backend_seeds() -> None:
 
 
 def test_the_options_flow_offers_exactly_the_pills_the_card_draws() -> None:
-    """The pill vocabulary is spelled out in both languages and must agree.
-
-    Neither side can check the other: the options flow stores names the card
-    looks up, and a name only one of them knows is dropped in silence — the
-    household ticks a pill that never appears, or loses one it never untucked.
-    """
+    """The pill vocabulary matches on both sides; a name only one knows is dropped silently."""
     source = (REPO_ROOT / "cards" / "haventory-card" / "src" / "ui" / "quick-filters.ts").read_text(
         encoding="utf-8"
     )
@@ -259,11 +204,7 @@ def test_the_options_flow_offers_exactly_the_pills_the_card_draws() -> None:
 
 
 def test_every_pill_the_options_flow_offers_carries_a_label() -> None:
-    """A selector option with no translation renders its raw wire name.
-
-    Home Assistant looks the labels up under `selector.<key>.options.<value>`,
-    so a pill added on the Python side alone reaches the form as `low_stock`.
-    """
+    """Every selector option has a translation, or it renders its raw wire name."""
     strings = json.loads(
         (REPO_ROOT / "custom_components" / "haventory" / "strings.json").read_text(encoding="utf-8")
     )
@@ -274,11 +215,7 @@ def test_every_pill_the_options_flow_offers_carries_a_label() -> None:
 
 
 def test_every_status_colour_has_a_rule_in_the_chip_stylesheet() -> None:
-    """``STATUS_COLORS`` names tones only the card can paint.
-
-    Same blind spot as the icons: a token with no rule falls back to the base
-    chip and the status renders in the wrong colour rather than failing.
-    """
+    """``STATUS_COLORS`` names only tones the card can paint."""
     source = (REPO_ROOT / "cards" / "haventory-card" / "src" / "ui" / "chip.ts").read_text(
         encoding="utf-8"
     )

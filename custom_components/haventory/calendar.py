@@ -1,8 +1,4 @@
-"""`calendar.haventory` — the dates already on items, as all-day events.
-
-A wrapper over `calendar_projection`. Occurrences are derived on read, so the
-only time-driven piece is a midnight rewrite that rolls "the next event" over.
-"""
+"""`calendar.haventory`: the dates on items as all-day events, derived on read."""
 
 from __future__ import annotations
 
@@ -105,12 +101,8 @@ class HaventoryCalendar(CalendarEntity):
     @callback
     @override
     def _async_write_ha_state(self) -> None:
-        """Write the state with the next event worked out once.
-
-        Home Assistant reads ``event`` for the state, for the attributes and for
-        the alarms it sets, all inside this call, and each read would walk the
-        whole inventory again. Nothing can change the inventory during the call,
-        so the three reads share one answer, which is dropped once it returns.
+        """Write the state, computing the next event once for the several reads Home Assistant
+        makes in this call.
         """
 
         self._event_in_write = self._next_event()
@@ -150,25 +142,14 @@ class HaventoryCalendar(CalendarEntity):
         return {area.id: area.name for area in ar.async_get(self.hass).async_list_areas()}
 
     def _items(self) -> list[Item] | None:
-        """Every item, or none while the entry is unloaded.
-
-        The whole inventory rather than a date index, which would go stale at
-        midnight with no mutation to invalidate it. Unsorted, because the
-        projection orders its own events and Home Assistant reads `event`
-        several times per state write.
-        """
+        """Every item, or none while the entry is unloaded."""
 
         runtime = find_runtime(self.hass)
         return None if runtime is None else list(runtime.repository.iter_items())
 
 
 async def _async_summaries(hass: HomeAssistant) -> Mapping[str, str]:
-    """The summary patterns, in the language the server runs in.
-
-    The server's language, because a summary is also the entity's `message`
-    attribute. Resolved once, because `CalendarEntity.event` is a synchronous
-    property.
-    """
+    """The summary patterns in the server's language (a summary is also the `message` attribute)."""
 
     resources = await async_get_translations(
         hass, hass.config.language, TRANSLATION_CATEGORY, integrations=[DOMAIN]

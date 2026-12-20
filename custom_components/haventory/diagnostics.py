@@ -1,11 +1,7 @@
-"""Config-entry diagnostics for HAventory.
+"""Config-entry diagnostics: aggregates only, no item or location bodies and none of the household's
+text.
 
-**Aggregates only — no item or location bodies at any depth, and none of the
-household's own words.** The card title and the shopping list are redacted, and
-household status slugs are replaced with indices.
-
-Home Assistant can call this on an entry whose setup failed, so no block assumes
-a loaded runtime.
+May run on an entry whose setup failed, so nothing assumes a loaded runtime.
 """
 
 from __future__ import annotations

@@ -32,11 +32,8 @@ export interface MenuAnchorRect {
 }
 
 /**
- * Viewport coordinates for the dropdown: right edge on the trigger's right
- * edge, top just below the trigger — flipped to just above it when the room
- * below the trigger runs out and the room above suffices. Both axes then
- * clamp to an 8px viewport margin, so even when neither side could hold the
- * menu whole its top entries stay on-screen and reachable.
+ * Viewport coordinates for the dropdown: right-aligned below the trigger, flipped above when only that fits,
+ * then clamped to an 8px margin.
  */
 export function placeMenu(
   trigger: MenuAnchorRect,
@@ -56,9 +53,8 @@ export function placeMenu(
 }
 
 /**
- * The ⋮ menu for the card and full-view headers, and for each list row. It
- * renders its own trigger and popover because HA's `ha-button-menu` only
- * exists inside the HA frontend.
+ * The ⋮ menu for headers and rows, with its own trigger and popover because `ha-button-menu` exists only inside
+ * HA's frontend.
  */
 @customElement('hv-overflow-menu')
 export class HVOverflowMenu extends LitElement {
@@ -80,9 +76,8 @@ export class HVOverflowMenu extends LitElement {
         background: var(--hv-primary-tint);
         color: var(--hv-on-primary-tint);
       }
-      /* Fixed, not anchored in the row: the list's row scroller clips a popup
-         and can be shorter than this menu when few rows match. placeMenu()
-         supplies the coordinates from the trigger's rect. */
+      /* Fixed, not anchored in the row: the row scroller clips popups. placeMenu() positions it from the
+         trigger. */
       .menu {
         position: fixed;
         top: var(--hv-menu-top, 0);
@@ -160,9 +155,8 @@ export class HVOverflowMenu extends LitElement {
       .scrim {
         display: none;
       }
-      /* At phone width the menu becomes a bottom sheet; the inset overrides the
-         measured coordinates. The width is NARROW_QUERY from ui/responsive.ts,
-         which CSS cannot read, so every fixed overlay flips at the same width. */
+      /* At phone width the menu becomes a bottom sheet. NARROW_QUERY (ui/responsive.ts) so every fixed overlay
+         flips at the same width. */
       @media (max-width: 700px) {
         .menu {
           inset: auto 0 0 0;
@@ -173,10 +167,8 @@ export class HVOverflowMenu extends LitElement {
           padding: 8px 0 max(8px, var(--hv-safe-bottom));
           animation: rise var(--hv-motion-sheet) var(--hv-ease-out);
         }
-        /* A sibling, not a ::before on the menu: the menu's z-index makes a
-           stacking context, so a pseudo-element wash would paint over its own
-           surface. pointer-events: none keeps an outside tap outside this
-           element's composed path, which is what closes the menu. */
+        /* A sibling, not ::before: the menu's stacking context would paint a pseudo-element over its surface.
+           pointer-events: none keeps outside taps outside, which closes the menu. */
         .scrim {
           display: block;
           position: fixed;
@@ -227,9 +219,8 @@ export class HVOverflowMenu extends LitElement {
   };
 
   /**
-   * Ancestors holding a scroll listener while the menu is open. Scroll events
-   * are not composed, so a scroller inside another shadow root never reaches a
-   * window listener; each composed ancestor is listened to directly.
+   * Ancestors with scroll listeners while open: scroll events are not composed, so each composed ancestor is
+   * listened to directly.
    */
   private _reflowTargets: EventTarget[] = [];
 

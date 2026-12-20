@@ -1,26 +1,13 @@
-// Drive the card's "Import backup" sheet end to end against a real Home
-// Assistant, and capture what the user actually sees at each step.
-//
-// Pastes a document into the sheet, picks a conflict policy, presses Preview,
-// screenshots the preview, and — only with --apply — presses Import. Without
-// --apply nothing is written: the server-side dry run is the whole point.
+// Drive the card's "Import backup" sheet against a real Home Assistant and screenshot each step.
 //
 // Usage (from the skill dir, .claude/skills/run-haventory/):
 //   node drive_import.mjs <document.json> [--policy merge|replace|skip]
 //                         [--apply] [--out <prefix>] [--path <ha-url-path>]
 //
-// Defaults: --policy merge, --out import, and — without --path — the panel-mode
-// dashboard view discovered to hold the card (card_views.mjs).
-//
-// The document is pasted verbatim and is NOT validated here — driving the
-// card's own parse-error and server-rejection paths is a supported use, so
-// malformed input is passed through on purpose.
-//
-// --apply MUTATES the instance it is pointed at. Import is all-or-nothing and
-// there is no undo; export a backup first.
-//
+// Defaults: --policy merge, --out import, and the discovered panel-mode view.
+// The document is pasted unvalidated, so malformed input exercises error paths.
+// --apply WRITES to the instance; import has no undo, so export first.
 // Reads HA_BASE_URL / HA_TOKEN from the environment or the repo-root .env.
-// Prints browser console errors (the card logs there).
 
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
@@ -95,10 +82,8 @@ const urlPath = urlPathArg ?? (await cardPath("wide", { dashboard }));
 
 // --- drive ---------------------------------------------------------------
 const browser = await chromium.launch();
-// HA's service worker activates ~30-90s into a fresh context and reloads the
-// page, which kills the JS execution context mid-run. An import run is long
-// enough to sit inside that window, so block it — at the cost of one harmless
-// `navigator.serviceWorker` console error from HA's own bundle.
+// Block HA's service worker, which reloads the page 30–90 s into a fresh context (costs one harmless console
+// error).
 const context = await browser.newContext({
   viewport: { width: 1280, height: 900 },
   serviceWorkers: "block",
@@ -143,10 +128,7 @@ await page.click('haventory-card [data-testid="card-overflow"] button');
 await page.click('haventory-card [data-testid="overflow-item"][data-id="import"]');
 await page.waitForSelector('hv-import-sheet [data-testid="import-text"]', { timeout: 10000 });
 
-// Set the value and fire `input` — the event the sheet actually listens for —
-// rather than using fill(). fill() types through the input pipeline, and a
-// full-inventory export (~1 MB) does not finish inside three minutes that way;
-// passing the string as one evaluate argument is a single round trip.
+// Set the value and fire `input`; fill() is far too slow for a ~1 MB export.
 console.log("pasting…");
 await page.locator('hv-import-sheet [data-testid="import-text"]').evaluate((el, text) => {
   el.value = text;

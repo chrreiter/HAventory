@@ -3,9 +3,8 @@ import { Store } from './store';
 import { makeMockHass, makeItem, mountStore, mountStoreWith, withFakeTimers, callCount } from '../test.utils';
 
 /**
- * Opening, scoping and closing the sockets: the four topics the card subscribes
- * to, the area and location scope it asks them for, and the Home Assistant area
- * registry it watches beside them.
+ * Opening, scoping and closing the sockets: the four topics, their area and location scope, and the HA
+ * area-registry watch.
  */
 
 /** Stores under test never wait on real backoff. */
@@ -39,9 +38,7 @@ describe('Store', () => {
     expect(hass.__subscribeCalls.length).toBe(roundOne * 2);
   });
 
-  // The subscription is scoped by location as well, so a multi-select that only
-  // reached the page query would leave the socket delivering the other
-  // locations' events — and the card would act on them.
+  // The subscription is scoped by location too; otherwise the socket would deliver other locations' events.
   it('scopes the items subscription to every selected location', async () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1' })] });
     const itemsSubscribe = () => {
@@ -97,9 +94,7 @@ describe('Store: subscription lifecycle', () => {
     expect(store.state.value.items[0]?.quantity).toBe(5);
   });
 
-  // Navigating away while the card is still loading is the tightest version of
-  // the same unmount: the watches are wired after the first load, so a dispose
-  // in between must stop them being opened at all.
+  // A dispose between the first load and the watches being wired must stop them opening.
   it('opens nothing when a dispose lands while the first load is in flight', async () => {
     const hass = makeMockHass({ items: [makeItem({ id: '1' })] });
     const store = new Store(hass, fast);
@@ -113,9 +108,7 @@ describe('Store: subscription lifecycle', () => {
   });
 });
 
-// Areas are Home Assistant's, and the card prints their names beside every
-// location path. A dashboard stays open for days, so a boot-time snapshot would
-// keep naming an area the registry has since renamed or dropped.
+// Area names come from HA's registry, so a long-open dashboard must follow renames and removals.
 describe('Store: HA area registry watch', () => {
   const AREA_EVENT = 'area_registry_updated';
 
@@ -188,11 +181,7 @@ describe('Store: HA area registry watch', () => {
     expect(store.state.value.connected).toEqual({ items: true, stats: true });
   });
 
-  /**
-   * A hass that refuses the first `refusals` `subscribe_events` calls and then
-   * delegates to the mock, counting every attempt — the point of the retry is
-   * that a second attempt happens at all.
-   */
+  /** A hass that refuses the first `refusals` `subscribe_events` calls, then delegates, counting attempts. */
   function refusingRegistry(hass: ReturnType<typeof makeMockHass>, refusals: number) {
     let attempts = 0;
     const wrapped = {
@@ -256,9 +245,8 @@ describe('Store: HA area registry watch', () => {
     }),
   );
 
-  // A dropped socket is the gap the watch itself cannot report: Home Assistant
-  // re-issues the subscriptions it held before it says `ready`, so nothing is
-  // refused and nothing re-opens, while the events fired meanwhile are gone.
+  // HA re-issues its subscriptions before `ready`, so a dropped socket is never refused, but events fired
+  // meanwhile are lost.
   it(
     're-reads the areas after a reconnect the watch never noticed',
     withFakeTimers(async () => {
@@ -284,9 +272,7 @@ describe('Store: HA area registry watch', () => {
       hass.__reconnect();
       await vi.advanceTimersByTimeAsync(300);
 
-      // Home Assistant restored the subscription itself. Opening a second one
-      // would leave two watches refetching for every registry edit, and the
-      // first one unreferenced and unstoppable.
+      // HA restored the subscription itself; a second one would leave a duplicate, unstoppable watch.
       expect(hass.__haEventSubscriberCount(AREA_EVENT)).toBe(1);
     }),
   );
@@ -301,9 +287,7 @@ describe('Store: HA area registry watch', () => {
       hass.__reconnect();
       await vi.advanceTimersByTimeAsync(1000);
 
-      // The connection outlives the card, so a listener left attached would
-      // refetch for a dead store on every reconnect for as long as the page is
-      // open.
+      // The connection outlives the card, so the listener must be detached on dispose.
       expect(callCount(hass, 'haventory/area/list')).toBe(before);
     }),
   );

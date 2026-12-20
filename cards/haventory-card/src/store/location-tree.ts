@@ -2,9 +2,8 @@ import { areaNameById } from '../ui/area';
 import type { AreaItemCount, AreaRef, LocationTreeNode } from './types';
 
 /**
- * `location/tree` promises no order, so the card sorts by name with numeric
- * collation ("Shelf 2" before "Shelf 10"), tie-broken on id for a stable order.
- * Returns a new tree.
+ * Sort by name with numeric collation, tie-broken on id (`location/tree` promises no order). Returns a new
+ * tree.
  */
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
@@ -15,8 +14,7 @@ export function sortLocationTree(nodes: readonly LocationTreeNode[]): LocationTr
 }
 
 /**
- * Whether a location's name or display path contains the filter text,
- * case-insensitively. Shared with `countLocations` so the tally matches the rows.
+ * Whether a location's name or path contains the filter text, case-insensitively; shared with `countLocations`.
  */
 export function locationMatches(node: LocationTreeNode, filterText: string): boolean {
   const needle = filterText.trim().toLowerCase();
@@ -34,11 +32,7 @@ export function countLocations(nodes: readonly LocationTreeNode[], filterText = 
   );
 }
 
-/**
- * The areas whose bands a tree shows beyond those of its locations: every one
- * holding an item placed directly in it, and `keepAreaId` (an open item form's
- * current area, which must not vanish from under it).
- */
+/** Extra area bands: areas holding directly placed items, and `keepAreaId` (an open form's area). */
 export function itemAreaIds(counts: readonly AreaItemCount[], keepAreaId: string | null = null): string[] {
   const ids = counts.filter((c) => c.direct_item_count > 0).map((c) => c.area_id);
   if (keepAreaId !== null && !ids.includes(keepAreaId)) ids.push(keepAreaId);
@@ -59,10 +53,7 @@ export interface GroupedRoots {
   ungrouped: LocationTreeNode[];
 }
 
-/**
- * Partition top-level locations by area, which only a root carries. Groups are
- * ordered by area name, tied on id.
- */
+/** Partition roots by area, ordered by area name then id. */
 export function groupRootsByArea(
   nodes: readonly LocationTreeNode[],
   areas: readonly AreaRef[],

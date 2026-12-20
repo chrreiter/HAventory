@@ -1,17 +1,8 @@
-"""What one loaded config entry owns, and how any module reaches it.
+"""What a loaded config entry owns, and how modules reach it.
 
-Per-entry state lives on the entry's `runtime_data`, which Home Assistant clears
-on unload. `hass.data[DOMAIN]` keeps only the registrations that outlive an entry.
-
-**Two lookups, and the difference matters.** `loaded_runtime` refuses unless the
-entry is `LOADED`: it is the client-facing boundary. `find_runtime` asks only
-whether a runtime exists. Teardown runs while the entry is *not* loaded (Home
-Assistant sets `UNLOAD_IN_PROGRESS` before `async_unload_entry` and clears
-`runtime_data` after it), so the final flush, the teardown broadcast and the
-subscription close callbacks go through `find_runtime`; the loaded check would
-drop the last write.
-
-Single-instance, so "the entry" is `async_entries(DOMAIN)[0]` or nothing.
+`loaded_runtime` refuses unless the entry is `LOADED` and is the client-facing lookup.
+`find_runtime` only asks whether a runtime exists; teardown runs while the entry is not loaded, so
+the final flush and teardown broadcasts must use it.
 """
 
 from __future__ import annotations
@@ -65,9 +56,8 @@ class HAventoryRuntime:
     repository: Repository
     card_title: str
     quick_filters: list[str] | None
-    # Held from a write's first change until its save has settled, and around
-    # every other save, so one save runs at a time and none lands while a
-    # failed write is being undone.
+    # Held from a write's first change until its save settles, so saves run one at a time and never
+    # during an undo.
     write_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     subscriptions: dict[ActiveConnection, dict[int, Subscription]] = field(default_factory=dict)
     # Which items were low when the last mutation was announced. Seeded at setup
@@ -99,13 +89,7 @@ def find_runtime(hass: HomeAssistant) -> HAventoryRuntime | None:
 
 
 def loaded_runtime(hass: HomeAssistant) -> HAventoryRuntime:
-    """The runtime of a `LOADED` entry, or `NotLoadedError`.
-
-    Home Assistant cannot unregister a WebSocket command, and the services stay
-    registered from `async_setup` so an automation naming one still validates,
-    so this refusal is what makes both answer `storage_error` while no entry is
-    loaded.
-    """
+    """The runtime of a `LOADED` entry, or `NotLoadedError` (surfaced as `storage_error`)."""
 
     entry = find_entry(hass)
     if entry is None:

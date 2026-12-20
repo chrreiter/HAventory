@@ -1,14 +1,8 @@
-"""The item create and update inputs, and the rules that apply them.
+"""Item create and update inputs, and the rules that apply them.
 
-A create and an update walk the one table ``_ITEM_FIELD_RULES`` in its order, so
-a field is checked the same way on both, and a rule that depends on another field
-(a due date on ``checked_out``, a reminder interval on its date) judges what the
-write leaves behind. A rule leaves the draft alone when the payload does not name
-its keys, which is how an update keeps a field. Only ``apply_item_update`` moves
-``version`` and ``updated_at``.
-
-``Item`` is frozen, so the rules edit an ``_ItemDraft`` of the client-writable
-fields, and the new item is built from it once every rule has passed.
+Both walk ``_ITEM_FIELD_RULES`` in order, so cross-field rules judge what the write leaves behind; a
+rule skips when its keys are absent. ``Item`` is frozen, so rules edit an ``_ItemDraft``. Only
+``apply_item_update`` moves ``version`` and ``updated_at``.
 """
 
 from __future__ import annotations
@@ -109,12 +103,8 @@ class ItemUpdate(TypedDict, total=False):
 
 @dataclass(slots=True)
 class _ItemDraft:
-    """The fields of ``Item`` a client writes, editable while the rules run.
-
-    Every other field (``id``, the timestamps, ``version``, ``attachments``, and
-    ``related_ids`` and ``containment``, which reach other items) is decided
-    outside the rule table, and ``tests/test_frozen_records.py`` holds this
-    list equal to ``Item``'s.
+    """The client-writable fields of ``Item``. ``tests/test_frozen_records.py`` holds this list
+    equal to ``Item``'s.
     """
 
     name: str
@@ -270,12 +260,10 @@ def _write_inspection_date(write: _ItemWrite) -> None:
 
 
 def _write_reminder(write: _ItemWrite) -> None:
-    """Apply either half of the reminder, validated against the item's other half.
+    """Apply either half of the reminder against the other.
 
-    Writing a *different* date re-anchors the series on it. Re-sending the
-    stored date must not: clients legally resend unchanged fields, and that
-    would walk a bumped month-end series off its day.
-    `Repository.bump_reminder` moves the date and keeps the anchor.
+    Only a different date re-anchors the series; a resent stored date must not, or a month-end
+    series drifts.
     """
 
     payload = write.payload
@@ -326,12 +314,8 @@ _NOTE_RULES: Final[
 
 
 def _write_notes(write: _ItemWrite) -> None:
-    """The three notes, judged on the function each one belongs to.
-
-    Runs after the rules that decide the functions, and reads the draft: a write
-    can end a function without naming any of its keys (``_write_reminder`` returns
-    early then). A note the write does not name goes with its function; one it
-    names while the function is unused is refused.
+    """The three notes, judged on the draft's functions after those rules ran. An unnamed note
+    goes with its function; one named on an unused function is refused.
     """
 
     draft = write.draft
@@ -346,16 +330,10 @@ def _write_notes(write: _ItemWrite) -> None:
 
 
 def _write_location(write: _ItemWrite) -> None:
-    """Place the item in a location, in an area, inside another item, or nowhere.
+    """Place the item in a location, an area, a container, or nowhere.
 
-    ``location_id``, ``area_id`` and ``container_id`` are one placement: naming
-    one as a value clears the other two, naming two as values is refused, and
-    naming one as null leaves the others alone. The area is not checked against
-    Home Assistant here, which this table cannot reach; ``ops`` does that for the
-    writes that change it. Whether a container would hold itself is the
-    repository's to check, since it needs every item's contents. The path is
-    rebuilt from the tree on every write; the repository derives a contained
-    item's path from its containers afterwards.
+    The three ids are one placement: a value clears the other two, two values are refused, a null
+    leaves the rest alone. Area existence is checked in ``ops``; container cycles in the repository.
     """
 
     draft = write.draft
@@ -424,9 +402,8 @@ def _write_low_stock_threshold(write: _ItemWrite) -> None:
 
 
 def _write_custom_fields(write: _ItemWrite) -> None:
-    """Patch the map by key: a create names it whole, an update by set and unset.
-
-    The key cap bounds the resulting map, and only when the write grew it.
+    """Patch the map: a create names it whole, an update by set and unset. The key cap applies
+    only when the map grew.
     """
 
     draft = write.draft
@@ -452,9 +429,7 @@ def _write_custom_fields(write: _ItemWrite) -> None:
         )
 
 
-#: Every item field a client writes, and its rule. A create and an update walk
-#: this one table in this order; a rule leaves the draft alone when the write
-#: names none of its keys.
+#: Every client-writable item field and its rule, walked in this order by create and update.
 _ITEM_FIELD_RULES: Final[tuple[Callable[[_ItemWrite], None], ...]] = (
     _write_name,
     _write_description,

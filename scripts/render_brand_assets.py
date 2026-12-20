@@ -1,24 +1,14 @@
 #!/usr/bin/env python3
 """Render the brand artwork Home Assistant serves, from the card's own mark.
 
-The mark is the geometry the card already carries (`HOUSE` + `CRATES` + `HANDLES` in
-`cards/haventory-card/src/ui/brand-icon.ts`, joined into one `d`), so the artwork
-is the sidebar icon's own outline.
-
-Everything lands in `custom_components/haventory/brand/`, which Home Assistant serves
-at `/api/brands/integration/haventory/<file>` in preference to the brands CDN. Eight
-files, the full set that route recognises:
-
-- `icon.png` / `icon@2x.png` — the square mark, 256 and 512
-- `logo.png` / `logo@2x.png` — the mark beside the word, 256 and 512 tall
-- `dark_icon*.png` / `dark_logo*.png` — the same artwork in the dark-theme palette
-
-Run it after any change to the mark:
+The mark comes from `cards/haventory-card/src/ui/brand-icon.ts`; output goes to
+`custom_components/haventory/brand/` (icon, logo, and dark variants at 1x and 2x).
+Run after any change to the mark:
 
     uv run python scripts/render_brand_assets.py
 
-The rasteriser is written out longhand and the wordmark comes in as outlines
-(`scripts/brand_wordmark.py`), because `uv sync` installs no imaging library or font.
+No imaging library or font is needed: the rasteriser is built in and the
+wordmark is outlines (`scripts/brand_wordmark.py`).
 """
 
 from __future__ import annotations
@@ -83,11 +73,7 @@ def palettes(social_preview: str) -> tuple[Palette, Palette]:
 
 
 def mark_path_from_typescript(source: str) -> str:
-    """Join the mark's three groups the way the computed `HAVENTORY_MARK_PATH` does.
-
-    The counts are checked: a pattern that matched fewer elements would render a
-    mark missing a crate.
-    """
+    """Join the mark's three groups like `HAVENTORY_MARK_PATH`, checking the counts."""
     house = _declared_strings(source, "HOUSE")
     crates = _declared_strings(source, "CRATES")
     handles = _declared_strings(source, "HANDLES")
@@ -115,11 +101,7 @@ def brand_color_from_social_preview(source: str) -> str:
 
 
 def _declared_strings(source: str, name: str) -> list[str]:
-    """Read `const NAME = …;` as its string literals, one entry per top-level comma.
-
-    Scanning for quotes survives a reformat: `'a' + 'b'` is one entry and a trailing
-    comma adds none.
-    """
+    """Read `const NAME = …;` as its string literals, one entry per top-level comma."""
     match = re.search(rf"^const {name} =(.*?);$", source, re.MULTILINE | re.DOTALL)
     if match is None:
         raise SystemExit(f"{name} is no longer declared in brand-icon.ts")
@@ -285,11 +267,7 @@ def _read_segment(cursor: _Cursor, command: str, current: Point) -> Segment:
 
 
 def flatten(subpath: Subpath, tolerance: float) -> list[Point]:
-    """Turn a subpath into a polygon that stays within `tolerance` of it.
-
-    The closing edge is left implicit: a filled subpath closes itself, and the
-    consumers here wrap the last point back to the first.
-    """
+    """Flatten a subpath into a polygon within `tolerance`; the closing edge is implicit."""
     if not subpath.segments:
         return []
 
@@ -307,9 +285,8 @@ def flatten(subpath: Subpath, tolerance: float) -> list[Point]:
 def quad_points(quad: Quad, tolerance: float) -> list[Point]:
     """Sample a quadratic, both endpoints included, finely enough for `tolerance`."""
     (x0, y0), (cx, cy), (x1, y1) = quad.start, quad.control, quad.end
-    # A quadratic sits furthest from its chord at the midpoint, by half the vector
-    # from that midpoint to the control point; splitting it into `n` even pieces
-    # divides that by `n` squared, which is what this solves for.
+    # A quadratic's max deviation from its chord is half the midpoint-to-control distance, divided
+    # by n² when split into n pieces.
     deviation = math.hypot(cx - (x0 + x1) / 2.0, cy - (y0 + y1) / 2.0) / 2.0
     count = 1 if deviation <= tolerance else math.ceil(math.sqrt(deviation / tolerance))
     points: list[Point] = []
@@ -413,11 +390,7 @@ def moved(groups: Groups, scale: float, dx: float, dy: float) -> Groups:
 
 
 def _place(mark: list[list[Point]], word: list[list[Point]]) -> tuple[Groups, float]:
-    """Set the mark beside the word; also report what the mark was scaled by.
-
-    The word arrives with its baseline on y=0, which is what both measurements below
-    are taken against.
-    """
+    """Set the mark beside the word (baseline at y=0); also return the mark's scale."""
     _, top, right, bottom = bounds([mark])
     scale = MARK_TO_CAP_HEIGHT * WORDMARK_CAP_HEIGHT / (bottom - top)
     placed = moved(
@@ -432,11 +405,7 @@ def _place(mark: list[list[Point]], word: list[list[Point]]) -> tuple[Groups, fl
 def lockup(mark_path: str, word_path: str, height: int) -> tuple[Groups, int]:
     """The mark beside the word, trimmed to a strip `height` pixels tall.
 
-    Flattening happens twice. How large an output pixel is differs between the mark's
-    coordinates and the word's, and neither is known until the two have been set
-    against each other — but the proportions of the lockup do not depend on how finely
-    the curves were sampled, so a coarse pass answers that, and the pass that gets
-    rasterised is flattened against the answer.
+    A coarse pass fixes the proportions, then the final pass is flattened at output resolution.
     """
     draft, scale = _place(flattened(mark_path, 1.0), flattened(word_path, 1.0))
     _, top, _, bottom = bounds(draft)
@@ -449,12 +418,7 @@ def lockup(mark_path: str, word_path: str, height: int) -> tuple[Groups, int]:
 
 
 def on_square(groups: Groups, size: int) -> Groups:
-    """Scale the artwork's own bounds to fill `size` on its longer axis, centred.
-
-    Brands asks for a square icon trimmed to "the minimum amount of empty space". The
-    mark is a shade wider than it is tall, so the two are only satisfiable together:
-    it touches the canvas left and right, and the remainder is centred.
-    """
+    """Scale the artwork to fill `size` on its longer axis, centred."""
     left, top, right, bottom = bounds(groups)
     scale = size / max(right - left, bottom - top)
     return moved(
@@ -466,12 +430,7 @@ def on_square(groups: Groups, size: int) -> Groups:
 
 
 def on_strip(groups: Groups, height: int) -> tuple[Groups, int]:
-    """Scale to `height` and trim to the ink, which is what a logo is asked to be.
-
-    Nothing is centred and no margin is added: the artwork touches all four edges, so
-    whatever lays the logo out downstream is sizing the mark and not the whitespace
-    around it.
-    """
+    """Scale to `height` and trim to the ink, with no margin."""
     left, top, right, bottom = bounds(groups)
     scale = height / (bottom - top)
     width = max(1, round((right - left) * scale))
@@ -548,11 +507,8 @@ def _scan(row_edges: list[_Edge], y: float, coverage: list[float], weight: float
 
 
 def rasterize(polygons: list[list[Point]], width: int, height: int) -> list[list[int]]:
-    """Fill `polygons` under the nonzero rule into a `width`x`height` coverage map.
-
-    Nonzero is what makes the crates holes rather than blocks — the same rule
-    `ha-svg-icon` leaves at its default, and the reason the card winds them against
-    the house. Reversing a crate here would fill it in, exactly as it would there.
+    """Fill `polygons` under the nonzero rule into a `width`x`height` coverage map (as
+    `ha-svg-icon` does).
     """
     buckets = _by_row(_edges(polygons), height)
     weight = 1.0 / SUBSAMPLES
@@ -636,12 +592,7 @@ OPAQUE = 255
 
 
 def _over(rows: list[bytearray], coverage: list[list[int]], color: str) -> None:
-    """Paint one flat colour onto `rows` through `coverage`, source-over.
-
-    The groups of a lockup do not overlap, so this is only ever compositing ink onto
-    nothing — but a layout that let them touch would otherwise put a hard edge where
-    the two meet, and the straight-alpha arithmetic below has no such seam.
-    """
+    """Paint one flat colour onto `rows` through `coverage`, source-over."""
     red, green, blue = _rgb(color)
     for row, alphas in zip(rows, coverage, strict=True):
         for index, alpha in enumerate(alphas):

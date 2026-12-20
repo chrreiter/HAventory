@@ -9,16 +9,15 @@ import type { HvEvent } from '../events';
 import '../components/hv-lightbox';
 
 /**
- * The photo tile and the document row, shared by the editor and the detail
- * sheet. An import can carry references whose files this install never got, so
- * both mark a missing file the same way rather than handing out a URL that 404s.
+ * The photo tile and document row shared by the editor and detail sheet. Missing files (from an import) are
+ * marked rather than linked.
  */
 
 const classes = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' ');
 
 /**
- * The document row's leading glyph, which must not give up width to the name.
- * Usage: `static styles = [tokens, base, docIcon, css\`...\`]` on a `documents` list.
+ * The document row's leading glyph, which must not shrink. Usage: `static styles = [tokens, base, docIcon,
+ * css\`...\`]`.
  */
 export const docIcon = css`
   .documents .doc-icon {
@@ -60,8 +59,8 @@ export interface PhotoFigure extends AttachmentFile {
 }
 
 /**
- * One tile of a picture strip, or nothing to show. `extra` (the editor's remove
- * and reorder controls) is drawn in every state: a missing file is still clearable.
+ * One picture tile, or nothing. `extra` (remove and reorder) draws in every state, so a missing file can be
+ * cleared.
  */
 export function renderPhotoFigure(
   photo: PhotoFigure,
@@ -106,10 +105,7 @@ export interface DocumentRowStyle {
   openTitle?: string;
 }
 
-/**
- * One row of a document list. The link is an anchor to the already-signed URL,
- * since a popup blocker eats a tab opened after awaiting a signature.
- */
+/** One document row, an anchor to the pre-signed URL (a tab opened after awaiting is popup-blocked). */
 export function renderDocumentRow(
   doc: AttachmentFile,
   style: DocumentRowStyle,

@@ -58,9 +58,7 @@ describe('t', () => {
   });
 
   it('falls back to English for a key a dictionary has not reached yet', () => {
-    // What a community dictionary looks like on the day it arrives: a handful
-    // of keys, and everything else still English rather than `hv.action.retry`
-    // printed on a button.
+    // A partial community dictionary falls back to English per key.
     const partial: Dictionary = { 'hv.action.refresh': 'Rafraîchir' };
     (DICTIONARIES as Record<string, Dictionary>).fr = partial;
     try {
@@ -75,9 +73,7 @@ describe('t', () => {
 
 describe('loaderText', () => {
   it('says what t() would, in every language and for every tag a profile can carry', () => {
-    // The build copies these keys into the core chunk, and the tests read that
-    // copy. A key or a language it left out is a word in the wrong language at
-    // the one moment the card can say nothing else.
+    // The build's loader copy includes every key and language.
     const keys = Object.keys(en).filter((key): key is LoaderKey => key.startsWith('hv.loader.'));
     expect(keys.length).toBeGreaterThan(0);
     for (const tag of [...Object.keys(DICTIONARIES), 'de-CH', 'DE', 'sv', undefined]) {
@@ -105,11 +101,7 @@ describe('tn', () => {
   });
 
   it('renders every counted string the way a one/other split rendered it', () => {
-    // `Intl.PluralRules` is a wider mechanism than the two forms it reads, and
-    // the point of it is a language whose rules differ. For a language whose
-    // rules agree with the split — which is every language shipping today —
-    // nothing may move, so this walks every registered dictionary and every
-    // counted key at the three counts that separate the two forms.
+    // For today's languages, `Intl.PluralRules` changes nothing at the counts that separate the two forms.
     const bases = [...new Set(Object.keys(en).filter((key) => key.endsWith('.other')))].map(
       (key) => key.slice(0, -'.other'.length) as PluralKey,
     );

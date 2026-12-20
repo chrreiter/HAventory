@@ -219,9 +219,7 @@ describe('hv-bulk-bar: per-operation result', () => {
   });
 
   it('agrees with a single failure, irregular verb and all', async () => {
-    // The only irregular-verb call site in the card (`was`/`were`), and the
-    // only place `counted` is asked for "1 failed row". Both are rendered with
-    // plural counts everywhere else, so nothing else would catch a regression.
+    // The only irregular-verb call site (`was`/`were`) and the only "1 failed row".
     const el = await mount({
       selectedItems: [makeItem({ id: 'a', name: 'Multimeter' })],
       result: { label: 'Move', succeeded: 4, failed: [failure('a', 'conflict')] },

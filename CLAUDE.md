@@ -142,9 +142,12 @@ sudo) rather than running the gate through the Windows one.
   it), and no reserved `LogRecord` keys: `item_name`, not `name`.
 - **User-facing text is never a literal**: [`CONTRIBUTING.md`](CONTRIBUTING.md) →
   "Conventions" and "Adding a language" carry the rule and the shape.
-- **Comments encode constraints, not history**, and everything written for this repository
-  uses plain words rather than stock AI-review vocabulary, issues and PR bodies included.
-  `CONTRIBUTING.md` → "Comments explain constraints, not history" is the rule in full.
+- **Comments encode constraints, not history, and stay short**: a docstring is one summary
+  line plus a short paragraph only where a constraint needs it, a comment a line or two. No
+  rationale essays, no restating the code, no listing what a test already names. Everything
+  written for this repository uses plain words rather than stock AI-review vocabulary, issues
+  and PR bodies included. `CONTRIBUTING.md` → "Comments explain constraints, not history" is
+  the rule in full.
 - **Conventional Commits**; small, focused commits. Update `README.md` when behavior changes,
   and report out-of-scope findings under a "Follow-ups" note rather than fixing them.
 - Naming: package and domain `haventory`, services `haventory.*`, built assets served at

@@ -1,10 +1,6 @@
 import { vi } from 'vitest';
 
-/**
- * The runtime arrives only when the last block here lets it, so every case
- * before that meets a host that is still waiting for it: a dashboard opened on
- * a slow link, where the card's own share of the blank was three seconds.
- */
+/** Every case before the last block meets a host whose runtime has not arrived yet. */
 const runtimeGate = vi.hoisted(() => {
   let open = (): void => undefined;
   const opened = new Promise<void>((resolve) => (open = resolve));
@@ -78,10 +74,8 @@ describe('haventory-card while its runtime is loading', () => {
     expect(q(el, '[data-testid="card-placeholder-title"]')).toBeNull();
   });
 
-  // jsdom lays nothing out, so the sizing is read off the stylesheet. One rule
-  // sizes the frame and the shell that replaces it, in a sections cell and in
-  // a masonry column alike, so the swap moves no edge; the body takes what the
-  // head leaves.
+  // jsdom lays nothing out, so sizing is read off the stylesheet: one rule sizes frame and shell alike, so the
+  // swap moves no edge.
   it('is sized by the rule that sizes the shell replacing it', async () => {
     const el = await mountCard({});
     const css = componentCss('haventory-card');

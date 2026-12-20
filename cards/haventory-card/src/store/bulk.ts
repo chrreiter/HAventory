@@ -35,8 +35,8 @@ export interface BulkOptions {
 }
 
 /**
- * Send `ops` to the backend a chunk at a time, collecting what succeeded and
- * what failed. Each succeeded item goes to `deps.apply` as its chunk lands.
+ * Send `ops` a chunk at a time, collecting successes and failures; each success goes to `deps.apply` as its
+ * chunk lands.
  */
 export async function runBulk(
   ops: BulkOperation[],
@@ -76,10 +76,8 @@ export async function runBulk(
           failed.push({ op, error: result.error ?? unknownBulkError(), itemId: opTargetId(op) });
         }
       }
-      // A conforming server answers every op_id, and refuses the whole call
-      // when one repeats. An op left unanswered all the same (a backend of
-      // another version, a cut frame) is reported rather than dropped from
-      // both lists.
+      // A conforming server answers every op_id; an unanswered one (version skew, cut frame) is reported as
+      // failed.
       for (const op of chunk) {
         if (!(op.op_id in results)) {
           failed.push({

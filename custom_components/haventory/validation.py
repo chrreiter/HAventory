@@ -1,13 +1,9 @@
-"""Field-level validation, shared by every surface that accepts input.
+"""Field-level validation shared by every input surface, so a value is refused with one message
+naming the field.
 
-A WebSocket command, a service call and an import document refuse the same value
-with the same message, and that message names the field, because all three call
-these. Nothing here knows an entity's shape: a check that builds an ``Item``, a
-status or an attachment lives beside that shape in ``models.py``.
-
-Most caps refuse growth past the stored value rather than the value itself, so
-an item that predates a cap can still be edited. ``tests/test_item_form_caps.py``
-holds the caps equal to the card editor's copies.
+Knows no entity shape; those checks live in ``models.py``. Most caps refuse growth past the stored
+value, so older items stay editable. ``tests/test_item_form_caps.py`` holds the caps equal to the
+card editor's.
 """
 
 from __future__ import annotations
@@ -140,23 +136,16 @@ def _trimmed_unique(texts: Iterable[str], *, casefold: bool) -> list[str]:
 
 
 def normalize_tags(tags: list[str] | None) -> list[str]:
-    """Lowercase, trim, and de-duplicate a list of tags, preserving order.
-
-    The tolerant reader for an import document: a ``None`` entry is skipped and
-    any other value is read as its text. A client's tag list goes through
-    :func:`validate_tags` or :func:`selected_tags`, which refuse a value that is
-    not a list of strings, and fold it the same way.
+    """Lowercase, trim and de-duplicate tags in order. The tolerant import reader; clients go
+    through :func:`validate_tags`.
     """
 
     return _trimmed_unique((str(raw) for raw in tags or () if raw is not None), casefold=True)
 
 
 def validate_required_name(value: object) -> str:
-    """A name that survives a trim, or a ``ValidationError``. Returns it trimmed.
-
-    Shared by the write and load paths, so a stored row with a missing, null or
-    blank name is refused rather than read as ``""`` or ``"None"``. Not the
-    length cap, which the load path does not apply.
+    """Return the trimmed name, refusing missing, null or blank. Shared by write and load paths;
+    no length cap.
     """
 
     if not isinstance(value, str) or not value.strip():
@@ -185,13 +174,8 @@ def validate_custom_fields(
     previous: Mapping[str, ScalarValue] | None = None,
     field_name: str = "custom_fields",
 ) -> None:
-    """Validate custom field keys and values are scalars of allowed types.
-
-    ``field_name`` is the key the caller sent, named in the shape refusal; the
-    caps name ``custom_fields`` because they bound the item's map.
-
-    The caps refuse *growth* past ``previous``, the map the item already
-    carries, so an item that predates a cap can still be edited.
+    """Validate custom field keys and scalar values. ``field_name`` names the key in the shape
+    refusal; caps apply to growth past ``previous``.
     """
 
     if not isinstance(values, dict):
@@ -230,11 +214,7 @@ def validate_custom_fields(
 
 
 def validate_tags(tags: object, *, previous: Collection[str] = ()) -> list[str]:
-    """Normalize an item's tag list and enforce the tag caps. ``None`` clears it.
-
-    The caps apply to what the edit adds beyond ``previous``, the item's current
-    tags, so an item that predates them can still be edited down.
-    """
+    """Normalize tags and enforce the caps on growth past ``previous``. ``None`` clears."""
 
     normalized = normalize_string_list(tags, field_name="tags", casefold=True)
     previous_tags = set(previous)
@@ -255,10 +235,8 @@ def validate_tags(tags: object, *, previous: Collection[str] = ()) -> list[str]:
 
 
 def require_string_list(value: object, *, field_name: str) -> list[str]:
-    """Return a caller's list of strings unchanged; ``None`` is the empty list.
-
-    A bare string is refused rather than iterated as its characters. Nothing is
-    trimmed or de-duplicated, so a reorder naming one member twice is refused.
+    """Return a list of strings unchanged; ``None`` is empty. A bare string is refused, and
+    duplicates are not removed.
     """
 
     if value is None:
@@ -306,10 +284,8 @@ def validate_due_date_rules(*, checked_out: bool, due_date: str | None) -> str |
 
 
 def validate_note(value: object, *, field_name: str) -> str | None:
-    """A function's note: trimmed, empty reads as none, one line, within its cap.
-
-    A break is anything ``str.splitlines`` splits on, so a vertical tab or a
-    Unicode line separator cannot split a calendar summary either.
+    """A function's note: trimmed, empty is none, one line (any ``str.splitlines`` break is
+    refused), within its cap.
     """
 
     if value is None:
@@ -382,11 +358,8 @@ def validate_optional_date(value: str | None, *, field_name: str) -> str | None:
 def validate_optional_text(
     value: object, field_name: str, *, max_length: int | None = None, previous: str | None = None
 ) -> None:
-    """Ensure an optional free-text field is a string or None, within its cap.
-
-    The cap refuses growth past ``previous``, the stored value, so an item that
-    predates the cap can still be edited. No ``max_length`` is the restore mode:
-    an import is held to the type only (``docs/data_shapes.md`` → "Input caps").
+    """An optional string within its cap on growth past ``previous``. No ``max_length`` is
+    restore mode (type only).
     """
     if value is None:
         return

@@ -1,7 +1,6 @@
 /**
- * Compact relative times ("2 hr. ago") and short dates, from `Intl` in the
- * language in force. `numeric: 'always'` so "1 day ago" never reads "yesterday"
- * beside "2 days ago".
+ * Compact relative times and short dates via `Intl`. `numeric: 'always'` so "1 day ago" never reads
+ * "yesterday".
  */
 
 import { language, t } from '../i18n';
@@ -64,8 +63,8 @@ export function relativeTime(iso: string | null | undefined, now: number = Date.
 }
 
 /**
- * A `YYYY-MM-DD` date short, with the year only outside the current one. An em
- * dash when unset; anything that is not a real date is shown as stored.
+ * A short `YYYY-MM-DD`, with the year only outside the current one; an em dash when unset, anything invalid as
+ * stored.
  */
 export function formatDate(date: string | null | undefined, now: number = Date.now()): string {
   if (!date) return '—';

@@ -1,8 +1,6 @@
 /**
- * One module-level timer for "the day has turned over", shared by everything
- * that renders a date. The date predicates read the clock at render time, so
- * without a tick a card left open shows yesterday's chips; one timer rather
- * than one per row, which would all fire at the same instant.
+ * One shared timer for the day turning over, so open cards re-render date chips; one timer instead of one per
+ * row.
  */
 
 import { toIsoDate } from './relative-time';

@@ -153,9 +153,7 @@ describe('hv-organize-statuses: the tab', () => {
     ).toBe(true);
   });
 
-  // The backend takes label, colour and icon changes for any slug, the default
-  // included — a household that wants a quieter "OK", or one in its own
-  // language, has to be able to say so. Only the delete stays withheld.
+  // Any status's label, colour and icon can change, the default included; only its delete is withheld.
   it('withholds delete from the default status but not the rename', async () => {
     const { el, sr } = await mount();
 
@@ -210,9 +208,7 @@ describe('hv-organize-statuses: the tab', () => {
     });
   });
 
-  // One question, one idiom, whichever branch it is: a modal for the unused
-  // status beside an inline disclosure for the in-use one puts the lighter
-  // ceremony on the consequential path.
+  // Both delete branches use the same inline disclosure.
   it('asks in the same disclosure when nothing carries the status', async () => {
     const { el, sr } = await mount();
 
@@ -284,9 +280,7 @@ describe('hv-organize-statuses: the tab', () => {
     });
   });
 
-  // A tone is a tint plus the ink that reads on it. Painting only the tint left
-  // the five light tones near-identical on white and near-black in dark, where
-  // they are washes never meant to stand on their own.
+  // A tone paints both tint and ink.
   it('paints each swatch as a miniature chip carrying the glyph being chosen', async () => {
     const { el, sr } = await mount();
     await openNew({ el, sr });
@@ -312,9 +306,7 @@ describe('hv-organize-statuses: the tab', () => {
     }
   });
 
-  // The eleventh swatch is the household's own colour. It is the only control
-  // on the card that produces a value the ten tokens cannot express, so what
-  // matters is that the value reaches the backend as typed.
+  // A custom colour reaches the backend as typed.
   it('sends a colour picked outside the ten as the literal it is', async () => {
     const { el, sr, hass } = await mount();
 
@@ -394,9 +386,7 @@ describe('hv-organize-statuses: the tab', () => {
     }
   });
 
-  // Two statuses labelled the same are indistinguishable in every row badge,
-  // filter chip and select — only the slug tells them apart, and the slug is
-  // what this editor hides.
+  // Duplicate labels are refused, since the slug is hidden.
   it('warns when a label collides with one already in use, without blocking it', async () => {
     const { el, sr } = await mount();
     await openNew({ el, sr });
@@ -447,9 +437,7 @@ describe('hv-organize-statuses: the tab', () => {
     expect(preview?.getAttribute('title')).toBe('lent_out_to_the_neighbours');
   });
 
-  // The sentence naming where 40 items are about to go carried .note's tertiary
-  // grey, which measures 2.5:1 over the guard's fill. It is the guard's own
-  // message, so it takes the guard's ink.
+  // The guard's message uses the guard's ink for contrast.
   it('inks the guard message with the guard, not with a note grey', async () => {
     const { el, sr } = await mount({
       items: [makeItem({ id: 'i8', name: 'Ladder', status: 'missing' })],
@@ -477,18 +465,14 @@ describe('hv-organize-statuses: the tab', () => {
   });
 });
 
-// Every disclosure renders after the row that opened it, inside a `.body` that
-// scrolls, so one opened from a row near the bottom lands below the fold and
-// the tap reads as having done nothing.
+// A disclosure opened near the bottom of the scrolling `.body` scrolls into view.
 describe('hv-organize-statuses: disclosures come into view', () => {
   const items = [
     makeItem({ id: '1', tags: ['battery'], category: 'Tools' }),
     makeItem({ id: '2', tags: ['aa'], category: 'Consumables', status: 'missing' }),
   ];
 
-  // jsdom performs no layout and implements no `scrollIntoView`, so these pin
-  // the call and its options; whether the element ends up visible is a live
-  // check.
+  // jsdom has no layout or `scrollIntoView`, so pin the call and its options.
   type Scrollable = { scrollIntoView?: (options?: unknown) => void };
   let scrolls: { el: Element; options: unknown }[] = [];
   beforeEach(() => {
@@ -504,9 +488,7 @@ describe('hv-organize-statuses: disclosures come into view', () => {
 
   const scrolled = () => scrolls.map((s) => s.el);
 
-  // The destructive one: it stands between a tap and every item on a status
-  // being reassigned, so rendering it off-screen makes delete look broken and
-  // invites the second tap.
+  // The delete guard scrolls into view.
   it('brings the status delete guard into view', async () => {
     const { el, sr } = await mount({ items });
     const row = all(sr, '[data-testid="status-row"]').find((r) => r.dataset.value === 'missing');
@@ -514,9 +496,7 @@ describe('hv-organize-statuses: disclosures come into view', () => {
     await settle(el);
 
     expect(scrolled()).toEqual([q(sr, '[data-testid="status-guard"]')]);
-    // 'nearest' scrolls no further than it must, so a disclosure already on
-    // screen does not move; no `behavior`, so there is no motion to gate on a
-    // reduced-motion preference.
+    // 'nearest' scrolls only as needed, with no `behavior` to gate on reduced motion.
     expect(scrolls[0]?.options).toEqual({ block: 'nearest' });
     // A guard announces itself through role="alert" and takes no focus.
     expect(q(sr, '[data-testid="status-guard"]')?.contains(sr.activeElement)).toBe(false);
@@ -531,10 +511,8 @@ describe('hv-organize-statuses: disclosures come into view', () => {
   });
 });
 
-// The store keeps the built-in three in English because they are data a
-// household owns and edits; the card prints the reader's word for one nobody
-// has renamed. This tab is where the two meet, and the only place the
-// translation could be written back by accident.
+// Seeded statuses are stored in English and displayed translated; this tab must never write the translation
+// back.
 describe('hv-organize-statuses: in German', () => {
   const ladder = makeItem({ id: 'i1', name: 'Leiter', status: 'missing' });
 
@@ -572,9 +550,7 @@ describe('hv-organize-statuses: in German', () => {
     expect(q(sr, '[data-testid="status-shown"]')?.textContent?.trim()).toBe('Fehlt');
   });
 
-  // Rule two, and the reason the box holds English at all: a household that
-  // opened this editor and pressed save would otherwise have renamed all three
-  // for every member, in one language, permanently.
+  // The edit box holds the stored English, so saving unchanged does not rename the status for everyone.
   it('saves an untouched label back exactly as stored', async () => {
     setLanguage('de');
     const { el, sr, hass } = await mount();
@@ -588,9 +564,7 @@ describe('hv-organize-statuses: in German', () => {
     ]);
   });
 
-  // The stored English is on no screen, so a warning about it would name a word
-  // the reader cannot see; the word they can see is the one that would leave
-  // two chips reading the same thing.
+  // The duplicate warning names the displayed word, not the stored English.
   it('warns about a collision with the word on the chips, not the one in the store', async () => {
     setLanguage('de');
     const { el, sr } = await mount();

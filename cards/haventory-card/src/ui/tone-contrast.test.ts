@@ -5,15 +5,8 @@ import { STATUS_COLORS, hexToneStyle, inkOn } from './status';
 import { componentCss, defined } from '../test.utils';
 
 /**
- * Every status tone has to stay readable, in both themes.
- *
- * A chip's label is 12px, so WCAG AA asks 4.5:1 — and half the tones are drawn
- * as a translucent tint, whose declared colour is not the colour anyone sees.
- * Each one is composited onto the surface it sits on before being measured,
- * which is what the eye does and what a plain reading of the token does not.
- *
- * This is checked against the token text rather than a rendered page because
- * jsdom computes no colours: it would report the `var(...)` back unresolved.
+ * Every status tone meets WCAG AA (4.5:1 for 12px labels) in both themes, compositing translucent tints onto
+ * their surface first. Checked against token text, since jsdom resolves no colours.
  */
 
 const source = tokens.cssText;
@@ -106,15 +99,7 @@ const channel = (v: number) => {
   return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 };
 
-/**
- * CIE L*a*b*, D65 — the space the ΔE below is measured in.
- *
- * Contrast answers "can this be read", which is a different question from "are
- * these two the same colour": two fills can differ by any amount of hue at an
- * identical luminance and score 1:1 against each other. Lab is roughly
- * perceptually uniform, so a plain distance in it stands in for how far apart
- * two fills look.
- */
+/** CIE L*a*b* (D65), where distance approximates perceived colour difference. */
 const WHITE_D65 = [0.95047, 1.0, 1.08883] as const;
 
 function lab([r, g, b]: Rgb): [number, number, number] {
@@ -169,14 +154,7 @@ describe('status tone contrast', () => {
     }
   }
 
-  // A tone is only "the household's own colour" if it cannot be mistaken for
-  // one of the card's fixed marks. The blue pair is where that nearly failed:
-  // the light tone *was* the state chip's tint and the strong tone was byte-for-
-  // byte the blue the card paints its own actions with.
-  // Measured, not merely unequal: a nudge that left the two tokens holding
-  // different hex and the same colour would satisfy `not.toEqual` and ship the
-  // collision back. A ΔE floor of 8 is a few times the just-noticeable step —
-  // a difference nobody has to look for.
+  // Household tones must be distinguishable from the card's fixed marks: a ΔE floor of 8, not just unequal hex.
   const MIN_SEPARATION = 8;
   const PAIRS: [string, string][] = [
     ['--hv-tone-blue-bg', '--hv-primary-tint'],
@@ -211,12 +189,7 @@ describe('status tone contrast', () => {
   });
 });
 
-/**
- * The fixed vocabulary beside the household's: the fills in `ui/chip.ts` that
- * mean the same thing in every install. They carry the same 12px label the
- * tones above do and are measured the same way, so a token moved for one
- * palette cannot quietly drop the other below AA.
- */
+/** The fixed fills in `ui/chip.ts`, held to the same AA bar as the tones. */
 describe('chip variant contrast', () => {
   const decls = declarations();
 
@@ -245,14 +218,7 @@ describe('chip variant contrast', () => {
   }
 });
 
-/**
- * The app bar's selection fill and the Add pill's ink.
- *
- * Both sit on white in the same component: the bar fills with the token and
- * carries white text, the pill is a white fill that carries the token as ink.
- * `--hv-primary-darker` is a light blue in the dark theme, written as ink for a
- * dark surface, and measured about 2:1 in both of these places.
- */
+/** The app bar's selection fill (white text) and the Add pill's ink (on white), both from one token. */
 describe('primary-strong contrast', () => {
   const decls = declarations();
   const WHITE: Rgb = [255, 255, 255];
@@ -277,14 +243,8 @@ describe('primary-strong contrast', () => {
 });
 
 /**
- * The two texts the selection bar sets beside its count: the "of N matching"
- * subcount and the "Load all N to select" button.
- *
- * White on the bar's fill leaves little room (4.8:1 against the 4.5 that 12.5px
- * text needs), so anything laid between the text and the fill counts. Read from
- * the component's own rules rather than restated here, because the failure was a
- * fade on one and a white wash under the other, and a copy of the numbers would
- * have passed while the stylesheet drifted.
+ * The selection bar's subcount and "Load all" button, read from the component's rules: white on the fill leaves
+ * little margin over 4.5:1.
  */
 describe('selection bar text contrast', () => {
   const decls = declarations();
@@ -330,13 +290,8 @@ describe('selection bar text contrast', () => {
 });
 
 /**
- * The ink under a colour the household typed rather than picked.
- *
- * The ten tones above each carry a foreground chosen by hand; a literal `#rrggbb`
- * has nobody to choose one, so `inkOn` derives it. What has to hold is a claim
- * about the whole space rather than about a handful of samples: no colour a
- * picker can return may produce an unreadable chip, because the backend accepts
- * every one of them and the card has no way to refuse one afterwards.
+ * `inkOn` must give a readable ink for any `#rrggbb` a picker can return, since the backend accepts all of
+ * them.
  */
 describe('derived ink for a literal colour', () => {
   const ink = (hex: string): Rgb => parseColor(inkOn(hex)).slice(0, 3) as Rgb;

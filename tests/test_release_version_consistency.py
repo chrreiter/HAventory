@@ -1,8 +1,4 @@
-"""The release version must be identical in every file that carries it.
-
-This runs in the ordinary gate, so it fires on the release PR itself — the one
-place where a version that release-please failed to rewrite is still cheap to
-fix. The tag half of the same check runs on the tag build; see
+"""The release version is identical in every file that carries it; the tag half is
 ``scripts/check_version_consistency.py``.
 """
 
@@ -43,13 +39,7 @@ def test_every_version_file_agrees() -> None:
 
 
 def test_release_please_rewrites_every_collected_file() -> None:
-    """Every file this check compares must be one release-please actually writes.
-
-    Checking agreement only catches a file release-please forgot once the two
-    have already diverged. This catches the wiring itself: a version file added
-    to the check but never listed in ``extra-files`` would sit at the old
-    version until the first release proved it.
-    """
+    """Every compared file is listed in release-please's ``extra-files``."""
     config = json.loads((REPO_ROOT / "release-please-config.json").read_text(encoding="utf-8"))
     extra_files = config["packages"]["."]["extra-files"]
     listed = {entry["path"] if isinstance(entry, dict) else entry for entry in extra_files}
@@ -58,12 +48,8 @@ def test_release_please_rewrites_every_collected_file() -> None:
 
 
 def test_release_please_rewrites_both_copies_in_the_card_lockfile() -> None:
-    """The card lockfile needs one ``extra-files`` entry per copy of the version.
-
-    The wiring check above compares paths, so a single entry for this file looks
-    complete there while leaving the second copy at the previous release. A
-    jsonpath that matches nothing is a silent no-op in release-please, so the
-    entries themselves are the only place this can be asserted.
+    """The card lockfile has one ``extra-files`` entry per version copy; a non-matching jsonpath
+    is a silent no-op.
     """
     config = json.loads((REPO_ROOT / "release-please-config.json").read_text(encoding="utf-8"))
     jsonpaths = {

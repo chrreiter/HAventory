@@ -1,10 +1,7 @@
-"""Item queries: the filter and sort inputs, their validation, and the engines.
+"""Item queries: filter and sort inputs, validation and engines.
 
-``filter_items`` ignores a key it does not know, so ``validate_item_filter`` at
-the boundary is what stops a typo from answering the whole inventory.
-``SORT_FIELDS`` is read off ``Sort``, and ``sort_value`` is shared by
-``sort_items`` and the pagination cursors, so the two cannot order a page
-differently.
+``filter_items`` ignores unknown keys, so ``validate_item_filter`` must run at the boundary.
+``sort_value`` is shared with the cursors so both order a page the same way.
 """
 
 from __future__ import annotations
@@ -126,21 +123,16 @@ SORT_KEYS: Final[frozenset[str]] = frozenset(_SORT_HINTS)
 
 
 def validate_area_filter(value: object) -> str | None:
-    """Return the area an ``area_id`` filter selects, or ``None`` for no filter.
-
-    A blank string is refused rather than trimmed away: only the area index
-    applies an area, so a value naming no bucket would answer the whole
-    inventory.
+    """The area an ``area_id`` filter selects, or ``None``. Blank is refused, or it would match
+    everything.
     """
 
     return validate_area_id(value)
 
 
 def validate_item_filter(flt: object) -> None:
-    """Reject a filter object carrying unknown keys or an unusable ``area_id``.
-
-    :func:`filter_items` ignores an unknown key, so a typo would otherwise
-    answer the whole inventory as a filtered result.
+    """Reject unknown filter keys or an unusable ``area_id``, so a typo cannot return the whole
+    inventory.
     """
 
     if flt is None:
@@ -186,9 +178,7 @@ def item_is_low_stock(item: Item) -> bool:
 
 
 def date_passed(value: str | None, day: str, *, inclusive: bool) -> bool:
-    """Whether a stored ``YYYY-MM-DD`` has come round by ``day``, in the same form.
-
-    Fixed-width ISO dates order as text, so no date is parsed. An absent date
+    """Whether a stored ``YYYY-MM-DD`` is on or before ``day``. ISO dates compare as text; absent
     never counts.
     """
 
@@ -197,10 +187,8 @@ def date_passed(value: str | None, day: str, *, inclusive: bool) -> bool:
     return value <= day if inclusive else value < day
 
 
-# The caller names the day, as `date.isoformat()` text: the household's own
-# (`timestamps.today_local_date`) is read and formatted once per answer, so a
-# count or a page spanning midnight measures every item against the same day,
-# and a count over the whole inventory formats it once rather than per item.
+# The caller passes the household's day as ISO text, read once per answer so every item is measured
+# against the same day.
 
 
 def item_is_overdue(item: Item, *, day: str) -> bool:
@@ -238,9 +226,8 @@ def _parse_location_selection(location_ids: Sequence[str]) -> list[uuid.UUID]:
 def _item_matches_locations(
     item: Item, needles: Sequence[uuid.UUID], include_subtree: bool
 ) -> bool:
-    """True when the item sits in, or with ``include_subtree`` under, a selected location.
-
-    An item inside another sits where its outermost container does.
+    """Whether the item is in a selected location (or under one, with ``include_subtree``);
+    contained items use their outermost container.
     """
 
     placed = item.placed_location_id
@@ -309,10 +296,8 @@ def _relation_predicates(flt: ItemFilter) -> list[Callable[[Item], bool]]:
 def _filter_predicates(
     flt: ItemFilter, *, known_statuses: Collection[str], today: date
 ) -> list[Callable[[Item], bool]]:
-    """The tests a filter asks for, one per key it carries.
-
-    Built once per query, so each key is parsed once and a malformed value
-    raises before any item is walked. ``q`` goes last as the costliest test.
+    """One test per filter key, built once per query so bad values raise early. ``q`` runs last
+    as the costliest.
     """
 
     predicates: list[Callable[[Item], bool]] = []
@@ -379,9 +364,8 @@ def filter_items(
     today: date,
     known_statuses: Collection[str] = ITEM_STATUSES,
 ) -> list[Item]:
-    """Keep the items every key of ``flt`` accepts; see :class:`ItemFilter`.
-
-    ``today`` is the day the date flags measure against.
+    """Keep the items every key of ``flt`` accepts. ``today`` is the day date flags measure
+    against.
     """
 
     if not flt:
@@ -390,9 +374,8 @@ def filter_items(
     return [item for item in items if all(passes(item) for passes in predicates)]
 
 
-#: What an unlocated item sorts under ascending. A location sort key is built
-#: from names, and an accented or non-Latin name can fold above any printable
-#: sentinel; the highest code point cannot be outranked.
+#: What an unlocated item sorts under ascending: the highest code point, since folded names can
+#: exceed any printable sentinel.
 UNLOCATED_SORT_KEY: Final[str] = "\U0010ffff"
 
 #: What an item placed directly in an area sorts under: after every located item
@@ -402,10 +385,8 @@ AREA_ONLY_SORT_KEY_DESC: Final[str] = "\x00"
 
 
 def location_sort_key(item: Item, order: str) -> str:
-    """Sort key for an item's place: located by path, then area-only, then unplaced.
-
-    An item inside another sorts by its location path and then its containers'
-    names, so it follows the container it is in.
+    """Sort key for an item's place: located by path, then area-only, then unplaced. Contained
+    items follow their container.
     """
 
     if item.location_path.sort_key:
@@ -457,10 +438,8 @@ def sort_value(item: Item, sort: Sort) -> str | int:
 
 
 def sort_items(items: Iterable[Item], sort: Sort | None = None) -> list[Item]:
-    """Sort by ``sort`` (default updated_at desc), ties broken by id ascending.
-
-    Does not validate: :func:`validate_sort` refuses an unknown field at the
-    boundary, and one reaching here sorts as updated_at.
+    """Sort by ``sort`` (default updated_at desc), ties by id ascending. Unvalidated; an unknown
+    field sorts as updated_at.
     """
 
     # A UUID's text is the fixed-width lowercase hex of its integer, so the

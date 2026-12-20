@@ -33,8 +33,7 @@ export function effectiveAreaIdForLocation(locations: readonly Location[], id: s
 /** What saving the location editor's area select would actually do. */
 export interface AreaChangePreview {
   /**
-   * `none`: the selection matches the area the location keeps. `join-tree`: a
-   * root that has an area is placed under another location and takes that
+   * `none`: keeps the location's area. `join-tree`: a root with an area moves under another and takes its
    * tree's. The others rewrite the whole tree.
    */
   kind: 'none' | 'join-tree' | 'clear-tree' | 'assign-root';
@@ -86,8 +85,8 @@ function subtreeSize(childrenOf: ReadonlyMap<string | null, string[]>, rootId: s
 }
 
 /**
- * What the location editor's area select does on save. An area belongs to a
- * whole tree: assigning one moves it to the root, clearing one empties the tree.
+ * What the location editor's area select does on save: assigning moves the area to the root, clearing empties
+ * the tree.
  */
 export function areaChangePreview(
   locations: readonly Location[],

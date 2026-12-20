@@ -1,11 +1,8 @@
-"""Integration: ``haventory.*`` services dispatched by the real service registry.
+"""Integration: ``haventory.*`` services through the real service registry.
 
-How a handler is registered matters. Home Assistant classifies every handler
-with ``HassJob`` and sends anything that is not a coroutine function (or a
-``@callback``) to the executor, where a handler that merely *returns* a coroutine
-is never awaited and the mutation silently never happens. Only a call through
-``hass.services.async_call`` exercises that classification, so these tests drive
-every registered service through it and assert the repository actually changed.
+``HassJob`` sends any handler that is not a coroutine function to the executor, where a returned
+coroutine is never awaited. Only ``hass.services.async_call`` exercises that, so every service is
+driven through it.
 """
 
 from __future__ import annotations
@@ -70,15 +67,7 @@ async def test_all_services_are_registered(hass: HomeAssistant, setup_entry) -> 
 async def test_every_service_dispatches_its_handler(
     hass: HomeAssistant, setup_entry, call_service
 ) -> None:
-    """Calling each service through HA runs the handler and answers with the entity.
-
-    One walk covers the whole catalog: a location is created, renamed and finally
-    deleted around an item that is created, edited, re-quantified, checked out and
-    back in, moved and deleted. Each answer is the envelope `docs/data_shapes.md`
-    gives the WebSocket surface (the whole entity, so the next call has the
-    `version` its `expected_version` needs), and every answer would be missing if
-    HA had dispatched the handler to the executor instead of awaiting it.
-    """
+    """Each service through HA runs and answers with the whole entity (including `version`)."""
 
     await setup_entry()
     repo = find_runtime(hass).repository
@@ -171,11 +160,7 @@ async def test_service_call_surfaces_domain_errors(hass: HomeAssistant, setup_en
 
 
 async def test_service_call_after_removal_refuses(hass: HomeAssistant, hass_storage) -> None:
-    """Services outlive the entry the same way commands do, and refuse the same way.
-
-    ``hass.services.async_remove`` is never called, so the catalog stays; what
-    changes is that the handlers no longer have a repository to reach.
-    """
+    """After unload the services stay registered and refuse like the commands."""
 
     entry = MockConfigEntry(domain=DOMAIN, data={}, title="HAventory")
     entry.add_to_hass(hass)
@@ -196,10 +181,8 @@ async def test_service_call_after_removal_refuses(hass: HomeAssistant, hass_stor
 async def test_service_call_rejects_a_bad_payload(
     hass: HomeAssistant, setup_entry, call_service
 ) -> None:
-    """HA's schema refuses a malformed call; what passes it, the model layer refuses.
-
-    An action is typed by hand, and the refusal is all its author is shown, so
-    the message has to name the field.
+    """HA's schema refuses malformed calls; the model refuses the rest with a message naming the
+    field.
     """
 
     await setup_entry()
@@ -221,11 +204,8 @@ async def test_service_call_rejects_a_bad_payload(
 async def test_services_answer_when_the_caller_asks_for_a_response(
     hass: HomeAssistant, setup_entry, hass_ws_client
 ) -> None:
-    """``return_response`` hands back the entity, so a script can chain calls.
-
-    The first call goes over a WebSocket as the frontend makes it, so Home
-    Assistant's own JSON encoding is what checks the response: a payload with a
-    date, a tuple or a UUID in it fails there and nowhere a direct call looks.
+    """``return_response`` returns the entity, and it survives Home Assistant's JSON encoding
+    over a WebSocket.
     """
 
     await setup_entry()
@@ -336,12 +316,7 @@ async def test_delete_answers_with_the_body_it_removed(hass: HomeAssistant, setu
 
 
 async def test_reminders_are_reachable_from_an_automation(hass: HomeAssistant, setup_entry) -> None:
-    """The whole point of the service surface: a household can act on a reminder.
-
-    Reminders shipped WebSocket-only, and no Home Assistant automation can send a
-    WebSocket command — so "check the smoke detector every three months", the
-    automation-facing feature of the release, was unreachable from an automation.
-    """
+    """Reminders are reachable from automations through the services."""
 
     await setup_entry()
 
@@ -379,10 +354,7 @@ async def test_reminders_are_reachable_from_an_automation(hass: HomeAssistant, s
 
 
 async def test_services_exist_and_refuse_before_any_entry_is_loaded(hass: HomeAssistant) -> None:
-    """`async_setup` registers the catalog; with no entry a call is the caller's to retry.
-
-    A `ServiceValidationError`, so Home Assistant logs no traceback for it.
-    """
+    """With no entry, a call raises `ServiceValidationError` (no traceback)."""
 
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done()
@@ -432,17 +404,11 @@ async def test_a_refused_service_call_reaches_a_german_caller_by_its_key(
 async def test_service_catalog_agrees_across_registration_yaml_and_strings(
     hass: HomeAssistant, setup_entry
 ) -> None:
-    """Every registered service, and every field it takes, is declared and translated.
+    """Every service and field is declared in `services.yaml` and translated in `strings.json`.
 
-    Home Assistant renders a service in the UI from three files that nothing joins
-    up: the registry (the schema `services.py` registers), `services.yaml` (fields
-    and selectors) and `strings.json` (every piece of text). A service or field
-    missing from one still works over the API, so the gap shows as a bare key in
-    Developer Tools. `services.yaml` carries no text: HA falls back to it where a
-    translation is missing, so a name left there would render in every language.
-    Each field has an `example` (else the author gets an empty box with no hint
-    of its shape), and a field name has one selector across services (`tags` was
-    `text:` on create and `object:` on update).
+    A gap still works over the API but shows a bare key in the UI. `services.yaml` holds no text (it
+    would override every language). Each field needs an `example`, and a field name keeps one
+    selector across services.
     """
 
     await setup_entry()

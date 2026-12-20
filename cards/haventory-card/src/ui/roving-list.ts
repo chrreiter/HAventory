@@ -1,8 +1,6 @@
 /**
- * A list of rows as one tab stop: one row holds `tabindex="0"`, and Arrow, Home
- * and End move it, so a long facet list is not a long Tab walk. The locations
- * tree adds Right and Left for its twisties. The caller reads the rows from the
- * rendered DOM, which is exactly what is walkable.
+ * A list of rows as one tab stop, moved by Arrow, Home and End (the tree adds Left/Right). Rows are read from
+ * the rendered DOM.
  */
 
 /** The keys this layer answers to; everything else is the browser's. */
@@ -19,9 +17,8 @@ const isSelected = (el: HTMLElement) =>
 const levelOf = (el: HTMLElement) => Number(el.getAttribute('aria-level') ?? '1');
 
 /**
- * Leave exactly one row in the tab order and return its key: `held` if still
- * drawn, else the selected row, else the first; null for an empty list.
- * `riders` are a row's own buttons, in the tab order only while it holds the stop.
+ * Leave exactly one row tabbable and return its key: `held` if drawn, else selected, else first. `riders` are
+ * tabbable only on the holding row.
  */
 export function syncRovingTabindex(
   rows: HTMLElement[],
@@ -48,9 +45,8 @@ export interface Disclosure {
 }
 
 /**
- * The row a key press moves to, or null when it moved nothing. The ends do not
- * wrap, and only a handled key is claimed. With a `disclosure`, Right opens or
- * steps in, and Left closes or steps out to the parent.
+ * The row a key moves to, or null. Ends do not wrap; only handled keys are claimed. With `disclosure`, Right
+ * opens or steps in, Left closes or steps out.
  */
 export function rovingTarget(
   e: KeyboardEvent,

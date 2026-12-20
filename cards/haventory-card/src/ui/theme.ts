@@ -1,7 +1,6 @@
 /**
- * Whether the card is painted on a light or a dark surface. HA's dark mode is a
- * frontend setting, not the OS's, and no variable says "this theme is dark", so
- * the surface colour itself is classified and published as `color-scheme`.
+ * Whether the card sits on a light or dark surface: HA's dark mode is a frontend setting with no variable, so
+ * the surface colour is classified and published as `color-scheme`.
  */
 
 import { SURFACE_VARS } from '../ha-contract';
@@ -20,11 +19,7 @@ function channelToLinear(v: number): number {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
-/**
- * WCAG relative luminance (0 = black, 1 = white) of a CSS colour, or `null`
- * when the value is not a resolvable opaque colour — an unresolved `var()`, an
- * empty string, or anything fully transparent.
- */
+/** WCAG relative luminance (0 black, 1 white) of a CSS colour, or `null` if not a resolvable opaque colour. */
 export function luminanceOf(cssColor: string): number | null {
   const value = cssColor.trim();
   if (!value) return null;
@@ -62,10 +57,7 @@ export function schemeForSurface(cssColor: string): 'light' | 'dark' | null {
   return lum <= DARK_THRESHOLD ? 'dark' : 'light';
 }
 
-/**
- * The scheme implied by an element's resolved surface variables, or `null` when
- * none carries a usable colour, which leaves the OS preference deciding.
- */
+/** The scheme implied by the resolved surface variables, or `null` to leave the OS preference. */
 export function resolveColorScheme(
   style: Pick<CSSStyleDeclaration, 'getPropertyValue'>,
 ): 'light' | 'dark' | null {

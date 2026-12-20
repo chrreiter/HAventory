@@ -1,27 +1,14 @@
-// Where the HAventory card lives on the instance a harness is pointed at, plus
-// the credentials every harness needs to get there.
+// Where the HAventory card lives on the target instance, plus the credentials every harness needs.
 //
-// A hard-coded dashboard path makes "works out of the box" a claim about one
-// instance: rename the dashboard, or install the card somewhere else, and every
-// harness fails identically — a 30 s wait for `haventory-card` that reads like a
-// card which failed to register. So the path is discovered: walk
-// `lovelace/dashboards/list`, read each dashboard's config, and keep the views
-// that really hold a `custom:haventory-card`.
+// Walks `lovelace/dashboards/list` and keeps the views holding a `custom:haventory-card`. Two shapes matter,
+// because the card picks its layout from its own width:
 //
-// Two view shapes matter, because the card picks its layout from ITS OWN
-// rendered width rather than the window's:
+//   wide    a `type: panel` view, the only place the desktop branch appears.
+//   column  anything else (sections, masonry), where the card gets the narrow branch.
 //
-//   wide    a `type: panel` view — the card gets the whole content area, which
-//           is the only place its desktop branch appears.
-//   column  anything else (sections, masonry) — the narrow column a card
-//           normally sits in, where even a 1440px window gets the narrow branch.
+// Best-effort: when discovery finds nothing it falls back to the constants below and says so.
 //
-// Discovery is best-effort. An instance that is down, a token without admin
-// rights, or a dashboard set with no HAventory card at all falls back to the
-// constants below and says so, so the harness still fails with its own error
-// message rather than this module's.
-//
-// Run it directly to see what an instance actually offers:
+// Run directly to list an instance's views:
 //   node card_views.mjs
 
 import { readFileSync } from "node:fs";
@@ -31,12 +18,7 @@ import path from "node:path";
 const skillDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(skillDir, "..", "..", "..");
 
-/**
- * The dev dashboard SKILL.md describes. Reached only when discovery finds no
- * HAventory card at all: a documented path that may be wrong beats no path,
- * because the harness's own "root never appeared" error names the surface it
- * was waiting for and this module cannot.
- */
+/** The dev dashboard from SKILL.md, used only when discovery finds no card. */
 export const FALLBACK_PATHS = { wide: "/dashboard-dev/wide", column: "/dashboard-dev/0" };
 
 const CARD_TYPE = "custom:haventory-card";
@@ -50,10 +32,8 @@ const IGNORE_FLAG = "HAVENTORY_IGNORE_ENV_FILE";
 const DEFAULT_BASE = "http://localhost:8123";
 
 /**
- * Which instance a harness resolved, and what to say about it — the pure half of
- * `haConfig`, so `node --test` can hold the precedence rule without a filesystem.
- *
- * `envText` is the `.env` beside the checkout, or null when there is none.
+ * Which instance a harness resolved and what to report: the pure half of `haConfig`. `envText` is the `.env`
+ * contents, or null.
  */
 export function resolveTarget({ envText, env, envFile }) {
   const ignored = !["", "0", "false", "no"].includes(
@@ -67,9 +47,7 @@ export function resolveTarget({ envText, env, envFile }) {
       const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
       if (!m) continue;
       const [, key, value] = m;
-      // The displaced base URL is the whole point of the report — it is the
-      // instance the run would have gone to. No other displaced value is named:
-      // one of them is the token.
+      // Name only the displaced base URL; another displaced value is the token.
       if (key in env && env[key] !== value) {
         overrode.push(key === "HA_BASE_URL" ? `${key}=${env[key]}` : key);
       }
@@ -93,13 +71,10 @@ export function resolveTarget({ envText, env, envFile }) {
 }
 
 /**
- * HA base URL + long-lived token, and the target named out loud.
+ * HA base URL and long-lived token, with the target printed to stderr.
  *
- * The same rule `scripts/dev_env.py` implements for the Python helpers, in
- * JavaScript because a Node harness cannot import it: the `.env` beside this
- * checkout wins over an inherited export, `HAVENTORY_IGNORE_ENV_FILE=1` hands
- * the decision back for one run. The resolved target goes to stderr, which every
- * harness keeps free of its own output.
+ * Same rule as `scripts/dev_env.py`: the checkout's `.env` wins over an inherited export, and
+ * `HAVENTORY_IGNORE_ENV_FILE=1` reverses that for one run.
  */
 export function haConfig() {
   if (cachedConfig) return cachedConfig;
@@ -125,13 +100,8 @@ export function haConfig() {
 // --- reading a dashboard config ------------------------------------------
 
 /**
- * Whether a `custom:haventory-card` sits anywhere inside this slice of a
- * Lovelace config.
- *
- * Walking every value rather than the known containers is both shorter and
- * proof against Home Assistant adding another one: a card can hang off a
- * view's `cards`, a sections view's `sections[].cards`, a stack's `cards`, a
- * conditional's `card`, and each of those can nest.
+ * Whether a `custom:haventory-card` sits anywhere in this slice of a Lovelace config (walks every value, so any
+ * nesting counts).
  */
 export function holdsCard(node) {
   if (Array.isArray(node)) return node.some(holdsCard);
@@ -143,10 +113,7 @@ export function holdsCard(node) {
 /**
  * The views of one dashboard config that hold the card, in view order.
  *
- * `urlPath` addresses a view by its `path` when it has one and by index when it
- * does not, which is Home Assistant's own rule and the reason the dev
- * dashboard's first view is `/0`. A dashboard whose config is a strategy (the
- * generated Map dashboard, for one) has no `views` at all and contributes
+ * A view without a `path` is addressed by index, as HA does. Strategy dashboards have no `views` and contribute
  * nothing.
  */
 export function cardViewsOf(config, dashPath, dashTitle = dashPath) {
@@ -159,9 +126,7 @@ export function cardViewsOf(config, dashPath, dashTitle = dashPath) {
       urlPath: `/${dashPath}/${view.path ?? index}`,
       shape: viewType === "panel" ? "wide" : "column",
       viewType,
-      // Both names the dashboard answers to, as fields rather than only inside
-      // `label`: --dashboard matches on them, and matching by sniffing a
-      // composed string would break the moment the label's shape changes.
+      // Both names the dashboard answers to, as fields that `--dashboard` matches on.
       dashPath,
       dashTitle,
       label: `${dashTitle} › ${view.title ?? view.path ?? `view ${index}`}`,
@@ -170,14 +135,7 @@ export function cardViewsOf(config, dashPath, dashTitle = dashPath) {
   return found;
 }
 
-/**
- * The discovered views belonging to one dashboard, named by its URL path or its
- * title, case-insensitively.
- *
- * An instance with the card on more than one dashboard otherwise gives a pass
- * whichever `lovelace/dashboards/list` returned first, and no way to say which
- * one it meant short of a per-pass `--path`.
- */
+/** The discovered views of one dashboard, matched by URL path or title, case-insensitively. */
 export function filterByDashboard(found, name) {
   const wanted = String(name).trim().toLowerCase();
   return found.filter(
@@ -186,11 +144,8 @@ export function filterByDashboard(found, name) {
 }
 
 /**
- * The view a pass of the given shape should open.
- *
- * A view of the wrong shape is still returned when it is all there is — the
- * caller is told, and a recipe failing on the layout it did not ask for says
- * far more than a 404 on a path nothing has.
+ * The view a pass of the given shape should open; a wrong-shape view is returned, with a warning, when it is
+ * all there is.
  */
 export function pickView(found, shape) {
   const exact = found.find((v) => v.shape === shape);
@@ -245,12 +200,7 @@ async function connect(base, token) {
 
 let discovery = null;
 
-/**
- * Every dashboard view on the instance that holds the card.
- *
- * Memoized per process: a harness with several passes asks more than once, and
- * the answer cannot change inside one run.
- */
+/** Every dashboard view that holds the card, memoized per process. */
 export function discoverCardViews() {
   discovery ??= (async () => {
     const { base, token } = haConfig();
@@ -264,10 +214,8 @@ export function discoverCardViews() {
       return { found: [], notes: [`discovery skipped: ${err.message}`] };
     }
     try {
-      // The default dashboard carries no `url_path` and is absent from the
-      // list. On an instance whose default is Home Assistant's generated one
-      // there is no stored config to read, which comes back as
-      // `config_not_found` and is a normal answer, not a failure.
+      // The default dashboard has no `url_path` and is not listed; `config_not_found` for a generated one is
+      // normal.
       const targets = [{ urlPath: null, dashPath: "lovelace", title: "default" }];
       let list = [];
       try {
@@ -306,14 +254,9 @@ export function discoverCardViews() {
 let notesPrinted = false;
 
 /**
- * The URL path a harness should open for the given shape, announced on stdout
- * so a run says which view it chose and why. `label` names the caller's own
- * notion of the pass when it has one; the shape is the sensible default.
+ * The URL path to open for the given shape, printed with the reason.
  *
- * `dashboard` narrows discovery to one dashboard before the shape is picked, so
- * two passes in one run can name different ones — discovery itself stays
- * memoized and unfiltered. `override` still wins outright: a `--path` names a
- * URL, and there is nothing left to select.
+ * `dashboard` narrows discovery first; `override` (a `--path`) wins outright.
  *
  * @param {string} shape
  * @param {{ override?: string | null, label?: string, dashboard?: string | null }} [options]
@@ -356,15 +299,8 @@ export async function cardPath(shape, { override = null, label = shape, dashboar
 // --- per-pass --path overrides -------------------------------------------
 
 /**
- * Parse repeatable `--path` arguments for a harness that opens several URLs in
- * one run.
- *
- * `--path <pass>=<url>` targets one pass. A bare `--path <url>` cannot say which
- * of them it means, so it is accepted only when the run has already been
- * narrowed to a single pass — otherwise it would quietly force one URL onto
- * passes that need a different view shape, or a different route entirely.
- *
- * Returns `{ overrides, error }`; the caller owns how an error is reported.
+ * Parse repeatable `--path` arguments: `--path <pass>=<url>` targets one pass, and a bare `--path <url>` is
+ * accepted only when the run is narrowed to one pass. Returns `{ overrides, error }`.
  */
 export function parsePathOverrides(args, passKeys, only) {
   const overrides = {};

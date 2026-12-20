@@ -39,12 +39,9 @@ const MERGE_VALUE_LIST_ID = 'merge-value-list-holder';
 const VALUE_FILTER_FROM = 6;
 
 /**
- * The organize dialog's Categories or Tags tab, whichever `kind` names. Neither
- * has a rename or merge endpoint, so those, and removal, are batch rewrites over
- * every affected item with the bulk-action progress treatment; a new value is a
- * draft on the card until an item carries it. It owns the open editor, the touch
- * sheet, the rewrite in flight and the remove confirmation; it talks to the
- * store directly and sends `browse` when a count is picked.
+ * The Categories or Tags tab, per `kind`. Neither has rename or merge endpoints, so rename, merge and remove
+ * are batch rewrites with progress; a new value is a draft until an item carries it. Talks to the store; sends
+ * `browse` when a count is picked.
  */
 @customElement('hv-organize-values')
 export class HVOrganizeValues extends LitElement {
@@ -113,10 +110,7 @@ export class HVOrganizeValues extends LitElement {
 
   @property({ attribute: false }) store!: Store;
   @property({ type: Boolean, reflect: true }) mobile = false;
-  /**
-   * True during the update that puts the dialog on screen, when the dialog's
-   * Modal owns focus, so a disclosure re-attached then must not take it.
-   */
+  /** True during the update that shows the dialog, when its Modal owns focus. */
   @property({ attribute: false }) opening: () => boolean = () => false;
   @property({ attribute: false }) kind: ValueKind = 'category';
 
@@ -277,10 +271,7 @@ export class HVOrganizeValues extends LitElement {
     });
   }
 
-  /**
-   * The values a merge can land on, as the card's own elements: the companion
-   * app's Android WebView draws no `<datalist>` suggestions at all.
-   */
+  /** Merge targets as the card's own elements: the companion app's Android WebView draws no `<datalist>`. */
   private _renderValueTargetList(others: string[]) {
     const picked = this._valueDraft.trim();
     const shown = others.filter((v) => includesText(v, this._valueFilter));
@@ -466,10 +457,8 @@ export class HVOrganizeValues extends LitElement {
   }
 
   /**
-   * Focus for a closed delete confirmation whose ✕ opener is hidden in
-   * hover-revealed row actions: the row takes it (`:focus-within` re-reveals
-   * the actions), or the dialog's panel once a removal has taken the row away
-   * (looked up from here, since it is outside this shadow root).
+   * Focus after closing a delete confirmation whose opener sat in hover-revealed actions: the row, or the
+   * dialog panel if the row is gone.
    */
   private _refocusConfirmRow = () => {
     const value = this._lastConfirmValue;

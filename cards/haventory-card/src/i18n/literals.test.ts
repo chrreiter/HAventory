@@ -2,12 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * Copy written into a template instead of read through `t()`.
- *
- * Such a string is English in every language, and no other test sees it: the
- * catalog tests check the keys that exist, never the words that never became
- * one. An accessible name is the easiest of them to miss — it is drawn
- * nowhere, so only a screen reader ever says it out loud.
+ * Copy written into a template instead of read through `t()`, which no catalog test sees. Accessible names are
+ * the easiest to miss.
  */
 
 const SRC = join(__dirname, '..');
@@ -41,9 +37,7 @@ describe('the card says nothing in English by hand', () => {
   });
 
   it('draws no label on a control that is only a word', () => {
-    // A line of a template holding one capitalised word between two tags is
-    // that control's whole copy, written out; a label read through `t()` is an
-    // interpolation and never bare text.
+    // A template line holding one capitalised word between two tags is literal copy.
     expect(offenders(/>\s*\n\s*([A-Z][A-Za-z]*)\s*\n\s*</g)).toEqual([]);
   });
 });

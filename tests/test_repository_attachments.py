@@ -1,10 +1,5 @@
-"""Tests for attachment titles and ordering on the repository.
-
-Order is per kind and the repository assigns it, so the first picture is the
-cover a card shows and a new upload has to land after the ones already there
-rather than tie with them. Retitling and reordering are item edits: they bump
-the item's version and go through the same optimistic-concurrency check as any
-other field.
+"""Attachment titles and ordering. Order is per kind and assigned by the repository; retitling
+and reordering are versioned item edits.
 """
 
 from __future__ import annotations
@@ -93,12 +88,7 @@ def test_reordering_leaves_the_other_kind_alone() -> None:
 
 
 def test_adding_appends_within_its_own_kind() -> None:
-    """A new upload lands after the ones already there, not tied with the cover.
-
-    The repository assigns the position: every ``AttachmentMeta`` arrives at the
-    default 0, so taking the caller's would sort each new picture into the
-    middle of the item's existing ones.
-    """
+    """A new upload lands after the existing ones; callers' order is ignored."""
 
     repo = Repository()
     item = repo.create_item(ItemCreate(name="Drill"))

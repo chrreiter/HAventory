@@ -5,12 +5,8 @@ import { setLanguage } from '../i18n';
 import type { Location } from './types';
 
 /**
- * The store's own surface: what `init` loads, what an optimistic write does to
- * the list before and after the answer, and what the caches hold.
- *
- * A store case belongs in the sibling file named for what it pins — filters,
- * facets, subscriptions, events, the degraded stack, the day clock — and here
- * when what it pins is the store itself.
+ * The store itself: what `init` loads, optimistic writes before and after the answer, and the caches. Cases for
+ * filters, facets, subscriptions, events, degraded state and the day clock live in their own files.
  */
 
 function loc(id: string, name: string, parentId: string | null = null): Location {
@@ -263,9 +259,7 @@ describe('Store', () => {
     expect(cached?.parent_id).toBe(dst.id);
   });
 
-  // Bumping is the one mutation with no optimistic update: where the next
-  // occurrence falls is month arithmetic counted from the series anchor, and a
-  // guess would be wrong for exactly the month-end series the anchor exists for.
+  // Bumping has no optimistic update: the next occurrence is month arithmetic from the series anchor.
   it('bumps a reminder and takes the date the backend answers with', async () => {
     const item = makeItem({
       id: '1',
@@ -293,13 +287,8 @@ describe('Store', () => {
     expect(store.state.value.items.find((i) => i.id === '1')?.reminder_date).toBe('2026-08-31');
   });
 
-  /*
-   * An optimistic write shows its result on the row itself and rolls that row
-   * back when the call is refused, so no surface has a second, per-operation
-   * "in flight" state to draw. A register of open writes would therefore be
-   * written on every mutator and read by nobody — the type line is what keeps
-   * it from coming back unnoticed, since a field nothing reads costs no test.
-   */
+  /* Optimistic writes show on the row and roll back on refusal, so there is no per-operation in-flight
+     register. The type check keeps one from coming back unread. */
 });
 
 describe('Store: selection', () => {
@@ -574,9 +563,7 @@ describe('Store: location tree and diagnostics data', () => {
     const treeCalls = () => callCount(hass, 'haventory/location/tree');
     const before = treeCalls();
 
-    // The refresh rides a 250 ms debounce, so the test drives that clock rather
-    // than out-waiting it: installed here, after init, so the setup above keeps
-    // running on real timers.
+    // The refresh is debounced 250 ms; fake timers are installed after init.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       // Narrow by category *and* location: the sidebar still has to show where
@@ -691,9 +678,7 @@ describe('Store: location tree and diagnostics data', () => {
     expect(store.state.value.quickFilters).toBeNull();
   });
 
-  // The card bundle is served by the integration, so this only happens with a
-  // stale cached bundle — and a missing heading must not cost the user their
-  // items, which init loads after this call.
+  // Only a stale cached bundle hits this; a missing heading must not block the item load that follows.
   it('still loads when the backend does not know haventory/config', async () => {
     const hass = makeMockHass({ items: [makeItem({ id: '1' })] });
     const realCallWS = hass.callWS.bind(hass);

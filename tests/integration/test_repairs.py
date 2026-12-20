@@ -1,8 +1,5 @@
-"""Integration: the repairs issues and the guarded lossy load, against real Home Assistant.
-
-The whole point of the feature (a card appears, the button works, the entry comes
-up) is asserted through the issue registry, the repairs flow manager and a
-config-entry reload.
+"""Integration: repairs issues and the guarded lossy load through the issue registry, fix flow
+and reload.
 """
 
 from __future__ import annotations
@@ -202,11 +199,8 @@ async def test_a_clean_store_leaves_no_issue_behind(
 async def test_the_repair_survives_a_restart_with_no_mutation_in_between(
     hass: HomeAssistant, hass_storage: dict
 ) -> None:
-    """A household that repairs and then restarts must not land back at the refusal.
-
-    The lossy load leaves the unreadable rows on disk unless something writes the
-    store, and nothing does until the next edit — so a repair that visibly worked
-    came undone at the next start-up, with the backup file the only sign it ran.
+    """After a repair, a restart does not hit the refusal again: the store is rewritten without
+    the bad rows.
     """
 
     assert await async_setup_component(hass, "repairs", {})
@@ -240,12 +234,8 @@ async def test_the_repair_survives_a_restart_with_no_mutation_in_between(
 async def test_a_clean_load_spends_an_opt_in_left_on_the_entry(
     hass: HomeAssistant, hass_storage: dict
 ) -> None:
-    """Where the waiver lingers is where it is most dangerous.
-
-    A backup restored by hand before the button is pressed, or a boot after the
-    flow's own reload failed, both land on a store that reads fine — and an
-    opt-in left armed there is spent by the *next* corruption, which then loads
-    with no copy taken and no card raised.
+    """The opt-in is spent even on a store that reads fine, so the next corruption is not loaded
+    unguarded.
     """
 
     hass_storage[STORAGE_KEY] = _stored(
@@ -276,14 +266,7 @@ async def test_a_clean_load_spends_an_opt_in_left_on_the_entry(
 async def test_a_row_with_no_name_reaches_the_repairs_card_and_its_fix(
     hass: HomeAssistant, hass_storage: dict
 ) -> None:
-    """A stored ``"name": null`` is corruption, and behaves like every other kind.
-
-    Coerced with ``str(None)`` it loads as an item literally called ``"None"``,
-    which no write path could have created and which the next edit would have
-    made permanent. Now it is refused, and the consequences are asserted:
-    whether an issue is registered, whether the fix flow runs, and whether the
-    entry comes back up with the readable remainder.
-    """
+    """A stored ``"name": null`` is corruption, refused and repaired like any other."""
 
     assert await async_setup_component(hass, "repairs", {})
     hass_storage[STORAGE_KEY] = _stored(
@@ -329,11 +312,8 @@ async def test_a_row_with_no_name_reaches_the_repairs_card_and_its_fix(
 async def test_an_item_whose_location_is_gone_is_named_and_the_fix_unplaces_it(
     hass: HomeAssistant, hass_storage: dict
 ) -> None:
-    """No item path is saved, so an item whose location is gone has nowhere to show.
-
-    The refusal names the item and the missing location id, and leaves the
-    file as it was, saved path included: that is what the user reads to decide
-    where it was. The fix loads it unplaced, and the copy keeps the old id.
+    """An item whose location is gone is named in the refusal, the file is kept, and the fix
+    loads it unplaced.
     """
 
     assert await async_setup_component(hass, "repairs", {})
@@ -490,12 +470,8 @@ async def test_a_location_whose_parent_is_gone_is_named_and_the_fix_makes_it_a_r
 async def test_a_stored_name_over_the_cap_is_not_corruption(
     hass: HomeAssistant, hass_storage: dict
 ) -> None:
-    """The refusal blocks setup, so what it refuses has to be exactly right.
-
-    The load path checks non-emptiness and not the 120-character cap. An
-    over-cap name predates the cap and is data this integration itself wrote;
-    refusing it would put a household's whole instance behind a Repairs card
-    for a name that is merely long.
+    """The load path checks only non-empty names, not the 120-character cap, so older long names
+    do not block setup.
     """
 
     hass_storage[STORAGE_KEY] = _stored(

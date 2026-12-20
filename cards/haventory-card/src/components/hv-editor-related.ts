@@ -12,15 +12,10 @@ import type { AreaRef, Item } from '../store/types';
 import { focusItemPicker, itemPicker } from './hv-item-search';
 
 /**
- * The item editor's related items: a chip per linked item and a search to link
- * another. An item with no links shows one text button in its place, so the
- * form carries no empty field for a feature most items never use.
+ * The editor's related items: a chip per link and a search to add one; one text button when there are none.
  *
- * The value is the editor's list of ids, heard back as `.value` after each
- * `change`. Names come from the host's bindings: the links the item had when
- * the form opened are read once, and a picked item brings its own. Where the
- * form is the only view of an item, a chip's name opens the linked item, so
- * "where are the bags" is one click from the vacuum.
+ * The value is a list of ids. Names come from the links read at open and from picked items. Where the form is
+ * the only view, a chip's name opens the linked item.
  */
 @customElement('hv-editor-related')
 export class HVEditorRelated extends LitElement {

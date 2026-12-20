@@ -3,10 +3,7 @@ import { LocationPicker } from './location-picker';
 import type { ReactiveControllerHost } from 'lit';
 import type { LocationPickerOptions } from './location-picker';
 
-/**
- * A host in miniature: it does what a `LitElement` does with a
- * `requestUpdate` — draw again — and nothing else.
- */
+/** A minimal host: `requestUpdate` re-renders and does nothing else. */
 function mount(opts: LocationPickerOptions = {}) {
   const box = document.createElement('div');
   document.body.append(box);

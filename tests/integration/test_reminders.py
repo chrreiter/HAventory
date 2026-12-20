@@ -1,8 +1,5 @@
-"""Integration: the reminder commands end to end, on a real core.
-
-What is stored when a reminder is set, changed, cleared or refused, what a bump
-moves and what it leaves alone, and what `calendar.haventory` draws from it,
-including across a reload through a real `Store`.
+"""Integration: reminder set, change, clear, refuse and bump end to end, and the calendar, across
+a reload.
 """
 
 from __future__ import annotations
@@ -208,13 +205,7 @@ async def test_an_interval_with_no_anchor_is_refused_by_the_real_dispatch(
 async def test_an_evening_bump_west_of_greenwich_keeps_the_calendar_day(
     hass: HomeAssistant, hass_ws_client, freezer, setup_entry
 ) -> None:
-    """The moment the two day boundaries disagree, pinned.
-
-    18:00 in Los Angeles is 02:00 the next day in UTC. Counting the bump from the
-    UTC day therefore skipped the occurrence the household's own calendar was
-    showing them for tomorrow — silently, and only for the part of the day the
-    two disagree over, which a UTC dev container never shows.
-    """
+    """A bump counts from the household's day: 18:00 in Los Angeles is already tomorrow in UTC."""
 
     await hass.config.async_set_time_zone("America/Los_Angeles")
     await setup_entry()
@@ -247,11 +238,8 @@ async def test_an_evening_bump_west_of_greenwich_keeps_the_calendar_day(
 async def test_a_bumped_month_end_series_keeps_its_day_across_a_reload(
     hass: HomeAssistant, hass_storage: dict, hass_ws_client, freezer, setup_entry
 ) -> None:
-    """The whole point of the stored anchor, end to end and through a restart.
-
-    Bumped once in a 30-day month, the series must still be a 31st series — on
-    the wire, in the file, and after the entry has been unloaded and set up again
-    from what was written.
+    """A 31st series bumped in a 30-day month stays a 31st series on the wire, on disk and after
+    a reload.
     """
 
     entry = await setup_entry()

@@ -1,14 +1,8 @@
 """Mirror the low-stock set onto a Home Assistant to-do list.
 
-The bridge converges instead of reacting: every trigger runs one pass that
-compares what is low right now against the persisted map of lines this
-integration wrote, and issues only the difference.
-
-Identity on the list is the summary the bridge wrote. `todo.add_item` returns no
-uid, and `todo.remove_item` and `todo.update_item` match a uid *or* a summary.
-
-Nothing here may fail a mutation: the inventory write has already happened, so
-a to-do list that refuses is a warning, never a rollback.
+Each trigger runs one converging pass against the persisted map of lines written here. Identity on
+the list is the summary, because `todo.add_item` returns no uid. A refusing list is a warning, never
+a rollback.
 """
 
 from __future__ import annotations
@@ -53,9 +47,8 @@ MULTIPLICATION_SIGN = "\u00d7"
 
 
 def summary_for(name: str, quantity: int, threshold: int) -> str:
-    """The line the list carries: the name and the shortfall, floored at 1.
-
-    A threshold of 0 is low at a quantity of 0, which would otherwise ask for none.
+    """The line text: name and shortfall, floored at 1 (a threshold of 0 would otherwise ask for
+    none).
     """
 
     return f"{name} {MULTIPLICATION_SIGN}{max(threshold - quantity, 1)}"
@@ -99,9 +92,8 @@ async def async_setup(hass: HomeAssistant, entry: ConfigEntry) -> None:
         await async_reconcile(hass)
         return
 
-    # Another integration's list may not be in the state machine until Home
-    # Assistant has started. `async_listen`, not `async_listen_once`: unloading
-    # after a one-time listener fired logs an ERROR for the stale unsubscribe.
+    # Another integration's list may appear only after start. `async_listen`, not
+    # `async_listen_once`, which logs an ERROR on unload after firing.
     remove_started: Callable[[], None] | None = None
 
     def _stop_waiting_for_start() -> None:
@@ -119,11 +111,7 @@ async def async_setup(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_reconcile(hass: HomeAssistant) -> None:
-    """Bring the configured list in line with what is low right now.
-
-    Never raises. The mutation that triggered the pass is already on disk, and a
-    to-do list that refuses must not turn a saved change into a failed one.
-    """
+    """Bring the configured list in line with what is low now. Never raises."""
 
     runtime = find_runtime(hass)
     if runtime is None or runtime.todo.store is None:
@@ -176,10 +164,8 @@ async def _async_retract(
     desired: dict[str, str],
     entity_id: str,
 ) -> None:
-    """Take back every line whose item is no longer low, or is on another list.
-
-    First, because an item leaving the set and another entering it can produce
-    the same line, and removing after adding would take the new one off again.
+    """Remove lines whose item is no longer low or moved lists. Runs first, since removing after
+    adding could take a new identical line off.
     """
 
     for item_id, link in list(links.items()):
@@ -234,11 +220,7 @@ def _desired_summaries(repo: Any) -> dict[str, str]:
 
 
 def _list_can_delete(hass: HomeAssistant, entity_id: str) -> bool:
-    """Whether the list can delete its lines; only one that says it cannot answers no.
-
-    The options picker hides such a list, but an option set through the API can
-    still name one.
-    """
+    """Whether the list can delete lines; only one that says it cannot answers no."""
 
     state = hass.states.get(entity_id)
     if state is None:
@@ -248,10 +230,8 @@ def _list_can_delete(hass: HomeAssistant, entity_id: str) -> bool:
 
 
 def _list_is_available(hass: HomeAssistant, entity_id: str) -> bool:
-    """Whether the configured list is in the state machine and answering.
-
-    A service call naming a missing or unavailable entity is dropped, not raised,
-    so without this a pass would link a line that was never written.
+    """Whether the list entity exists and is available; calls to a missing entity are dropped
+    silently.
     """
 
     state = hass.states.get(entity_id)
@@ -283,12 +263,8 @@ async def _async_add_line(hass: HomeAssistant, entity_id: str, summary: str) -> 
 
 
 async def _async_remove_line(hass: HomeAssistant, link: dict[str, str]) -> bool:
-    """Take one line back off the list. False keeps the link.
-
-    A refused removal gives the link up (the line was deleted by hand, or the
-    list is gone), or the item could never be listed again. A list that cannot
-    delete at all keeps it, so the next crossing restates that one line instead
-    of adding a duplicate.
+    """Remove one line; False keeps the link. A refused removal drops the link, unless the list
+    cannot delete at all.
     """
 
     if not _list_can_delete(hass, link["entity_id"]):

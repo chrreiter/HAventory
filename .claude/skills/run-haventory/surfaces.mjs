@@ -1,38 +1,14 @@
-// The surfaces a visual pass walks: named recipes of clicks against the card's
-// and the panel's own `data-testid`s, one table per layout branch.
-//
-// They live apart from the runner because they are data, and because a test can
-// then check the tables about themselves — `card_views.test.mjs` asserts that
-// every desktop surface says something the narrow branch cannot, which is the
-// property that makes a desktop pass fail when it lands on the wrong layout.
+// The visual pass's surfaces: click recipes against `data-testid`s, one table per layout branch. Kept as data
+// so `card_views.test.mjs` can check them.
 
 // --- surface recipes ------------------------------------------------------
-// `open` is a list of steps run in order against the pass's root element:
+// `open` steps run in order against the pass's root element:
 //   ["click", <sel>]  ["hover", <sel>]  ["fill", <sel>, <text>]  ["key", <key>]  ["wait", <ms>]
-// `expect` is the selector — or list of selectors — that must be visible once the
-// recipe has run; `hidden` is the optional counterpart, for a layout whose point
-// is that something is gone. Selectors pierce shadow DOM, so nested components
-// address directly.
+// `expect` lists selectors that must be visible afterwards; `hidden` those that must not be.
 //
-// Every recipe starts from a freshly loaded page. Chaining them instead would be
-// faster, but a modal left standing puts a scrim over everything that follows
-// and one failure then cascades into a dozen — which reads as a broken card
-// rather than a broken recipe. That is why the full-view surfaces each re-open
-// the full view rather than assuming the previous surface left it up.
-//
-// Surfaces are named after what a reader would call the screen, and prefixed
-// d-/m-/p-/pm- in the file name so the desktop, mobile and the two panel
-// captures of the same surface sort next to each other.
-//
-// The card chooses its layout from ITS OWN width, not the viewport's, so the
-// desktop pass runs on a panel-mode view: in a normal dashboard column even a
-// 1440px window gets the narrow branch, where the filter panel is a modal sheet
-// and the full-view link is absent entirely. Which view that is, on this
-// instance, is discovered — see card_views.mjs.
-//
-// Each pass names the root element it waits for and scopes its selectors to:
-// the sidebar panel at /haventory is a different custom element and renders no
-// card at all, so waiting for `haventory-card` there only ever times out.
+// Each recipe starts from a fresh page so one failure cannot cascade. Files are prefixed d-/m-/p-/pm-. The
+// desktop pass runs on a panel-mode view, since the card's layout follows its own width. Each pass names the
+// root element it waits for.
 export const CARD = "haventory-card";
 export const PANEL = "haventory-panel";
 const OVERFLOW = `${CARD} [data-testid="card-overflow"] button`;
@@ -50,10 +26,7 @@ export const DESKTOP_SURFACES = [
     id: "02-filter-panel",
     open: [["click", `${CARD} [data-testid="filter-toggle"]`]],
     expect: `${CARD} [data-testid="filter-panel"]`,
-    // The narrow branch mounts this same `hv-filter-panel` inside the filter
-    // sheet, so `filter-panel` alone would pass on either layout. The desktop
-    // panel applies each change as it is made and renders no footer; the
-    // sheet's Apply button is therefore precisely "this is not the sheet".
+    // The sheet's Apply button exists only on the narrow branch, so its absence proves the desktop panel.
     hidden: `${CARD} [data-testid="sheet-apply"]`,
   },
   {
@@ -128,14 +101,7 @@ export const DESKTOP_SURFACES = [
     // `expand-toggle` is the app-bar control and exists at every width;
     // `open-full-view` is a footer link the narrow branch does not render.
     open: OPEN_FULL,
-    // `full-view` alone opens on either layout: it is a modal at any width, and
-    // `hv-full-view` sizes its own sidebar off the window rather than off the
-    // card, so even the sidebar is present when a narrow card opens it in a
-    // wide window. The footer link is the one thing here that the card's own
-    // branch decides — `hv-card-shell` renders it only when it is not mobile —
-    // and the shell stays in the DOM under the modal. The sidebar is asserted
-    // beside it as the mirror of the panel-mobile page surface, which asserts
-    // that same element hidden.
+    // The full view opens on either branch; the shell's footer link (desktop only) is the discriminator.
     expect: [
       `${CARD} [data-testid="full-view"]`,
       `${CARD} [data-testid="full-sidebar"]`,
@@ -159,9 +125,7 @@ export const DESKTOP_SURFACES = [
   },
 ];
 
-// The narrow layout is a different component tree, not a reflow: the filter
-// panel becomes a sheet, the row opens a detail sheet, and the editor arrives as
-// a bottom sheet. Recipes that only exist here live in their own list.
+// The narrow layout is a different component tree (sheets instead of panels), so it has its own recipes.
 export const MOBILE_SURFACES = [
   { id: "01-list", open: [], expect: `${CARD} [data-testid="card-list"]` },
   {
@@ -170,9 +134,7 @@ export const MOBILE_SURFACES = [
       ["click", `${CARD} [data-testid="filter-toggle"]`],
       ["wait", 600],
     ],
-    // `filter-sheet` is the bottom-sheet host and has no box of its own, so the
-    // sheet's own footer buttons are what prove it came up — and they are what
-    // the desktop filter-panel surface asserts are absent.
+    // `filter-sheet` has no box of its own, so its footer buttons prove it opened.
     expect: [`${CARD} [data-testid="sheet-cancel"]`, `${CARD} [data-testid="sheet-apply"]`],
     // A modal sheet is not dismissed by pressing its opener again — leaving it
     // up would put a scrim over every surface that follows.
@@ -226,10 +188,7 @@ export const MOBILE_SURFACES = [
   },
 ];
 
-// The sidebar panel embeds the same full view the card opens in a modal, so its
-// inner testids are the full view's — but the surrounding host is `haventory-panel`
-// with its own dialog set, which is exactly what these recipes prove. The panel's
-// overflow lives on the full view's app bar, not behind the card's `card-overflow`.
+// The panel embeds the full view, so inner testids match; the host and its overflow differ.
 const PANEL_OVERFLOW = `${PANEL} [data-testid="full-overflow"] [data-testid="overflow-trigger"]`;
 const panelMenu = (id) => `${PANEL} [data-testid="overflow-item"][data-id="${id}"]`;
 
@@ -302,13 +261,8 @@ export const PANEL_SURFACES = [
   },
 ];
 
-// The panel on a phone. Unlike the card, whose narrow layout is a different
-// component tree, `hv-full-view` keeps one tree and switches on a media query at
-// 700px — so these are the panel recipes again, at a width where that branch is
-// live, plus the three assertions that only hold there: the sidebar is gone, the
-// filter panel grows a staged apply/cancel footer, and the app bar trades the
-// close button for the button that reopens Home Assistant's own drawer (which a
-// panel must offer itself once HA has collapsed it).
+// The panel at phone width: `hv-full-view` switches at 700px, adding three checks (no sidebar, staged filter
+// footer, the drawer button).
 export const PANEL_MOBILE_SURFACES = [
   {
     id: "01-page",
@@ -338,10 +292,7 @@ export const PANEL_MOBILE_SURFACES = [
   },
   {
     id: "05-row-editor",
-    // At this width the table is off the side of the screen, so it cannot be
-    // the read view: opening a row lands on the detail sheet, and the form is
-    // one tap deeper inside it. The pencil goes the same way as the row itself,
-    // which is the point of the one method that decides.
+    // At this width a row opens the detail sheet, and the pencil does the same.
     open: [
       ["hover", `${PANEL} [data-testid="table-row"]`],
       ["click", `${PANEL} [data-testid="table-edit"]`],

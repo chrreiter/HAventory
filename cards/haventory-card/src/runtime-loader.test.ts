@@ -2,11 +2,7 @@ import './index';
 import { loadedRuntime } from './runtime-loader';
 import { makeMockHass, mountComponent, q, settle } from './test.utils';
 
-/**
- * This spec file loads the runtime itself rather than in its preamble, so the
- * first mount meets a host whose runtime is still on its way: the shape of a
- * dashboard opened on a page that has never shown HAventory before.
- */
+/** The runtime is loaded in the body, not the preamble, so the first mount waits for it. */
 
 type Host = HTMLElement & { hass?: unknown; updateComplete: Promise<unknown> };
 

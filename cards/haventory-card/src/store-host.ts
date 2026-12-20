@@ -13,15 +13,11 @@ function themeChanged(prev: HassLike | undefined, next: HassLike | undefined): b
 }
 
 /**
- * What the card and the sidebar panel share: one `Store` built from the `hass`
- * they are handed, alive while the element is in the DOM, with the language set
- * ahead of it and the active theme published.
+ * What the card and panel share: one `Store` from the given `hass`, alive while connected, with the language
+ * set and the theme published.
  *
- * This class is in the eager entry; the store, the catalogs and the elements a
- * host renders are in the lazy runtime. Until that has loaded, a host draws its
- * placeholder, which holds no word from the catalogs but the loader's own
- * (`i18n/loader-copy`), picked by `hass.language`, so the first text the card
- * writes is already in the user's language.
+ * This class is eager; the store, catalogs and elements are in the lazy runtime. Until it loads, the host draws
+ * a placeholder whose only text comes from `i18n/loader-copy`.
  */
 export abstract class StoreHostElement extends LitElement {
   protected store?: Store;
@@ -38,9 +34,8 @@ export abstract class StoreHostElement extends LitElement {
   }
 
   /**
-   * Home Assistant assigns a fresh `hass` on every state change anywhere in the
-   * instance, so this does no style work unless the theme moved, and redraws a
-   * placeholder only when Home Assistant's own catalog or the language did.
+   * HA assigns a fresh `hass` on every state change, so only redo style work when the theme moved, and redraw
+   * the placeholder only on a catalog or language change.
    */
   set hass(h: HassLike | undefined) {
     const prev = this._hass;
@@ -65,12 +60,7 @@ export abstract class StoreHostElement extends LitElement {
     this._syncColorScheme();
   }
 
-  /**
-   * A failed import is not final: `loadRuntime` forgets it, and every connect
-   * asks again, with the body busy until the answer is in. Home Assistant
-   * detaches a panel or a dashboard's cards on navigation and re-attaches them
-   * on the way back, so that is when a dropped download is retried.
-   */
+  /** A failed import is retried on every connect (HA detaches and re-attaches on navigation). */
   private _awaitRuntime(): void {
     if (this._loadFailed) {
       this._loadFailed = false;
@@ -100,16 +90,14 @@ export abstract class StoreHostElement extends LitElement {
   }
 
   /**
-   * What the host draws once the runtime has defined its elements. The
-   * placeholder's template is a different one, so the update that flips
-   * `_ready` replaces the one tree with the other and paints no frame between.
+   * What the host draws once the runtime is defined; a different template, so the swap replaces the tree
+   * without an empty frame.
    */
   protected abstract renderReady(): unknown;
 
   /**
-   * What the host draws until then, from what the entry loads eagerly: no `hv-*`
-   * element and no catalog text, since both are in the runtime, other than
-   * what `renderPlaceholderBody` says when the runtime fails.
+   * What the host draws until then: no `hv-*` element and no catalog text, except `renderPlaceholderBody`'s
+   * failure line.
    */
   protected abstract renderPlaceholder(): unknown;
 
@@ -118,10 +106,8 @@ export abstract class StoreHostElement extends LitElement {
   }
 
   /**
-   * The placeholder's body, under the head each host draws: busy while the
-   * runtime is on its way, and once its import has failed, the line that says
-   * so and a button that reloads the page. Each host sizes `.placeholder-body`
-   * and adds `loadFailureStyles`.
+   * The placeholder body: busy while loading, or the failure line and a reload button. Hosts size
+   * `.placeholder-body` and add `loadFailureStyles`.
    */
   protected renderPlaceholderBody(): TemplateResult {
     const failed = this._loadFailed;
@@ -166,10 +152,7 @@ export abstract class StoreHostElement extends LitElement {
     this._syncColorScheme();
   }
 
-  /**
-   * HA applies a new theme's variables after it has handed the new `hass` down,
-   * so the read waits a frame; a burst of assignments shares one read.
-   */
+  /** HA applies theme variables after handing down `hass`, so read a frame later; bursts share one read. */
   private _scheduleColorScheme(): void {
     if (this._schemeFrame !== undefined || !this.isConnected) return;
     this._schemeFrame = requestAnimationFrame(() => {
@@ -179,9 +162,8 @@ export abstract class StoreHostElement extends LitElement {
   }
 
   /**
-   * Publish the HA theme as the inherited `color-scheme`, which `light-dark()`
-   * tokens and native controls resolve against. Before the theme paints, the OS
-   * preference keeps deciding.
+   * Publish the HA theme as inherited `color-scheme` for `light-dark()` and native controls; the OS preference
+   * applies until then.
    */
   private _syncColorScheme(): void {
     if (!this.isConnected) return;

@@ -202,9 +202,7 @@ describe('hv-checkout-popover: placement', () => {
     expect(style).toContain('left: 120px');
   });
 
-  // It always hung below its anchor, which is fine from a row menu near the top
-  // of a list and runs straight off the bottom of the screen once the editor
-  // opens it from a control far down a long form.
+  // The popover flips above its anchor when it would run off the bottom.
   it('hangs above the control when there is no room under it', async () => {
     const anchor = { left: 200, top: window.innerHeight - 60, bottom: window.innerHeight - 20 } as DOMRect;
     const el = await mount({}, { anchor });
@@ -249,9 +247,7 @@ describe('hv-checkout-popover: placement', () => {
     }
   });
 
-  // Anchored it is a popover, and its scrim is only there to catch the click
-  // that dismisses. With nothing to anchor to it is a centred dialog instead,
-  // and a dialog that does not dim reads as a card floating over a live surface.
+  // Unanchored it is a centred dialog, so its scrim dims.
   it('dims the page only when it has no control to hang from', async () => {
     const anchored = await mount({}, { anchor: { left: 120, bottom: 240 } as DOMRect });
     expect(q(anchored, '.scrim')?.classList.contains('dim')).toBe(false);
@@ -271,9 +267,7 @@ describe('hv-checkout-popover: where it draws and how big it is are separate ask
     expect(q(el, '[data-testid="checkout-popover"]')?.getAttribute('style')).toContain('left: 50%');
   });
 
-  // The row of actions becomes a stack of full-width buttons, so the spacer that
-  // pushes the pair right in the flex row has to go with it — left in, it is an
-  // empty grid row with a gap on both sides of it.
+  // In the stacked layout the spacer is dropped, or it leaves an empty grid row.
   it('stacks the actions and drops the spacer with the sizes, not with the step', async () => {
     const el = await mount({}, { touch: true });
     expect(q(el, '.actions .spacer')).toBe(null);

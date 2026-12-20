@@ -34,9 +34,7 @@ afterEach(() => {
 });
 
 describe('haventory-card-editor', () => {
-  // The card's own input rather than HA's `ha-form`: that control is lazily
-  // registered inside HA's bundle and does not exist in jsdom, so a break would
-  // arrive as a user report after an upgrade rather than as a red test here.
+  // The card's own input rather than `ha-form`, which is absent from jsdom.
   it("edits the title with the card's own labelled field", async () => {
     const el = await mount({ type: 'custom:haventory-card', title: 'Pantry' });
     const input = titleOf(el);
@@ -64,9 +62,7 @@ describe('haventory-card-editor', () => {
     expect(seen[0]).toEqual({ type: 'custom:haventory-card', title: 'Garage shelf' });
   });
 
-  // `setConfig` on the card ignores unknown keys rather than rejecting them, so
-  // a dashboard's `quick_filters` — or a key from a version this build has never
-  // seen — has to survive a trip through this form untouched.
+  // Unknown config keys (such as `quick_filters`) survive a trip through this form.
   it('carries keys the card does not read straight through an edit', async () => {
     const el = await mount({
       type: 'custom:haventory-card',

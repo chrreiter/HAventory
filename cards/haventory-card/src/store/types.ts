@@ -4,10 +4,7 @@ import type { QuickFilterKey } from '../ui/quick-filters';
 
 export type ScalarValue = string | number | boolean;
 
-/**
- * The slug of one status definition; `ok` is the default and how a flagged state
- * clears. A string, not a union: a household defines its own statuses.
- */
+/** A status slug; `ok` is the default. A string, not a union: households define their own. */
 export type ItemStatus = string;
 
 /** A status tone: five hues, each in a light and a strong form. */
@@ -23,10 +20,7 @@ export type StatusColor =
   | 'red'
   | 'red_strong';
 
-/**
- * One of the ten tones or a `#rrggbb` literal. Widened to `string` because the
- * backend validates the spelling and an unknown token renders as the neutral chip.
- */
+/** One of the ten tones or a `#rrggbb` literal; an unknown token renders neutral. */
 export type StatusColorValue = StatusColor | string;
 
 /** A status: an immutable `slug` (what items store) and an editable `label`. */
@@ -41,10 +35,7 @@ export interface StatusDefinition {
 
 export type AttachmentKind = 'picture' | 'manual';
 
-/**
- * Metadata for one attached file. The bytes come from the authenticated media
- * view; an export carries only this, so a reference can outlive its file.
- */
+/** Metadata for one attached file. Exports carry only this, so a reference can outlive its file. */
 export interface Attachment {
   id: string;
   kind: AttachmentKind;
@@ -66,8 +57,8 @@ export interface LocationPath {
 }
 
 /**
- * Creates a location from inside an item's location picker. A nested location
- * takes no area: the backend files one given for it on the tree's root.
+ * Creates a location from the item's picker. A nested location takes no area, or the backend files it on the
+ * root.
  */
 export type CreateLocation = (
   name: string,
@@ -104,9 +95,8 @@ export interface Item {
   inspection_date: string | null;
   inspection_note: string | null;
   /**
-   * `reminder_date` alone is a one-off; with an interval it is the next
-   * occurrence of a series. `reminder_anchor` is what the series is measured
-   * from and only the backend writes it, so it is absent from the write shapes.
+   * `reminder_date` alone is a one-off; with an interval it is the next occurrence. `reminder_anchor` is
+   * backend-written only.
    */
   reminder_date: string | null;
   reminder_anchor: string | null;
@@ -208,10 +198,7 @@ export interface ItemFilter {
   low_stock_only?: boolean;
   low_stock_first?: boolean;
   orphaned_only?: boolean;
-  /**
-   * `overdue_only` / `inspection_overdue_only`: the date is before today, the
-   * day in Home Assistant's configured time zone.
-   */
+  /** `overdue_only` / `inspection_overdue_only`: the date is before today in HA's time zone. */
   overdue_only?: boolean;
   /** The `*_due_only` keys: the date is on or before that same day. */
   checked_out_due_only?: boolean;
@@ -261,10 +248,7 @@ export interface StatsCounts {
   items_total: number;
   low_stock_count: number;
   checked_out_count: number;
-  /**
-   * The date-derived counts can change with no event to announce them. `*_overdue`
-   * counts dates before today; `*_due` counts include today.
-   */
+  /** Date-derived counts change with no event. `*_overdue` is before today; `*_due` includes today. */
   overdue_count: number;
   checked_out_due_count: number;
   inspection_overdue_count: number;
@@ -283,10 +267,7 @@ export interface AreaRef {
   name: string;
 }
 
-/**
- * One entry of haventory/area/item_counts: an area holding items placed directly
- * in it, whether or not Home Assistant still knows the area.
- */
+/** An area holding directly placed items, whether or not HA still knows it. */
 export interface AreaItemCount {
   area_id: string;
   direct_item_count: number;
@@ -307,9 +288,8 @@ export interface DistinctValues {
   categories: DistinctValue[];
   tags: DistinctValue[];
   /**
-   * One entry per status slug some item carries, its matching count taken with
-   * the filter's own status left out. Absent from a backend older than the list,
-   * which the card can be talking to across an upgrade's restart.
+   * One entry per carried status, matching count taken without the filter's own status. Absent from older
+   * backends.
    */
   statuses?: DistinctValue[];
   /** Distinct custom-field keys across all items (sorted, case-insensitive). */
@@ -322,10 +302,7 @@ export interface VersionInfo {
   schema_version: number;
 }
 
-/**
- * Attachment limits from `haventory/config`, so the picker can refuse a file
- * early. The backend re-checks every one against the file's own bytes.
- */
+/** Attachment limits from `haventory/config` for early refusal; the backend re-checks from the bytes. */
 export interface MediaConfig {
   picture_mime_types: string[];
   max_pictures_per_item: number;
@@ -338,10 +315,7 @@ export interface MediaConfig {
 export interface IntegrationConfig {
   /** Heading set in the integration's options flow. */
   card_title: string;
-  /**
-   * `null` (no opinion) leaves the choice to the dashboard's `quick_filters:`;
-   * `[]` is a choice of no pills.
-   */
+  /** `null` defers to the dashboard's `quick_filters:`; `[]` means no pills. */
   quick_filters?: string[] | null;
   statuses?: StatusDefinition[];
   media?: MediaConfig;
@@ -399,9 +373,8 @@ export interface BulkOpError {
 }
 
 /**
- * The `error` of a refused call, which is what the call's promise rejects with.
- * Home Assistant answers some refusals before a handler runs (`invalid_format`,
- * `unknown_command`), and those carry only `code` and `message`.
+ * The `error` a refused call rejects with. HA's own refusals (`invalid_format`, `unknown_command`) carry only
+ * `code` and `message`.
  */
 export interface ServerError {
   code: string;
@@ -463,8 +436,8 @@ export interface ImportError {
 }
 
 /**
- * A finding that never affects `valid`. `name_collision`: an incoming entity
- * takes a name a stored entity of a different id has, so import duplicates it.
+ * A finding that never affects `valid`. `name_collision`: an incoming entity takes a stored entity's name under
+ * a different id.
  */
 export interface ImportWarning {
   code: 'name_collision' | string;
@@ -617,8 +590,8 @@ export interface StoreFilters {
 }
 
 /**
- * Conditions that make the card quietly untrustworthy. Events carry no sequence
- * number, so a missed one is undetectable and the recovery is an explicit re-list.
+ * Conditions that make the card quietly untrustworthy; recovery is an explicit re-list, since events carry no
+ * sequence number.
  */
 export interface DegradedState {
   /** The socket closed and stayed closed, or calls keep failing before they reach a server. */

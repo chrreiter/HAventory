@@ -1,9 +1,5 @@
-// Unit cover for the parts of card_views.mjs that decide where a harness looks.
-//
-// Discovery itself needs a running Home Assistant, but everything it decides
-// afterwards — is there a card in this view, which URL addresses it, which
-// shape does a pass get, what did --path ask for — is pure, and a mistake in
-// any of it silently repoints every harness at the wrong screen.
+// Unit cover for the pure parts of card_views.mjs: card detection, URL addressing, shape selection and `--path`
+// parsing.
 //
 // Run: node --test   (from .claude/skills/run-haventory/)
 
@@ -112,10 +108,7 @@ test("cardViewsOf treats a view with no type as a column and a strategy config a
 
 // --- choosing between dashboards -------------------------------------------
 //
-// Discovery returns every view on the instance that holds the card, in
-// `lovelace/dashboards/list` order. On an instance with the card on two
-// dashboards that order is the only thing deciding which one a pass opens, and
-// nothing about it says which was meant.
+// With the card on two dashboards, list order alone would decide which a pass opens.
 
 const SECOND_DASHBOARD = {
   views: [{ title: "Household", path: "wide", type: "panel", cards: [{ type: "custom:haventory-card" }] }],
@@ -141,9 +134,7 @@ test("filterByDashboard picks by url path or by title, case-insensitively", () =
 });
 
 test("filterByDashboard returns nothing for a name no dashboard answers to", () => {
-  // The caller turns this into an error rather than falling through to
-  // pickView: opening some other dashboard's card is the failure the flag
-  // exists to remove.
+  // The caller reports an error rather than falling back to another dashboard.
   assert.deepEqual(filterByDashboard(TWO_DASHBOARDS, "dashboard-dev-2"), []);
   assert.deepEqual(filterByDashboard([], "dev"), []);
 });
@@ -207,14 +198,7 @@ test("parsePathOverrides finds nothing to do when --path is absent", () => {
 
 // --- every harness asks, none assumes -------------------------------------
 //
-// A harness that writes its own dashboard URL is right until the instance is
-// rearranged, and then it fails as "haventory-card never appeared" — which reads
-// like a card that stopped registering, not like a URL that stopped existing.
-// The live-update smoke sat on `/lovelace/default_view` and failed exactly that
-// way. So the rule is the whole point of this module: harnesses ask it.
-//
-// The card's e2e smoke is in the card package rather than beside the others,
-// which is precisely why it drifted unnoticed — it is checked here with them.
+// Harnesses must discover the dashboard rather than hard-code one; the card's e2e smoke is checked here too.
 const HARNESSES = [
   ...readdirSync(here)
     .filter((f) => f.endsWith(".mjs") && !f.startsWith("card_views"))
@@ -230,10 +214,7 @@ const codeOf = (file) =>
     .filter((line) => !/^\s*\/\//.test(line))
     .join("\n");
 
-// A harness that opens Home Assistant's own pages — the integration's settings
-// entry, the config flow behind a `my` redirect — has no card to find and nothing
-// to ask this module for. It is held to the second half of the rule only: it
-// must not name a dashboard either.
+// Harnesses that open HA's own pages have no card to find, but still must not name a dashboard.
 const opensTheCard = (code) => /haventory-card|cardPath/.test(code);
 
 for (const file of HARNESSES.filter((f) => codeOf(f).includes("page.goto("))) {
@@ -249,10 +230,7 @@ for (const file of HARNESSES.filter((f) => codeOf(f).includes("page.goto("))) {
 
 // --- which instance a harness is pointed at -------------------------------
 //
-// A shell profile exporting HA_BASE_URL for one instance must not outrank the
-// .env in the worktree the harness was started from: the harnesses that import
-// data or drive two tabs write, and writing into someone else's inventory is
-// the failure this precedence exists to remove.
+// The worktree's .env outranks a shell-profile export, so writing harnesses never hit the wrong inventory.
 
 const ENV_A = "HA_BASE_URL=http://instance-a:8123\nHA_TOKEN=token-a\n";
 
@@ -308,11 +286,7 @@ test("a value the environment already agrees with is not reported as overridden"
 
 // --- the desktop surfaces tell the two layout branches apart ---------------
 //
-// The card picks its layout from its own width, so a desktop pass that lands in
-// a normal dashboard column runs the narrow branch — and a recipe whose
-// selectors exist on both branches passes there without noticing. #178's
-// `d-layout` check covers the pass as a whole; these two surfaces are the ones
-// that reuse a component the narrow branch also mounts, so each carries its own
+// These two desktop surfaces reuse components the narrow branch also mounts, so each carries its own
 // discriminator.
 
 const selectorsOf = (surface) => [
@@ -332,18 +306,14 @@ test("the desktop filter panel asserts the sheet's Apply button is absent", () =
 test("the desktop full view asserts what the card's own branch decides", () => {
   const desktop = surfaceById(DESKTOP_SURFACES, "11-full-view");
   const expected = [desktop.expect].flat().join(" ");
-  // The full view is a modal at any width and sizes its sidebar off the window,
-  // so neither `full-view` nor `full-sidebar` can tell a narrow card in a wide
-  // window from a wide one. The shell's footer link is rendered only on the
-  // desktop branch, and the shell stays in the DOM under the modal.
+  // The full view is modal at any width, so only the shell's footer link (desktop branch only) tells the
+  // branches apart.
   assert.match(expected, /open-full-view/);
   assert.match(expected, /full-sidebar/);
 });
 
 test("every selector a desktop surface hides is one a narrow surface expects", () => {
-  // A `hidden` selector that matches nothing anywhere passes forever — a typo in
-  // one is invisible. Anchoring each to a narrow-branch surface that asserts the
-  // same element visible is what keeps it from going vacuous.
+  // Each `hidden` selector must be asserted visible by some narrow surface, so a typo cannot pass vacuously.
   const narrow = new Set(
     [...MOBILE_SURFACES, ...PANEL_MOBILE_SURFACES]
       .flatMap((s) => [s.expect ?? []].flat())

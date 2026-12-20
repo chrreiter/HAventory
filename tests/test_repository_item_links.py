@@ -1,8 +1,5 @@
-"""Related items: links saved on both items, as versioned edits of each.
-
-A link is symmetric. Whichever item a write names, both rows carry it, both
-versions move, and a delete takes the link off the item left behind. The cap
-counts both sides, and a load completes a half link rather than dropping it.
+"""Related items: symmetric links saved as versioned edits of both items. The cap counts both
+sides; a load completes a half link.
 """
 
 from __future__ import annotations

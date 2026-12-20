@@ -1,12 +1,8 @@
-// Does a reload — and an options change — leave the card and the panel working?
+// Does a reload, and an options change, leave the card and the panel working?
 //
-// Two tabs, one on the dashboard card and one on the sidebar panel, both left
-// alone throughout. The entry is reloaded over WebSocket (what Settings ->
-// Devices & services -> Reload sends) and then its options are rewritten through
-// the real options flow and rewritten back. What is being watched is that the
-// subscription teardown notice arrives, that the card re-subscribes on its own,
-// that a mutation afterwards still repaints it, and that the sidebar entry is
-// still there at the end.
+// Two idle tabs (card and panel). The entry is reloaded, then its options are changed and restored through the
+// real options flow. Checks the teardown notice, re-subscription, a later mutation repainting, and the sidebar
+// entry.
 //
 // Usage (from the skill dir):
 //   node reload_probe.mjs [--out reload]
@@ -146,10 +142,8 @@ const panelAfterReload = await panel.page.locator("haventory-panel").count();
 async function openOptionsForm() {
   return rest("POST", "/api/config/config_entries/options/flow", { handler: entry.entry_id });
 }
-// Every section travels with the values the form shows for it. An empty section is
-// not "leave it as it is": the flow reads an absent optional key as unset, so an
-// empty `todo` section would switch the to-do bridge off on the way through. A
-// field with no value is left out rather than sent as null, for the same reason.
+// Send every section with its current values; an absent optional key reads as unset (it would switch the to-do
+// bridge off).
 function valuesFrom(form) {
   const valueOf = (field) => field.description?.suggested_value ?? field.default;
   const values = {};

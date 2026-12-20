@@ -3,10 +3,7 @@ import { Picker } from './picker';
 import type { ReactiveControllerHost } from 'lit';
 import type { PickerOptions } from './picker';
 
-/**
- * A host in miniature: it does what a `LitElement` does with a
- * `requestUpdate` — draw again — and nothing else.
- */
+/** A minimal host: `requestUpdate` re-renders and does nothing else. */
 function mount(opts: PickerOptions = {}, chrome: { disabled?: boolean } = {}) {
   const box = document.createElement('div');
   document.body.append(box);

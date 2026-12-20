@@ -29,12 +29,8 @@ async function mount(
 }
 
 describe('hv-full-app-bar: phone-width app bar', () => {
-  // The first row of the narrow bar holds four controls and only the heading
-  // can shrink, so the add button's label decides whether the row stays whole.
-  // "Gegenstand hinzufügen" on its own is wider than the room the row has,
-  // which squeezed the heading to "H…" and sent the overflow menu to a second
-  // row; the short label keeps the row, and the full wording is still the
-  // button's accessible name.
+  // The narrow bar's add button uses the short label so the row stays whole; the full wording is its accessible
+  // name.
   it('shortens the add button on the narrow branch without losing its name', async () => {
     const { sr } = await mount({ items: [makeItem({ id: '1' })], mobile: true });
     const add = q(sr, '[data-testid="full-add-item"]') as HTMLButtonElement;
@@ -97,9 +93,7 @@ describe('hv-full-app-bar: the app bar between a phone and a wide desktop', () =
     makeItem({ id: '3', checked_out: true, due_date: '2020-01-01' }),
   ];
 
-  // The bar reads the width of the element it sits in, and jsdom has no layout:
-  // its ResizeObserver never calls anyone back. The stub reports one width the
-  // moment the bar starts observing, so it is installed around the mount.
+  // jsdom's ResizeObserver never reports, so a stub reporting one width is installed around the mount.
   async function mountAt(width: number, opts: Parameters<typeof mount>[0] = {}) {
     const restore = stubElementWidth(width);
     try {
@@ -190,10 +184,7 @@ describe('hv-full-app-bar: the app bar between a phone and a wide desktop', () =
     expect(add.querySelector('.add-label')?.classList.contains('hv-sr-only')).toBe(false);
   });
 
-  // Negative space is shared by shrink × basis, so a shrinkable heading takes a
-  // slice of every pixel the bar is over — and a slice of a fraction of a pixel
-  // is enough for the ellipsis to fire. At a 900px window in German the bar read
-  // "HAvento…" while the strip still had 188 of its 335px showing.
+  // A shrinkable heading takes a slice of every overflowing pixel and elides early, so it must not shrink.
   it('elides the heading at its own cap rather than at the first pixel of overflow', () => {
     const wide = mediaBlock('@media (min-width: 701px)');
     expect(wide).toMatch(/\.appbar h2 \{[^}]*flex: none/);
@@ -291,9 +282,7 @@ describe('hv-full-app-bar: app bar filters', () => {
     expect(store.state.value.filters.checkedOutOnly).toBe(true);
   });
 
-  // The card has carried an overdue badge all along; this bar had low and
-  // checked-out only, so the one state worth interrupting for was the one it
-  // would not show.
+  // The bar shows the overdue pill.
   it('carries the overdue count too, and filters on it', async () => {
     const { el, store, sr } = await mount({ items: flagged });
     const pill = q(sr, '[data-testid="full-badge-overdue"]') as HTMLButtonElement;
@@ -305,11 +294,7 @@ describe('hv-full-app-bar: app bar filters', () => {
     expect(q(sr, '[data-testid="full-badge-overdue"]')?.getAttribute('aria-pressed')).toBe('true');
   });
 
-  // The bar's chips are the fixed chore/state vocabulary, all of them derived
-  // from the item. A status is the household's own word in the household's own
-  // colour, so pricing one here rendered it as a chore in the bar's amber and
-  // kept saying "missing" after the household had renamed and recoloured it.
-  // The sidebar facet and the filter chips own status navigation.
+  // The bar prices only derived states; household statuses belong to the sidebar and chips.
   it('prices no status in the app bar, whatever the counts carry', async () => {
     const statuses = [
       makeItem({ id: '1', status: 'missing' }),
@@ -330,9 +315,7 @@ describe('hv-full-app-bar: app bar filters', () => {
     expect(q(sr, '[data-testid="full-badge-out"]')).toBeTruthy();
   });
 
-  // An inspection that has come due is independent of any check-out, so the
-  // pill counts shelved items the overdue pill never sees — and *due* takes
-  // today with it, so an item dated today is in the count and in the filter.
+  // The inspection pill counts shelved items too, and due includes today.
   it('carries the inspection count, and filters the list on it', async () => {
     const due = [
       makeItem({ id: '1', inspection_date: '2000-01-01' }),
@@ -356,9 +339,7 @@ describe('hv-full-app-bar: app bar filters', () => {
     expect(q(sr, '[data-testid="full-badge-inspection"]')).toBe(null);
   });
 
-  // One vocabulary on both surfaces: the card hands its `quick_filters` config
-  // down, and the panel — which has no YAML — takes the default of all of them.
-  // Which pills a config leaves is `renderStatBadges`' arithmetic, pinned in
+  // The card passes its `quick_filters` down; the panel uses all pills. The arithmetic is pinned in
   // ui/stat-badges.test.ts.
 
   // "82 out" reads as "82 out of stock", which is the opposite of what it counts.

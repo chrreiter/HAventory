@@ -77,9 +77,7 @@ describe('searchDebounce', () => {
     }
   });
 
-  // A host builds its debouncer in a field initializer, which runs before Home
-  // Assistant has handed it anything — a store captured there would be
-  // undefined for the life of the element.
+  // A debouncer built in a field initializer runs before HA supplies a store, so it must read the store lazily.
   it('reads the store per call rather than capturing it', async () => {
     let attached: Store | undefined;
     const emit = searchDebounce(() => attached);

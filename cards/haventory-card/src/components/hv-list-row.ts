@@ -36,9 +36,8 @@ import type { AreaRef, Item, StatusDefinition } from '../store/types';
 import './hv-overflow-menu';
 
 /**
- * One row of the standard card list. Desktop reveals edit and the row menu on
- * hover; on touch the whole row opens the detail sheet. A checked-out row
- * trades its stepper for "Check in".
+ * One card list row. Desktop reveals edit and menu on hover; on touch the row opens the detail sheet. A
+ * checked-out row shows "Check in" instead of the stepper.
  */
 @customElement('hv-list-row')
 export class HVListRow extends LitElement {
@@ -124,12 +123,8 @@ export class HVListRow extends LitElement {
       .secondary.hv-chip-line {
         display: flex;
       }
-      /*
-       * The phone line: pieces on a row, capped at the first row of them. The
-       * area pill is an atomic box an ellipsis cannot cut, so a piece that does
-       * not fit wraps to a second row, which the huge row-gap pushes out of the
-       * 24px cap (the pill's height).
-       */
+      /* The phone line, capped to one row; a piece that does not fit wraps and the large row-gap pushes it out
+         of the 24px cap. */
       :host([mobile]) .secondary {
         display: flex;
         flex-wrap: wrap;
@@ -218,12 +213,7 @@ export class HVListRow extends LitElement {
         border: 1px solid var(--hv-divider);
         border-radius: var(--hv-radius-chip);
       }
-      /*
-       * The phone stepper takes its own size rather than the host's
-       * --hv-tap-min: a 44px target would make it the tallest thing in the row
-       * and set every row's height. Real size, not an expanded hit area that
-       * would overlap the neighbour.
-       */
+      /* The phone stepper takes its own size, not --hv-tap-min, which would set every row's height. */
       :host([mobile]) {
         --hv-row-step: 32px;
       }
@@ -268,11 +258,7 @@ export class HVListRow extends LitElement {
 
   @property({ attribute: false }) item!: Item;
   @property({ type: Boolean, reflect: true }) mobile = false;
-  /**
-   * The list's first row, which drops the divider above it. Set by the list
-   * rather than read off `:first-of-type`, because the list renders only the
-   * rows near its viewport and the first one in the DOM is rarely the first.
-   */
+  /** The list's first row, set by the list since the window makes `:first-of-type` unreliable. */
   @property({ type: Boolean, reflect: true }) first = false;
   /** HA areas, to name the one the item's location resolves to. */
   @property({ attribute: false }) areas: AreaRef[] = [];
@@ -321,10 +307,7 @@ export class HVListRow extends LitElement {
     };
   }
 
-  /**
-   * The row's trailing control: the quantity stepper, or "Check in" in its
-   * place, since an item that is out has no quantity to adjust.
-   */
+  /** The trailing control: the stepper, or "Check in" for an item that is out. */
   private _renderStepper() {
     const item = this.item;
     if (item.checked_out) {
@@ -362,9 +345,8 @@ export class HVListRow extends LitElement {
   }
 
   /**
-   * The phone row's second line, as up to three pieces: the lead, the area
-   * pill and the location tail. The " · " before a piece sits inside it, so a
-   * dropped piece takes its separator along.
+   * The phone row's second line: lead, area pill, location tail. Each piece carries its own " · " so dropping
+   * it drops the separator.
    */
   private _mobileSecondary(lead: TemplateResult | null, area: string | null, tail: TemplateResult | string) {
     return html`${lead === null ? null : html`<span class="lead" data-testid="row-lead">${lead}</span>`}${

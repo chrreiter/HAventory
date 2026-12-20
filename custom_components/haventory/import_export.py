@@ -1,7 +1,5 @@
-"""JSON import/export for HAventory: backup and restore.
-
-Framework-agnostic (no Home Assistant, no I/O): ``ws.py`` applies the planned
-payload through ``Repository.load_state``, persists, and rolls back on failure.
+"""JSON backup and restore. No Home Assistant, no I/O: ``ws.py`` applies the planned payload through
+``Repository.load_state``.
 
 Document shape (``haventory_export_version = 1``)::
 
@@ -9,27 +7,22 @@ Document shape (``haventory_export_version = 1``)::
         "haventory_export_version": 1,
         "schema_version": <int>,
         "exported_at": "YYYY-MM-DDTHH:MM:SSZ",
-        "integration_version": <this build's INTEGRATION_VERSION>,
+        "integration_version": <INTEGRATION_VERSION>,
         "items": [ <ItemDoc>, ... ],
         "locations": [ <LocationDoc>, ... ],
         "statuses": [ <StatusDefinitionDoc>, ... ]
     }
 
-Items and locations carry every source-of-truth field; paths are recomputed on
-import. An absent ``statuses`` section reads as the built-ins. ``attachments``
-are metadata only, so ``import/preview`` reports references with no file here.
+Paths are recomputed on import; an absent ``statuses`` reads as the built-ins; ``attachments`` are
+metadata only. Write-path rules are enforced, but the free-text and collection caps are not, since
+an older store can exceed them.
 
-A document is a restore: the rules every release has enforced on writes are
-checked (UUIDs, the name cap, canonical timestamps, ``due_date`` only while
-checked out, known statuses), and the free-text and collection caps are not,
-since an older store can legally exceed them.
+Conflict policies, for ids already present:
 
-Conflict policies (for ids already present in the repository):
-
-* ``skip`` — keep the existing entity; the incoming one is ignored.
-* ``replace`` — overwrite the existing entity with the incoming one.
-* ``merge`` — overlay incoming onto existing: scalar fields from incoming, item
-  ``tags`` unioned, item ``custom_fields`` merged (incoming wins per key).
+* ``skip``: keep the existing entity.
+* ``replace``: overwrite it with the incoming one.
+* ``merge``: scalars from incoming, ``tags`` unioned, ``custom_fields`` merged (incoming wins per
+  key).
 """
 
 from __future__ import annotations
@@ -128,12 +121,8 @@ def build_export_document(
     item_filter: ItemFilter | None = None,
     schema_version: int,
 ) -> dict[str, Any]:
-    """Build a versioned export document from ``repo``.
-
-    Without ``item_filter``, a full backup. With one, the matching items, the
-    items they sit inside, and the locations on their ancestry, so every
-    exported item's place is present. A link to an item left out is dropped by
-    the import that reads the document.
+    """Build an export document. With ``item_filter``, the matching items plus their containers
+    and location ancestry.
     """
 
     locations_by_id = {str(loc.id): loc for loc in repo.iter_locations()}
@@ -176,10 +165,8 @@ def _collect[T](
     *args: Any,
     **kwargs: Any,
 ) -> T | None:
-    """Run a write-path validator, recording its refusal at ``path``.
-
-    A document is answered field by field, so a refusal is collected rather
-    than raised. Returns the validated value, or ``None`` when refused.
+    """Run a write-path validator, collecting its refusal at ``path``; returns the value or
+    ``None``.
     """
 
     try:
@@ -234,9 +221,8 @@ def _parse_envelope(
     *,
     current_schema_version: int | None,
 ) -> tuple[list[dict[str, Any]] | None, list[dict[str, Any]] | None, list[dict[str, str]]]:
-    """Validate the document envelope. Returns (items, locations, errors).
-
-    ``items``/``locations`` are ``None`` when the envelope is unusable.
+    """Validate the envelope. Returns (items, locations, errors); the first two are ``None`` when
+    unusable.
     """
 
     errors: list[dict[str, Any]] = []
@@ -439,10 +425,8 @@ def _validate_notes_doc(base: str, doc: dict[str, Any], errors: list[dict[str, A
 
 
 def _validate_reminder_doc(base: str, doc: dict[str, Any], errors: list[dict[str, Any]]) -> None:
-    """Hold an imported reminder to the rules every write path enforces.
-
-    Strict where the loader is tolerant: a misspelled unit would otherwise load
-    as no recurrence at all, silently.
+    """Validate an imported reminder strictly, so a misspelled unit is refused rather than loaded
+    as no recurrence.
     """
 
     reminder_date = doc.get("reminder_date")
@@ -598,18 +582,13 @@ def _merge_item(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str,
 
 
 def _settle_item_references(items: dict[str, dict[str, Any]], errors: list[dict[str, Any]]) -> None:
-    """Hold the planned items' containers and links to what the inventory allows.
+    """Check planned containers and links.
 
-    A container must be an item of the result, and no chain may loop or run
-    deeper than ``CONTAINER_MAX_DEPTH``; each breach is an error, since a load
-    would unplace the item. A link to an item the result does not hold, or to
-    the item itself, is dropped, and a link either side names is kept on both,
-    as every write saves it.
+    A missing container, loop or over-deep chain is an error. A link to an absent item or to itself
+    is dropped, and links are made symmetric.
     """
 
-    # Keyed by the item whose container_id breaks the chain, so every item
-    # below one broken link reports it once. Each carries the key the write
-    # path refuses the same placement with.
+    # Keyed by the item that breaks the chain, so each broken link is reported once.
     broken: dict[str, ValidationError] = {}
     for iid, doc in items.items():
         seen = [iid]
@@ -664,10 +643,8 @@ def _recompute_paths(
     locations: dict[str, dict[str, Any]],
     errors: list[dict[str, Any]],
 ) -> dict[str, Any] | None:
-    """Recompute every path from the tree into a payload `Repository.load_state` reads.
-
-    Returns ``None``, with ``errors`` populated, when a parent or location
-    reference does not resolve. A document's own paths are never read.
+    """Recompute every path from the tree into a `load_state` payload; ``None`` with ``errors``
+    when a reference does not resolve.
     """
 
     loc_objs: dict[str, Location] = {
@@ -750,10 +727,8 @@ def _describe_stored_location(stored: dict[str, Any]) -> str:
 
 
 def _collision_message(*, subject: str, kind: str, stored_labels: list[str]) -> str:
-    """One sentence naming both sides of a name collision.
-
-    ``stored_labels`` has one entry per colliding stored entity, empty for one
-    with no path to quote. Every entity is counted; the first few are named.
+    """One sentence naming both sides of a name collision; the first few stored entities are
+    named, all are counted.
     """
 
     total = len(stored_labels)
@@ -787,13 +762,10 @@ def _name_collision_warnings(  # noqa: PLR0913 - one document side, one stored s
     describe_stored: Callable[[dict[str, Any]], str],
     describe_incoming: Callable[[dict[str, Any], str], str],
 ) -> list[dict[str, Any]]:
-    """Flag each incoming entity about to be *added* under a stored entity's name.
+    """Flag incoming entities about to be added under a stored entity's name.
 
-    Identity is the id, so a document imported onto entities deleted and rebuilt
-    by hand duplicates them rather than merging. Only the ``add`` bucket is
-    checked: an update shares its id, so a shared name there is an ordinary
-    namesake. Names compare under ``normalize_text_for_sort``, and every stored
-    namesake is reported, since rebuilt trees repeat leaf names.
+    Identity is the id, so a rebuilt-by-hand tree would duplicate rather than merge. Only ``add`` is
+    checked; names compare under ``normalize_text_for_sort``.
     """
 
     if not added_ids:
@@ -854,18 +826,11 @@ def plan_import(
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Validate and classify an import document without mutating ``repo``.
 
-    Returns ``(report, target_payload)``. ``report["valid"]`` is ``False`` when
-    the document is unusable or contains invalid entities, in which case
-    ``target_payload`` is ``None`` and ``report["errors"]`` explains why.
+    Returns ``(report, target_payload)``; the payload is ``None`` when ``report["valid"]`` is
+    ``False``.
 
-    Classification (per entity, mutually exclusive):
-
-    * ``add`` — id absent from the repository (created under every policy).
-    * ``unchanged`` — id present and content identical to the stored entity.
-    * ``update`` — id present, content differs, and the policy modifies it
-      (``replace``/``merge``).
-    * ``conflict`` — id present, content differs, and the policy leaves it
-      untouched (``skip``).
+    Buckets per entity: ``add`` (id absent), ``unchanged`` (identical), ``update`` (differs, policy
+    writes it), ``conflict`` (differs, ``skip`` keeps it).
     """
 
     if policy not in POLICIES:
@@ -987,9 +952,8 @@ def _resolve_target_statuses(
     incoming: dict[str, dict[str, Any]],
     items: dict[str, dict[str, Any]],
 ) -> dict[str, dict[str, Any]]:
-    """The document's definitions over the stored ones, plus one per unnamed slug.
-
-    No policy deletes a definition: an item here may still carry the slug.
+    """The document's definitions over the stored ones, plus one per unnamed slug. Nothing is
+    deleted.
     """
 
     resolved = {slug: dict(definition) for slug, definition in existing.items()}
@@ -1048,9 +1012,8 @@ def _plan_entities(  # noqa: PLR0913 - cohesive planning parameters
             bucket["update"].append(eid)
             target[eid] = dict(inc)
             continue
-        # A merge unions the collections, so a row holding less than the store
-        # merges into the stored content as it is. Its older bookkeeping alone
-        # is no change: taking it would only roll the stored item back.
+        # A merge unions collections, so a row holding less than the store is no change; taking its
+        # older bookkeeping would roll the item back.
         merged = merge(dict(existing[eid]), dict(inc))
         if _without_bookkeeping(canonical(merged)) == _without_bookkeeping(stored):
             bucket["unchanged"].append(eid)

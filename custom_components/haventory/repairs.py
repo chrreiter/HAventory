@@ -1,8 +1,5 @@
-"""The fix flow behind the corrupt-store refusal, HAventory's one fixable issue.
-
-Home Assistant imports this module when the user presses **Fix**, which is why
-nothing in the package does. The copy the flow takes first is what makes the
-lossy load that follows reversible.
+"""The fix flow behind the corrupt-store refusal. Home Assistant imports it on **Fix**; the copy
+taken first makes the lossy load reversible.
 """
 
 from __future__ import annotations

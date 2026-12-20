@@ -1,10 +1,5 @@
-"""The HACS release asset must extract to a working integration directory.
-
-The asset itself only exists on a tag build, so what is testable here is the
-check that runs there: ``scripts/check_release_zip.py``. Each case builds the
-archive shape a plausible packaging mistake would produce and asserts the check
-rejects it — the mistakes all install cleanly and do nothing, so a check that
-quietly passes them is worth nothing.
+"""``scripts/check_release_zip.py`` rejects each plausible broken archive shape, all of which
+would install and do nothing.
 """
 
 from __future__ import annotations

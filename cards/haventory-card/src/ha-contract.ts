@@ -1,78 +1,49 @@
 /**
- * Everything this card asks of Home Assistant, in one file.
- *
- * The rest of the card does not talk to Home Assistant. It renders its own
- * elements, styles them from its own `--hv-*` tokens, and reaches the backend
- * through the client in `store/ws`, which reaches Home Assistant through the
- * two functions below. So when an upgrade breaks the card, this is the file to
- * open: whatever moved is named here or the card was not using it.
- *
- * The whole surface:
+ * Everything this card asks of Home Assistant, in one file; when an upgrade breaks the card, look here.
  *
  * | what | why it is safe to depend on |
  * | --- | --- |
- * | `hass.callWS` | the frontend's own command channel, unchanged for years |
- * | `hass.language` | the user's profile language, read once to pick a dictionary |
+ * | `hass.callWS` | the frontend's own command channel |
+ * | `hass.language` | the profile language, read once to pick a dictionary |
  * | `hass.connection.subscribeMessage` | the same channel's subscription half |
- * | `hass.fetchWithAuth` | the only way to POST attachment bytes and import backups to core's `/api/file_upload` |
- * | `hass.localize` | one key, the name of HA's own sidebar toggle, for the panel's placeholder; a miss costs the button |
- * | `window.customCards` | how every custom card has advertised itself to the picker |
- * | `setConfig` / the `hass` setter | the Lovelace card lifecycle itself |
- * | the theme variables below | read with a fallback each, so a rename costs the binding and not the card |
+ * | `hass.fetchWithAuth` | the only way to POST bytes to core's `/api/file_upload` |
+ * | `hass.localize` | one key, HA's sidebar toggle name, for the panel placeholder |
+ * | `window.customCards` | how every custom card advertises itself |
+ * | `setConfig` / the `hass` setter | the Lovelace card lifecycle |
+ * | the theme variables below | each read with a fallback |
  *
- * And one row that is deliberately empty:
- *
- * **The card renders no `ha-*` element.** Home Assistant's frontend components
- * — `ha-form`, `ha-dialog`, `ha-selector`, `ha-data-table` — are registered
- * lazily inside HA's own bundle, are not published for card authors to import,
- * and are not versioned. A card that renders one depends on an internal that
- * moves, and it breaks after an upgrade rather than in CI: `ha-form` does not
- * exist in jsdom, so the unit suite would stay green while the card was broken
- * in the browser. Every glyph the card draws is inlined in `ui/icons` and
- * `ui/brand-icon` for the same reason, which also makes icons assertable in
- * Vitest. `ha-contract.test.ts` sweeps the sources and fails on a match, and
- * `CONTRIBUTING.md` carries the rule.
+ * **The card renders no `ha-*` element.** They are lazily registered, unpublished and unversioned, and absent
+ * in jsdom, so a card using one breaks after an upgrade while tests stay green. Icons are inlined in `ui/icons`
+ * and `ui/brand-icon` for the same reason. `ha-contract.test.ts` enforces this.
  */
 
 import type { AnyEventPayload, Unsubscribe } from './store/types';
 
 export type { Unsubscribe };
 
-/**
- * The part of the `hass` object this card uses, structurally: HA publishes no
- * package a card can depend on, and a field the card never reads cannot break it.
- */
+/** The part of `hass` this card uses, typed structurally since HA publishes no package. */
 export interface HassLike {
   /** Resolves to the `result` part of the answer. */
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
   /** A BCP-47 tag; absent before the profile loads, which resolves to English. */
   language?: string;
-  /**
-   * Compared by identity only: HA hands down a new object when the theme or
-   * dark mode changes and keeps the old one on a state change.
-   */
+  /** Compared by identity: HA hands a new object when the theme or dark mode changes. */
   themes?: unknown;
   selectedTheme?: unknown;
   /** `fetch` with the user's auth header, for POSTing attachment bytes. */
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
-  /**
-   * Home Assistant's own catalog, in the user's language. A new function when
-   * the translations change, so it is compared by identity too.
-   */
+  /** HA's catalog in the user's language; a new function when translations change, so compared by identity. */
   localize?(key: string): string;
   connection: {
     /**
-     * Delivers the inner `event` of the `{id, type:'event', event}` frame, not
-     * the envelope; `e2e/live-updates.smoke.mjs` checks that against a real HA.
+     * Delivers the inner `event` of the `{id, type:'event', event}` frame (checked by
+     * `e2e/live-updates.smoke.mjs`).
      */
     subscribeMessage(
       cb: (event: AnyEventPayload) => void,
       msg: Record<string, unknown>,
     ): Unsubscribe | Promise<Unsubscribe>;
-    /**
-     * `disconnected` fires when the socket closes; `ready` once it is back and
-     * HA has re-issued the subscriptions it was holding.
-     */
+    /** `disconnected` fires when the socket closes; `ready` once HA has re-issued the held subscriptions. */
     addEventListener?(event: 'ready' | 'disconnected', cb: () => void): void;
     removeEventListener?(event: 'ready' | 'disconnected', cb: () => void): void;
   };
@@ -92,11 +63,7 @@ export function subscribeMessage(
   return hass.connection.subscribeMessage(cb, msg);
 }
 
-/**
- * The accessible name Home Assistant gives its own sidebar toggle
- * (`ha-menu-button`), or `undefined` when its catalog has no such key. The
- * panel's placeholder draws the toggle before the card's catalogs have loaded.
- */
+/** HA's accessible name for its sidebar toggle, or `undefined`; drawn before the card's catalogs load. */
 export function sidebarToggleLabel(hass: HassLike | undefined): string | undefined {
   return hass?.localize?.('ui.sidebar.sidebar_toggle') || undefined;
 }
@@ -117,10 +84,7 @@ declare global {
   }
 }
 
-/**
- * Advertise a card to HA's picker. The list is shared with every custom card,
- * and the bundle can be evaluated twice on one page, so an entry is added once.
- */
+/** Advertise a card to HA's picker, once, since the bundle can be evaluated twice on a page. */
 export function registerCustomCard(meta: CustomCardMeta): void {
   if (typeof window === 'undefined') return;
   window.customCards = window.customCards || [];
@@ -129,9 +93,8 @@ export function registerCustomCard(meta: CustomCardMeta): void {
 }
 
 /**
- * The HA theme variables the card binds, each read with a fallback so a rename
- * costs that binding only. `ha-contract.test.ts` fails on any other `var(--…)`
- * that is not one of the card's own `--hv-*`.
+ * The HA theme variables the card binds, each with a fallback. `ha-contract.test.ts` fails on any other
+ * non-`--hv-*` `var(--…)`.
  */
 export const HA_THEME_VARS = [
   // Surfaces, text, lines and the accent, bound in `ui/tokens`.

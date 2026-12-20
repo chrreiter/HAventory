@@ -1,9 +1,5 @@
-"""Projection of stored item dates onto calendar occurrences.
-
-Home Assistant is not imported here, so the projection is testable offline;
-`calendar.py` is the entity wrapper. Nothing is scheduled and nothing is stored:
-an occurrence exists because a date on an item, or a reminder's anchor and
-interval, falls inside the window somebody asked about.
+"""Projection of stored item dates onto calendar occurrences. Pure: no Home Assistant import,
+nothing stored.
 """
 
 from __future__ import annotations
@@ -30,9 +26,8 @@ KIND_DUE = "due"
 KIND_INSPECTION = "inspection"
 KIND_REMINDER = "reminder"
 
-# English defaults; `calendar.py` passes the translated patterns in. `{name}` and
-# `{note}` are placeholders so a translation can put them where its language does.
-# The `_note` pattern is the one for an item whose function carries a note.
+# English defaults; `calendar.py` passes the translated patterns. The `_note` pattern is for an item
+# whose function carries a note.
 SUMMARY_PATTERNS: Mapping[str, str] = MappingProxyType(
     {
         KIND_DUE: "{name} due back",
@@ -64,12 +59,7 @@ class _Wording:
 
 @dataclass(frozen=True, slots=True)
 class ProjectedEvent:
-    """One all-day occurrence derived from one date on one item.
-
-    `end` follows the all-day convention Home Assistant expects — exclusive, the
-    day after `start`. `uid` is stable across reads so a client that saw the
-    occurrence before recognises it again.
-    """
+    """One all-day occurrence. `end` is exclusive, and `uid` is stable across reads."""
 
     uid: str
     summary: str
@@ -81,11 +71,8 @@ class ProjectedEvent:
 
 
 def window_dates(start: datetime, end: datetime) -> tuple[date, date]:
-    """Reduce a datetime range to the half-open range of days it touches.
-
-    The exclusive end rounds *up* past any time component, or a request for the
-    next four hours from midday would miss today. The caller converts both bounds
-    to local time first.
+    """Reduce a local datetime range to the half-open range of days it touches (the end rounds
+    up).
     """
 
     last = end.date()
@@ -114,11 +101,7 @@ def next_event(
     summaries: Mapping[str, str] = SUMMARY_PATTERNS,
     area_names: Mapping[str, str] = _NO_AREA_NAMES,
 ) -> ProjectedEvent | None:
-    """The earliest occurrence from `on_or_after` onwards, or none.
-
-    What the entity reports as its state; today's counts as current. Unbounded
-    ahead, and each recurring reminder contributes only its next occurrence.
-    """
+    """The earliest occurrence on or after `on_or_after` (today counts), or none."""
 
     return min(
         _iter_events(
@@ -157,11 +140,7 @@ _NOTE_OF_KIND: Mapping[str, Callable[[Item], str | None]] = MappingProxyType(
 
 
 def _summary(wording: _Wording, kind: str, item: Item) -> str:
-    """One event's title. Substituted, not `str.format`ted: a name may hold braces.
-
-    One pass over both placeholders, so a name holding `{note}` or a note holding
-    `{name}` stays as written.
-    """
+    """One event's title, substituted in one pass so braces in a name or note stay as written."""
 
     note = _NOTE_OF_KIND[kind](item)
     pattern_kind = f"{kind}_note" if note else kind
@@ -192,9 +171,8 @@ def _reminder_events(
 ) -> Iterator[ProjectedEvent]:
     """Every occurrence of the item's reminder inside `[start, end)`.
 
-    With no interval `reminder_date` is a one-off. With one, the series is
-    measured from `reminder_anchor` and begins at `reminder_date`, which is how
-    far the household has marked it done.
+    Without an interval `reminder_date` is a one-off; with one, the series is measured from
+    `reminder_anchor` and starts at `reminder_date`.
     """
 
     if item.reminder_date is None:
@@ -233,10 +211,8 @@ def _reminder_events(
 
 
 def _stored_date(item: Item, field: str, stored: str) -> date | None:
-    """Read one stored date, or none if this build cannot parse it.
-
-    Only a hand-edited store gets here. Skipping costs that row its events;
-    raising would cost the whole calendar.
+    """Parse one stored date, or None; skipping costs one row its events, raising would cost the
+    calendar.
     """
 
     try:
@@ -260,11 +236,8 @@ def _stored_date(item: Item, field: str, stored: str) -> date | None:
 
 
 def _first_step_on_or_after(anchor: date, interval: ReminderInterval, target: date) -> int:
-    """How many steps from the anchor the first occurrence not before `target` is.
-
-    Jumped to rather than stepped to. Exact for days and weeks; for months it can
-    land one step short when the anchor's day of month is later than the
-    target's, so one correction follows.
+    """Steps from the anchor to the first occurrence not before `target`. Month steps can land
+    one short, so one correction follows.
     """
 
     if anchor >= target:
@@ -287,10 +260,8 @@ def _first_step_after(anchor: date, interval: ReminderInterval, target: date) ->
 
 
 def _occurrence(anchor: date, interval: ReminderInterval, step: int) -> date:
-    """The occurrence `step` intervals after the anchor.
-
-    Measured from the anchor, not the previous occurrence, so a series anchored
-    on the 31st returns to it after a clamped February.
+    """The occurrence `step` intervals after the anchor, measured from the anchor so a 31st
+    returns after February.
     """
 
     if step <= 0:
@@ -315,9 +286,8 @@ def _event(item: Item, kind: str, day: date, *, uid: str, wording: _Wording) -> 
     return ProjectedEvent(
         uid=uid,
         summary=_summary(wording, kind, item),
-        # The path is what tells one "Fire extinguisher inspection" from the
-        # next. An item directly in an area gives that area's name, or its id
-        # once Home Assistant no longer knows it; an unplaced item gives none.
+        # The path tells same-named items apart. An area-placed item shows the area's name, or its
+        # id once the area is gone.
         description=item.location_path.display_path
         or (wording.area_names.get(item.area_id, item.area_id) if item.area_id else ""),
         start=day,

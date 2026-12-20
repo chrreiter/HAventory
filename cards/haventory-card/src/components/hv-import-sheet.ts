@@ -17,10 +17,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * What the document calls each of `ids`, in the order given. The preview
- * answers with ids only; an entry the document gives no name keeps its id.
- */
+/** What the document calls each id, in order; an unnamed entry keeps its id. */
 function namesInDocument(document: unknown, section: 'items' | 'locations', ids: readonly string[]): string[] {
   const wanted = new Set(ids);
   const names = new Map<string, string>();
@@ -86,8 +83,7 @@ function policyTitle(id: ImportPolicy): string {
 }
 
 /**
- * Restore from a backup. Nothing is written until the server-side dry run's
- * preview has been seen; an invalid document gets its own state listing the
+ * Restore from a backup. Nothing is written until the dry-run preview is seen; an invalid document lists the
  * JSON paths at fault.
  */
 @customElement('hv-import-sheet')
@@ -343,8 +339,7 @@ export class HVImportSheet extends LitElement {
   @state() private _parseError: string | null = null;
   @state() private _copied = false;
   /**
-   * The document the last Preview sent. The text can still be edited while
-   * the answer is on its way, so the names come from what the server read.
+   * The document the last Preview sent, so names come from what the server read even if the text changed since.
    */
   private _previewed: unknown = null;
 
@@ -584,9 +579,8 @@ export class HVImportSheet extends LitElement {
       : [];
     const itemWrites = (items?.add ?? 0) + (items?.update ?? 0);
     const locationWrites = (locations?.add ?? 0) + (locations?.update ?? 0);
-    // With no item or location to write, `import/execute` still lays the
-    // document's statuses over the stored ones, under every policy: the button
-    // stays, and the line under it says that much and no more.
+    // With no rows to write, `import/execute` still merges the document's statuses, so the button stays and the
+    // line says so.
     const willWrite = itemWrites + locationWrites;
     const warnings = preview.warnings ?? [];
     // An export carries attachment metadata, not bytes: say which photos this

@@ -1,10 +1,5 @@
-"""The dev helpers resolve one instance, and say which one before they act.
-
-``scripts/dev_env.py`` is the single answer to "which Home Assistant is this
-run about to touch". A shell profile that exports ``HA_BASE_URL``/``HA_TOKEN``
-for one instance must not silently outrank the ``.env`` sitting in the checkout
-the helper was started from, and the resolved target has to be printed rather
-than inferred from a count that looks off.
+"""The dev helpers resolve one instance and print it before acting; the checkout's ``.env``
+outranks exported variables.
 """
 
 # The tokens below are fixtures; S105 cannot tell a fake one from a real one.
@@ -45,11 +40,7 @@ def test_env_file_beats_an_inherited_export(tmp_path: Path) -> None:
 
 
 def test_keys_the_file_does_not_declare_survive(tmp_path: Path) -> None:
-    """A per-command HA_CONTAINER=... still reaches the helper.
-
-    The .env declares no container, so overriding the whole environment rather
-    than the declared keys would break the one way the container is named.
-    """
+    """A per-command HA_CONTAINER still reaches the helper."""
     (tmp_path / ".env").write_text(ENV_A, encoding="utf-8")
     env = {"HA_CONTAINER": "throwaway-ha"}
 

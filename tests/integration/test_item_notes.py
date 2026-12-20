@@ -1,8 +1,5 @@
-"""Integration: the check-out, inspection and reminder notes over the real surfaces.
-
-A note belongs to one function and exists only while the item uses it. These
-tests drive the rule through the WebSocket commands, the services, search,
-import and the log, which is where each half of it is observable.
+"""Integration: function notes exist only while the item uses the function, across commands,
+services, search, import and log.
 """
 
 from __future__ import annotations

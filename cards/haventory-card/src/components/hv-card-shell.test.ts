@@ -106,18 +106,15 @@ describe('hv-card-shell: header', () => {
     expect(sr.querySelector('[data-testid="badge-total"]')?.textContent?.trim()).toBe('1 item');
   });
 
-  // The pills are filter toggles, not decoration; a dashboard that never checks
-  // anything out has no use for the checked-out one. The config decides what is
-  // on offer, the count still decides whether there is anything to say.
+  // The config decides which pills are offered; the count still decides whether one shows.
   describe('configurable quick-filter pills', () => {
     const stocked = () => [
       makeItem({ id: '1', name: 'AA Batteries', quantity: 2, low_stock_threshold: 8 }),
       makeItem({ id: '2', name: 'Impact Driver', checked_out: true }),
     ];
 
-    // Which pills a config leaves is `renderStatBadges`' arithmetic, pinned in
-    // ui/stat-badges.test.ts. What is the card's own is the phone row below and
-    // the config it hands the full view.
+    // Which pills a config leaves is pinned in ui/stat-badges.test.ts; the card owns the phone row and the
+    // config it hands the full view.
 
     // On a phone the wrapper takes a row of its own, so a band with nothing
     // allowed in it would be a blank strip under the title.
@@ -176,9 +173,7 @@ describe('hv-card-shell: header', () => {
     }
   });
 
-  // `inspection_date` is when the item is next due for inspection, so a date
-  // behind us is work waiting — and the count is over the whole inventory,
-  // not just what is checked out.
+  // A past `inspection_date` is overdue work, counted over the whole inventory.
   it('counts items due for inspection in a badge of their own, on any width', async () => {
     const items = [
       makeItem({ id: '1', inspection_date: '2000-01-01' }),
@@ -199,9 +194,7 @@ describe('hv-card-shell: header', () => {
     }
   });
 
-  // The pill says *due*, and due includes today: an inspection dated today is
-  // being asked for rather than merely approaching. The count it reads, the
-  // filter pressing it sends and the row badge all take that same boundary.
+  // Due includes today, for the count, the filter and the row badge alike.
   it('counts an inspection due today, and keeps it when the badge filters', async () => {
     const items = [
       makeItem({ id: '1', inspection_date: toIsoDate() }),
@@ -267,10 +260,7 @@ describe('hv-card-shell: overflow menu', () => {
     expect(metaOf('organize')).toBe('Locations · Tags · Categories · Statuses');
   });
 
-  // The segment lists above were capitalized while the Data entries stayed
-  // sentence-style — "All 31 items · all locations" under "Items · Locations ·
-  // Stats" — which is two conventions in the same menu. One rule now covers
-  // every hint line the menu draws, `meta` and `sub` alike.
+  // One capitalisation rule for every hint line in the menu.
   it('opens every segment of every hint line with a capital', async () => {
     const { el, store, sr } = await mountShell({
       items: [makeItem({ id: '1', category: 'Tools' })],
@@ -319,9 +309,7 @@ describe('hv-card-shell: overflow menu', () => {
     expect(await idsOf(bar?.shadowRoot?.querySelector('[data-testid="full-overflow"]'))).toContain('columns');
   });
 
-  // Every id the menu can name is answered inside the shell — by the store,
-  // by a shared host surface, or by the shell itself. Nothing bounces off the
-  // element above, whose only job is the store and the heading.
+  // Every menu id is answered inside the shell; nothing bubbles to the element above.
   it('answers every menu action itself, letting none escape upward', async () => {
     const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1' })] });
     const actions: string[] = [];
@@ -366,9 +354,7 @@ describe('hv-card-shell: overflow menu', () => {
     expect(actions).toEqual([]);
   });
 
-  // Greyed out, it stood there claiming "30 filtered items" over an unfiltered
-  // list, with nothing on screen to say why it could not be pressed. Unfiltered,
-  // "the current view" is the whole inventory Export backup already offers.
+  // Unfiltered, the current-view export stays enabled and covers the whole inventory.
   it('offers "Export current view" only while a filter is narrowing the list', async () => {
     const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', category: 'Tools' })] });
     const menu = await openCardMenu(el, sr);
@@ -384,9 +370,7 @@ describe('hv-card-shell: overflow menu', () => {
 });
 
 describe('hv-card-shell: search and filters', () => {
-  // The box held its own draft and nothing wrote the store's query back into
-  // it, so a search cleared by a chip, "Clear all" or the full view left the
-  // old text over an unfiltered list.
+  // The search box follows the store's query when it is cleared elsewhere.
   it('empties the search box when the search is cleared from elsewhere', async () => {
     const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'Hammer' })] });
     const input = sr.querySelector('[data-testid="search-input"]') as HTMLInputElement;
@@ -722,9 +706,7 @@ describe('hv-card-shell: list and footer', () => {
     expect(store.state.value.filters.q).toBe('');
   });
 
-  // The offer names the same action as the ⋮ menu's "Import backup…", and both
-  // must land on the shared import surface — an id handed upward instead would
-  // find no listener there and the press would do nothing.
+  // The empty state's import offer lands on the shared import surface, like the ⋮ menu entry.
   it('opens the import sheet from the untouched-inventory offer', async () => {
     const { el, sr } = await mountShell({ items: [] });
     const handedUp: string[] = [];
@@ -769,10 +751,7 @@ describe('hv-card-shell: banners', () => {
     expect(sr.querySelector('[data-testid="banner-entry"]')).toBe(null);
   });
 
-  // "version conflict: expected 4, actual 5" is the backend's own English, and
-  // it stayed English on a German screen beside a translated heading. The
-  // numbers name a row of a store nobody can see, so the frame is all of it —
-  // the same call the form makes in `ui/editor-error`.
+  // A conflict shows the translated heading, not the backend's English version message.
   it('frames a refused save in words rather than in version numbers', async () => {
     const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'A' })] });
     store['pushError'](
@@ -788,10 +767,7 @@ describe('hv-card-shell: banners', () => {
     expect(sr.querySelector('[data-testid="banner-view-latest"]')).toBeTruthy();
   });
 
-  // The row's own ± is the other half: a delta cannot be re-applied against a
-  // version somebody else has moved, so the store files the entry without an
-  // item — and the banner still frames it rather than falling through to the
-  // raw message with no heading at all.
+  // A ± conflict has no item to re-apply against, and the banner still frames it.
   it('frames a refused quantity the same way, with no way back offered', async () => {
     const { el, store, sr } = await mountShell({
       items: [makeItem({ id: '1', name: 'A', quantity: 3 })],
@@ -816,10 +792,7 @@ describe('hv-card-shell: banners', () => {
   });
 
   it('re-applies the rejected change against the newer server version', async () => {
-    // Re-apply deliberately calls updateItem with no expectedVersion: the whole
-    // point is to land on top of whatever the other client wrote. Passing the
-    // stale version here would make the retry fail exactly as the first attempt
-    // did, so the third argument has to stay absent.
+    // Re-apply sends no expectedVersion, so it lands on top of the other client's write.
     const { el, store, hass, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'A' })] });
     store['pushError'](
       { code: 'conflict', message: 'version conflict' },
@@ -852,9 +825,7 @@ describe('hv-card-shell: banners', () => {
   });
 
   it('renders a code it does not know as the ordinary failure', async () => {
-    // A HACS update serves the new bundle from disk while the old backend is
-    // still running, so one `rate_limited` can still reach this card before the
-    // restart. It has no branch for it, and must not swallow it either.
+    // An unhandled code from an older backend (`rate_limited`) still reaches the user.
     const { el, store, sr } = await mountShell({ items: [] });
     store['pushError']({ code: 'rate_limited', message: 'rate limit exceeded; retry later' });
     await settle(el);
@@ -878,10 +849,8 @@ describe('hv-card-shell: banners', () => {
   });
 });
 
-// Two members on one item, and this card's save lost the race. "View latest" is
-// how its member sees what the other one wrote, so the open form shows that,
-// not the refused typing under the newer version number. "Re-apply" lands the
-// typing over what they wrote, so the form keeps it and stops saying it failed.
+// "View latest" shows the other member's copy in the open form; "Re-apply" keeps the typing and clears the
+// failure.
 describe("hv-card-shell: a conflict's ways out, in the open form", () => {
   const list = (sr: ShadowRoot) => sr.querySelector('hv-list') as HTMLElement;
   const sheet = (sr: ShadowRoot) => sr.querySelector('[data-testid="card-detail-sheet"]') as HTMLElement;
@@ -1097,9 +1066,7 @@ describe('hv-card-shell: narrow header', () => {
     expect(sr.querySelector('[data-testid="badge-low"]')).toBeTruthy();
   });
 
-  // The badges have a row of their own, so a phone has room for a third — and
-  // that row is a filter toggle a phone user cannot otherwise reach without
-  // opening the filter sheet.
+  // The badges get their own row on a phone, room for a third filter toggle.
   it('badges checked-out on a phone too, and wraps if the row runs out', async () => {
     const { sr } = await mountShell({ items: [makeItem({ id: '1', checked_out: true })], mobile: true });
     const badge = sr.querySelector('[data-testid="badge-out"]');
@@ -1119,9 +1086,7 @@ describe('hv-card-shell: adding an item on a phone', () => {
   const addSheet = (sr: ShadowRoot) =>
     sr.querySelector<HTMLElement & { open: boolean }>('[data-testid="add-sheet"]');
 
-  // Filters and item detail both get sheets on mobile; the add form was the odd
-  // one out, expanding inline and putting the list into a nested scroller with
-  // Save and Cancel below the fold.
+  // The add form opens as a sheet on mobile, like filters and item detail.
   it('opens a sheet rather than expanding the list', async () => {
     const { el, sr } = await mountShell({ items: [makeItem({ id: '1' })], mobile: true });
     expect(addSheet(sr)?.open).toBe(false);
@@ -1256,9 +1221,7 @@ describe('hv-card-shell: adding an item on a phone', () => {
       );
     });
 
-    // One asker for every form on this host — the inline expander, the phone add
-    // sheet, the detail sheet's form and the expanded view's — so none of them
-    // can grow a second wording or a second dialog.
+    // One discard asker for every form on this host.
     it('hands the same asker to every surface that hosts a form', async () => {
       const { sr } = await dirtyAddSheet();
       const asker = (sr.querySelector('hv-item-editor') as HTMLElement & { confirmDiscard: unknown })
@@ -1275,9 +1238,7 @@ describe('hv-card-shell: adding an item on a phone', () => {
   });
 });
 
-// The prompt takes focus out of the form to land it on its accept button, so a
-// "no" that left focus behind on `<body>` stranded a keyboard user in a form
-// they had just chosen to stay in.
+// Declining the prompt returns focus to the form.
 describe('hv-card-shell: declining the question puts focus back in the form', () => {
   it('refocuses the form the answer kept', async () => {
     const { el, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'Target' })] });
@@ -1334,9 +1295,7 @@ describe('hv-card-shell: mobile', () => {
     ];
     const { el, store, sr } = await mountShell({ items, mobile: true });
 
-    // The staged count rides a 150 ms debounce that the clicks below schedule,
-    // so the clock is taken over before them — installed here, after the mount,
-    // so the setup keeps running on real timers.
+    // The staged count debounces 150 ms, so fake timers are installed after mount and before the clicks.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       (sr.querySelector('[data-testid="filter-toggle"]') as HTMLButtonElement).click();
@@ -1583,11 +1542,8 @@ describe('hv-card-shell: inline editing', () => {
   });
 });
 
-// Typing in the search box, toggling a filter and changing the sort all run
-// through `Store.setFilters`, and none of them may blank the item list: that
-// sends `hv-list` into its skeleton branch and replaces the scroller the open
-// form lives in, so the form is rebuilt from the stored item and everything
-// typed into it is gone while it still looks open.
+// Search, filter and sort changes must not blank the list, which would rebuild the open form and lose the
+// typing.
 describe('hv-card-shell: the open editor survives a refetch', () => {
   const list = (sr: ShadowRoot) => sr.querySelector('hv-list') as HTMLElement;
   const editor = (sr: ShadowRoot) =>
@@ -1616,9 +1572,7 @@ describe('hv-card-shell: the open editor survives a refetch', () => {
   it.each([
     ['survives typing in the search box', { q: 'Tar' }],
     ['survives a filter toggle', { lowStockOnly: true }],
-    // The sort patch is the one `setFilters` skips the tree refresh for, so it
-    // moves no editor-epoch input — which is how the issue proved this is not the
-    // epoch's doing.
+    // A sort change skips the tree refresh, so it moves no editor-epoch input.
     ['survives a sort change', { sort: { field: 'name', order: 'desc' } }],
   ] as const)('%s', async (_title, patch) => {
     const { el, store, sr } = await mountShell({ items: twoItems() });
@@ -1687,9 +1641,7 @@ describe('hv-card-shell: the open editor survives a refetch', () => {
     expect(list(sr).shadowRoot?.querySelector('[data-testid="pinned-editor-hint"]')).toBe(null);
   });
 
-  // A pin is for a row that fell off the page, not for one that is gone. Gone
-  // by another device's hand, the closing form is all the user would see, so
-  // the card says why, and that the typing went with it only when there was any.
+  // A row deleted elsewhere closes its form with a notice, mentioning lost typing only when there was some.
   it.each([
     { from: 'this card', typed: 'Target EDITED', notice: null },
     { from: 'another device', typed: 'Target EDITED', notice: DELETED_ELSEWHERE_UNSAVED },
@@ -1720,10 +1672,8 @@ describe('hv-card-shell: the open editor survives a refetch', () => {
   );
 });
 
-// The inline expander is the one surface that renders the editor through
-// `hv-list`'s template callback rather than directly, so it is the only one
-// where shell state can reach the host and stop there. Everything below is
-// about state the list itself does not bind.
+// The inline expander renders the editor through `hv-list`'s template callback, so it is the one surface where
+// shell state can stop at the host.
 describe('hv-card-shell: inline editor reactivity', () => {
   type EditorProps = {
     locations: Location[] | null;
@@ -1856,10 +1806,8 @@ describe('hv-card-shell: inline editor reactivity', () => {
     expect(editor(sr)?.errorMessage).toBe(null);
   });
 
-  // The other half of the same contract, and the one a reader is likelier to
-  // get backwards: the location tree is state the open form renders, so when it
-  // is replaced the list has to redraw. Changing a filter refetches that tree,
-  // which is why a filter chip moves the epoch rather than leaving it alone.
+  // The location tree is state the form renders, so replacing it (as a filter change does) must redraw the
+  // list.
   it('moves the epoch when the location tree the open form reads is replaced', async () => {
     const { el, hass, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'Drill' })] });
     await openEditor(el, sr, '1');
@@ -2012,9 +1960,7 @@ describe('hv-card-shell: mobile detail sheet', () => {
     expect(name.value).toBe('New');
   });
 
-  // The sheet's scrim covers the card and its banner stack, so a conflict's
-  // ways out have to be inside the sheet, or the only way to reach them is to
-  // close the sheet on the typing.
+  // The sheet's scrim covers the banners, so a conflict's actions are inside the sheet.
   describe('a conflict about the item it shows', () => {
     const dialog = (sr: ShadowRoot) =>
       sheet(sr)
@@ -2123,10 +2069,7 @@ describe('hv-card-shell: mobile detail sheet', () => {
     expect(deletedNotice(sr)).toBe(null);
   });
 
-  // The sheet holds an id, not a copy, so an item deleted from anywhere else —
-  // another client, the expanded view, a service call — leaves it showing an
-  // empty hero rather than closing. Falling off the page looks identical from
-  // the list alone, so the store is asked which happened, and by whom.
+  // A sheet whose item was deleted elsewhere closes; the store says whether it was deleted or filtered off.
   it.each([
     { from: 'the expanded view', typed: false, notice: null },
     { from: 'another device', typed: false, notice: DELETED_ELSEWHERE },
@@ -2159,9 +2102,7 @@ describe('hv-card-shell: mobile detail sheet', () => {
     },
   );
 
-  // The sheet is modal and the card's banners sit under its scrim, so the
-  // notice has to be the card's, drawn once the sheet is gone; and the page may
-  // have scrolled the card's top out of view while the sheet was up.
+  // The notice is the card's, drawn after the modal sheet closes, and scrolled into view.
   describe('the deleted-elsewhere notice', () => {
     type Scrollable = { scrollIntoView?: (options?: unknown) => void };
     let scrolls: { el: Element; options: unknown }[] = [];
@@ -2236,9 +2177,7 @@ describe('hv-card-shell: full view', () => {
   });
 
   it('keeps the expand toggle on a narrow card, where only "select items" led there', async () => {
-    // "mobile" means the *card* is narrow, not the screen: a narrow card in a
-    // wide dashboard is exactly when the full view is worth opening, and the
-    // expand toggle is the route there, since the footer link is desktop-only.
+    // "mobile" means the card is narrow, not the screen, so the expand toggle still opens the full view.
     const { el, sr } = await mountShell({ items: [makeItem({ id: '1' })], mobile: true });
     expect(sr.querySelector('[data-testid="open-full-view"]'), 'footer link stays desktop-only').toBe(null);
 
@@ -2357,11 +2296,8 @@ describe('hv-card-shell: full view', () => {
   });
 });
 
-// A dialog is `position: fixed`, so it is laid out against the window and not
-// against the card that opened it. Fed the card's measured width, the organize
-// dialog takes its full-bleed phone page on a desktop monitor from every
-// surface — a card in a dashboard column is 300–500px wide, and expanding it
-// changes nothing, because the measured element is still the card underneath.
+// Fixed dialogs size against the window, not the measured card, so the organize dialog stays a dialog on
+// desktop.
 describe('hv-card-shell: host dialogs follow the viewport, not the card', () => {
   const HOSTED = ['host-columns', 'host-confirm', 'host-organize', 'host-import', 'host-diagnostics'];
 

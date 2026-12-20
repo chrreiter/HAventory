@@ -1,11 +1,8 @@
 """The ``haventory.*`` services.
 
-Each service is its voluptuous schema plus the name of the op in ``ops.py`` it
-runs, so a service and the WebSocket command doing the same thing share one
-write and one event. The schemas here are concretely typed, so Home Assistant
-refuses a wrong type in the Actions form before a handler runs, and every
-service answers the ``{"item": …}`` / ``{"location": …}`` a
-``response_variable`` reads. A domain refusal is logged and re-raised unchanged.
+Each service is a schema plus the name of the ``ops.py`` op it runs, shared with the WebSocket
+command. Concrete types let the Actions form refuse a wrong type early. Responses carry ``{"item":
+…}`` / ``{"location": …}``.
 """
 
 from __future__ import annotations
@@ -182,9 +179,7 @@ def _context(name: str, data: dict[str, Any]) -> dict[str, Any]:
     return {field: data[key] for field, key in fields if key in data}
 
 
-# Insertion order is registration order. `reminder_bump` is its own service because
-# setting and clearing a reminder are `item_update`; bumping asks where the series
-# goes next, which must be the answer the card gets.
+# Registration order. `reminder_bump` is separate because it computes where the series goes next.
 SERVICES: dict[str, vol.Schema] = {
     "item_create": SCHEMA_ITEM_CREATE,
     "item_update": SCHEMA_ITEM_UPDATE,
@@ -204,23 +199,18 @@ SERVICES: dict[str, vol.Schema] = {
 def _handler(
     hass: HomeAssistant, name: str
 ) -> Callable[[ServiceCall], Coroutine[Any, Any, dict[str, Any]]]:
-    """The ``ServiceCall`` handler for service ``name``.
+    """The handler for service ``name``.
 
-    The returned callable **must be a coroutine function**. ``HassJob`` sends
-    anything that is neither a coroutine function nor a ``@callback`` to the
-    executor, so a plain ``lambda call: ops.commit(...)`` would only build the
-    coroutine on a worker thread: HA returns it unawaited as the response, and
-    the mutation silently never happens.
+    Must be a coroutine function: ``HassJob`` runs anything else in the executor, so the coroutine
+    would be returned unawaited and the write would never happen.
     """
 
     async def _handle(call: ServiceCall) -> dict[str, Any]:
         data = dict(call.data)
         try:
             written = await ops.commit(hass, name, data)
-            # The whole entity: the next call in an automation needs its `version`.
-            # Copied, because the response goes to Python outside this integration
-            # (a python_script, another integration) that may edit it, and an
-            # item's nested lists and dicts are the ones the next save writes.
+            # The whole entity, so the next call has its `version`. Copied because outside code may
+            # mutate it and nested values are shared with the store.
             return {written.noun: copy.deepcopy(written.entity)}
         except DOMAIN_ERRORS as exc:
             log_refusal(LOGGER, exc, {"op": name, **_context(name, data)})

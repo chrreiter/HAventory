@@ -1,10 +1,6 @@
 import { onDayChange } from './day-clock';
 
-/**
- * The clock is module state shared by every subscriber, so each case has to
- * leave it empty: a listener left behind would be re-armed by the next case's
- * first subscribe and fire into a finished test.
- */
+/** The clock is shared module state, so each case must leave it with no listeners. */
 const cleanups: (() => void)[] = [];
 
 function subscribe(cb: () => void): () => void {

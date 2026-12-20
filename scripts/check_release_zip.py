@@ -1,25 +1,12 @@
 #!/usr/bin/env python3
 """Assert the HACS release zip extracts to a usable integration directory.
 
-With ``zip_release`` set, HACS extracts the asset *straight into*
-``<config>/custom_components/haventory/`` and strips no prefix, so a zip built one
-directory too high installs no integration and reports success. A missing or empty
-card bundle silently never registers the card. The card's chunks are checked
-against the manifest the build wrote beside them: one missing leaves the card
-blank, one extra is a stale build that leaked into the asset, and one that
-imports the entry by name loads it a second time without its ``?v=`` and
-defines every element twice. Every ``.js`` under ``www/`` needs a ``.br`` and a
-``.gz`` copy that decompress to it: Home Assistant serves those copies in its
-place, so a missing one costs the transfer size and a wrong one serves other
-code. A copy without its ``.js`` is a stale build's. The zip is only built on a
-tag, so this runs on the real asset before the release is published.
+HACS extracts the asset straight into ``custom_components/haventory/``, so this checks the layout,
+that the card's chunks match the build manifest and never import the entry, and that every ``.js``
+under ``www/`` has matching ``.br`` and ``.gz`` copies (``.br`` is decoded with Node's
+``node:zlib``).
 
-The ``.br`` copies are decoded by Node's ``node:zlib``, the library the build
-wrote them with: Node is on every host that builds the asset, and no Python
-Brotli binding is.
-
-Run as ``check_release_zip.py <path-to-zip>``; exits non-zero listing the offending
-paths.
+Run as ``check_release_zip.py <path-to-zip>``; exits non-zero listing the offending paths.
 """
 
 from __future__ import annotations
@@ -75,18 +62,15 @@ def node_brotli_decompress(data: bytes) -> bytes:
 
 
 def extracted_path(name: str) -> str:
-    """Where ``zipfile.extractall`` writes ``name``, relative to its target.
-
-    Mirrors its sanitizing (empty, ``.`` and ``..`` components dropped), so the
-    ``./`` prefix from ``zip -r <zip> .`` is harmless and ``haventory/`` is not.
+    """Where ``zipfile.extractall`` writes ``name``, relative to its target (mirrors its
+    sanitizing).
     """
     return "/".join(part for part in name.split("/") if part not in ("", ".", ".."))
 
 
 def chunk_problems(manifest: object, chunks: dict[str, bytes], extracted: set[str]) -> list[str]:
-    """What is wrong with the card's chunks, given the manifest and their bytes.
-
-    ``chunks`` maps each ``www/chunks/*.js`` member to its contents.
+    """Problems with the card's chunks; ``chunks`` maps each ``www/chunks/*.js`` member to its
+    bytes.
     """
     if not isinstance(manifest, dict) or not all(
         isinstance(record, dict) and isinstance(record.get("file"), str)

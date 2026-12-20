@@ -3,9 +3,8 @@ import { makeMockHass, makeItem, defined, mountStore, mountStoreWith, withFakeTi
 import { Store, subscribeRetryDelayMs } from './store';
 
 /**
- * A backend that goes away, comes back, or was never up yet, and a socket that
- * drops under an idle surface: what the card retries, how long it waits, what it
- * tells the user, and when it stops.
+ * A backend that goes away, returns or is not up yet, and a socket dropping under an idle surface: retries,
+ * waits, messages and when it stops.
  */
 
 /** Let queued microtasks and any zero-delay timers run. */
@@ -14,8 +13,8 @@ async function flush(rounds = 1): Promise<void> {
 }
 
 /**
- * Drain the microtasks a rejected `subscribeMessage` promise takes to reach the
- * store, without letting a scheduled re-subscribe fire.
+ * Drain the microtasks a rejected `subscribeMessage` takes to reach the store, without firing the scheduled
+ * re-subscribe.
  */
 async function settleSubscribes(): Promise<void> {
   await Promise.resolve();
@@ -186,10 +185,7 @@ describe('subscribeRetryDelayMs', () => {
   });
 
   it('does not count the taxonomy catch-all toward an outage', async () => {
-    // `unknown_error` is the backend's own answer to a command it could not
-    // carry out. It travelled the socket to get here, so it proves the transport
-    // works — reporting it as an outage would blame the connection for a fault
-    // that is entirely server-side.
+    // `unknown_error` came over the socket, so it is not an outage.
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1' })] });
 
     hass.__failNext(3, { code: 'unknown_error', message: 'boom' });
@@ -202,10 +198,7 @@ describe('subscribeRetryDelayMs', () => {
   });
 
   it('names a transport failure rather than borrowing the catch-all', async () => {
-    // Home Assistant rejects a call the socket never carried with a wrapper of
-    // its own: no top-level code, no message a person could read. Reported
-    // verbatim it says "Unknown error", which reads as a fault in what the user
-    // just did rather than in the connection.
+    // A call the socket never carried is reported as a connection problem, not "Unknown error".
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1' })] });
 
     hass.__failNext(1, { type: 'result', success: false, error: { code: 3, message: 'Connection lost' } });
@@ -217,9 +210,7 @@ describe('subscribeRetryDelayMs', () => {
   });
 
   it('queues one entry for an outage however many calls fail', async () => {
-    // An outage fails everything in flight and everything tried next. Stacking
-    // one banner per call buries the rest of the queue under copies of a
-    // sentence the user has already read.
+    // An outage shows one banner, not one per failed call.
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1' })] });
 
     hass.__failNext(4, new Error('socket closed'));
@@ -245,9 +236,7 @@ describe('Store: an idle surface going offline', () => {
   it(
     'says the connection is lost when the socket closes and stays closed',
     withFakeTimers(async () => {
-      // Nobody is touching this surface, so no call can report the outage. Without
-      // the socket's own event the list would sit there showing pre-outage data
-      // until someone tried something and got a failure.
+      // An idle surface learns of an outage from the socket event.
       const { hass, store } = await mountStoreWith({ items: [makeItem({ id: '1' })] }, backoff);
 
       hass.__disconnect();
@@ -281,11 +270,7 @@ describe('Store: an idle surface going offline', () => {
   it(
     'sits out a reconnect that lands on the three-second retry rung',
     withFakeTimers(async () => {
-      // Home Assistant's client retries on a ladder — at once, then +1 s, +3 s,
-      // +6 s — so a socket dropped while the network is briefly away misses the
-      // first two rungs and returns on the third. That is an ordinary Wi-Fi roam
-      // and the grace period exists to sit it out; a shorter one would put a
-      // banner up and take it down again a second later.
+      // The grace period covers HA's retry ladder (0, +1, +3, +6 s), so a Wi-Fi roam shows no banner.
       const { hass, store } = await mountStoreWith({ items: [makeItem({ id: '1' })] }, backoff);
 
       hass.__disconnect();
@@ -331,11 +316,8 @@ describe('Store: an idle surface going offline', () => {
 
 describe('Store: a card built while the backend cannot answer', () => {
   const backoff = { retryBaseMs: 10 };
-  // Home Assistant rebuilds the Lovelace view when its socket reconnects, and a
-  // restarting instance serves that rebuild before the integration is set up
-  // again. Every command the fresh card makes is refused, so its first load
-  // fails outright — the one case where the routes back into the data must
-  // still be opened.
+  // On reconnect a restarting instance refuses every command, so the first load fails and the recovery routes
+  // must still open.
   const REFUSED = { code: 'unknown_command', message: 'Unknown command.' };
 
   it(
@@ -389,17 +371,13 @@ describe('Store: a card built while the backend cannot answer', () => {
   it(
     'reads the inventory once the backend starts answering',
     withFakeTimers(async () => {
-      // Nothing the user does is involved: the refused subscribe retries on its
-      // own backoff, and landing it re-reads everything the failed load missed,
-      // the area names included: the registry watch is HA core's own and is never
-      // refused, so it never catches up on its own.
+      // The refused subscribe retries on its own and re-reads everything, area names included (the registry
+      // watch never catches up itself).
       const hass = makeMockHass({
         items: [makeItem({ id: '1' })],
         areas: [{ id: 'kitchen', name: 'Kitchen' }],
       });
-      // Exactly the loads `init` starts in parallel, so the refusal window
-      // closes with it and the recovery that follows is answered normally. The
-      // empty-list assertion below is what catches this count going stale.
+      // Exactly the loads `init` starts in parallel; the empty-list assertion below catches this going stale.
       hass.__failNext(7, REFUSED);
       // The subscribe is refused the same way the commands were: a restarting
       // instance has no `haventory/subscribe` registered yet either.

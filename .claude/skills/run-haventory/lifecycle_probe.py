@@ -1,28 +1,16 @@
 #!/usr/bin/env python3
-"""Probe the integration's container-level lifecycle paths against a real Home Assistant.
+"""Probe the integration's lifecycle paths against a real Home Assistant container.
 
-Three behaviours only exist once HAventory is installed in a running instance,
-and the test suite's real core never restarts mid-run, so none is asserted there:
+  resources  A restart rewrites the Lovelace resource's `?v=` in place, under
+             the same resource id, whatever URL it finds.
+  downgrade  A store written by a newer schema is refused without retry, and the
+             payload is left byte-identical.
+  entry      Removing the entry removes the resource and keeps the store;
+             re-adding registers the resource once.
 
-  resources  The card's Lovelace resource carries the manifest version as a
-             cache-busting `?v=`. Whatever a restart finds — a hand-pinned
-             `?v=<hash>`, a stale `?v=<old version>`, or a bare URL with no query
-             at all — must be **rewritten in place, under the same resource id**.
-             Adding a second entry instead would load the card module twice and
-             the second `customElements.define` throws, so "one resource, id
-             preserved" is the assertion, not "the URL is right".
-  downgrade  Storage written by a newer build must be refused, not migrated:
-             migrations are forward-only, so a downgrade can only lose data. The
-             entry must land in an error state that does **not** retry, and the
-             stored payload must come back byte-identical.
-  entry      Removing the config entry must take the Lovelace resource with it
-             and leave the store alone; re-adding must register the resource
-             exactly once and find the data still there.
-
-Every subcommand restarts the container and edits `/config/.storage`, so this is
-opt-in: pass `--yes`. The dev container is disposable by design; do not point it
-at an instance whose data matters. `downgrade` and `entry` snapshot the store
-first and restore it on the way out, including on failure.
+Restarts the container and edits `/config/.storage`, so `--yes` is required;
+point it only at a disposable instance. `downgrade` and `entry` snapshot and
+restore the store.
 
 Usage (from the repo root):
   uv run python .claude/skills/run-haventory/lifecycle_probe.py resources --yes
@@ -30,10 +18,8 @@ Usage (from the repo root):
   uv run python .claude/skills/run-haventory/lifecycle_probe.py entry --yes
   uv run python .claude/skills/run-haventory/lifecycle_probe.py all --yes
 
-HA_BASE_URL / HA_TOKEN are resolved by `dev_env`, which decides between the `.env`
-beside this checkout and an inherited export and names the instance on stderr
-before anything is restarted or rewritten. HA_CONTAINER (default "home-assistant")
-names the container the docker exec calls go to.
+HA_BASE_URL / HA_TOKEN are resolved by `dev_env`; HA_CONTAINER defaults to
+"home-assistant".
 """
 # Dev/agent harness script. Driving the container means shelling out to `docker`
 # on PATH (S603/S607), and the restart has to block the loop while it runs
@@ -61,9 +47,7 @@ RECV_TIMEOUT_S = 30.0
 # polled on the WS command the integration itself registers.
 READY_TIMEOUT_S = 120.0
 HTTP_OK = 200
-# One definition of "which instance is this?" for every helper in the repo. This
-# file's committed location names the checkout it belongs to, so the import
-# follows the same tree the .env is read from.
+# Shared target resolution, imported from this file's own checkout.
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import dev_env  # noqa: E402
@@ -74,11 +58,8 @@ def container() -> str:
 
 
 def sh(script: str, stdin: bytes | None = None) -> str:
-    """Run a shell snippet inside the container and return stdout.
-
-    Payloads go in over stdin, never in the script: the store is around a
-    megabyte and Windows caps a command line far below that, failing with a
-    "filename or extension is too long" OSError before docker is even reached.
+    """Run a shell snippet in the container and return stdout; payloads go over stdin
+    (command-line length limits).
     """
     # MSYS_NO_PATHCONV keeps Git Bash from rewriting the /config paths below into
     # Windows paths before docker ever sees them.

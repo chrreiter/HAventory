@@ -1,10 +1,7 @@
-"""Integration: what setup does with each schema stamp a stored file can carry.
+"""Integration: setup's handling of each schema stamp.
 
-Seeds HA's storage backend and sets the entry up through `hass.config_entries`. A
-readable stamp loads, and is restamped only when it was below the current one.
-A stamp this build will not read, or a payload that is no mapping, ends in the
-entry state HA gives that failure, with the file left exactly as it was. Abort
-instead of retry is HA's own dispatch.
+A readable stamp loads and is restamped only if older. An unreadable stamp or non-mapping payload
+ends in HA's failure state with the file untouched.
 """
 
 from __future__ import annotations
@@ -75,9 +72,8 @@ async def _setup_expecting_failure(hass: HomeAssistant) -> MockConfigEntry:
     "stored_version",
     [
         pytest.param(FROM_A_NEWER_BUILD, id="next_schema"),
-        # The last stamp a 0.8.x build wrote before the schema was collapsed to 1.
-        # Only a schema-1 build could tell it from a newer one, so it now gets the
-        # same refusal as any other stamp above this build's.
+        # The last stamp a 0.8.x build wrote before the schema collapsed to 1; now refused like any
+        # newer stamp.
         pytest.param(9, id="former_pre_collapse_stamp"),
     ],
 )
@@ -121,10 +117,8 @@ async def test_a_store_from_a_newer_build_stops_setup_and_is_left_alone(
 async def test_a_store_at_or_below_the_current_stamp_loads(
     hass_storage: dict, setup_entry, ws_connect, extra: dict, rewritten: bool
 ) -> None:
-    """An older or unstamped file loads and is restamped; a current one is not rewritten.
-
-    `hass_storage` replaces its entry on every write, so the seeded object still
-    being there means nothing wrote the store.
+    """An older or unstamped file is restamped; a current one is not rewritten (the seeded object
+    is still there).
     """
 
     rows = {ITEM_ID: {"id": ITEM_ID, "name": "Hammer", "quantity": 2}}
@@ -150,10 +144,8 @@ async def test_a_store_at_or_below_the_current_stamp_loads(
 async def test_a_schema_1_store_drops_its_saved_item_paths_and_reads_them_off_the_tree(
     hass: HomeAssistant, hass_storage: dict, setup_entry, ws_connect
 ) -> None:
-    """Schema 1 saved a path on every item row; from 2 on it is derived and never saved.
-
-    The saved copies here are stale, as a bug or a hand edit could leave them,
-    so a path read back from the row and one built from the tree answer apart.
+    """Schema 1 saved a path per item; from 2 it is derived. The stale saved copies prove which
+    one is read.
     """
 
     root_id, shelf_id, placed_id, unplaced_id = (str(uuid.uuid4()) for _ in range(4))
@@ -236,10 +228,8 @@ async def test_a_schema_2_store_loads_with_no_area_and_is_saved_as_the_current_s
 async def test_a_schema_3_store_loads_with_no_containers_or_links_and_saves_none(
     hass_storage: dict, setup_entry, ws_connect
 ) -> None:
-    """Schema 4 adds `container_id` and `related_ids`, left out of a row while unset.
-
-    The stamp is what keeps a schema-3 build, which would drop both on its
-    first save, out of the store.
+    """Schema 4 adds `container_id` and `related_ids`, omitted while unset; the stamp keeps
+    schema-3 builds out.
     """
 
     hass_storage[STORAGE_KEY] = stored_payload(
@@ -262,9 +252,8 @@ async def test_a_schema_3_store_loads_with_no_containers_or_links_and_saves_none
 async def test_a_schema_4_store_loads_with_no_notes_and_is_stamped_5(
     hass_storage: dict, setup_entry, ws_connect
 ) -> None:
-    """Schema 5 adds the three function notes, left out of a row while unset.
-
-    The stamp keeps a schema-4 build, which would drop them on its first save, out.
+    """Schema 5 adds the three function notes, omitted while unset; the stamp keeps schema-4
+    builds out.
     """
 
     assert CURRENT_SCHEMA_VERSION == 5  # noqa: PLR2004 - the stamp the notes introduced
@@ -325,11 +314,7 @@ async def test_a_store_written_before_the_status_field_reads_every_item_as_ok(
 async def test_an_unreadable_schema_version_stops_the_entry_with_its_own_message(
     hass: HomeAssistant, hass_storage: dict, stamp: object
 ) -> None:
-    """A hand-edited store says nothing about its schema; guessing is the bug.
-
-    The message quotes the stamp, so `"4"` is told from `4`, and cuts a huge one
-    short instead of pasting it into the entry's error state.
-    """
+    """A non-integer stamp is refused, quoted so `"4"` differs from `4`, and truncated when huge."""
 
     data = {"schema_version": stamp, "items": {}, "locations": {}}
     _seed_store(hass_storage, deepcopy(data))
@@ -366,11 +351,8 @@ async def test_a_schema_refusal_is_one_line_naming_both_stamps(
     stamp: object,
     logged_as: str,
 ) -> None:
-    """The refusal is expected and carded in Repairs, so its line carries no traceback.
-
-    Core logs the `ConfigEntryError` with a traceback of its own ("Error setting
-    up entry"), on its own logger at boot and on the integration's on a reload.
-    That one stays, and stays one, because the refusal is not chained behind it.
+    """The refusal logs no traceback of its own; core's single `ConfigEntryError` traceback stays
+    unchained.
     """
 
     caplog.set_level(logging.WARNING)
@@ -432,11 +414,7 @@ async def test_a_schema_refusal_is_one_line_naming_both_stamps(
 async def test_a_store_that_cannot_be_read_right_now_is_retried_instead(
     hass: HomeAssistant, hass_storage: dict, caplog: pytest.LogCaptureFixture, stored, says
 ) -> None:
-    """The counter-case that gives the refusals above their meaning.
-
-    Without it "raises ConfigEntryError" and "raises ConfigEntryNotReady" would
-    be indistinguishable from the outside.
-    """
+    """A transient read failure retries, unlike the refusals above."""
 
     caplog.set_level(logging.ERROR)
     hass_storage[STORAGE_KEY] = stored

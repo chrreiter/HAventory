@@ -91,9 +91,8 @@ export interface FieldError {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * The backend's input caps from `models.py`, so the editor refuses before the
- * round trip; `tests/test_item_form_caps.py` holds both sides (and the reminder
- * constants above) equal. A cap refuses growth past the stored item only.
+ * The backend's input caps, held equal by `tests/test_item_form_caps.py`. A cap refuses growth past the stored
+ * item only.
  */
 const NAME_MAX_LENGTH = 120;
 const DESCRIPTION_MAX_LENGTH = 4000;
@@ -128,10 +127,7 @@ function valueToString(value: ScalarValue): string {
 }
 
 /** Build the editable model for an item, or a blank one for "add item". */
-/**
- * The form for `item`, or the blank create form. `newLocationId` and `newAreaId`
- * file a new item where the form was opened from; an existing item keeps its own place.
- */
+/** The form for `item`, or a blank create form filed by `newLocationId` / `newAreaId`. */
 export function formFromItem(
   item: Item | null,
   newLocationId: string | null = null,
@@ -167,8 +163,7 @@ export function formFromItem(
 }
 
 /**
- * Every problem with the model, in field order; empty means saveable. Caps
- * refuse growth past `original`, as the backend does; without it they are absolute.
+ * Every model problem in field order; empty means saveable. Caps apply to growth past `original` when given.
  */
 export function validateForm(model: ItemFormModel, original: Item | null = null): FieldError[] {
   const errors: FieldError[] = [];
@@ -278,10 +273,7 @@ export function validateForm(model: ItemFormModel, original: Item | null = null)
   return errors;
 }
 
-/**
- * The custom-field map the form describes. A blank key is an unfinished row; a
- * blank text or number value unsets the field.
- */
+/** The custom-field map: a blank key is an unfinished row; a blank value unsets the field. */
 export function customFieldsFrom(model: ItemFormModel): Record<string, ScalarValue> {
   const out: Record<string, ScalarValue> = {};
   for (const row of model.customFields) {
@@ -359,10 +351,8 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * The update payload: only what differs from `baseline`, the item the form was
- * built from. The save goes against a possibly newer version, so an untouched
- * field must not be written back over another member's edit. Custom fields go
- * as `custom_fields_set` / `custom_fields_unset`, patched by key.
+ * The update payload: only fields differing from `baseline`, so an untouched field never overwrites another
+ * member's edit. Custom fields go as `custom_fields_set` / `custom_fields_unset`.
  */
 export function toUpdatePayload(model: ItemFormModel, baseline: Item): ItemUpdate {
   const before = commonFields(formFromItem(baseline));

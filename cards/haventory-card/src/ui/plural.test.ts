@@ -37,10 +37,7 @@ describe('showingCount', () => {
     expect(showingCount(1, undefined)).toBe('Showing 1 item');
   });
 
-  // The rows are the store's newest reading, the total is the last list
-  // reply's: an event that adds a row a filtered list has not been re-priced
-  // for leaves the second behind the first, and "Showing 1 of 0 matching items"
-  // is a sentence that cannot be true.
+  // Rows can run ahead of the last total, so the line must never read "1 of 0".
   it('says only what is on screen when the total is behind the rows', () => {
     expect(showingCount(1, 0, true)).toBe('Showing 1 item');
     expect(showingCount(51, 50, true)).toBe('Showing 51 items');

@@ -3,9 +3,8 @@ import { makeMockHass, makeItem, mountStore } from '../test.utils';
 import { Store, activeFilterCount, defaultFilters, toWireFilter } from './store';
 
 /**
- * What a filter is on the wire, what it counts as active, and what changing one
- * does to the loaded page: the list restarts, the rows already on screen stay
- * until the answer lands, and the order the backend sorted by holds end to end.
+ * Filters on the wire, what counts as active, and what a change does to the page: restart, keep rows until the
+ * answer, preserve the backend's order.
  */
 
 /** Stores under test never wait on real backoff. */

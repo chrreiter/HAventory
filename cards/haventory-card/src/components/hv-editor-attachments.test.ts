@@ -204,11 +204,7 @@ describe('hv-editor-attachments: pictures', () => {
     expect(all(el, '[data-testid="editor-photo"]')).toHaveLength(0);
   });
 
-  // The guard hands focus back to the control that raised it, and that control
-  // is the removed tile's own remove button — gone by the time the strip
-  // redraws. Focus lands on the document, out of the form and out of reach of
-  // its Escape, unless the form catches it: this element says so, and the form
-  // knows where focus belongs.
+  // Removing a tile removes the focused button, so the element reports it and the form places focus.
   it('catches the focus the removed tile took with it', async () => {
     const media = makeMediaBindings({
       remove: async (itemId) => makeItem({ id: itemId, version: 9, attachments: [] }),
@@ -567,11 +563,7 @@ describe('hv-editor-attachments: opening a document', () => {
   });
 });
 
-/**
- * The state an import onto a fresh machine leaves every picture in — the export
- * carries the metadata and not the bytes. A photo whose file is gone gets the
- * same chip its manual sibling gets, not the browser's broken-image glyph.
- */
+/** An import onto a fresh machine: metadata without bytes, shown as missing like a manual. */
 describe('hv-editor-attachments: a picture whose file is gone', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -596,9 +588,7 @@ describe('hv-editor-attachments: a picture whose file is gone', () => {
     expect(tile).toBeTruthy();
     expect(tile?.textContent).toContain('File missing');
     expect(tile?.querySelector('.hv-chip.warning')).toBeTruthy();
-    // No <img>: an element with a src is what draws the glyph and spills the
-    // alt text out of a 72px tile. And nothing to open, because the lightbox
-    // has nothing to show.
+    // No <img> for a missing file (it would draw the broken glyph and spill alt text), and nothing to open.
     expect(el.shadowRoot?.querySelector('img')).toBeNull();
     expect(q(el, '[data-testid="editor-photo-open"]')).toBeNull();
     // The reference is still the item's to clear.
@@ -928,9 +918,7 @@ describe('hv-editor-attachments: upload errors outlive their siblings', () => {
   });
 });
 
-// A multi-MB photo on a phone connection renders as one static word for twenty
-// seconds unless something moves, and the queue that reported it sat two
-// sections below the grid the user was watching.
+// Upload progress shows on the tile in the grid, not only in the queue below.
 describe('hv-editor-attachments: the upload queue reports where the work is', () => {
   function pick(el: HVEditorAttachments, testid: string, files: File[]) {
     const input = q(el, `[data-testid="${testid}"]`) as HTMLInputElement;
@@ -999,10 +987,7 @@ describe('hv-editor-attachments: the upload queue reports where the work is', ()
   });
 });
 
-// jsdom builds a `DragEvent` with no `DataTransfer` behind it, so the files ride
-// on a plain object. What is worth asserting here is the routing — which kind
-// each dropped file becomes, and that nothing new appears on the upload path.
-// The browser's own drag machinery is the handover's job.
+// jsdom's `DragEvent` has no `DataTransfer`, so files ride on a plain object; this asserts the routing.
 describe('hv-editor-attachments: dropping files onto the sections', () => {
   const png = (name = 'photo.png') => new File(['x'], name, { type: 'image/png' });
   const pdf = (name = 'manual.pdf') => new File(['x'], name, { type: 'application/pdf' });
@@ -1095,10 +1080,7 @@ describe('hv-editor-attachments: dropping files onto the sections', () => {
     expect(photos.classList.contains('dropping')).toBe(false);
   });
 
-  // There is no drag on touch, so an over-state could only ever fire by accident
-  // — the phone layout carries no target at all rather than one that declines.
-  // The root guard stays: `mobile` is the card element's width, and a narrow
-  // card in a desktop window still has a mouse with a file on the end of it.
+  // No drop target in the phone layout; the root guard stays, since a narrow card on desktop still has a mouse.
   it('renders no drop target on a phone', async () => {
     const media = makeMediaBindings();
     const el = await mount(makeItem({ id: 'i-1' }), { media, mobile: true });
@@ -1182,10 +1164,7 @@ describe('hv-editor-attachments: photos open full-size', () => {
 });
 
 describe('hv-editor-attachments: the remove guard', () => {
-  // The remove dialog is fixed to the window, so it takes its phone form from
-  // the viewport — this element's own `mobile` is the card element's width and
-  // would put a bottom sheet on a desktop monitor whenever the card sat in a
-  // narrow column.
+  // The remove dialog is fixed to the window, so its phone form follows the viewport, not the card's `mobile`.
   it('editor-remove-confirm takes its phone form from the viewport, not the card', async () => {
     for (const narrow of [true, false]) {
       const restore = stubViewport(narrow);
@@ -1257,9 +1236,7 @@ describe('hv-editor-attachments: what it owns of the form', () => {
   });
 });
 
-// The form saves on Ctrl/Cmd+Enter and hears every key from inside this element.
-// The remove guard and the lightbox are not part of the form, so the chord ends
-// at them; any other key still has to reach a host's focus trap.
+// Ctrl/Cmd+Enter stops at the remove guard and lightbox; other keys still reach a host's focus trap.
 describe('hv-editor-attachments: keys inside the overlays', () => {
   const chord = (key: string, init: KeyboardEventInit = {}) =>
     new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true, ...init });
@@ -1322,9 +1299,7 @@ describe('hv-editor-attachments: keys inside the overlays', () => {
   });
 });
 
-// Every host re-binds `.item` from a fresh lookup on each store broadcast, so
-// an upload landing — or anyone else editing the same row — hands the element a
-// new object for the item it is already showing.
+// Hosts rebind `.item` on every broadcast, so the element gets a new object for the same item.
 describe('hv-editor-attachments: same-item refreshes', () => {
   it('adopts the attachments the refreshed item carries', async () => {
     const el = await mount(

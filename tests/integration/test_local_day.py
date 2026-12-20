@@ -1,7 +1,5 @@
-"""Integration: every date-derived answer names the instance's day, not the UTC one.
-
-At 01:30 on the 23rd in Auckland it is still the 22nd in UTC; the list filters, the
-stats counts and the items subscription must all call the 23rd today.
+"""Integration: date-derived answers use the instance's day (01:30 on the 23rd in Auckland is the
+22nd in UTC).
 """
 
 from __future__ import annotations

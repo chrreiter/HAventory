@@ -6,9 +6,8 @@ import { AREAS_NOT_LOADED, areaNameById } from './area';
 import type { StoreFilters, StoreState } from '../store/types';
 
 /**
- * The ways a list can have no rows, and what to say about each, shared by the
- * card's list and the expanded view's table. Headlines take no full stop;
- * detail lines are sentences.
+ * Empty-list situations and their copy, shared by the list and the table. Headlines take no full stop; detail
+ * lines are sentences.
  */
 export type EmptyKind = 'loading' | 'no-items' | 'no-matches' | 'empty-location' | 'connection-lost';
 
@@ -19,9 +18,8 @@ export interface EmptyOffer {
 }
 
 /**
- * Which situation an empty list is in. An outage outranks everything, and an
- * in-flight fetch outranks the filters, which have matched nothing yet. A lone
- * location filter is "nothing filed here", with its own offers.
+ * Which empty situation applies: outage first, then an in-flight fetch, then filters. A lone location filter is
+ * "nothing filed here".
  */
 export function emptyKindFor(
   state:

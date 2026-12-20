@@ -4,17 +4,8 @@ import '../components/hv-list-row';
 import { componentCss, defined } from '../test.utils';
 
 /**
- * One tone for a date that has passed, wherever the card prints a bare one.
- *
- * The three surfaces each draw the same item — a table cell, a phone row's one
- * line, a fact in the detail sheet — and one tone across all three keeps the
- * same passed date from reading red in one column and amber in the next. Beside
- * a word ("Overdue", "Inspection due") a second hue reinforces something the
- * text has already said; on a bare date it *is* the message, and a two-hue
- * vocabulary there claims a ranking of urgency the card never explains.
- *
- * Held here rather than in each component's own tests because the rule is that
- * the three agree: a check inside one file passes while the other two drift.
+ * One tone for a passed bare date across the table cell, phone row and detail sheet. Kept here because the rule
+ * is that the three agree.
  */
 
 /** A component's rules with comments dropped — they quote selectors and commas. */
@@ -55,10 +46,7 @@ describe('a date that has passed reads the same on every surface', () => {
     });
   }
 
-  // --hv-warn-deep is the ink for text laid on --hv-warn-bg — a banner, a chip,
-  // the diagnostics panel. Two of these surfaces used it on their own plain
-  // background, which is the drift only a light theme showed: #7a4d00 there
-  // against #b26b00 in the table, for one and the same fact.
+  // `--hv-warn-deep` is ink for `--hv-warn-bg`, not for a plain background.
   it('leaves the on-tint amber to the fills that carry it', () => {
     for (const tag of ['hv-list-row', 'hv-detail-sheet']) {
       const dateRules = rulesOf(tag)

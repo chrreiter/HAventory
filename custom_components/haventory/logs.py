@@ -1,19 +1,7 @@
-"""Making the context a log line carries reach the log.
+"""`context_logger`: append the `extra=` context to the message as `key=value` pairs.
 
-Home Assistant's log formatter renders the message and its `%`-args and drops
-everything else, so the `extra=` context every module attaches would never reach
-a pasted log. `context_logger` is a `LoggerAdapter` that appends that mapping to
-the message as `key=value` pairs and passes `extra=` on unchanged:
-
-    Repository persisted successfully op=persist_complete elapsed_ms=12
-
-The tail is joined in `log`, where the call's `%`-args are visible, and its `%`
-signs are doubled exactly when there are args for `logging` to format, so a
-contributor keeps writing ordinary `%`-arg calls and no context value can be
-read as a format directive.
-
-No call passes `domain`: the logger name already says which integration wrote
-the line.
+Home Assistant's formatter drops everything but the message and its args. `%` in values is escaped
+only when there are args to format. No call passes `domain`; the logger name carries it.
 """
 
 from __future__ import annotations
@@ -52,13 +40,10 @@ class ContextLogger(logging.LoggerAdapter[logging.Logger]):
     """A logger whose `extra=` context is also written into the message."""
 
     def log(self, level: int, msg: Any, *args: Any, **kwargs: Any) -> None:
-        """Append the context to the message, and pass `extra=` on unchanged.
+        """Append the context and pass `extra=` on.
 
-        Overridden rather than `process`, which is never shown the args: with
-        args, `logging` runs `msg % args` over the joined text, so a `%` in a
-        value has to be doubled; without them it formats nothing, so doubling
-        would print `%%`. The extra stack level keeps the record's file and line
-        on the caller, not on this method.
+        Overrides `log` rather than `process`, which never sees the args. The extra stack level
+        keeps the caller's file and line.
         """
 
         if not self.isEnabledFor(level):

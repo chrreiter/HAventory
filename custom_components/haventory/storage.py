@@ -1,11 +1,7 @@
-"""Persistent storage manager for HAventory.
+"""Persistent storage for HAventory: Home Assistant's Store with schema-aware load and save.
 
-Wraps Home Assistant's Store with schema-aware load/save and migrations. The
-persisted payload is a ``schema_version`` stamp beside one id-keyed map per
-entry in ``STORE_COLLECTIONS``.
-
-A store stamped by a schema newer than this build's is refused, never
-rewritten: only a newer HAventory reads it.
+The payload is a ``schema_version`` stamp beside one id-keyed map per ``STORE_COLLECTIONS`` entry. A
+store stamped newer than this build is refused, never rewritten.
 """
 
 from __future__ import annotations
@@ -41,11 +37,8 @@ STORAGE_KEY: Final[str] = "haventory_store"
 _MAX_REPORTED_VERSION_CHARS: Final[int] = 60
 
 
-# Every top-level collection the stored payload carries. A load keeps whatever
-# the file holds, while a save writes exactly what `Repository.export_state()`
-# produced, so a collection listed here that the repository does not emit is
-# erased by the first save. `test_store_write_and_reload_roundtrip` in
-# `tests/integration/test_persistence.py` pins the two together.
+# Every top-level collection. A save writes exactly `Repository.export_state()`, so a collection
+# listed here but not emitted there is erased (pinned by `test_store_write_and_reload_roundtrip`).
 STORE_COLLECTIONS: Final[tuple[str, ...]] = ("items", "locations", "statuses")
 
 # The collections `Repository.from_state` walks as maps of rows.
@@ -53,11 +46,8 @@ _REQUIRED_COLLECTIONS: Final[tuple[str, ...]] = ("items", "locations")
 
 
 def _normalized(payload: Mapping[str, Any], *, schema_version: int) -> dict[str, Any]:
-    """A copy of ``payload`` carrying every collection and ``schema_version``.
-
-    Keys this build does not know survive the trip. The copy is one level deep:
-    deep-copying a large inventory costs more than encoding it, and no caller
-    keeps a reference to the collections underneath.
+    """A one-level copy of ``payload`` with every collection and ``schema_version``; unknown keys
+    survive.
     """
 
     normalized: dict[str, Any] = {"schema_version": schema_version}
@@ -94,11 +84,8 @@ def _corrupt_schema_version_error(value: object) -> CorruptSchemaVersionError:
 
 
 def read_schema_version(payload: Mapping[str, Any], *, missing: int) -> int:
-    """Read ``schema_version`` out of a stored payload, refusing to guess.
-
-    Only a genuine ``int`` is a version: ``int()`` would read ``"4"`` as 4 and
-    ``True`` as 1, and the data would be rewritten under a version the file
-    never claimed. ``missing`` is what an absent key means to the caller.
+    """Read ``schema_version``, accepting only a genuine ``int`` (not ``"4"`` or ``True``).
+    ``missing`` is the value for an absent key.
     """
 
     if "schema_version" not in payload:
@@ -115,10 +102,8 @@ async def async_backup_store(
     source_key: str = STORAGE_KEY,
     backup_key: str = CORRUPT_BACKUP_STORAGE_KEY,
 ) -> bool:
-    """Copy the stored payload verbatim to a second key, returning whether there was one.
-
-    Raw, around `DomainStore`, which would migrate, normalize or refuse the very
-    payload the corrupt-store repair has to keep, unreadable rows included.
+    """Copy the stored payload verbatim to a second key, bypassing `DomainStore` so unreadable
+    rows are kept. Returns whether there was one.
     """
 
     source: Store[dict[str, Any]] = Store(hass, DomainStore.HA_STORE_VERSION, source_key)
@@ -142,13 +127,8 @@ async def async_backup_store(
 async def async_backup_item_ids(
     hass: HomeAssistant, *, backup_key: str = CORRUPT_BACKUP_STORAGE_KEY
 ) -> frozenset[str]:
-    """Every item id the corrupt-store backup holds a row for, readable or not.
-
-    Read raw for the reason the copy was taken raw: the rows that matter here
-    are the ones this build refused. Both the row's key and its own ``id`` count,
-    since either can be what names the item's attachment directory. A backup
-    that cannot be read at all raises, so a caller holding files for it can tell
-    "no backup" from "a backup it could not read".
+    """Every item id the corrupt-store backup holds, by row key or row ``id``. An unreadable
+    backup raises.
     """
 
     backup: Store[dict[str, Any]] = Store(hass, DomainStore.HA_STORE_VERSION, backup_key)
@@ -192,11 +172,8 @@ class DomainStore:
 
     @property
     def loaded_older_schema(self) -> bool:
-        """Whether the last ``async_load`` migrated a payload the file still holds as it was.
-
-        The file is not rewritten here. Setup writes the repository back once
-        the load has been checked, so a store setup refuses stays exactly as it
-        was on disk, saved item paths included.
+        """Whether the last ``async_load`` migrated a payload; setup rewrites the file once the
+        load is checked.
         """
 
         return self._loaded_older_schema
@@ -219,14 +196,10 @@ class DomainStore:
         await self._store.async_save(_normalized(data, schema_version=self._schema_version))
 
     async def async_migrate_if_needed(self, raw: dict[str, Any]) -> dict[str, Any]:
-        """Bring ``raw`` to the current schema in memory, or refuse it, never writing.
+        """Bring ``raw`` to the current schema in memory, never writing.
 
-        A payload below the current version is migrated and flagged through
-        ``loaded_older_schema``; one already carrying it is handed on. Raises
-        ``SchemaDowngradeError`` for a version above the current one, naming
-        the way out, and ``CorruptSchemaVersionError`` for an unreadable one.
-        Neither is logged here: each carries the stored stamp, and setup writes
-        the one line that names it beside this build's version.
+        Raises ``SchemaDowngradeError`` or ``CorruptSchemaVersionError``, unlogged; setup logs the
+        one line.
         """
 
         if not isinstance(raw, dict):
@@ -259,10 +232,8 @@ class DomainStore:
 
 
 async def async_persist_repo(hass: HomeAssistant) -> None:
-    """Persist the current repository state; the caller holds the runtime's `write_lock`.
-
-    Deliberately `find_runtime`, not the loaded-entry lookup: teardown flushes
-    through here while the entry is `UNLOAD_IN_PROGRESS`.
+    """Persist the repository; the caller holds `write_lock`. Uses `find_runtime` because
+    teardown flushes during unload.
     """
 
     runtime = find_runtime(hass)
@@ -300,10 +271,8 @@ async def async_persist_repo(hass: HomeAssistant) -> None:
 
 
 async def async_persist_immediate(hass: HomeAssistant) -> None:
-    """Persist from a path with no client waiting, logging that it was attempted.
-
-    Waits for a write in flight to settle first: saving between a write's change
-    and its own failed save would put on disk a change its caller was told failed.
+    """Persist with no client waiting, after any in-flight write settles so its failed change is
+    never saved.
     """
 
     _LOGGER.debug(

@@ -1,7 +1,5 @@
-"""Integration: the card is served and loaded, against a real Home Assistant core.
-
-The aiohttp route, the real ``StaticPathConfig``, the ``UrlManager`` and the
-Lovelace resource collection do the work, so a change in any of those APIs fails here.
+"""Integration: the card is served and loaded via HA's real static path, `UrlManager` and
+Lovelace resources.
 """
 
 from __future__ import annotations
@@ -56,12 +54,8 @@ needs_bundle = pytest.mark.skipif(
 
 
 def test_the_frontend_wheel_matches_what_this_ha_release_asks_for() -> None:
-    """`requirements-integration.txt` pins a wheel HA's own manifest chooses.
-
-    Home Assistant installs component requirements at startup; this harness does
-    not, so the pin is hand-carried and goes stale the moment the HA pin moves.
-    Without the wheel, `frontend` fails to set up and every test here fails with
-    a dependency error rather than anything about HAventory.
+    """`requirements-integration.txt` pins the wheel HA's frontend manifest chooses; this harness
+    installs none itself.
     """
     required = json.loads(
         (Path(frontend.__file__).with_name("manifest.json")).read_text(encoding="utf-8")
@@ -74,12 +68,8 @@ def test_the_frontend_wheel_matches_what_this_ha_release_asks_for() -> None:
 async def test_bundle_is_served_without_cache_control(
     hass: HomeAssistant, hass_client_no_auth: ClientSessionGenerator, setup_entry
 ) -> None:
-    """The static route serves the real bytes with an ETag and no `Cache-Control`.
-
-    A `Cache-Control` header here is the old `/local` failure mode: the browser
-    keeps a stale card for as long as the header says, whatever the server has.
-    Without one a browser still applies heuristic freshness, which the versioned
-    URL and the hashed chunk names get around; see `_card_url`.
+    """The static route serves the real bytes with an ETag and no `Cache-Control`, which would
+    pin a stale card.
     """
     await setup_entry()
 
@@ -95,11 +85,7 @@ async def test_bundle_is_served_without_cache_control(
 async def test_a_chunk_the_build_manifest_names_is_served(
     hass: HomeAssistant, hass_client_no_auth: ClientSessionGenerator, setup_entry
 ) -> None:
-    """The static path covers ``chunks/``, where the entry's imports resolve.
-
-    The entry imports its chunks by relative URL, so a chunk the route does not
-    serve leaves the card unable to start.
-    """
+    """The static path covers ``chunks/``, which the entry imports by relative URL."""
     manifest = json.loads((CHUNKS_DIR / "manifest.json").read_text(encoding="utf-8"))
     chunk = next(
         record["file"] for record in manifest.values() if record["file"].startswith("chunks/")
@@ -114,10 +100,8 @@ async def test_a_chunk_the_build_manifest_names_is_served(
 
 @needs_bundle
 async def test_both_loaders_get_the_same_url(hass: HomeAssistant, setup_entry) -> None:
-    """One URL string, registered twice — the browser module map dedupes it.
-
-    Two *different* URLs for the same module evaluate it twice, and the second
-    `customElements.define("haventory-card", ...)` throws.
+    """One URL registered twice dedupes in the module map; two URLs would define the element
+    twice and throw.
     """
     await setup_entry()
 
@@ -233,10 +217,8 @@ async def test_the_card_resource_converges_on_one_current_entry(  # noqa: PLR091
     after_setup: list[tuple[str | None, str]],
     after_removal: list[tuple[str, str]],
 ) -> None:
-    """Setup leaves one card resource at the current URL, and removal leaves none of ours.
-
-    A reload changes nothing, an entry of someone else's is never touched, and the
-    module URL another integration registered outlives the removal.
+    """Setup leaves one card resource at the current URL; removal leaves none of ours and touches
+    no one else's.
     """
     seed_resources(hass_storage, seeded)
     assert await async_setup_component(hass, "frontend", {})
@@ -275,16 +257,8 @@ async def test_removal_leaves_the_static_route_serving(
 async def test_the_sidebar_panel_lands_in_the_real_panel_registry(
     hass: HomeAssistant, setup_entry
 ) -> None:
-    """`panel_custom` puts a real `Panel` in `hass.data`, built the way HA builds them.
-
-    This proves the `_panel_custom` block HA's frontend reads is the one we asked
-    for, module URL and element name included.
-
-    A subset rather than an equality: `panel_custom` fills the block with its own
-    defaults too, and Home Assistant adds one from time to time (`2026.8`
-    introduced `handle_safe_area`). What matters is what this integration asked
-    for; a key HA chose for itself is not drift and must not fail the scheduled
-    run against a newer core.
+    """`panel_custom` registers the `_panel_custom` block we asked for. A subset check, since HA
+    adds defaults over time.
     """
     await setup_entry()
 
@@ -311,11 +285,8 @@ async def test_the_sidebar_panel_lands_in_the_real_panel_registry(
 async def test_a_reload_leaves_the_same_panel_object_in_place(
     hass: HomeAssistant, setup_entry, step: str
 ) -> None:
-    """A browser standing on `/haventory` is sent away the moment the panel goes.
-
-    Identity rather than presence: a remove-then-register would put a different
-    `Panel` in the registry and fire the panel-update event that moves the
-    browser. An options save that leaves the panel alone must not do it either.
+    """An unchanged panel keeps its identity, since a re-register would redirect a browser on
+    `/haventory`.
     """
     entry = await setup_entry()
     panel = hass.data[frontend.DATA_PANELS][PANEL_URL_PATH]
@@ -335,11 +306,7 @@ async def test_a_reload_leaves_the_same_panel_object_in_place(
 async def test_an_unload_on_its_own_keeps_the_sidebar_panel(
     hass: HomeAssistant, setup_entry
 ) -> None:
-    """The half of a reload the panel has to survive, asserted on its own.
-
-    A reload is an unload followed by a setup; if the unload took the panel, the
-    setup could only put a new one back and the page would be gone either way.
-    """
+    """Unload during a reload keeps the panel."""
     entry = await setup_entry()
 
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -353,12 +320,8 @@ async def test_a_rename_replaces_the_panel_without_the_overwriting_error(
     hass: HomeAssistant,
     setup_entry,
 ) -> None:
-    """`async_register_built_in_panel` raises on a path already taken.
-
-    Renaming is the path that registers a second time now, so it is the path
-    that has to remove first. Unguarded, the raise comes out of the options
-    listener, the sidebar keeps the old name, and nothing about it reaches the
-    user.
+    """A rename removes the panel first, since registering a taken path raises inside the options
+    listener.
     """
     entry = await setup_entry()
 
@@ -374,11 +337,7 @@ async def test_a_rename_replaces_the_panel_without_the_overwriting_error(
 async def test_a_disabled_entry_gives_the_sidebar_panel_back(
     hass: HomeAssistant, setup_entry
 ) -> None:
-    """A disabled entry stays unloaded, so its sidebar entry opens nothing.
-
-    Home Assistant sets `disabled_by` before it unloads; that ordering is what
-    the unload path reads.
-    """
+    """A disabled entry stays unloaded and releases its sidebar entry."""
     entry = await setup_entry()
 
     assert await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
