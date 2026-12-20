@@ -199,7 +199,7 @@ export class HVFullSidebar extends LitElement {
     const trimmed = name.trim();
     if (!trimmed) return;
     this._locationError = null;
-    // Under whatever the sidebar has selected, which is what "add here" means in a tree.
+    // New locations go under the selected one.
     const parentId = soleLocationId(this._view.state?.filters ?? defaultFilters());
     const { error } = await createLocationInline(() => this.store?.createLocation(trimmed, parentId, null));
     if (error === null) this._creatingLocation = false;

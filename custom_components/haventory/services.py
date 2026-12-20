@@ -27,11 +27,8 @@ LOGGER = context_logger(__name__)
 
 _SCALAR = vol.Any(str, int, float, bool)
 
-# The item fields are written out again in `ws.py`, with other validators on
-# purpose: a service schema types each field for Home Assistant's own service
-# form and error, while a WebSocket command takes `object` so the domain
-# validator names what is wrong. `test_both_surfaces_take_every_item_write_field`
-# holds both to `ItemCreate` / `ItemUpdate`.
+# Separate from `ws.py`'s schemas on purpose: these type each field for HA's
+# service form. `test_both_surfaces_take_every_item_write_field` keeps them in step.
 SCHEMA_ITEM_CREATE = vol.Schema(
     {
         vol.Required("name"): str,
@@ -179,10 +176,7 @@ _DATA_KEY = {"item_name": "name", "location_name": "name"}
 
 
 def _context(name: str, data: dict[str, Any]) -> dict[str, Any]:
-    """The refused call's fields that it carried, with `name` read as `item_name` / `location_name`.
-
-    An absent field is left out, as the WebSocket refusal leaves it out.
-    """
+    """The refused call's fields, with `name` logged as `item_name` / `location_name`."""
 
     fields = ((field, _DATA_KEY.get(field, field)) for field in _CONTEXT_FIELDS[name])
     return {field: data[key] for field, key in fields if key in data}

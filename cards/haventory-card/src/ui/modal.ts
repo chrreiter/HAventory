@@ -102,20 +102,15 @@ export interface ModalHostOptions {
 export interface OverlayLayerOptions {
   /** Whether the surface is on screen. Read on every update. */
   open: () => boolean;
-  /**
-   * The panel focus moves into on opening and back out of on closing. Omitted,
-   * the host places focus itself (a sheet whose host focuses its form, a menu
-   * that must be placed before it takes focus).
-   */
+  /** The panel focus moves into and back out of; omitted, the host places focus. */
   panel?: () => HTMLElement | null | undefined;
   /** Where stranded focus goes when the opener cannot take it back; see `DialogFocus.sync`. */
   onOpenerGone?: () => void;
 }
 
 /**
- * What every overlay does on opening and closing: claim a stacking base, so the
- * last surface raised sits on top, and move focus into its panel and back.
- * `z` is the scrim's z-index; the panel takes the next one up.
+ * Stacking and focus for an overlay: the last one raised sits on top, and
+ * focus moves into its panel and back. `z` is the scrim's z-index.
  */
 export class OverlayLayer implements ReactiveController {
   private readonly _opts: OverlayLayerOptions;
@@ -143,11 +138,7 @@ export class OverlayLayer implements ReactiveController {
   }
 }
 
-/**
- * The modal plumbing shared by the centred dialogs: an `OverlayLayer`, the
- * caret's first place, and Escape. A dialog declares it once and calls `render`
- * from its `render()`.
- */
+/** An `OverlayLayer` plus first focus and Escape, for the centred dialogs. */
 export class Modal implements ReactiveController {
   private readonly _opts: ModalHostOptions;
   private readonly _layer: OverlayLayer;

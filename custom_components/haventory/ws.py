@@ -7,10 +7,8 @@ guard runs, and log the client's payload at ERROR while naming nothing.
 
 A mutation announces itself through `events.py`, never `subscriptions.py`.
 
-The shape checks here (a non-list `operations`, a bad `limit`, `cursor`,
-`topic` or `subscription`, a `document` and a `file_id` together) carry no
-translation key on purpose: the card never sends such a frame, so they only
-reach someone writing a client, who reads `message`.
+Frame-shape refusals carry no translation key: the card never sends such a
+frame, so only a client author sees them.
 """
 
 from __future__ import annotations
@@ -98,11 +96,7 @@ def _error_envelope(
 
 
 def _log_rejection(exc: Exception, context: dict[str, Any]) -> dict[str, Any]:
-    """Log one refusal and return the wire's error body.
-
-    Shared by a whole command and one bulk row, so both log a refusal alike.
-    """
-
+    """Log a refusal and return its error body."""
     log_refusal(LOGGER, exc, context)
     return error_body(exc)
 
@@ -225,8 +219,7 @@ def _bulk_op_error(
 ) -> dict[str, object]:
     """The verdict one refused row reads under its `op_id`, logged as `ws_guard` would."""
 
-    # Logged under the row's own op, as the single command would be, so one
-    # refusal reads alike whichever surface sent it.
+    # Logged under the row's own op, as the single command would be.
     context = _context_from_msg(kind, payload, _BULK_OP_CONTEXT_FIELDS)
     context["op_id"] = op_id
     context["bulk"] = True
@@ -235,11 +228,7 @@ def _bulk_op_error(
 
 
 def _answer(written: ops.Written) -> Any:
-    """What a committed write answers with on this surface.
-
-    A delete answers the entity as it stood before the delete, as the services
-    and a bulk row do; a status delete also says how many items it rewrote.
-    """
+    """The result of a committed write; a delete returns the entity as it was."""
 
     if written.action == "deleted" and written.noun == "status":
         return {"status": written.entity, "reassigned": len(written.reassigned)}

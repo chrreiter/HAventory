@@ -45,11 +45,7 @@ export class LocationPicker extends Picker {
   }
 }
 
-/**
- * Create a location from an inline field: the created location, or the
- * sentence to show beside the field. The sidebar and the editor's picker both
- * create inline, and a reader who meets a failure on both meets one wording.
- */
+/** Create a location from an inline field: the location, or the error to show. */
 export async function createLocationInline(
   create: () => Promise<Location> | undefined,
 ): Promise<{ created: Location | undefined; error: null } | { created: null; error: string }> {

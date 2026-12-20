@@ -87,9 +87,7 @@ def load_rows(
     for key, row in rows.items():
         try:
             load(str(key), row)
-        # A reader refuses a row it can read the shape of with `ValidationError`;
-        # the rest are what the standard library raises on a value of the wrong
-        # type or form (`uuid.UUID`, `date.fromisoformat`, `int`).
+        # ValidationError from our readers; the rest from uuid/date/int parsing.
         except AttributeError, TypeError, ValueError, ValidationError:
             if len(dropped) < LOAD_DROP_LOG_LIMIT:
                 LOGGER.error(
