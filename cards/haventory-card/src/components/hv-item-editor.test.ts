@@ -337,7 +337,7 @@ describe('hv-item-editor: saving', () => {
 
     expect(saves).toEqual([]);
     expect(q(el, '[data-testid="editor-name-error"]')?.textContent).toContain('Name is required');
-    expect(q(el, '[data-testid="editor-quantity-error"]')?.textContent).toContain("can't be negative");
+    expect(q(el, '[data-testid="editor-quantity-error"]')?.textContent).toContain('0 or more');
   });
 
   it('clears a field error as soon as it is fixed', async () => {
