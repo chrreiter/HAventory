@@ -69,6 +69,20 @@ async function typeName(el: HVDetailSheet, editor: HTMLElement, value: string) {
   return field;
 }
 
+// The scroll box outlives the view in it, so the form's title would start out of sight.
+it('starts the form and a newly shown item at the top', async () => {
+  const el = await mount({ id: '1' });
+  const body = () => q(el, 'hv-bottom-sheet')?.shadowRoot?.querySelector('.body') as HTMLElement;
+  body().scrollTop = 120;
+  await openEditor(el);
+  expect(body().scrollTop).toBe(0);
+
+  body().scrollTop = 120;
+  el.item = makeItem({ id: '2' });
+  await settle(el);
+  expect(body().scrollTop).toBe(0);
+});
+
 describe('hv-detail-sheet: area', () => {
   const AREAS = [{ id: 'area-garage', name: 'Garage' }];
 
