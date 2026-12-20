@@ -65,9 +65,9 @@ export class HVOverflowMenu extends LitElement {
       :host {
         display: inline-block;
       }
-      /* Inherits the bar's ink, which differs in selection mode. */
+      /* The bar's ink, not inherit: this host declares its own text colour. */
       .trigger.on-primary {
-        color: inherit;
+        color: var(--hv-bar-ink, var(--hv-text-on-primary));
       }
       .trigger.on-primary:hover {
         background: color-mix(in srgb, currentColor 16%, transparent);

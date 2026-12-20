@@ -103,22 +103,23 @@ export class HVFullAppBar extends LitElement {
         /* So the phone's full-width basis includes the padding. */
         box-sizing: border-box;
         max-width: 420px;
-        background: color-mix(in srgb, var(--hv-bar-ink) 22%, transparent);
+        /* A dark wash: one of the bar's own ink takes white text on HA's blue down to 2.5:1. */
+        background: rgba(0, 0, 0, 0.28);
         padding: 7px 14px;
       }
       .appbar .search input {
         color: var(--hv-bar-ink);
       }
       .appbar .search input::placeholder {
-        color: color-mix(in srgb, var(--hv-bar-ink) 80%, transparent);
+        color: color-mix(in srgb, var(--hv-bar-ink) 85%, transparent);
       }
       /* Solid chip fills, since pale tints turn muddy on a primary bar; the applied ring is white. */
       .appbar .hv-chip {
-        background: color-mix(in srgb, var(--hv-bar-ink) 22%, transparent);
+        background: rgba(0, 0, 0, 0.28);
         color: var(--hv-bar-ink);
       }
       .appbar .hv-chip:hover {
-        background: color-mix(in srgb, var(--hv-bar-ink) 32%, transparent);
+        background: rgba(0, 0, 0, 0.36);
       }
       .appbar .hv-chip.on {
         outline-color: var(--hv-bar-ink);
@@ -128,8 +129,8 @@ export class HVFullAppBar extends LitElement {
         color: var(--hv-on-amber);
       }
       .appbar .hv-chip.error {
-        background: var(--hv-error);
-        color: #fff;
+        background: var(--hv-tone-red-strong-bg);
+        color: var(--hv-tone-red-strong-fg);
       }
       /* The pill strip shrinks and scrolls first. 3px padding keeps the applied ring inside; the negative
          margin gives it back. */
