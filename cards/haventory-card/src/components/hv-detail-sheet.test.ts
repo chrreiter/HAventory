@@ -313,15 +313,20 @@ describe('hv-detail-sheet: read view', () => {
     expect(keys).not.toContain('Purchase price');
   });
 
-  // Location and the low-stock threshold hold their row whether or not they are
-  // set, and say so; the date facts are covered by the table further down.
-  it('says "No location" and "Not set" rather than hiding an empty field', async () => {
-    const el = await mount({ low_stock_threshold: null });
-    const fact = (key: string) => all(el, '[data-testid="sheet-fact"]').find((f) => f.dataset.key === key);
+  // Location holds its row when unset; the optional facts are covered by the table further down.
+  it('says "No location" rather than hiding an empty location', async () => {
+    const el = await mount({});
+    const fact = all(el, '[data-testid="sheet-fact"]').find((f) => f.dataset.key === 'location');
 
-    expect(fact('threshold')?.textContent).toContain('Not set');
-    expect(fact('threshold')?.querySelector('.value')?.classList.contains('unset')).toBe(true);
-    expect(fact('location')?.textContent).toContain('No location');
+    expect(fact?.textContent).toContain('No location');
+  });
+
+  it('skips a blank custom field a service stored', async () => {
+    const el = await mount({ custom_fields: { serial: '  ', color: 'red' } });
+    const keys = all(el, '[data-testid="sheet-fact"]').map((f) => f.dataset.key);
+
+    expect(keys).toContain('color');
+    expect(keys).not.toContain('serial');
   });
 
   // The location fact row shows every segment and the area (the crumb elides).
@@ -349,8 +354,7 @@ describe('hv-detail-sheet: read view', () => {
     expect(value?.querySelector('[data-testid="area-chip"]')?.textContent).toContain('Garage');
   });
 
-  // One home for the number: a row that reads the same whether or not it is
-  // set, rather than a caption on the readout that shows up only when it is.
+  // One home for the number: a fact row, not a caption on the readout.
   it('reads the low-stock threshold as a fact, not as a caption under the readout', async () => {
     const el = await mount({ quantity: 2, low_stock_threshold: 8 });
     const fact = all(el, '[data-testid="sheet-fact"]').find((f) => f.dataset.key === 'threshold');
@@ -368,6 +372,7 @@ describe('hv-detail-sheet: read view', () => {
       due_date: '2099-07-31',
       inspection_date: '2099-03-04',
       reminder_date: '2099-08-31',
+      low_stock_threshold: 2,
       custom_fields: { serial: '44210-887' },
     });
     expect(all(el, '[data-testid="sheet-fact"]').map((f) => f.dataset.key)).toEqual([
@@ -382,12 +387,13 @@ describe('hv-detail-sheet: read view', () => {
     ]);
   });
 
-  // A date fact is listed only while the item uses it: three rows of "Not set"
+  // An optional fact is listed only while the item uses it: rows of "Not set"
   // on every item bury the facts that carry information.
   it.each([
     ['due', { checked_out: true, due_date: '2099-07-31' }, { checked_out: false, due_date: null }],
     ['inspection', { inspection_date: '2099-03-04' }, { inspection_date: null }],
     ['reminder', { reminder_date: '2099-08-31' }, { reminder_date: null }],
+    ['threshold', { low_stock_threshold: 0 }, { low_stock_threshold: null }],
   ])('lists the %s fact only while the item uses it', async (key, used, unused) => {
     const keys = async (patch: Partial<Item>) => {
       const el = await mount(patch);

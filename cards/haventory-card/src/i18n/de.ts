@@ -175,7 +175,6 @@ export const de: CompleteDictionary = {
   'hv.term.low': 'Niedrig',
   'hv.term.lowStock': 'Niedriger Bestand',
   'hv.term.lowStockFirst': 'Niedriger Bestand zuerst',
-  'hv.term.notSet': 'Nicht gesetzt',
   'hv.term.yes': 'Ja',
   'hv.term.no': 'Nein',
   'hv.term.fileMissing': 'Datei fehlt',

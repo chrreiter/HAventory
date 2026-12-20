@@ -676,7 +676,10 @@ export class HVDetailSheet extends LitElement {
   private _renderRead(item: Item) {
     const { low, overdue, inspectionDue } = dueState(item);
     const parts = itemPathParts(item, this.areas);
-    const customEntries = Object.entries(item.custom_fields ?? {});
+    // A service or an import can store a blank string; the form never does.
+    const customEntries = Object.entries(item.custom_fields ?? {}).filter(
+      ([, value]) => typeof value !== 'string' || value.trim() !== '',
+    );
 
     return html`
       <div class="hv-sheet-head bar">
@@ -851,14 +854,14 @@ export class HVDetailSheet extends LitElement {
               </div>`
             : nothing
         }
-        <div class="fact" data-testid="sheet-fact" data-key="threshold">
-          <span>${t('hv.field.lowStock')}</span>
-          <span
-            class="value ${item.low_stock_threshold === null ? 'unset' : ''}"
-            data-testid="sheet-threshold"
-            >${item.low_stock_threshold ?? t('hv.term.notSet')}</span
-          >
-        </div>
+        ${
+          item.low_stock_threshold !== null
+            ? html`<div class="fact" data-testid="sheet-fact" data-key="threshold">
+                <span>${t('hv.field.lowStock')}</span>
+                <span class="value" data-testid="sheet-threshold">${item.low_stock_threshold}</span>
+              </div>`
+            : nothing
+        }
         ${customEntries.map(([key, value]) => this._renderCustomFact(key, value))}
         <div class="fact" data-testid="sheet-fact" data-key="updated">
           <span>${t('hv.field.updated_at')}</span>
