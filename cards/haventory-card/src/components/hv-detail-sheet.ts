@@ -460,6 +460,12 @@ export class HVDetailSheet extends LitElement {
     }
   }
 
+  /** Another view or another item starts at its own heading, not where the last one was scrolled to. */
+  protected override updated(changed: Map<string, unknown>) {
+    const last = changed.get('item') as Item | null | undefined;
+    if (changed.has('_mode') || (last && last.id !== this.item?.id)) this._sheet?.scrollToTop();
+  }
+
   /** The overdue, inspection and reminder lines read the clock, and a sheet can stay open overnight. */
   override connectedCallback(): void {
     super.connectedCallback();

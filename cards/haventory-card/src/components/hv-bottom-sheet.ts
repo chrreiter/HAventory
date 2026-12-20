@@ -202,6 +202,12 @@ export class HVBottomSheet extends LitElement {
     focusPanel(this.renderRoot.querySelector<HTMLElement>('.sheet'));
   }
 
+  /** Back to the top, for a host that swaps the content in place: the scroll box keeps its offset. */
+  scrollToTop(): void {
+    const body = this.renderRoot.querySelector<HTMLElement>('.body');
+    if (body) body.scrollTop = 0;
+  }
+
   override render() {
     if (!this.open) return null;
     const z = this._layer.z;
