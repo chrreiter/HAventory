@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.14.1](https://github.com/chrreiter/HAventory/compare/v0.14.0...v0.14.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **card:** don't fade the list over an open form ([#1030](https://github.com/chrreiter/HAventory/issues/1030)) ([8a34340](https://github.com/chrreiter/HAventory/commit/8a34340832483c07fc39a5ac8e6950b960aca409)), closes [#1018](https://github.com/chrreiter/HAventory/issues/1018)
+* **card:** drop rows that stop matching the filter ([#1023](https://github.com/chrreiter/HAventory/issues/1023)) ([90fcc9f](https://github.com/chrreiter/HAventory/commit/90fcc9f43993864a9a22899a3416491267662899)), closes [#1011](https://github.com/chrreiter/HAventory/issues/1011)
+* **card:** give the panel's dialogs touch sizes on a phone ([#1022](https://github.com/chrreiter/HAventory/issues/1022)) ([18fa3aa](https://github.com/chrreiter/HAventory/commit/18fa3aaa478143d6f319bb9557df0beece0c4516)), closes [#1010](https://github.com/chrreiter/HAventory/issues/1010)
+* **card:** keep an open form when the phone is turned ([#1020](https://github.com/chrreiter/HAventory/issues/1020)) ([e8ef6a1](https://github.com/chrreiter/HAventory/commit/e8ef6a15b729fd7a662e2a29aea534a386ceab04)), closes [#1008](https://github.com/chrreiter/HAventory/issues/1008)
+* **card:** keep keyboard focus in dialogs and return it after ([#1024](https://github.com/chrreiter/HAventory/issues/1024)) ([48240c6](https://github.com/chrreiter/HAventory/commit/48240c6874194cd70fbfb6734e1eef52f20f3c92)), closes [#1012](https://github.com/chrreiter/HAventory/issues/1012)
+* **card:** keep results in view beside the filter panel ([#1026](https://github.com/chrreiter/HAventory/issues/1026)) ([efed421](https://github.com/chrreiter/HAventory/commit/efed4219ba9861bba865609fc822235e20d6fe18)), closes [#1014](https://github.com/chrreiter/HAventory/issues/1014)
+* **card:** open the edit form at its first field ([#1021](https://github.com/chrreiter/HAventory/issues/1021)) ([7341b4b](https://github.com/chrreiter/HAventory/commit/7341b4b7eb775c4cd165cf8c075448b028e32b47)), closes [#1009](https://github.com/chrreiter/HAventory/issues/1009)
+* **card:** raise faint text and icons to readable contrast ([#1027](https://github.com/chrreiter/HAventory/issues/1027)) ([fcfa412](https://github.com/chrreiter/HAventory/commit/fcfa412c6ff73b515256edbc3449e63383f5cf44)), closes [#1015](https://github.com/chrreiter/HAventory/issues/1015)
+* **card:** save an Organize rename on Enter ([#1025](https://github.com/chrreiter/HAventory/issues/1025)) ([b85cbd7](https://github.com/chrreiter/HAventory/commit/b85cbd7e187cba4efdce790e95f3dc446f985514)), closes [#1013](https://github.com/chrreiter/HAventory/issues/1013)
+* **card:** stop clipping the card title ([#1029](https://github.com/chrreiter/HAventory/issues/1029)) ([4e6d25e](https://github.com/chrreiter/HAventory/commit/4e6d25ec54b1b63ef26fec3c7819c0cc16dcd6e1)), closes [#1017](https://github.com/chrreiter/HAventory/issues/1017)
+* say a quantity must be a whole number ([#1028](https://github.com/chrreiter/HAventory/issues/1028)) ([36e919b](https://github.com/chrreiter/HAventory/commit/36e919beba58d1db6f3298df65019eff9fbb8e65)), closes [#1016](https://github.com/chrreiter/HAventory/issues/1016)
+
+
+### Documentation
+
+* name the bulk command as the contract does ([#1031](https://github.com/chrreiter/HAventory/issues/1031)) ([e195b5c](https://github.com/chrreiter/HAventory/commit/e195b5c134f01809561ea425baee2ee73b45f66c))
+
 ## [0.14.0](https://github.com/chrreiter/HAventory/compare/v0.13.0...v0.14.0) (2026-12-20)
 
 
