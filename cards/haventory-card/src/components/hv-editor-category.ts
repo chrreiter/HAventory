@@ -13,13 +13,10 @@ const CATEGORY_LIST_ID = 'editor-category-list';
 const CATEGORY_LABEL_ID = 'editor-category-label';
 
 /**
- * The item editor's category field: a free-text input that offers the
- * household's existing categories as a listbox under it. It owns the list's
- * open state and keyboard cursor; the value is the editor's, which this
- * element hears back as `.value` after each `change`.
+ * The editor's category field: free text with a listbox of existing categories. Owns open state and the cursor;
+ * the value comes back as `.value` after `change`.
  *
- * The label and its input live here together, because a `<label for>` cannot
- * name a control in another shadow root.
+ * The label lives here because `<label for>` cannot cross shadow roots.
  */
 @customElement('hv-editor-category')
 export class HVEditorCategory extends LitElement {
@@ -28,9 +25,7 @@ export class HVEditorCategory extends LitElement {
     base,
     editorFields,
     css`
-      /* The toggle is the hit area over the glyph the shared .hv-select rules
-         draw, centred on it, so the glyph's size, ink and place are theirs and
-         only the target's size is set here. */
+      /* The toggle is the hit area over the glyph .hv-select draws; only the target size is set here. */
       .combo-arrow {
         position: absolute;
         top: 50%;

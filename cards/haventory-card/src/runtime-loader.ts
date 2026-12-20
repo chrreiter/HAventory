@@ -1,7 +1,6 @@
 /**
- * The one door to the lazy runtime. The first HAventory element to reach the
- * page starts the download; every later one shares the same promise, and once
- * it has settled `loadedRuntime()` hands the module over synchronously.
+ * The one door to the lazy runtime: the first element starts the download, later ones share the promise, and
+ * `loadedRuntime()` returns it synchronously once settled.
  */
 
 export type Runtime = typeof import('./runtime');
@@ -13,10 +12,8 @@ export function loadRuntime(): Promise<Runtime> {
   pending ??= import('./runtime').then(
     (rt) => (loaded = rt),
     (err: unknown) => {
-      // Forgotten so the next element to connect tries again: a dropped
-      // connection is the usual cause. A chunk this page's entry names but the
-      // server no longer has means the integration was upgraded under an open
-      // tab, and only a reload brings the entry and its chunks back together.
+      // Forget the failure so the next element retries (usually a dropped connection). A missing chunk means an
+      // upgrade under an open tab, which only a reload fixes.
       pending = undefined;
       console.error('HAventory could not load its card code; reload the page if it was just updated.', err);
       throw err;

@@ -60,23 +60,15 @@ import type { HVItemEditor } from './hv-item-editor';
 const QTY_HINT_ID = 'sheet-qty-hint';
 
 /**
- * The narrow item surface: one sheet with a read view that swaps in place to
- * the edit form. The card and the full view both host it.
+ * The narrow item surface: one sheet whose read view swaps in place to the edit form. Hosted by the card and
+ * the full view.
  *
- * - **In**: `item` and `open`; the store slices the read view and the form
- *   read; `busy` and `errorMessage` for the save in flight. A save that settles
- *   without an error lands on the read view; a refused one leaves the form up.
- *   `formGeneration` moving rebuilds an open form from `item`.
- * - **Out**: `save` (the editor's own detail), `increment` / `decrement`,
- *   `check-in`, `check-out-confirmed` and `set-due-date` with the date,
- *   `reminder-bump` and `request-delete`, each carrying `itemId`, and `cancel`
- *   once the sheet has closed.
- * - **Slot** `conflicts`: the host's conflict banners about this item, which
- *   the sheet's scrim would otherwise cover. They sit in the sheet's footer, in
- *   view however far the form is scrolled and after its controls in tab order.
- * - The sheet guards the form, which a host cannot see into: a dismissal (the
- *   scrim, a swipe, ✕, Escape over the read view) with unsaved typing asks
- *   first. The form's Cancel and Escape land on the read view, as Back does.
+ * - **In**: `item`, `open`, store slices, `busy`, `errorMessage`. A clean save returns to the read view; a
+ *   refused one keeps the form. `formGeneration` rebuilds an open form.
+ * - **Out**: `save`, `increment` / `decrement`, `check-in`, `check-out-confirmed`, `set-due-date`,
+ *   `reminder-bump`, `request-delete` (each with `itemId`), and `cancel` after closing.
+ * - **Slot** `conflicts`: the host's conflict banners, in the footer so the scrim does not cover them.
+ * - A dismissal with unsaved typing asks first. The form's Cancel and Escape return to the read view.
  */
 @customElement('hv-detail-sheet')
 export class HVDetailSheet extends LitElement {
@@ -416,10 +408,7 @@ export class HVDetailSheet extends LitElement {
   @property({ attribute: false }) customFieldKeys: string[] = [];
   /** Passed straight to the editor: creating a location from its picker. */
   @property({ attribute: false }) createLocation: CreateLocation | null = null;
-  /**
-   * The host's discard question for this sheet and its form. It outlives a
-   * confirmed dismissal, so it is the host's; null asks nothing.
-   */
+  /** The host's discard question; it outlives a confirmed dismissal. Null asks nothing. */
   @property({ attribute: false }) confirmDiscard: ConfirmDiscard | null = null;
   @property({ type: Boolean }) busy = false;
   @property({ type: String }) errorMessage: string | null = null;
@@ -450,8 +439,8 @@ export class HVDetailSheet extends LitElement {
   private _shownItemId: string | null | undefined;
 
   /**
-   * Another item, a re-open, or a finished save lands on the read view. Keyed
-   * on the id: the host hands a new `item` object on every store broadcast.
+   * A different item, a re-open or a finished save returns to the read view; keyed on id, since `item` is a new
+   * object every broadcast.
    */
   protected override willUpdate(changed: Map<string, unknown>) {
     this._urls.configure(this.media?.sign ?? null);
@@ -522,9 +511,8 @@ export class HVDetailSheet extends LitElement {
   };
 
   /**
-   * A banner leaves the footer once its button is used, and the focus on that
-   * button falls to the page under the scrim. The panel takes it back, where
-   * Escape is bound. A closing sheet takes its banners down too, and keeps none.
+   * A used banner leaves the footer, so the panel takes focus back where Escape is bound. Closing clears
+   * banners.
    */
   private _onConflictsChange = () => {
     if (this.open && focusStranded()) this._sheet?.focusPanel();
@@ -556,10 +544,7 @@ export class HVDetailSheet extends LitElement {
     </div>`;
   }
 
-  /**
-   * A fact that reads as a date, marked late once the day has passed. A fact
-   * with no date is not listed, so the caller decides whether there is one.
-   */
+  /** A date fact, marked late once past; the caller omits facts with no date. */
   private _renderDateFact(key: string, label: string, date: string, late: boolean, note: string | null) {
     return html`<div class="fact ${note ? 'has-note' : ''}" data-testid="sheet-fact" data-key=${key}>
       <span>${label}</span>
@@ -584,10 +569,7 @@ export class HVDetailSheet extends LitElement {
     </div>`;
   }
 
-  /**
-   * The picture strip, or nothing when the item has none. A missing file is
-   * drawn as missing rather than as the browser's broken-image glyph.
-   */
+  /** The picture strip, or nothing; missing files are drawn as missing. */
   private _renderGallery(item: Item) {
     const shots = pictures(item.attachments);
     if (!shots.length) return null;
@@ -612,8 +594,8 @@ export class HVDetailSheet extends LitElement {
   }
 
   /**
-   * The item's documents, or nothing. Each row is an anchor to the signed URL,
-   * since a handler that awaits a signature has its new tab popup-blocked.
+   * The item's documents, each an anchor to its signed URL (an awaited signature would get the new tab
+   * popup-blocked).
    */
   private _renderDocuments(item: Item) {
     const docs = manuals(item.attachments);

@@ -1,7 +1,6 @@
 /**
- * Initial focus and focus return for the card's modal surfaces. Each dialog's
- * Escape listener is on its panel, so the panel takes focus (`tabindex="-1"`)
- * or Escape never reaches it.
+ * Initial focus and focus return for modal surfaces. Escape listeners are on the panel, so the panel takes
+ * focus (`tabindex="-1"`).
  */
 
 /** The genuinely focused element, following `activeElement` through shadow roots. */
@@ -13,10 +12,7 @@ export function deepActiveElement(): HTMLElement | null {
   return el;
 }
 
-/**
- * Whether focus was dropped on `<body>` or on an element that left the document.
- * Reports rather than acts: only the surface still standing knows where it belongs.
- */
+/** Whether focus fell to `<body>` or a detached element; only the surviving surface knows where it belongs. */
 export function focusStranded(): boolean {
   const at = deepActiveElement();
   return !at || at === document.body || !at.isConnected;
@@ -25,8 +21,8 @@ export function focusStranded(): boolean {
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
- * Whether the browser draws this element: `.focus()` on a `visibility: hidden`
- * control is a silent no-op. jsdom has no `checkVisibility`, so there all count.
+ * Whether the element is drawn (`.focus()` on `visibility: hidden` is a no-op). jsdom has no `checkVisibility`,
+ * so all count there.
  */
 function isRendered(el: HTMLElement): boolean {
   if (typeof el.checkVisibility !== 'function') return true;
@@ -34,9 +30,7 @@ function isRendered(el: HTMLElement): boolean {
 }
 
 /**
- * Every focusable control under `root`, in tab order. `querySelectorAll` stops
- * at shadow boundaries, so this walks the flattened tree: a host's shadow root
- * in its place, and light children only where a `<slot>` renders them.
+ * Every focusable control under `root` in tab order, walking the flattened tree through shadow roots and slots.
  */
 export function deepFocusables(root: ParentNode | null | undefined): HTMLElement[] {
   const found: HTMLElement[] = [];
@@ -79,16 +73,13 @@ export class DialogFocus {
   private _active = false;
 
   /**
-   * Call from `updated()`; acts only on open/close transitions, so re-renders
-   * never pull focus. `onOpenerGone` handles a close whose opener cannot take
-   * focus back (deleted, or not drawn) and left it stranded.
+   * Call from `updated()`; acts only on open/close transitions. `onOpenerGone` handles an opener that can no
+   * longer take focus.
    */
   sync(open: boolean, panel: () => HTMLElement | null | undefined, onOpenerGone?: () => void): void {
     if (open) {
       if (this._active) return;
-      // The opener is read before focus moves; the panel may only exist on a
-      // later update (the lightbox waits on a signed URL), so stay inactive
-      // until it does.
+      // Read the opener before focus moves; the panel may appear only on a later update, so wait for it.
       this._returnTo ??= deepActiveElement();
       const el = panel();
       if (!el) return;

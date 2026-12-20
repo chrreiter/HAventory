@@ -18,10 +18,8 @@ const SKELETON_ROWS = 5;
 export const LIST_ROW_ESTIMATE_PX = 62;
 
 /**
- * The standard card's list: skeletons while loading, a named empty state, rows,
- * and the near-end signal that drives infinite scroll. Only the rows near the
- * viewport are in the DOM (`RowWindow`); the open editor and the focused row
- * stay rendered wherever they scroll.
+ * The card's list: skeletons, empty state, rows and the near-end signal for infinite scroll. Rows are windowed
+ * (`RowWindow`); the open editor and focused row stay rendered.
  */
 @customElement('hv-list')
 export class HVList extends LitElement {
@@ -35,9 +33,7 @@ export class HVList extends LitElement {
         flex-direction: column;
         position: relative;
       }
-      /* The containing block for what is placed absolutely inside it, such as
-         the editor's hidden file inputs, which would otherwise hang below the
-         card's frame instead of scrolling with the form. */
+      /* Containing block for absolutely placed children such as the editor's hidden file inputs. */
       .scroller {
         position: relative;
         flex: 1 1 0;
@@ -45,11 +41,8 @@ export class HVList extends LitElement {
         overflow-y: auto;
         overscroll-behavior: contain;
       }
-      /* Rows that end flush with the frame read as the whole list, and a phone
-         draws no scroll bar until the first swipe. So each end with rows past
-         it fades its last row and casts a shadow from the frame's edge. The
-         state is on the host because the shadows sit outside the scroller,
-         where its mask cannot erase them. */
+      /* Each end with rows past it fades the last row and casts a shadow, since phones show no scroll bar. On
+         the host because the shadows sit outside the scroller's mask. */
       :host {
         --hv-fade-size: 56px;
         --hv-fade-edge: 0.1;
@@ -142,9 +135,7 @@ export class HVList extends LitElement {
         }
       }
       /* The form stays open on a row that no longer matches the filter. */
-      /* A spacer is never the scroll anchor. Right after a jump it can be all
-         the viewport shows, and the rows rendered above it would then make the
-         browser scroll on past them to keep the spacer still. */
+      /* A spacer is never the scroll anchor, or the browser would scroll past freshly rendered rows. */
       .gap {
         overflow-anchor: none;
       }
@@ -246,9 +237,8 @@ export class HVList extends LitElement {
   }
 
   /**
-   * The window over the rows. What it measures is every child of the scroller
-   * but the spacers, the add-item form above the rows included, so a frame
-   * resize or a growing form also redraws the fades.
+   * The window over the rows. It observes every scroller child but the spacers, so a resize or growing form
+   * also redraws the fades.
    */
   private readonly _window = new RowWindow(this, {
     scroller: () => this._scroller(),
@@ -292,24 +282,14 @@ export class HVList extends LitElement {
     this._focusKey = null;
   };
 
-  /**
-   * Set on the host rather than through a render, so a scroll does not
-   * re-render the rows. A pixel of slack, because a fractional scrollTop never
-   * quite reaches either end. With no scroller (skeleton, empty state) neither
-   * end has rows past it.
-   */
+  /** Set on the host so scrolling does not re-render rows; a pixel of slack for fractional scrollTop. */
   private _measure() {
     const el = this.renderRoot.querySelector<HTMLElement>('.scroller[role="rowgroup"]');
     this.toggleAttribute('more-above', el !== null && el.scrollTop > 1);
     this.toggleAttribute('more-below', el !== null && el.scrollTop + el.clientHeight < el.scrollHeight - 1);
   }
 
-  /**
-   * A frame later rather than here: the rows are elements that render after
-   * the list does, so a layout read now sees them empty, and the browser clamps
-   * scrollTop to the shorter content. A jump to the end then lands a screenful
-   * short of it.
-   */
+  /** Wait a frame: the rows render after the list, and reading now would clamp scrollTop short. */
   protected override updated() {
     if (this._measureFrame !== undefined) return;
     this._measureFrame = requestAnimationFrame(() => {
@@ -341,9 +321,8 @@ export class HVList extends LitElement {
   }
 
   /**
-   * The listed rows, plus the edited row at the top if a refetch dropped it.
-   * It stays inside `repeat`'s keyed set, or the open form would be rebuilt and
-   * lose what was typed.
+   * The listed rows plus the edited row if a refetch dropped it, kept in `repeat`'s keyed set so the form is
+   * not rebuilt.
    */
   private _rows(): { rows: Item[]; pinnedId: string | null } {
     const id = this.editingItemId;

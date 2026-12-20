@@ -4,9 +4,8 @@ import { makeBulkOp } from '../store/store';
 import type { BulkOperation, Item, ItemFilter } from '../store/types';
 
 /**
- * Tag and category rename / merge / delete as batch rewrites of the items that
- * carry them; there is no endpoint for either. Each op carries the item's
- * `expected_version`, so a row changed mid-rewrite comes back as a conflict.
+ * Tag and category rename, merge and delete as batch rewrites (there is no endpoint). Each op carries
+ * `expected_version`, so a concurrent change comes back as a conflict.
  */
 
 export type ValueKind = 'tag' | 'category';

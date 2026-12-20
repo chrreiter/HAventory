@@ -15,12 +15,10 @@ import type { Item } from '../store/types';
 const DEFAULT_OFFSET = 7;
 
 /**
- * Check-out with an optional due date. It invites a date with a default
- * rather than demanding one, and keeps "No due date" as a first-class path.
+ * Check-out with an optional due date, defaulted but skippable.
  *
- * `inline` draws it as a step inside the caller's body (no scrim, no placement)
- * and `touch` sizes its controls for a finger; the two are independent. With
- * neither it anchors to the control that opened it, or centres without one.
+ * `inline` draws it inside the caller's body; `touch` sizes it for fingers. Otherwise it anchors to its opener,
+ * or centres.
  */
 @customElement('hv-checkout-popover')
 export class HVCheckoutPopover extends LitElement {
@@ -168,10 +166,7 @@ export class HVCheckoutPopover extends LitElement {
   @property({ type: Boolean, reflect: true }) touch = false;
   /** Rectangle of the control that opened it; anchors to this when given one. */
   @property({ attribute: false }) anchor: DOMRect | null = null;
-  /**
-   * `check-out` starts a new check-out; `set-due-date` only changes the date on
-   * an item that is already out.
-   */
+  /** `check-out` starts a check-out; `set-due-date` changes the date on an item already out. */
   @property({ type: String }) mode: 'check-out' | 'set-due-date' = 'check-out';
   /** Heading name when there is no saved item, as for an item still being created. */
   @property({ type: String }) itemName = '';

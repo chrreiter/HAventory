@@ -15,9 +15,8 @@ import '../components/hv-filter-panel';
 import type { HVFilterPanel } from '../components/hv-filter-panel';
 
 /**
- * The controls that decide which items a surface shows: search, applied-filter
- * chips, the filter panel and a staged panel's head and commit rows, shared by
- * the card and the expanded view; each passes its own test ids.
+ * The controls deciding what a surface shows: search, filter chips, filter panel, staged head and commit rows.
+ * Shared by card and full view.
  */
 
 export const SEARCH_DEBOUNCE_MS = 200;
@@ -63,11 +62,8 @@ export const sheetHead = css`
 `;
 
 /**
- * The search box's debounced write. A host shows its own draft while this is
- * `pending`, and the store's `q` the rest of the time: the search can be
- * cleared from a chip, the filter panel or the other surface, and only the
- * store sees that. Following it while a write is waiting would put the older
- * query back under the user's typing.
+ * The debounced search write. Show the local draft while `pending`, else the store's `q`, which can be cleared
+ * elsewhere.
  */
 export interface SearchWriter {
   (q: string): void;
@@ -110,10 +106,7 @@ export interface SearchOptions {
   testid: string;
   /** What the field shows; the host holds it so typing survives a redraw. */
   draft: string;
-  /**
-   * The whole inventory's count for the placeholder; null while unknown. At 0
-   * the plain placeholder shows, since "all 0 items" says nothing.
-   */
+  /** The whole inventory's count for the placeholder; null while unknown, and 0 uses the plain placeholder. */
   total: number | null;
   onInput: (q: string) => void;
 }
@@ -189,8 +182,8 @@ export interface FilterHeadOptions {
 }
 
 /**
- * The head row of a staged filter surface. Clear all sits here because three
- * controls do not fit the 375px commit row in German.
+ * The staged filter head. Clear all lives here because three controls do not fit the 375px commit row in
+ * German.
  */
 export function renderFilterHead(opts: FilterHeadOptions): TemplateResult {
   return html`<div class="hv-sheet-head filters ${opts.rowClass}" data-testid=${ifDefined(opts.testids.row)}>

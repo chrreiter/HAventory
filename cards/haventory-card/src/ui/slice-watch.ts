@@ -2,11 +2,7 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import type { Store } from '../store/store';
 import type { StoreState } from '../store/types';
 
-/**
- * Re-render `host` when one of the store slices it reads moves, for as long as
- * it is connected. A host re-attached after a while away renders once on the way
- * in, since the slices kept moving while it was gone.
- */
+/** Re-render `host` when a slice it reads moves, while connected; renders once on re-attach. */
 export class SliceWatch implements ReactiveController {
   private _store?: Store;
   private _off?: () => void;

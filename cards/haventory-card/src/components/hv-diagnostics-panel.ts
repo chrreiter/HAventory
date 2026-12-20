@@ -11,8 +11,8 @@ import { copyText } from '../ui/clipboard';
 import type { DegradedState, StatsCounts, VersionInfo } from '../store/types';
 
 /**
- * Diagnostics. Events carry no sequence number, so a missed one is
- * undetectable; the panel says whether live updates arrive and offers a re-read.
+ * Diagnostics: events carry no sequence number, so the panel shows whether live updates arrive and offers a
+ * re-read.
  */
 @customElement('hv-diagnostics-panel')
 export class HVDiagnosticsPanel extends LitElement {

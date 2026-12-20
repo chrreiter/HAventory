@@ -1,10 +1,6 @@
 import type { Item } from '../store/types';
 
-/**
- * What a form or the read sheet asks about other items: a search for a picker,
- * and the items linked to or held by one item. The host's store answers, so an
- * element needs no store of its own.
- */
+/** What a form or read sheet asks about other items (search, links, contents), answered by the host's store. */
 export interface RelationBindings {
   /** Items whose name or path matches, by name; a picker shows the first few. */
   search: (q: string) => Promise<Item[]>;
@@ -15,9 +11,7 @@ export interface RelationBindings {
   /** The item, from the list or fetched; null when it cannot be read. */
   get: (itemId: string) => Promise<Item | null>;
   /**
-   * Watch the store's live item events. The callback gets the id an event is
-   * about, or null when the whole dataset was reloaded. Returns the call that
-   * stops watching.
+   * Watch live item events; the callback gets the item id, or null on a full reload. Returns the unsubscribe.
    */
   onItemEvent: (cb: (itemId: string | null) => void) => () => void;
 }

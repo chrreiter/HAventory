@@ -13,10 +13,7 @@ const DEFAULT_ICON: Record<BannerKind, IconName> = {
   success: 'checkCircle',
 };
 
-/**
- * The card's one alert treatment. The caller supplies the copy and slots its
- * actions: `slot="actions"` trailing, `slot="below"` stacked under the text.
- */
+/** The card's alert. Slot actions with `slot="actions"` (trailing) or `slot="below"` (under the text). */
 @customElement('hv-banner')
 export class HVBanner extends LitElement {
   static override styles = [

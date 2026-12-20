@@ -1,7 +1,6 @@
 /**
- * The HAventory mark as a custom icon set. A sidebar icon is a string, and
- * `ha-icon` resolves a non-`mdi:` prefix against `window.customIcons`, which
- * is what makes the backend's `PANEL_ICON` (`haventory:logo`) resolvable.
+ * The HAventory mark as a custom icon set, resolving the backend's `PANEL_ICON` (`haventory:logo`) via
+ * `window.customIcons`.
  */
 
 /** Prefix of the icon string: the integration domain, so nothing else claims it. */
@@ -40,11 +39,9 @@ const HANDLES = [
 ];
 
 /**
- * The mark as a single path. `ha-svg-icon` sets no `fill-rule`, so under
- * `nonzero` the winding above is what cuts the holes. `social-preview.html`
- * draws the same outline for `evenodd`, so the two are not interchangeable.
- * The images under `custom_components/haventory/brand/` are rendered from these
- * constants by `scripts/render_brand_assets.py`.
+ * The mark as one path. `ha-svg-icon` sets no `fill-rule`, so the winding cuts the holes under `nonzero`
+ * (`social-preview.html` uses `evenodd`). `scripts/render_brand_assets.py` renders `brand/` from these
+ * constants.
  */
 export const HAVENTORY_MARK_PATH = [HOUSE, ...CRATES, ...HANDLES].join(' ');
 

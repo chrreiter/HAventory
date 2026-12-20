@@ -3,10 +3,7 @@ import type { TemplateResult } from 'lit';
 import { t } from '../i18n';
 import { addDays, quickDayOffsets } from './relative-time';
 
-/**
- * The quick jumps a forward date is set by, shared by the check-out popover and
- * the editor's inspection field: three presets and a "+X days" custom row.
- */
+/** Quick jumps for a forward date (check-out and inspection): three presets and a "+X days" row. */
 
 /** The row and the custom box; each host keeps its own touch sizing on these classes. */
 export const dayOffsets = css`

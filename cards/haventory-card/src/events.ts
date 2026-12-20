@@ -1,19 +1,12 @@
 /**
- * Every custom event the card's elements send, by element tag and event name, with the
- * detail each one carries.
+ * Every custom event the card's elements send, by element tag and event name, with its detail.
  *
- * An element's entry lists what a listener bound on that element hears: its own events, and
- * the ones a nested element sends that it lets bubble out on purpose (`save` from the form
- * inside `hv-detail-sheet`, the row events from the rows inside `hv-list`). Every event is
- * `bubbles: true, composed: true`, so a nested element's event that is not listed here still
- * crosses the host unless a listener inside stops it.
+ * An entry lists what a listener on that element hears, including nested events it deliberately lets bubble.
+ * Every event is `bubbles: true, composed: true`.
  *
- * `cancel`, `change`, `select` and `close` are native event names too. A native one does not
- * reach these listeners: it is not composed, so it stops at the shadow root of the control
- * that fired it, and no `hv-*` element has a native control in its light DOM. `cancel` and
- * `close` have no native source here at all, because the card renders no `<dialog>`. A
- * listener for one of these names bound on a plain element, rather than on the `hv-*`
- * element that sends it, would hear a native control inside that element too.
+ * `cancel`, `change`, `select` and `close` are also native names, but native ones are not composed and no
+ * `hv-*` element has a native control in its light DOM, so they do not reach these listeners. Bind on the
+ * `hv-*` element, not a plain wrapper.
  */
 import type { HAventoryCardConfig } from './haventory-card-editor';
 import type { FilterChipKey } from './components/hv-filter-chips';
@@ -254,8 +247,8 @@ export type Emitter<T extends HvTag> = <N extends HvEventName<T>>(
 ) => boolean;
 
 /**
- * The one way a component sends a custom event, bound once to its own tag:
- * `private readonly _send = emitter<'hv-confirm'>(this);` then `this._send('cancel')`.
+ * The one way a component sends a custom event: `private readonly _send = emitter<'hv-confirm'>(this);` then
+ * `this._send('cancel')`.
  */
 export function emitter<T extends HvTag>(host: HostOf<T>): Emitter<T> {
   return (name, ...detail) =>

@@ -8,11 +8,7 @@ export interface RowWindowOptions {
   scroller: () => HTMLElement | null;
   /** How far below the top of the scroller's content the first row starts. */
   offset: () => number;
-  /**
-   * The elements to measure: the rendered rows, each carrying its key in
-   * `keyAttr`, and anything else in the scroller whose height moves the rows,
-   * such as a form above the first one.
-   */
+  /** The elements to measure: rows carrying `keyAttr`, plus anything else whose height moves them. */
   rows: () => Iterable<Element>;
   keyAttr: string;
   /** A row's height before any row has been measured. */
@@ -22,20 +18,15 @@ export interface RowWindowOptions {
 }
 
 /**
- * The rows past each edge of the viewport. The window moves only once the
- * rendered rows reach less than `OVERSCAN_MIN_PX` past an edge, and then
- * renders out to `OVERSCAN_MAX_PX`. On a slow device a frame that changes the
- * DOM pays a style, layout and paint pass however few rows it adds, so most
- * frames of a scroll change nothing and only every few frames add a handful
- * of rows. A wider window makes each of those frames longer.
+ * Overscan: the window moves once fewer than `OVERSCAN_MIN_PX` remain past an edge, then renders to
+ * `OVERSCAN_MAX_PX`, so most scroll frames change nothing.
  */
 const OVERSCAN_MIN_PX = 160;
 const OVERSCAN_MAX_PX = 560;
 
 /**
- * The viewport assumed when the scroller has no height: jsdom, which lays
- * nothing out, and a host that is not displayed yet. It is what a vitest
- * render shows, so a test of up to a screenful of rows sees every row.
+ * The viewport assumed when the scroller has no height (jsdom, undisplayed host), so a test sees a screenful of
+ * rows.
  */
 export const FALLBACK_VIEWPORT_PX = 1000;
 
@@ -66,26 +57,14 @@ class Fenwick {
 }
 
 /**
- * Which rows of a long list are in the DOM. Only the rows within reach of the
- * viewport render, in normal flow, between spacers that hold the height of
- * the rows that do not. Normal flow keeps `position: sticky` cells and a
- * `position: fixed` popup inside a row behaving as they would in a full list,
- * which a transform-placed row would not.
+ * Which rows of a long list are in the DOM: rows near the viewport in normal flow between height spacers, so
+ * sticky cells and fixed popups behave normally.
  *
- * Rows vary in height, because names and paths wrap. A `ResizeObserver`
- * measures each rendered row and keeps the height by key; a row never
- * rendered counts as the average of the first rows measured. That estimate
- * stays put afterwards: a spacer above the viewport stands for thousands of
- * rows, so letting it follow a running average would move the spacer by
- * thousands of pixels in the same render that swaps the rows the browser's
- * scroll anchoring would hold on to. A spacer then changes only when a row it
- * stood for is measured, beside rows that stay in the DOM, and scroll
- * anchoring keeps the visible rows in place. Nothing here walks the whole list except a change of
- * the list itself, so a scroll costs the same at ten thousand rows as at fifty.
+ * A `ResizeObserver` stores measured heights by key; unmeasured rows use the average of the first rows
+ * measured, and that estimate is then fixed, so a spacer only changes when a row it represents is measured and
+ * scroll anchoring holds. Scrolling costs the same at any list size.
  *
- * A pinned key, such as the focused row's, stays rendered wherever it
- * scrolls, between its own spacers, so the browser does not move focus to the
- * page.
+ * Pinned keys (the focused row) stay rendered so focus is not lost.
  */
 export class RowWindow implements ReactiveController {
   private _keys: readonly string[] = [];
@@ -156,10 +135,7 @@ export class RowWindow implements ReactiveController {
     this._reindex();
   }
 
-  /**
-   * The body's children for `keys` at the scroller's current position: the
-   * rows in range, every pinned row, and a spacer for each run between them.
-   */
+  /** The body's children at the current position: rows in range, pinned rows, and spacers between. */
   layout(keys: readonly string[], pinned: Iterable<string> = []): WindowEntry[] {
     if (keys !== this._keys) {
       this._keys = keys;
@@ -193,9 +169,8 @@ export class RowWindow implements ReactiveController {
   }
 
   /**
-   * How far down the list the viewport reaches, as a share of the rows: what
-   * paging asks for, read off the rows rather than off a scroll height that is
-   * partly an estimate.
+   * How far down the rows the viewport reaches, for paging, read off the rows rather than the estimated scroll
+   * height.
    */
   get reach(): number {
     const n = this._keys.length;
@@ -296,9 +271,7 @@ export class RowWindow implements ReactiveController {
       this._heights.set(key, height);
       changed = true;
     }
-    // A new estimate resizes every spacer, so it renders whatever the range does:
-    // until then the scroll height still counts the default, and a jump lands
-    // short of where the rows end.
+    // A new estimate resizes every spacer, so render even if the range is unchanged.
     if (this._estimate === null && this._heights.size) {
       this._estimate = this._measuredSum.sum(this._keys.length) / this._heights.size;
       this.host.requestUpdate();

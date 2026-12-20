@@ -1,33 +1,13 @@
 /**
- * The key universe.
+ * The key universe: `TranslationKey` is derived from it, and English is the complete fallback.
  *
- * Every string the card can say is here, and `TranslationKey` is derived from
- * it — so a key that exists in no dictionary is a compile error at the call
- * site, and a dictionary carrying a key this file has dropped is one at its
- * own. English is also the fallback every other dictionary degrades to, which
- * is why this one is the complete one by construction.
- *
- * Conventions:
- *
- * - Keys are `hv.<area>.<thing>`, lower camel inside a segment.
- * - `{name}` placeholders are filled by `t(key, params)`; a placeholder with no
- *   parameter renders literally, so a typo shows up rather than blanking a word.
- * - A counted string is written here as `<key>.one` and `<key>.other` and
- *   reached through `tn(key, count)`, which asks `Intl.PluralRules` which form
- *   the count wants in the language in force. English needs those two; another
- *   language may need `few` and `many` beside them, or only `other`. `{count}`
- *   is passed in for every form, and a form may leave the number out — German
- *   writes "täglich" where English writes "every day".
- * - Whole sentences, not fragments glued at the call site: word order is a
- *   language's own, and a sentence assembled from three keys can only ever be
- *   English word order with foreign words in it.
- * - An ellipsis ends a menu entry or button that opens a further step or a
- *   state still in progress, or stands for the rest of a list, and nothing
- *   else: a placeholder, a heading and a field name carry none, as in Home
- *   Assistant's own catalogs. Each language spaces it the way Home Assistant's
- *   catalog for that language does (English attaches it, German sets it off),
- *   and `catalog.test.ts` holds both. A word cut off on screen gets the
- *   browser's ellipsis, never a typed one.
+ * - Keys are `hv.<area>.<thing>`, lower camel within a segment.
+ * - `{name}` placeholders are filled by `t(key, params)`; an unfilled one renders literally.
+ * - Counted strings are `<key>.one` / `<key>.other`, reached through `tn(key, count)` via `Intl.PluralRules`.
+ *   `{count}` is always passed; a form may omit it.
+ * - Whole sentences, never fragments glued at the call site.
+ * - An ellipsis only on an entry that opens a further step, a state in progress, or a truncated list; never on
+ *   placeholders, headings or field names. Spacing follows each language's HA catalog (`catalog.test.ts`).
  */
 
 export const en = {
@@ -44,9 +24,7 @@ export const en = {
   'hv.empty.connectionLost.detail': 'The list will fill in once the connection is back.',
   'hv.empty.noMatches.headline': 'No items match these filters',
   'hv.empty.emptyLocation.headline': 'Nothing in {location}',
-  // A separate sentence rather than a "this location" filler in the one above:
-  // German takes a different preposition for a named place than for an unnamed
-  // one, and a language that inflects the name cannot borrow either.
+  // A separate sentence, since German takes a different preposition for a named place.
   'hv.empty.emptyLocation.headlineUnnamed': 'Nothing in this location',
   'hv.empty.emptyLocation.addAction': 'Add item here',
   'hv.empty.emptyLocation.clearAction': 'Show everything',
@@ -54,9 +32,8 @@ export const en = {
   'hv.empty.noItems.detail': 'Add your first item, or restore a backup.',
   'hv.empty.noItems.addAction': 'Add your first item',
 
-  // ui/load-failure — a host's placeholder once the runtime will not load. The
-  // catalogs are in that runtime, so the build copies these keys into the core
-  // chunk (`i18n/loader-copy`); a headline, so no full stop.
+  // ui/load-failure: the placeholder once the runtime fails to load. Copied into the core chunk
+  // (`i18n/loader-copy`); headlines, so no full stop.
   'hv.loader.failed': "HAventory couldn't load",
   'hv.loader.reload': 'Reload page',
 
@@ -231,10 +208,8 @@ export const en = {
   'hv.term.yes': 'Yes',
   'hv.term.no': 'No',
   'hv.term.fileMissing': 'File missing',
-  // The label over an item's or a location's uuid, on both surfaces that print
-  // one. Deliberately the initialism rather than "Identifier": it is what the
-  // service fields are called (`item_id`, `location_id`), which is what the
-  // household is about to paste it into.
+  // The label over an item's or location's uuid: the initialism, matching the service fields it gets pasted
+  // into.
   'hv.term.id': 'ID',
   'hv.term.due': 'due {date}',
   'hv.term.overdueOn': 'Overdue · {date}',
@@ -447,16 +422,10 @@ export const en = {
   'hv.term.moveUp': 'Move up',
   'hv.term.moveDown': 'Move down',
 
-  // What the card calls a field of an item, wherever it names one: a column
-  // header, a sort option, an editor label, a facet's tab or section, a fact
-  // row in the detail sheet. One key per word rather than one per surface —
-  // the same noun in the same role, and a language that would need two of them
-  // for two surfaces has not turned up yet.
+  // Field names, wherever the card names one: one key per word, not per surface.
   //
-  // The date fields keep the backend's spelling because the call sites that
-  // build the key finish it with a `ColumnKey` or a `SortField`; the plurals
-  // are spelled as the organize dialog's `OrganizeTab` values, for the same
-  // reason.
+  // Date fields keep the backend's spelling because call sites build the key from a `ColumnKey` or `SortField`;
+  // plurals match `OrganizeTab` values.
   'hv.field.name': 'Name',
   'hv.field.quantity': 'Quantity',
   'hv.field.status': 'Status',
@@ -482,11 +451,8 @@ export const en = {
   'hv.field.categories': 'Categories',
   'hv.field.statuses': 'Statuses',
 
-  // The three statuses a store is seeded with. A status a household created is
-  // its own words and renders as stored; these three are nobody's words until
-  // somebody renames one, so the card prints them in the reader's language for
-  // as long as each still carries the English the backend wrote. The store
-  // itself never sees these strings — `ui/status.ts` has the rule.
+  // The three seeded statuses, printed in the reader's language while each still carries the English the
+  // backend wrote (rule in `ui/status.ts`).
   'hv.status.ok': 'OK',
   'hv.status.missing': 'Missing',
   'hv.status.needs_repair': 'Needs repair',
@@ -501,11 +467,8 @@ export const en = {
   'hv.store.cannotUpload': 'This Home Assistant connection cannot upload files.',
   'hv.store.uploadFailed': 'Upload failed ({status})',
 
-  // store/server-error — a backend refusal, by the `translation_key` its error
-  // envelope names. `strings.json` → `exceptions` carries the same sentences
-  // for Home Assistant's own screens, and
-  // `tests/test_exception_translations.py` holds the two together. The
-  // segment after the prefix is the backend's key, so it stays snake_case.
+  // store/server-error: backend refusals by `translation_key`. `strings.json` → `exceptions` carries the same
+  // sentences, held together by `tests/test_exception_translations.py`; the suffix stays snake_case.
   'hv.serverError.not_loaded':
     'HAventory is not loaded right now. Wait for it to finish starting, or enable the integration again.',
   'hv.serverError.item_not_found': 'This item no longer exists. Someone may have deleted it.',
@@ -733,9 +696,7 @@ export const en = {
   'hv.import.chooseFile': 'Choose file…',
   'hv.import.noFileChosen': 'No file chosen',
   'hv.import.textareaLabel': 'Backup JSON',
-  // The parser's own words are appended, and stay in the language the
-  // browser wrote them in — they name a character and a position, which is
-  // what a reader fixing the file needs, and nothing here can translate them.
+  // The parser's own message is appended untranslated; it names the character and position.
   'hv.import.invalidJson': 'That is not valid JSON — {message}',
   'hv.import.ifExists': 'If an item already exists',
   'hv.import.policy.merge': 'Merge',
@@ -921,45 +882,21 @@ export const en = {
 /** Every string the card can say, as a type. */
 export type TranslationKey = keyof typeof en;
 
-/**
- * The base of a counted string — everything `tn` may be called with.
- *
- * Read off `.other` rather than `.one`, because `.other` is the form every
- * dictionary carries: it is what `tn` falls back to for a category the
- * language writes no separate form for.
- */
+/** The base of a counted string, read off `.other`, the form every dictionary carries. */
 export type PluralKey = {
   [K in TranslationKey]: K extends `${infer Base}.other` ? Base : never;
 }[TranslationKey];
 
-/**
- * One counted form: a base and the plural category it answers for.
- *
- * The categories are `Intl.PluralRules`', not this file's — English writes two
- * of them, Polish needs `few` and `many`, and a dictionary that could only
- * carry the English pair could not spell Polish at all.
- */
+/** One counted form: a base and its `Intl.PluralRules` category. */
 export type PluralForm = `${PluralKey}.${Intl.LDMLPluralRule}`;
 
 /**
- * A dictionary for one language.
- *
- * Partial on purpose: a community dictionary is incomplete on the day it
- * arrives, and `t` falls through to English for whatever it has not reached
- * yet. Wider than the English key universe by the plural forms, so a language
- * with more categories than English has somewhere to put them.
+ * A dictionary for one language. Partial on purpose (`t` falls back to English), and wider than English by the
+ * plural categories.
  */
 export type Dictionary = Partial<Record<TranslationKey | PluralForm, string>>;
 
-/**
- * A dictionary that answers every key.
- *
- * What a language is typed as once it is finished: every string English has,
- * and for a counted one at least `.other`, with the remaining categories
- * offered rather than demanded — German writes no `.one` for a noun it does
- * not inflect. This is what makes TypeScript itself refuse a translation left
- * behind by a new English string.
- */
+/** A finished dictionary: every English string, with `.other` required and other plural categories optional. */
 export type CompleteDictionary = Record<Exclude<TranslationKey, PluralForm>, string> &
   Record<`${PluralKey}.other`, string> &
   Partial<Record<PluralForm, string>>;

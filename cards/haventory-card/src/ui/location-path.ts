@@ -25,10 +25,7 @@ export interface PathParts {
   path: string;
 }
 
-/**
- * One name in an item's path. `item` marks a container, which is another
- * item rather than a location, so a surface can draw the two apart.
- */
+/** One path name; `item` marks a container so it can be drawn apart from a location. */
 export interface PathSegment {
   name: string;
   item: boolean;
@@ -40,9 +37,8 @@ export interface ItemPathParts extends PathParts {
 }
 
 /**
- * An item's area (resolved per item by the backend) and path, empty when filed
- * nowhere. An item inside others ends its path with them, nearest last, which
- * `elideSegments` keeps when it drops the middle.
+ * An item's area and path, empty when unplaced. Containers end the path, nearest last, which `elideSegments`
+ * keeps.
  */
 export function itemPathParts(item: Item, areas: readonly AreaRef[]): ItemPathParts {
   const located = prettyPath(item.location_path?.display_path ?? '');
@@ -83,19 +79,15 @@ export function pathLabel(parts: PathParts): string {
   return pathTitle({ ...parts, areaName: areaMarkName(parts.areaName, parts.path) });
 }
 
-/**
- * A segment's name, led by a box when it is an item, so a container does not
- * read as a location. The box carries the word for a screen reader.
- */
+/** A segment name, led by a box glyph for an item (with a screen-reader word). */
 function renderSegmentName(segment: PathSegment): TemplateResult | string {
   if (!segment.item) return segment.name;
   return html`<span class="hv-path-item">${icon('box', 13, t('hv.path.item'))}${segment.name}</span>`;
 }
 
 /**
- * A path as one element per segment, so a surface can break it between names
- * rather than mid-word. The separator rides inside the segment ahead of it, so
- * no line opens with a lone "›"; `.hv-path-sep` must protect its spaces.
+ * A path as one element per segment, so it breaks between names. Each separator rides inside the preceding
+ * segment; `.hv-path-sep` keeps its spaces.
  */
 export function renderPathSegments(segments: readonly PathSegment[]): TemplateResult[] {
   return segments.map(
@@ -117,19 +109,13 @@ export function renderPathLine(segments: readonly PathSegment[]): TemplateResult
 
 const ELLIPSIS: PathSegment = { name: '…', item: false };
 
-/**
- * Drop the middle of a long path so the root and the leaf survive one phone
- * line (about 200px, which three segments already overrun).
- */
+/** Drop the middle of a long path so root and leaf fit one phone line (~200px). */
 export function elideSegments(segments: readonly PathSegment[], maxSegments = 2): PathSegment[] {
   if (segments.length <= maxSegments) return [...segments];
   return [segments[0]!, ELLIPSIS, segments[segments.length - 1]!];
 }
 
-/**
- * A one-line location with the area elided as its leading segment, then taken
- * back off for the caller to mark rather than punctuate.
- */
+/** A one-line location with the area as the leading segment, then removed for the caller to mark. */
 export function elideMobileSegments(
   areaName: string | null,
   segments: readonly PathSegment[],
@@ -145,10 +131,7 @@ export function areaMarkName(areaName: string | null, path: string): string | nu
   return (path.split(PATH_SEPARATOR)[0] ?? '').trim() === areaName.trim() ? null : areaName;
 }
 
-/**
- * The area beside a path, marked so it is not read as a segment; nothing when
- * there is no area. The name has its own element so `ui/chip` can elide it.
- */
+/** The area beside a path, marked as not a segment; the name element lets `ui/chip` elide it. */
 export function renderAreaChip(areaName: string | null): TemplateResult | null {
   if (!areaName) return null;
   return html`<span class="hv-area-chip" data-testid="area-chip"

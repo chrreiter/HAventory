@@ -1,7 +1,6 @@
 /**
- * How a `hass.language` tag picks a language, apart from the dictionaries
- * themselves: the entry picks the loader's copy with it before the catalogs
- * have loaded, so this module imports none of them.
+ * How a `hass.language` tag picks a language, without importing any dictionary (the entry needs it before the
+ * catalogs load).
  */
 
 /** The language every dictionary is complete for, and the fallback for the rest. */

@@ -11,9 +11,7 @@ import type { Item, StatusDefinition } from '../store/types';
 import type { OverflowMenuEntry } from '../components/hv-overflow-menu';
 
 /**
- * What a row of items is made of, shared by `hv-list-row` and `hv-data-table`:
- * the picture tile, the name chips, the keys and the ⋮ list. Test ids and which
- * chips fit stay parameters.
+ * Row building blocks shared by `hv-list-row` and `hv-data-table`: picture tile, name chips, keys and ⋮ list.
  */
 
 /** True when an item is at or under its low-stock threshold. */
@@ -39,9 +37,8 @@ export function dueState(item: Item, now: number = Date.now()): DueState {
 }
 
 /**
- * The words a checked-out item's chip, line or label carries: `head`, which
- * defaults to "Checked out" or "Overdue", then the note, then the due date when
- * `withDue` asks for it. A part that is absent takes its separator along.
+ * A checked-out item's words: `head` (default "Checked out" or "Overdue"), the note, then the due date with
+ * `withDue`.
  */
 export function checkedOutText(
   item: Item,
@@ -75,9 +72,7 @@ export function rowMenuEntries(item: Item): OverflowMenuEntry[] {
 }
 
 /**
- * The row's leading tile: a fixed box, so every row keeps one height, drawn only
- * where there is a picture. Its cost to the table's name column is on
- * `NAME_COLUMN_SIZE`.
+ * The leading tile, a fixed box drawn only with a picture; its width cost is on `NAME_COLUMN_SIZE`.
  *
  * Usage: `static styles = [tokens, base, chip, rowChrome, css\`...\`]`.
  */
@@ -108,10 +103,7 @@ export const rowChrome = css`
   }
 `;
 
-/**
- * Beside a container's name: how many items sit directly in it. Nothing for an
- * item that holds none, so a row only grows for the boxes there are.
- */
+/** How many items sit directly in a container; nothing when it holds none. */
 export function renderContentsBadge(item: Item, prefix: string): TemplateResult | null {
   if (!(item.content_count > 0)) return null;
   const label = tn('hv.relations.holds', item.content_count);
@@ -121,9 +113,8 @@ export function renderContentsBadge(item: Item, prefix: string): TemplateResult 
 }
 
 /**
- * A row's leading thumbnail, the `thumb` variant of the first picture (the
- * backend falls back to the original). A missing file is detected from the
- * failure; see `PictureFallback`.
+ * A row's thumbnail: the first picture's `thumb` variant. A missing file is detected from the failure
+ * (`PictureFallback`).
  */
 export function renderRowThumb(item: Item, urls: MediaUrls, thumbs: PictureFallback): TemplateResult | null {
   const first = pictures(item.attachments)[0];
@@ -167,10 +158,7 @@ const ROW_KEYS = new Map<string, RowKeyAction>([
   ['Subtract', 'decrement'],
 ]);
 
-/**
- * What a keypress on the row itself means, or null. A key on a control inside
- * the row is that control's; an answered key is claimed, anything else left alone.
- */
+/** What a keypress on the row means, or null; keys on inner controls are theirs. */
 export function rowKeyAction(e: KeyboardEvent): RowKeyAction | null {
   if (e.target !== e.currentTarget) return null;
   const action = ROW_KEYS.get(e.key);

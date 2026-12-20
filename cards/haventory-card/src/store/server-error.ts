@@ -1,10 +1,6 @@
 /**
- * The words for a refusal the backend sent.
- *
- * Every error envelope carries an English `message`. One the backend can name
- * also carries `translation_domain`, `translation_key` and
- * `translation_placeholders`, under the names Home Assistant's own envelope
- * uses, and the card keeps a sentence for each key under `hv.serverError.*`.
+ * Words for a backend refusal: the English `message`, or the `hv.serverError.*` sentence for its
+ * `translation_key`.
  */
 
 import { en } from '../i18n/en';
@@ -15,12 +11,8 @@ import type { TranslationKey, TranslationParams } from '../i18n';
 const SERVER_ERROR_DOMAIN = 'haventory';
 
 /**
- * What a rejected call says, in the language in force.
- *
- * A refusal whose key this catalog knows reads from it, filled with the
- * server's placeholders. Anything else shows the server's English `message`,
- * and a rejection with neither shows `fallback`, so a key from a newer backend
- * never reaches the screen as a key.
+ * What a rejected call says in the current language: the catalog sentence for a known key, else the server's
+ * `message`, else `fallback`.
  */
 export function serverErrorText(err: unknown, fallback: string): string {
   const e = err as

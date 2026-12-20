@@ -30,11 +30,8 @@ function withChild(nodes: LocationTreeNode[], parentId: string, child: LocationT
 }
 
 /**
- * The item editor's location field: a trigger showing the chosen path that
- * opens the location tree inside the form, so picking one never stacks a
- * second modal. It owns the picker's open state and the create; the
- * value is the editor's, which this element hears back as `.value` after each
- * `change`.
+ * The editor's location field: opens the tree inside the form, so there is no stacked modal. Owns the picker
+ * and create; the value comes back as `.value` after `change`.
  */
 @customElement('hv-editor-location')
 export class HVEditorLocation extends LitElement {
@@ -105,10 +102,7 @@ export class HVEditorLocation extends LitElement {
     return extra.length ? [...known, ...extra] : known;
   }
 
-  /**
-   * The host's tree, plus the same additions under their parents, or as roots
-   * when the parent is one the tree does not hold.
-   */
+  /** The host's tree plus local additions, under their parents or as roots if the parent is missing. */
   private get _knownLocationTree(): LocationTreeNode[] {
     const known = this.locationTree ?? [];
     if (!this._createdLocations.length) return known;

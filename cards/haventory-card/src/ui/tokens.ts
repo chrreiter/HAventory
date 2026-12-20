@@ -2,11 +2,9 @@ import { css } from 'lit';
 import { hostTokens } from './host-tokens';
 
 /**
- * Design tokens. Each binds the HA theme variable first, with a fallback; those
- * with no HA equivalent carry a `light-dark()` pair, resolved by the
- * `color-scheme` the host publishes (`ui/theme.ts`), not by the OS preference.
- * The surface, text, divider, primary, the ink on it, card radius, font, type
- * scale and gutters are `hostTokens`.
+ * Design tokens. Each binds the HA theme variable with a fallback; those without one carry a `light-dark()`
+ * pair resolved by the host's `color-scheme` (`ui/theme.ts`). Surface, text, divider, primary, card radius,
+ * font, type scale and gutters come from `hostTokens`.
  *
  * Usage: `static styles = [tokens, css\`...\`]`; it only declares `:host` properties.
  */
@@ -54,12 +52,8 @@ export const tokens = css`
     /* Success */
     --hv-success: light-dark(#2e7d32, #81c784);
 
-    /*
-     * Status tones: five hues, light (tint with deep ink) and strong (a fixed
-     * fill with fixed ink), all clearing 4.5:1. The blue is an indigo held off
-     * --hv-primary and --hv-primary-tint, so a household's choice never reads
-     * as one of chip.ts's fixed meanings; tone-contrast.test.ts pins the gap.
-     */
+    /* Status tones: five hues, light and strong, all at 4.5:1. The blue is held off --hv-primary so a
+       household's choice never reads as a fixed chip meaning (pinned by tone-contrast.test.ts). */
     --hv-tone-neutral-bg: var(--hv-chip-bg);
     --hv-tone-neutral-fg: var(--hv-chip-text);
     --hv-tone-green-bg: light-dark(#e6f4ea, rgba(129, 199, 132, 0.16));
@@ -82,10 +76,7 @@ export const tokens = css`
     --hv-tone-red-strong-bg: #c62828;
     --hv-tone-red-strong-fg: #fff;
 
-    /*
-     * The bulk bar's band: a dark strip in both themes, a mode rather than a
-     * surface, so its ink is fixed. Its washes are mixed from the ink.
-     */
+    /* The bulk bar's band: dark in both themes, with fixed ink and washes mixed from it. */
     --hv-selection-bar: light-dark(#263238, #1b2429);
     --hv-on-selection-bar: #fff;
     /* Delete on the band, where --hv-error's deep half disappears. */
@@ -112,11 +103,8 @@ export const tokens = css`
     --hv-radius-sheet: 20px;
     /* Roughly HA's own more-info dialog. */
     --hv-sheet-max-width: 640px;
-    /*
-     * What a surface on the viewport's bottom edge keeps clear: the home
-     * indicator or the navigation bar. HA's own variable first, because its
-     * Android app reports the bar through it while the WebView's env() says 0.
-     */
+    /* Bottom-edge clearance for the home indicator or nav bar. HA's variable first, since its Android app
+       reports the bar there while env() says 0. */
     --hv-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 
     /* Elevation */

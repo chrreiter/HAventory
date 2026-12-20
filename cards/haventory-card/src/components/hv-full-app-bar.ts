@@ -15,9 +15,8 @@ import type { OverflowMenuEntry } from './hv-overflow-menu';
 import './hv-overflow-menu';
 
 /**
- * App-bar width at or below which *Add item* drops its label and the bar
- * tightens its gaps. German with all four counts showing needs 1024px, which is
- * what a 1280px window leaves beside Home Assistant's sidebar.
+ * Bar width at or below which *Add item* drops its label: German with four counts needs 1024px, what a 1280px
+ * window leaves beside HA's sidebar.
  */
 const BAR_TIGHT = 1100;
 
@@ -33,11 +32,8 @@ function barSteps(width: number): string {
 }
 
 /**
- * The full view's coloured bar: the app bar, or the selection bar in its place
- * while `selecting`. Both fill the same row and share their styles. It reads the
- * store for the counts and the search box and writes the pills, the search and
- * the selection to it directly; what the full view does for it (closing, adding,
- * entering and leaving selection, a menu action) is an event.
+ * The full view's coloured bar, or the selection bar while `selecting`. Reads and writes the store directly;
+ * everything the full view handles is an event.
  */
 @customElement('hv-full-app-bar')
 export class HVFullAppBar extends LitElement {
@@ -116,11 +112,7 @@ export class HVFullAppBar extends LitElement {
       .appbar .search input::placeholder {
         color: color-mix(in srgb, var(--hv-bar-ink) 80%, transparent);
       }
-      /*
-       * The card's chips with solid fills: its tints are pale or translucent
-       * washes that turn muddy over a primary-coloured bar. The applied ring is
-       * white because the bar itself is primary.
-       */
+      /* Solid chip fills, since pale tints turn muddy on a primary bar; the applied ring is white. */
       .appbar .hv-chip {
         background: color-mix(in srgb, var(--hv-bar-ink) 22%, transparent);
         color: var(--hv-bar-ink);
@@ -139,11 +131,8 @@ export class HVFullAppBar extends LitElement {
         background: var(--hv-error);
         color: #fff;
       }
-      /*
-       * The strip is what shrinks when the bar runs out of room, scrolling its
-       * own overflow. The 3px padding keeps the applied ring (2px outline at a
-       * 1px offset) inside the scroll box; the negative margin gives it back.
-       */
+      /* The pill strip shrinks and scrolls first. 3px padding keeps the applied ring inside; the negative
+         margin gives it back. */
       .appbar .pills {
         display: flex;
         align-items: center;
@@ -159,11 +148,8 @@ export class HVFullAppBar extends LitElement {
       .appbar .pills::-webkit-scrollbar {
         display: none;
       }
-      /*
-       * Above the phone breakpoint (the complement of NARROW_QUERY). The row
-       * never wraps, and the search box keeps a floor; the pill strip and the
-       * two width steps give instead.
-       */
+      /* Above the phone breakpoint: the row never wraps and the search keeps a floor; pills and width steps
+         give instead. */
       @media (min-width: 701px) {
         .appbar .search {
           min-width: 260px;
@@ -172,9 +158,8 @@ export class HVFullAppBar extends LitElement {
         .appbar.selecting {
           flex-wrap: wrap;
         }
-        /* The heading is the dashboard's title, of any length. Any shrink weight
-           would take a slice of every overflowing pixel and elide it early, so
-           it does not shrink and elides only past a cap that scales with the bar. */
+        /* The heading does not shrink and elides only past a width cap, since any shrink weight would elide it
+           early. */
         .appbar h2 {
           flex: none;
           max-width: 30%;
@@ -281,10 +266,7 @@ export class HVFullAppBar extends LitElement {
   @property({ attribute: false }) embedded = false;
   /** Home Assistant's narrow flag (sidebar collapsed, at any width), which draws the menu button. */
   @property({ attribute: false }) narrow = false;
-  /**
-   * A phone-width viewport (`NARROW_QUERY`). The phone branch dresses the add
-   * button and the rows itself, so the measured steps stand aside for it.
-   */
+  /** A phone-width viewport (`NARROW_QUERY`); the phone branch styles the add button and rows itself. */
   @property({ attribute: false }) mobile = false;
   /** Draw the selection bar in place of the app bar. */
   @property({ attribute: false }) selecting = false;
@@ -295,9 +277,8 @@ export class HVFullAppBar extends LitElement {
   @state() private _searchDraft = '';
   @state() private _loadingAll = false;
   /**
-   * The width steps (`barSteps`), from the measured shell. No media query sees
-   * the panel's width beside HA's sidebar, and a size container would become the
-   * containing block for the `position: fixed` menus and sheets.
+   * The width steps (`barSteps`), measured from the shell: no media query sees the panel width, and a size
+   * container would capture the fixed menus.
    */
   @state() private _barSteps = '';
 
@@ -306,9 +287,7 @@ export class HVFullAppBar extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // The element the bar sits in, not the bar's own box: the shell pans sideways
-    // when the sidebar and table floors exceed it, and the bar's grid track then
-    // grows past what is visible.
+    // Measure the bar's parent, not the bar: when the shell pans, the bar's track grows past what is visible.
     const shell = this.parentElement;
     if (!shell) return;
     this._barObserver = new ResizeObserver(([entry]) => {
@@ -394,10 +373,7 @@ export class HVFullAppBar extends LitElement {
     `;
   }
 
-  /**
-   * The way back to Home Assistant's collapsed sidebar, which a panel must offer
-   * itself. `home-assistant-main` toggles the drawer on a composed `hass-toggle-menu`.
-   */
+  /** The way back to HA's collapsed sidebar: a composed `hass-toggle-menu` toggles the drawer. */
   private _renderMenuButton() {
     if (!this.narrow) return null;
     return html`<button
@@ -412,9 +388,7 @@ export class HVFullAppBar extends LitElement {
   }
 
   /**
-   * The app bar prices only derived exceptions (low, overdue, inspection due,
-   * checked out), which share its fixed hues. A household colours its own
-   * statuses, so those live in the sidebar and the chips instead.
+   * Only derived exceptions get app-bar pills (fixed hues); household statuses live in the sidebar and chips.
    */
   private _renderAppBar() {
     const st = this._slices.state;

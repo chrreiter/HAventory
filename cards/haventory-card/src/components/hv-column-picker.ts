@@ -9,10 +9,8 @@ import type { ColumnKey } from '../store/columns';
 import { COLUMN_DEFS, canonicalOrder, columnLabel, moveColumn, normalizeColumns } from '../store/columns';
 
 /**
- * Small modal to choose which optional columns show, and in which order. It
- * reflects `columns` and emits `change` with the new selection; the container
- * persists it. Up/down buttons rather than dragging, so the keyboard needs no
- * second implementation.
+ * Modal to pick and order the optional columns; emits `change`, the container persists. Up/down buttons keep it
+ * keyboard-usable.
  */
 @customElement('hv-column-picker')
 export class HVColumnPicker extends LitElement {
@@ -137,10 +135,7 @@ export class HVColumnPicker extends LitElement {
     this._emit(checked ? [...current, key] : current.filter((k) => k !== key));
   }
 
-  /**
-   * The chosen columns in their order, then the others in canonical order. Only
-   * a shown column has a position, so only those carry move buttons.
-   */
+  /** Chosen columns in order, then the rest canonically; only chosen ones get move buttons. */
   private _rows(): { key: ColumnKey; label: string; on: boolean }[] {
     const selected = normalizeColumns(this.columns);
     const off = COLUMN_DEFS.map((c) => c.key).filter((key) => !selected.includes(key));

@@ -8,8 +8,8 @@ import type { WSClient } from './ws';
 const CONNECTION_LOST_THRESHOLD = 2;
 
 /**
- * How long a closed socket may stay closed before the card says so. HA retries
- * at 0, 1, 3 and 6 s; a Wi-Fi roam lands on the 3 s rung and must stay silent.
+ * How long a closed socket may stay closed before the card says so. HA retries at 0, 1, 3 and 6 s; a Wi-Fi roam
+ * lands on 3 s.
  */
 const CONNECTION_LOST_GRACE_MS = 4_500;
 
@@ -27,10 +27,8 @@ export type Run = <T>(fn: () => Promise<T>) => Promise<T>;
 export type ConnectionSlice = Pick<StoreState, 'connected' | 'degraded'>;
 
 /**
- * What the card knows about its link to the backend: whether the socket is up,
- * whether calls reach a server, and whether live updates flow. Every command
- * goes through `run`, so any of them can grade the connection; the live
- * subscriptions report into `degraded` and `connected` through here too.
+ * The card's link to the backend: socket up, calls reaching a server, live updates flowing. Every command goes
+ * through `run`; subscriptions report through here too.
  */
 export class ConnectionHealth {
   readonly slice = new Slice<ConnectionSlice>({
@@ -58,9 +56,8 @@ export class ConnectionHealth {
   };
 
   /**
-   * Follow the socket in both directions. HA re-issues its subscriptions before
-   * `ready`, so an area renamed while the socket was down reaches nobody and
-   * only a refetch catches it; and an idle surface learns of an outage only here.
+   * Follow the socket both ways. Changes made while it was down reach nobody, so `ready` triggers a refetch; an
+   * idle surface learns of outages only here.
    */
   watchConnectionGaps(onReady: () => void) {
     this.connectionReadyUnsub?.();
@@ -102,8 +99,8 @@ export class ConnectionHealth {
   }
 
   /**
-   * A refusal that came back over the socket proves the transport works. A run
-   * of failures that did not catches outages that close no socket.
+   * A refusal over the socket proves the transport works; a run of other failures catches outages that close no
+   * socket.
    */
   private noteFailure(err: unknown) {
     if (errorCode(err) !== TRANSPORT_ERROR_CODE) {

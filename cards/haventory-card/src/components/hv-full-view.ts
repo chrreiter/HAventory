@@ -53,10 +53,7 @@ import type { HVFilterPanel } from './hv-filter-panel';
 /** What the context bar's Filters button discloses, on the same terms. */
 const FILTER_PANEL_ID = 'full-view-filter-panel';
 
-/**
- * The expanded workspace: a coloured app bar, a sidebar of locations and
- * facets with the backend's counts, and the item table.
- */
+/** The expanded workspace: a coloured app bar, a sidebar of locations and facets, and the item table. */
 @customElement('hv-full-view')
 export class HVFullView extends LitElement {
   static override styles = [
@@ -81,17 +78,11 @@ export class HVFullView extends LitElement {
         grid-template-rows: auto 1fr;
         background: var(--hv-surface);
         color: var(--hv-text);
-        /*
-         * hv-card-shell sets both on :host([mobile]) from the card's width,
-         * which says nothing about a viewport-sized surface. The
-         * guaranteed-invalid value lets each consumer fall back to its own
-         * size; the narrow media query below sets touch sizing.
-         */
+        /* Reset the shell's card-width sizes, which mean nothing at viewport size; the narrow query below sets
+           touch sizing. */
         --hv-tap-min: initial;
         --hv-input-font: initial;
-        /* The sidebar and the table set a width floor a sideways phone can be
-           under, so the layout pans sideways rather than clipping the ⋮ and
-           the editor's Save. The boxes inside scroll vertically themselves. */
+        /* The sidebar and table set a width floor, so a sideways phone pans rather than clipping ⋮ and Save. */
         overflow-x: auto;
         overflow-y: hidden;
         overscroll-behavior: contain;
@@ -200,11 +191,8 @@ export class HVFullView extends LitElement {
         flex-wrap: wrap;
         justify-content: center;
       }
-      /*
-       * The shell clips, so the panel needs a ceiling and a scroll box or its
-       * foot is unreachable on a phone. The second min() term measures the
-       * column, leaving the context bar and footer (116px) their room.
-       */
+      /* The shell clips, so the panel needs a ceiling and its own scroll; 116px leaves room for the context bar
+         and footer. */
       .panel-holder {
         padding: 0 var(--hv-gutter-page) 12px;
         display: flex;
@@ -280,10 +268,7 @@ export class HVFullView extends LitElement {
 
   @property({ attribute: false }) store!: Store;
 
-  /**
-   * The editor, the read sheet and the check-out step. Delete goes to the host,
-   * since this surface owns no confirmation; a row click and Edit are the same.
-   */
+  /** The editor, read sheet and check-out step. Delete goes to the host; row click and Edit are the same. */
   private readonly _workspace = new ItemWorkspace(this, () => this.store, {
     confirmDiscard: () => this.confirmDiscard,
     editor: () => this._editor,
@@ -305,21 +290,18 @@ export class HVFullView extends LitElement {
   /** Open straight into selection mode (the card's "Select items…" entry). */
   @property({ type: Boolean }) startSelecting = false;
   /**
-   * Fill the host (a Home Assistant panel) instead of taking over the viewport:
-   * no backdrop, dialog role, focus sentinels, Escape-to-close or close button.
+   * Fill the host (an HA panel) instead of the viewport: no backdrop, dialog role, focus trap, Escape or close
+   * button.
    */
   @property({ type: Boolean, reflect: true }) embedded = false;
   /** Home Assistant's narrow flag (sidebar collapsed, at any width), unlike `_viewport`. */
   @property({ type: Boolean }) narrow = false;
-  /**
-   * The host's discard question for this surface, its form and its sheet. It is
-   * the host's because closing takes this surface down. Null asks nothing.
-   */
+  /** The host's discard question; the host's because closing takes this surface down. Null asks nothing. */
   @property({ attribute: false }) confirmDiscard: ConfirmDiscard | null = null;
 
   /**
-   * Not `OverlayLayer`: embedded it is no overlay, and modal it traps focus
-   * inside the app bar's shadow root, which a panel-level focus cannot do.
+   * Not `OverlayLayer`: embedded it is no overlay, and modal it must trap focus inside the app bar's shadow
+   * root.
    */
   @state() private _zBase = 0;
   @state() private _filtersOpen = false;
@@ -330,10 +312,7 @@ export class HVFullView extends LitElement {
     categories: true,
     tags: true,
   };
-  /**
-   * True on a phone-width viewport (`NARROW_QUERY`), for the children that take
-   * their layout from a `mobile` property. Leaving it drops the phone panel's draft.
-   */
+  /** True on a phone-width viewport (`NARROW_QUERY`); leaving it drops the phone panel's draft. */
   private readonly _viewport = new ViewportNarrow(this, () => {
     this._stagedFilters = null;
   });
@@ -377,10 +356,8 @@ export class HVFullView extends LitElement {
   protected override updated(changed: Map<string, unknown>) {
     if (changed.has('open')) {
       if (this.open) {
-        // Embedded there is no trap, and focusing the search would raise a
-        // phone's keyboard over the list on plain navigation.
-        // The first control is the bar's close button, in a shadow root that has
-        // not drawn when this runs, so focus waits for the bar's render.
+        // Embedded there is no trap, and focusing search would raise a phone keyboard. The close button is in a
+        // not-yet-drawn shadow root, so wait for the bar.
         if (!this.embedded) {
           void this._bar?.updateComplete.then(() => {
             if (this.open) this._focusFirst();
@@ -422,9 +399,8 @@ export class HVFullView extends LitElement {
   }
 
   /**
-   * Open the create form, filed in the one location or area the list is
-   * narrowed to, as the empty state's "Add item here" files it. Public so a
-   * host can answer Organize's "Add item here" once it has narrowed the list.
+   * Open the create form filed where the list is narrowed to. Public so a host can answer Organize's "Add item
+   * here".
    */
   addItem(): void {
     const place = emptyPlaceFor(this.st);

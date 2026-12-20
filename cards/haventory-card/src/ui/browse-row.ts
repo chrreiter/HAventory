@@ -1,14 +1,11 @@
 import { css } from 'lit';
 
 /**
- * A row you browse by: a location in `hv-location-tree`, or a status, category
- * or tag in the full view's sidebar. One control drawn in two shadow roots, so
- * its metrics live here. The 20px leading slot (twisty or check) is always
- * reserved, so every name starts at the same x, and it sets the row's height.
+ * A browse row: a location in `hv-location-tree` or a facet in the full-view sidebar. The 20px leading slot is
+ * always reserved so names align, and it sets the row height.
  *
- * Usage: `static styles = [tokens, base, browseRow, css\`...\`]`, with
- * `hv-browse-row` on the row, `hv-browse-row-lead` on its first child and
- * `hv-browse-row-label` on the name.
+ * Usage: `static styles = [tokens, base, browseRow, css\`...\`]` with `hv-browse-row`, `hv-browse-row-lead` and
+ * `hv-browse-row-label`.
  */
 export const browseRow = css`
   .hv-browse-row {

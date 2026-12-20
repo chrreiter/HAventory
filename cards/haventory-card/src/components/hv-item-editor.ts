@@ -59,10 +59,8 @@ const customFieldTypes = (): { value: CustomFieldType; label: string }[] => [
 ];
 
 /**
- * The one edit surface: the inline expander, the full view and the mobile
- * sheet. Every editable field lives here, and the location tree opens inside
- * the form so picking one never stacks a second modal. Mobile stacks the same
- * set into one column.
+ * The one edit surface for the inline expander, full view and mobile sheet. The location tree opens inside the
+ * form; mobile stacks one column.
  */
 @customElement('hv-item-editor')
 export class HVItemEditor extends LitElement {
@@ -237,9 +235,8 @@ export class HVItemEditor extends LitElement {
       .cf-row .field-error {
         grid-column: 1 / -1;
       }
-      /* Too tight: the value drops under its key and remove spans both rows.
-         The type column leaves room for "Number" at the phone font beside the
-         select's chevron. */
+      /* Too tight: the value drops under its key. The type column fits "Number" beside the chevron at phone
+         size. */
       @container (max-width: 520px) {
         .cf-row {
           grid-template-columns: minmax(0, 1fr) 112px var(--hv-tap-min, 34px);
@@ -307,9 +304,8 @@ export class HVItemEditor extends LitElement {
         padding-top: 4px;
         flex-wrap: wrap;
       }
-      /* The actions stay pinned at the bottom of whatever scroller hosts the
-         form. Sticky goes on the cell, whose containing block is the tall grid;
-         the negative margins bleed the bar over .grid's side padding. */
+      /* Actions pinned at the bottom of the scroller: sticky on the cell (the grid is its containing block),
+         bleeding over the side padding. */
       .actions-cell {
         position: sticky;
         bottom: -14px;
@@ -365,10 +361,7 @@ export class HVItemEditor extends LitElement {
 
   /** null means "add item" — the same expander, empty. */
   @property({ attribute: false }) item: Item | null = null;
-  /**
-   * Where a create form files the new item until the user picks another place:
-   * the location the form was opened from. Read once, when the form is built.
-   */
+  /** Where a create form files the new item until changed: the opening location, read once. */
   @property({ attribute: false }) newLocationId: string | null = null;
   /** The area a create form files the new item in directly, likewise read once. */
   @property({ attribute: false }) newAreaId: string | null = null;
@@ -377,9 +370,8 @@ export class HVItemEditor extends LitElement {
   /** Item search and lookups for the location field and the related items; null offers neither. */
   @property({ attribute: false }) relations: RelationBindings | null = null;
   /**
-   * The form is the item's only view, as on a wide screen, where no read sheet
-   * shows what a box holds: list it here, and let a linked item's name open it.
-   * The phone's sheet has its own, and a link there must not leave a form.
+   * On wide screens the form is the item's only view, so it lists the contents and linked names open their
+   * item. The phone sheet has its own.
    */
   @property({ type: Boolean }) soleView = false;
   @property({ attribute: false }) locations: Location[] | null = null;
@@ -407,8 +399,7 @@ export class HVItemEditor extends LitElement {
   @property({ attribute: false }) createLocation: CreateLocation | null = null;
 
   /**
-   * How this form asks before its Cancel, ✕ or Escape throws typing away. The
-   * host owns the dialog, so every way out asks one question; null closes quietly.
+   * How the form asks before Cancel, ✕ or Escape discard typing; the host owns the dialog. Null closes quietly.
    */
   @property({ attribute: false }) confirmDiscard: ConfirmDiscard | null = null;
 
@@ -421,8 +412,8 @@ export class HVItemEditor extends LitElement {
   /** The item id `_model` was built from: `undefined` before the first update, `null` to create. */
   private _formItemId: string | null | undefined;
   /**
-   * The item as the form was filled from it, which a save diffs against: `item`
-   * may already carry another member's edit, which must stay out of the payload.
+   * The item as the form was filled, diffed on save so another member's edit to `item` stays out of the
+   * payload.
    */
   private _formItem: Item | null = null;
   /** The location or area a create form started on, which is not typing to lose. */
@@ -449,13 +440,8 @@ export class HVItemEditor extends LitElement {
   }
 
   /**
-   * The form belongs to an item id, not to one `item` object: hosts re-bind
-   * `.item` on every store broadcast, and rebuilding on that would throw away
-   * the typing. A different id (including a create's null→id hop) is a new
-   * form, which is a new element: every host renders this one `keyed` by item
-   * id, so no state here or in the children is reset by hand. An id change on
-   * a live form is a host bug, refused before a save could carry one item's
-   * typing onto another.
+   * The form belongs to an item id, not an `item` object (hosts rebind it every broadcast). Hosts render it
+   * `keyed` by id, so an id change on a live form is a host bug and is refused.
    */
   protected override willUpdate() {
     const id = this.item?.id ?? null;
@@ -774,10 +760,7 @@ export class HVItemEditor extends LitElement {
     </div>`;
   }
 
-  /**
-   * An uncancelled drop navigates to the dropped file, taking the form with it,
-   * and HA does not block that; so the root cancels both events on every layout.
-   */
+  /** An uncancelled drop navigates to the file, taking the form with it, so the root cancels both events. */
   private _onRootDragOver(e: DragEvent) {
     e.preventDefault();
   }

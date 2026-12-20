@@ -31,19 +31,13 @@ const FACET_SECTIONS: FacetSection[] = ['status', 'categories', 'tags'];
 /** Names a facet row by its value, so a tab stop survives a redraw that keeps the row. */
 const facetRowKey = (section: FacetSection, value: string | undefined) => `${section}:${value ?? ''}`;
 
-/**
- * The element a section heading discloses. It stays in the tree while shut so
- * `aria-controls` always resolves; only its contents come and go.
- */
+/** The element a section heading discloses; kept in the tree so `aria-controls` resolves. */
 const sectionPanelId = (section: SidebarSection) => `sidebar-section-${section}`;
 
 /**
- * The full view's sidebar: the location tree and the status, category and tag
- * facets with the backend's counts, and the inline new-location field. It
- * filters through the store directly. The parent owns which sections are open
- * (`sections`, which has to outlive a close of the full view), so a heading
- * asks with `toggle-section` rather than writing it, and a "+" for a
- * vocabulary created in the organize dialog sends `organize`.
+ * The full view's sidebar: location tree, status/category/tag facets with counts, and the new-location field.
+ * Filters through the store; open sections are the parent's (`toggle-section`), and vocabulary "+" sends
+ * `organize`.
  */
 @customElement('hv-full-sidebar')
 export class HVFullSidebar extends LitElement {
@@ -254,11 +248,8 @@ export class HVFullSidebar extends LitElement {
   }
 
   /**
-   * The household's statuses as a single-select facet (the backend filter takes
-   * one); pressing the active row clears it. No heading tally, since the row
-   * count is the vocabulary's size rather than anything about the inventory.
-   * With a filter on, a row reads matches over total as the category rows do;
-   * the backend prices those matches without the status filter itself.
+   * Statuses as a single-select facet; pressing the active row clears it. No heading tally. With a filter, rows
+   * read matches over total, priced without the status filter.
    */
   private _renderStatusSection() {
     const st = this._view.state;

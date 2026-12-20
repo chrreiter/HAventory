@@ -38,18 +38,14 @@ import type { StatusColorValue, StatusDefinition, StoreState } from '../store/ty
 import { onEnter } from '../ui/keyboard';
 
 /**
- * What the colour input opens on, since a native one has no empty state. It is
- * stored only once the picker reports a choice, and is held off the ten tones
- * so an accidental accept is visibly custom.
+ * The colour input's initial value (native inputs have no empty state), off the ten tones so an accidental
+ * accept is visibly custom.
  */
 const CUSTOM_COLOR_SEED = '#7b5ea7';
 
 /**
- * The organize dialog's Statuses tab: the vocabulary in display order, reorder,
- * create and rename with a colour and a glyph, and a guarded delete that
- * reassigns the items still carrying the slug. It owns the open editor, the
- * guard and their drafts; it talks to the store directly and tells the dialog
- * with `browse` when a count is picked, leaving the closing to the dialog.
+ * The Statuses tab: ordered vocabulary, reorder, create and rename with colour and glyph, and a guarded delete
+ * with reassignment. Talks to the store; sends `browse` when a count is picked.
  */
 @customElement('hv-organize-statuses')
 export class HVOrganizeStatuses extends LitElement {
@@ -167,15 +163,12 @@ export class HVOrganizeStatuses extends LitElement {
         width: var(--hv-tap-min, 44px);
         height: var(--hv-tap-min, 44px);
       }
-      /* A household's own colour: the native colour input, which cannot be
-         styled to match, is stretched invisibly over the swatch and the focus
-         ring is drawn from the swatch around it. */
+      /* The native colour input, stretched invisibly over the swatch; the swatch draws the focus ring. */
       .swatch.custom {
         position: relative;
         overflow: hidden;
-        /* The unchosen face, written as the pair .hv-status-chip reads: a
-           background longhand would outrank the inline pair a chosen colour
-           arrives as. */
+        /* The unchosen face as the pair .hv-status-chip reads; a background shorthand would outrank a chosen
+           colour's inline pair. */
         --hv-status-bg: var(--hv-chip-bg);
         --hv-status-fg: var(--hv-text-secondary);
       }
@@ -240,10 +233,7 @@ export class HVOrganizeStatuses extends LitElement {
 
   @property({ attribute: false }) store!: Store;
   @property({ type: Boolean, reflect: true }) mobile = false;
-  /**
-   * True during the update that puts the dialog on screen, when the dialog's
-   * Modal owns focus, so a disclosure re-attached then must not take it.
-   */
+  /** True during the update that shows the dialog, when its Modal owns focus. */
   @property({ attribute: false }) opening: () => boolean = () => false;
 
   private readonly _view = new SliceWatch(this, ['config', 'stats']);
@@ -274,11 +264,7 @@ export class HVOrganizeStatuses extends LitElement {
     return statusCount(this.st?.statsCounts, slug) ?? 0;
   }
 
-  /**
-   * The displayed label of another status the one being typed would duplicate,
-   * or null. Compared against what each status displays, since that is what
-   * would be indistinguishable on the card.
-   */
+  /** The label of another status the typed one would duplicate as displayed, or null. */
   private get _duplicateLabel(): string | null {
     const typed = this._statusLabel.trim().toLowerCase();
     if (!typed) return null;
@@ -332,10 +318,7 @@ export class HVOrganizeStatuses extends LitElement {
     }
   }
 
-  /**
-   * Move a status one place. `status/reorder` takes the whole permutation, so a
-   * partial list cannot leave two definitions claiming one position.
-   */
+  /** Move a status one place; `status/reorder` takes the whole permutation. */
   private async _moveStatus(slug: string, delta: -1 | 1) {
     const slugs = this._statusDefs.map((d) => d.slug);
     const from = slugs.indexOf(slug);
@@ -353,8 +336,8 @@ export class HVOrganizeStatuses extends LitElement {
   }
 
   /**
-   * Ask before deleting, in one inline disclosure; an in-use status adds the
-   * reassign select, since the backend refuses a delete that strands items.
+   * Ask before deleting, inline; an in-use status adds the reassign select, since the backend refuses stranding
+   * items.
    */
   private _askDeleteStatus(slug: string) {
     const count = this._statusCount(slug);
@@ -373,10 +356,7 @@ export class HVOrganizeStatuses extends LitElement {
     }
   }
 
-  /**
-   * The dialog re-attaches this tab as it was, on a return to the tab or a
-   * re-opening, and the list starts from its top as a freshly drawn one would.
-   */
+  /** The dialog re-attaches this tab as it was; the list starts from the top. */
   override connectedCallback(): void {
     super.connectedCallback();
     const body = this.renderRoot.querySelector('.body');

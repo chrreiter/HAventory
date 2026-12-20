@@ -3,14 +3,10 @@ import type { TemplateResult } from 'lit';
 import { loaderText } from '../i18n/loader-copy';
 
 /**
- * What a placeholder's body holds once the runtime's import has failed: a line
- * saying so, and a button that reloads the page, which is what brings an entry
- * and the chunks it names back together after an upgrade under an open tab.
- * Both hosts draw it, from the core chunk alone, so it is not focused for the
- * user: a dashboard's focus stays where it was, and the button is the next stop.
+ * The placeholder body after the runtime fails to load: a line and a reload button (which reunites entry and
+ * chunks after an upgrade). Not focused, so a dashboard's focus stays put.
  *
- * The button draws `.hv-pill`'s primary shape itself, since that rule is in
- * the runtime's `base` sheet.
+ * Draws `.hv-pill`'s primary shape itself, since `base` is in the runtime.
  */
 export const loadFailureStyles = css`
   .load-failed {

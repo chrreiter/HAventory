@@ -15,10 +15,8 @@ import './hv-organize-values';
 export type OrganizeTab = 'locations' | 'categories' | 'tags' | 'statuses';
 
 /**
- * "Organize": one dialog, four tabs (locations, categories, tags, statuses),
- * each its own element. The dialog owns the chrome, the tab strip, Escape,
- * backdrop and close, and focus through `Modal`; it closes when a tab sends
- * `browse`, after passing it on to the host.
+ * "Organize": four tabs (locations, categories, tags, statuses), each its own element. The dialog owns the
+ * chrome, Escape, backdrop and focus, and closes after passing on `browse`.
  */
 @customElement('hv-organize-dialog')
 export class HVOrganizeDialog extends LitElement {
@@ -28,9 +26,7 @@ export class HVOrganizeDialog extends LitElement {
     modalChrome,
     css`
       :host {
-        /* Every row's vertical padding, inherited into the tab elements and
-           through them into the hosted hv-location-tree, so the four tabs
-           cannot drift apart. */
+        /* Shared row padding, inherited into the tabs and the location tree. */
         --hv-organize-row-pad: 8px;
       }
       .wrap {
@@ -99,10 +95,7 @@ export class HVOrganizeDialog extends LitElement {
 
   /** Whether this update is the one that puts the dialog on screen. */
   private _opening = false;
-  /**
-   * Counts the openings. The tabs other than statuses are keyed on it, so each
-   * opening builds them afresh.
-   */
+  /** Counts openings; tabs other than statuses are keyed on it so each opening rebuilds them. */
   private _openings = 0;
 
   protected override updated() {

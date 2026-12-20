@@ -1,7 +1,6 @@
 /**
- * Shrink an oversized photo before upload: a phone camera writes 4–12 MB per
- * frame, over the backend's 8 MB cap. Every step fails open to the original
- * file, which the backend checks against its own bytes anyway.
+ * Shrink oversized photos before upload (phones write 4–12 MB, over the 8 MB cap). Every step falls back to the
+ * original.
  */
 
 import type { AttachmentKind } from '../store/types';

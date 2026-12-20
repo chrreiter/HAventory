@@ -3,10 +3,7 @@ import { serverErrorText } from './server-error';
 import { Slice } from './slice';
 import type { ErrorEntry, ItemUpdate, StoreState } from './types';
 
-/**
- * Code for a failure that never reached a server: HA wraps those with a numeric
- * code of its own, and they say nothing about the request itself.
- */
+/** Code for a failure that never reached a server; HA wraps those with its own numeric code. */
 export const TRANSPORT_ERROR_CODE = 'connection_lost';
 
 /** A string code means a server answered; anything else never reached one. */

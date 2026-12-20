@@ -29,8 +29,8 @@ export class LocationPicker extends Picker {
   };
 
   /**
-   * A row sends `select` and an area heading `select-area`; both bubble to here. The holder's
-   * only content is the tree, so no native `select` from a text field reaches this listener.
+   * Rows send `select`, area headings `select-area`; the holder contains only the tree, so no native `select`
+   * reaches here.
    */
   override renderHolder(holder: PickerHolder, tree: () => unknown): TemplateResult {
     return html`<div

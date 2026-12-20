@@ -5,10 +5,8 @@ export interface Observable<T> {
 }
 
 /**
- * One slice of the store's state, owned by the part that writes it. `set`
- * replaces the value with a patched copy, so a reader can tell by identity that
- * the slice moved, and notifies only when a patched key holds a new value: every
- * listener re-renders a host.
+ * One slice of store state, owned by its writer. `set` replaces it with a patched copy (identity changes) and
+ * notifies only when a key's value changed.
  */
 export class Slice<T extends object> implements Observable<Readonly<T>> {
   private current: T;
@@ -43,10 +41,8 @@ type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) exten
 export type Combined<S extends Record<string, Slice<object>>> = UnionToIntersection<SliceValue<S[keyof S]>>;
 
 /**
- * One flat, read-only view over several slices. `value` is a single object
- * whose keys read through to the slice that owns them, so a reference held
- * across an await still reads current state; `onChange` fires on any slice.
- * The slices must not share a key.
+ * One flat read-only view over several slices: keys read through to their slice, so a held reference stays
+ * current. `onChange` fires on any slice; slices must not share a key.
  */
 export function combineSlices<S extends Record<string, Slice<object>>>(
   slices: S,

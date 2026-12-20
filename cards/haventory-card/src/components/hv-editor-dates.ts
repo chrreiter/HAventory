@@ -16,20 +16,11 @@ import type { Item, ReminderUnit } from '../store/types';
 import './hv-checkout-popover';
 
 /**
- * The item editor's dates: the check-out with its due date (live only while
- * out), the unrelated inspection date, and the reminder. A function that is in
- * use shows as a section; an unused one is a button in the row below the
- * sections. Checking out writes `checkedOut` into the form model rather than
- * sending the command, since a new item has no id yet. It owns the check-out
- * dialog's open state and the inspection field's "+X days" row; the values are
- * the editor's, which this element hears back as `.model` after each `change`.
+ * The editor's dates: check-out with due date, inspection, and reminder.
  *
- * An inspection or reminder section the user opened but has not filled exists
- * only here. The editor renders this element keyed by item id, so a different
- * item, a fresh create form or a reopened item starts with every empty section
- * closed.
- *
- * The day offsets are computed from today, so it re-renders at midnight.
+ * Used functions show as sections; unused ones as buttons below. Check-out writes `checkedOut` into the model
+ * (a new item has no id). Sections opened but unfilled live only here; the element is keyed by item id so they
+ * reset. Re-renders at midnight for the day offsets.
  */
 @customElement('hv-editor-dates')
 export class HVEditorDates extends LitElement {
@@ -151,9 +142,8 @@ export class HVEditorDates extends LitElement {
   @state() private _inspectionCustomOpen = false;
   @state() private _inspectionCustomDays = DEFAULT_CUSTOM_DAYS;
   /**
-   * Sections shown. Once the model has shown a date, or the user asked for the
-   * section, it stays until removed, so emptying its date with the native
-   * input does not close it under the finger. Check-out is read off the model.
+   * Shown sections stay until removed, so clearing a date with the native input does not close it under the
+   * finger.
    */
   @state() private _inspectionOpen = false;
   @state() private _reminderOpen = false;
@@ -200,19 +190,15 @@ export class HVEditorDates extends LitElement {
   }
 
   /**
-   * Focus a control once it is drawn. A removed section's button comes back
-   * only after the editor has handed this element the emptied model, so the
-   * request waits for the render that has it.
+   * Focus a control after the render that draws it (a removed section's button returns only with the emptied
+   * model).
    */
   private _focusWhenDrawn(testid: string) {
     this._pendingFocus = testid;
     this.requestUpdate();
   }
 
-  /**
-   * A section's one-line note. Without its date an inspection or reminder
-   * drops the note on save, so the field waits for the date.
-   */
+  /** A section's note; hidden until its date is set, since the note is dropped without one. */
   private _renderNote(
     kind: 'checkout' | 'inspection' | 'reminder',
     value: string,
@@ -237,10 +223,7 @@ export class HVEditorDates extends LitElement {
     </div>`;
   }
 
-  /**
-   * A date that comes round again, with an optional repeat (blank is a one-off).
-   * Saved with the rest of the form, not through `haventory/reminder/set`.
-   */
+  /** A recurring date with optional repeat (blank is one-off), saved with the form. */
   private _renderReminderFields() {
     const model = this.model;
     return html`<div class="group reminder" role="group" aria-labelledby="editor-reminder-caption">

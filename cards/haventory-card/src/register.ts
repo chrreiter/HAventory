@@ -1,10 +1,6 @@
 /**
- * Custom element registration that survives Home Assistant's registry swap.
- *
- * The frontend installs its own CustomElementRegistry while it boots, and a
- * definition made before that stays behind where the dashboard never looks.
- * The bundle can evaluate on either side of the swap, so the definition is
- * re-asserted whenever the current registry is not the one it was made in.
+ * Custom element registration that survives Home Assistant's registry swap: a definition made before the swap
+ * is re-asserted in the current registry.
  */
 
 const RECHECK_INTERVAL_MS = 250;

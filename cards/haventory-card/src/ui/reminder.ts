@@ -10,10 +10,7 @@ export function hasReminder(item: Item): boolean {
   return !!item.reminder_date;
 }
 
-/**
- * True once the occurrence has arrived. Inclusive of today, unlike `isOverdue`:
- * a reminder names the day something should be done.
- */
+/** True once the occurrence has arrived, including today (unlike `isOverdue`). */
 export function isReminderDue(item: Item, now: number = Date.now()): boolean {
   return isDue(item.reminder_date, now);
 }

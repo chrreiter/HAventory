@@ -8,8 +8,8 @@ import { chip, tagLabel } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
 
 /**
- * Tag editor: removable chips plus a ghost "Add tag…" input with suggestions.
- * Values are normalized on commit as the backend stores them.
+ * Tag editor: removable chips plus an "Add tag…" input with suggestions, normalized on commit as the backend
+ * stores them.
  */
 @customElement('hv-chip-input')
 export class HVChipInput extends LitElement {

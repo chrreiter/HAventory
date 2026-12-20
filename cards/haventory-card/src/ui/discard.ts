@@ -1,9 +1,8 @@
 import { t } from '../i18n';
 
 /**
- * The one question asked before typed edits are thrown away, whichever control
- * would lose them. A function because the language arrives after this module
- * is evaluated. Spread into `HostSurfaces.confirm()` beside an `onConfirm`.
+ * The question asked before typed edits are discarded. A function because the language loads after this module.
+ * Spread into `HostSurfaces.confirm()` with an `onConfirm`.
  */
 export function discardPrompt(): {
   heading: string;
@@ -19,8 +18,5 @@ export function discardPrompt(): {
   };
 }
 
-/**
- * Put the discard question and run `onConfirm` on a yes. Asked by the element
- * hosting the form, because the question must outlive the surface that raised it.
- */
+/** Ask the discard question and run `onConfirm` on yes; asked by the form's host so it outlives the surface. */
 export type ConfirmDiscard = (onConfirm: () => void) => void;

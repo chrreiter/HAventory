@@ -16,13 +16,8 @@ import './hv-checkout-popover';
 import './hv-confirm';
 
 /**
- * The full view's bulk run: the bar at the foot of the table, the delete
- * confirm and the one due-date question for a check-out, and the run itself over
- * the store's selection. It reads the store for the selection and the pickers'
- * lists (`list`, `locations`, `facets`) and writes the batch and the narrowed
- * selection to it directly, so it sends no events. The full view renders it
- * only while selecting, so each selection mode starts with no progress, result
- * or open question.
+ * The full view's bulk run: the bar, the delete confirm, the due-date question, and the run over the store's
+ * selection. Talks to the store directly and is rendered only while selecting, so each mode starts clean.
  */
 @customElement('hv-full-bulk')
 export class HVFullBulk extends LitElement {
@@ -113,19 +108,14 @@ export class HVFullBulk extends LitElement {
           makeBulkOp('item_delete', {
             item_id: i.id,
             ...(i.content_count > 0 ? { contents: detail.contents ?? 'release' } : {}),
-            // Deleting an item takes its links off the items it was linked to,
-            // which bumps their version. The server reads a version as of the
-            // start of its call, but a selection is sent in chunks, and an
-            // earlier chunk can move a linked item's version past the one selected.
+            // A delete bumps linked items' versions, and later chunks would carry the stale selected version.
             ...(i.related_ids.length ? {} : version(i)),
           }),
       ],
     };
     const [label, op] = table[detail.action];
-    // Innermost first, so a selected item inside a selected box is deleted on
-    // its own row rather than released or deleted by the box's.
-    // A move leaves out what sits inside a selected box at any depth: it goes
-    // with the box, and a row of its own would take it out of the box.
+    // Innermost first, so a selected item inside a selected box is deleted on its own row. A move skips
+    // anything inside a selected box, which travels with it.
     const selected = new Set(items.map((i) => i.id));
     const ordered =
       detail.action === 'delete'

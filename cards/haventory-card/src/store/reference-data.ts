@@ -25,10 +25,7 @@ export type ConfigSlice = Pick<
   'versionInfo' | 'cardTitle' | 'quickFilters' | 'mediaConfig' | 'statuses'
 >;
 
-/**
- * The data the views read beside the list: counts, areas, the location tree
- * and flat list, the card's config and the status vocabulary.
- */
+/** The data views read beside the list: counts, areas, location tree and list, config, statuses. */
 export class ReferenceData {
   readonly locationsSlice = new Slice<LocationsSlice>({
     areasCache: null,
@@ -67,8 +64,7 @@ export class ReferenceData {
   }
 
   /**
-   * Re-read the counts when the browser's day turns over. The backend's midnight
-   * broadcast is the primary path; this catches a device that slept through it.
+   * Re-read the counts when the browser's day turns, in case the device slept through the backend's broadcast.
    */
   watchDayChange() {
     this.dayChangeUnsub?.();
@@ -120,10 +116,7 @@ export class ReferenceData {
     if (config?.statuses?.length) this.configSlice.set({ statuses: config.statuses });
   }
 
-  /**
-   * The tree's counts are measured against every filter except location, which
-   * the tree itself chooses, and are priced whenever any filter is on.
-   */
+  /** Tree counts use every filter but location, which the tree chooses. */
   async refreshLocationTree() {
     const current = this.latestTree.claim();
     const counting = {

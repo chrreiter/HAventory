@@ -1,7 +1,4 @@
-/**
- * Which quick-filter pills a dashboard offers; `null` means every pill. This
- * only decides what is allowed: a pill whose count is zero is still not drawn.
- */
+/** Which quick-filter pills a dashboard offers; `null` means all. Zero-count pills are still hidden. */
 
 export const QUICK_FILTER_KEYS = [
   'total',
@@ -14,10 +11,7 @@ export const QUICK_FILTER_KEYS = [
 
 export type QuickFilterKey = (typeof QUICK_FILTER_KEYS)[number];
 
-/**
- * Read the `quick_filters` config value. Anything but a list reads as not
- * configured, unknown names are dropped, and an explicit `[]` is honoured.
- */
+/** Read `quick_filters`: non-lists read as unset, unknown names drop, an explicit `[]` is honoured. */
 export function normalizeQuickFilters(value: unknown): QuickFilterKey[] | null {
   if (!Array.isArray(value)) return null;
   const known = new Set<unknown>(QUICK_FILTER_KEYS);

@@ -14,15 +14,10 @@ import type { AreaRef, Item } from '../store/types';
 import { focusItemPicker, itemPicker } from './hv-item-search';
 
 /**
- * The read sheet's view of the items around one item: the container it sits
- * in when that one is checked out, what it holds, and what it is linked to.
- * A part with something in it draws as a section; an empty one is a single
- * text action instead, so a first item can go inside or be linked without
- * a heading over nothing.
+ * The read sheet's view of related items: the container (when it is checked out), contents and links. An empty
+ * part is a single text action.
  *
- * - **Out**: `open-item` with the item to show; `link` with the item to link;
- *   `put-inside` with the item to move in; `add-inside` for a new item inside.
- *   The host writes, and the next `item` it hands in is the answer.
+ * - **Out**: `open-item`, `link`, `put-inside`, `add-inside`. The host writes; the next `item` is the answer.
  */
 /** How long a burst of item events waits before the section reloads once. */
 const REFRESH_MS = 120;
@@ -166,10 +161,7 @@ export class HVItemRelations extends LitElement {
   private _unwatch: (() => void) | null = null;
   private readonly _refresh = new Coalesced();
 
-  /**
-   * Another item, a link made or lost, or a count that moved. An edit to a
-   * displayed item reloads through `_onItemEvent` instead.
-   */
+  /** Another item, a link change or a moved count; edits to displayed items reload via `_onItemEvent`. */
   private _keyFor(item: Item): string {
     const containers = (item.container_path ?? []).map((c) => c.id).join(',');
     return `${item.id}|${item.related_ids.join(',')}|${item.content_count}|${containers}`;
@@ -210,11 +202,7 @@ export class HVItemRelations extends LitElement {
     this._refresh.cancel();
   }
 
-  /**
-   * An edit to anything the section shows (a container's checked-out state or
-   * name, a related item's count, a content's name) reloads it. A burst of
-   * events asks once.
-   */
+  /** Reload when anything shown changes; a burst of events asks once. */
   private _onItemEvent(id: string | null): void {
     const item = this.item;
     if (!item || !this.relations) return;
@@ -230,10 +218,7 @@ export class HVItemRelations extends LitElement {
     });
   }
 
-  /**
-   * `offer` while all the host shows is the one-line offer, so a form can set
-   * it beside another and give it the full width once it opens.
-   */
+  /** `offer` while only the one-line offer shows, so a form can place it beside another. */
   protected override updated(): void {
     const item = this.item;
     this.toggleAttribute(
@@ -276,10 +261,7 @@ export class HVItemRelations extends LitElement {
     this._emit('open-item', { itemId });
   }
 
-  /**
-   * A linked item says where it is, which is what a link is for; an item
-   * inside is where the box is, so it says what it holds instead.
-   */
+  /** A linked item shows where it is; a contained item shows what it holds. */
   private _renderRow(it: Item, kind: 'related' | 'content') {
     const low = isLowStock(it);
     const line =

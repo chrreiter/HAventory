@@ -52,10 +52,7 @@ interface SurfaceState {
 
 /** The ways a host differs; everything else in these surfaces is identical. */
 interface SurfaceHooks {
-  /**
-   * A confirmed delete has been sent. The host closes any editor or sheet still
-   * pointing at the item, before the store broadcasts its disappearance.
-   */
+  /** A confirmed delete was sent; close any editor or sheet on the item before the store broadcasts. */
   onItemDeleted?: (itemId: string) => void;
   /** The organize dialog handed back a filtered view to go look at. */
   onBrowse?: () => void;
@@ -64,10 +61,8 @@ interface SurfaceHooks {
 }
 
 /**
- * Every surface `hv-full-view` can raise but not answer itself: the column
- * choice, exports, and the confirm/organize/import/diagnostics dialogs, which
- * must outlive the surface that asked. Held by the card shell and the sidebar
- * panel alike, with the ⋮ menu contents, so the two cannot drift apart.
+ * Every surface `hv-full-view` raises but cannot answer: columns, exports, and the confirm, organize, import
+ * and diagnostics dialogs. Shared by the card shell and panel with the ⋮ menu contents.
  */
 export class HostSurfaces {
   /** How a file reaches the user's disk; a test seam. */
@@ -153,10 +148,7 @@ export class HostSurfaces {
     this.confirm({ ...discardPrompt(), onConfirm });
   };
 
-  /**
-   * The delete flow: look the item up, ask, then send version-checked delete.
-   * An item that holds others asks what becomes of them as well.
-   */
+  /** The delete flow: look up, ask (including what becomes of contents), send a version-checked delete. */
   requestDeleteById(itemId: string): void {
     const store = this.getStore();
     const item = store?.itemById(itemId);

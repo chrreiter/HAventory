@@ -16,11 +16,9 @@ export interface HAventoryCardConfig {
 }
 
 /**
- * The visual editor HA opens from the card picker: one title field, the card's
- * own input rather than `ha-form` (see `ha-contract`). The pill choice belongs
- * to the integration's options flow, which the sidebar panel also reads.
- * Registered through `defineCardElement` because HA creates it by tag name
- * after swapping `window.customElements`.
+ * The visual editor HA opens from the picker: one title field, the card's own input (see `ha-contract`). Pills
+ * belong to the options flow. Registered via `defineCardElement` because HA creates it by tag after swapping
+ * `window.customElements`.
  */
 export class HAventoryCardEditor extends LitElement {
   private readonly _emit = emitter<'haventory-card-editor'>(this);
@@ -70,10 +68,7 @@ export class HAventoryCardEditor extends LitElement {
     </div>`;
   }
 
-  /**
-   * Spread the existing config so keys this form does not edit survive. An
-   * emptied title is dropped, handing the heading back to the integration.
-   */
+  /** Keep keys this form does not edit; an emptied title is dropped so the integration's heading applies. */
   private _onInput(event: Event): void {
     const title = (event.target as HTMLInputElement).value;
     const config: HAventoryCardConfig = { ...this._config };

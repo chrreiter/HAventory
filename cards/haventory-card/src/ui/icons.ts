@@ -3,9 +3,8 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import type { TemplateResult } from 'lit';
 
 /**
- * Material Design Icons path data, inlined: the card renders no `ha-*` element
- * (see `ha-contract`), and inline paths render and assert in jsdom too.
- * Path data is Material Design Icons (Pictogrammers), Apache License 2.0.
+ * Inlined Material Design Icons path data (Pictogrammers, Apache License 2.0); the card renders no `ha-*`
+ * element (see `ha-contract`).
  */
 export const ICONS = {
   plus: 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z',
@@ -61,9 +60,8 @@ export const ICONS = {
     'M2.28,3L1,4.27L2.47,5.74C1.53,6.5 0.72,7.43 0,8.5C3,12.11 6.6,14 12,14C13.16,14 14.25,13.9 15.28,13.71L17.5,15.93L18.78,14.66L2.28,3M12,10C9.79,10 8,8.21 8,6C8,5.72 8.03,5.45 8.08,5.19L12.81,9.92C12.55,9.97 12.28,10 12,10Z',
   clock:
     'M12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12.5,7H11V13L15.75,15.85L16.5,14.62L12.5,12.25V7Z',
-  // The status glyphs. `check`, `alert` and `clock` above complete the set the
-  // backend's STATUS_ICONS names; the two vocabularies are pinned to each other
-  // by tests/test_frontend_registration.py.
+  // The status glyphs. With `check`, `alert` and `clock` above they complete the backend's STATUS_ICONS (pinned
+  // by tests/test_frontend_registration.py).
   wrench:
     'M22.7,19L13.6,9.9C14.5,7.6 14,4.9 12.1,3C10.1,1 7.1,0.6 4.7,1.7L9,6L6,9L1.6,4.7C0.4,7.1 0.9,10.1 2.9,12.1C4.8,14 7.5,14.5 9.8,13.6L18.9,22.7C19.3,23.1 19.9,23.1 20.3,22.7L22.6,20.4C23.1,20 23.1,19.3 22.7,19Z',
   hand: 'M22 15V16L14 18.5L7 16.6V18H1V7H9L15.2 9.3C16.2 9.7 17 10.8 17 12H19C20.7 12 22 13.3 22 15M5 16V9H3V16H5M19.9 14.6C19.7 14.2 19.4 14 19 14H13.6C13.1 14 12.5 13.9 12 13.8L9.7 13L10.3 11.1L12.7 11.9C13 11.9 15 12 15 12C15 11.6 14.8 11.3 14.4 11.2L8.6 9H7V14.5L14 16.4L19.9 14.6Z',
@@ -94,9 +92,8 @@ export const ICON_SIZE = {
 } as const;
 
 /**
- * Render an MDI glyph as an inline SVG sized `size` px, inheriting the current
- * text colour. Decorative by default — pass a `label` only when the icon is the
- * sole content of an interactive element that has no other accessible name.
+ * Render an MDI glyph as an inline SVG of `size` px in the current colour. Decorative unless `label` is given,
+ * for an icon that is a control's only content.
  */
 export function icon(name: IconName, size = 18, label?: string): TemplateResult {
   const path = ICONS[name];

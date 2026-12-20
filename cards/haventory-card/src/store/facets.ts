@@ -8,10 +8,7 @@ import type { WSClient } from './ws';
 
 export type FacetsSlice = Pick<StoreState, 'distinctValuesCache'>;
 
-/**
- * The category and tag tallies the filters offer, with the values named on
- * the card that no item carries yet folded in at zero.
- */
+/** Category and tag tallies for the filters, with card-only values folded in at zero. */
 export class Facets {
   readonly slice = new Slice<FacetsSlice>({ distinctValuesCache: null });
   private readonly facetRefresh = new Coalesced();
@@ -35,9 +32,8 @@ export class Facets {
   }
 
   /**
-   * Refresh distinct categories/tags with counts. The tallies drop both
-   * dimensions from the filter, as the tree drops location, so a facet does
-   * not zero its own other rows; they are priced whenever any filter is on.
+   * Refresh distinct categories/tags. Tallies drop their own dimension from the filter, so a facet does not
+   * zero its other rows.
    */
   async refresh() {
     const current = this.latestFacetTally.claim();
@@ -58,11 +54,7 @@ export class Facets {
     this.publish();
   }
 
-  /**
-   * Name a category or tag before any item carries it. `distinct_values` is
-   * derived from the items, so the value is held here at count 0 until an item
-   * adopts it. Returns false for a blank name or one that already exists.
-   */
+  /** Name a category or tag before any item has it, held at count 0. False for blank or existing names. */
   addDraftValue(kind: 'category' | 'tag', raw: string): boolean {
     const value = kind === 'tag' ? normalizeTag(raw) : raw.trim();
     if (!value) return false;

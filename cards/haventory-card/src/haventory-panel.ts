@@ -20,16 +20,13 @@ interface PanelInfo {
 export const MENU_ICON_PATH = 'M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z';
 
 /**
- * HAventory as a sidebar page. HA's custom-panel loader sets `hass`, `narrow`,
- * `route` and `panel`; this element owns a `Store` and a `HostSurfaces`, and
- * embeds `hv-full-view`, since a page has nowhere to close to.
+ * HAventory as a sidebar page. HA sets `hass`, `narrow`, `route` and `panel`; this owns a `Store` and
+ * `HostSurfaces` and embeds `hv-full-view`.
  */
 export class HAventoryPanel extends StoreHostElement {
   /**
-   * The placeholder's bar is the first row of hv-full-app-bar at both of its
-   * widths, so the swap moves neither the title nor the toggle. The placeholder's
-   * rules carry no comment inside the css`` body, which ships as written in the
-   * core chunk every Home Assistant page loads.
+   * The placeholder bar matches hv-full-app-bar's first row at both widths, so the swap moves nothing. No
+   * comments inside css``, which ships in the core chunk.
    */
   static override styles = [
     hostTokens,
@@ -37,9 +34,7 @@ export class HAventoryPanel extends StoreHostElement {
     css`
       :host {
         display: block;
-        /* Nothing above this element has a height, so a percentage would collapse;
-           the content area is the viewport. dvh tracks a phone's retracting
-           toolbar, vh covers a browser without it. */
+        /* Nothing above has a height, so size to the viewport: dvh for retracting toolbars, vh as fallback. */
         height: 100vh;
         height: 100dvh;
         font-family: var(--paper-font-body1_-_font-family, var(--ha-card-font-family, Arial, sans-serif));
@@ -118,9 +113,8 @@ export class HAventoryPanel extends StoreHostElement {
   @property({ attribute: false }) route?: unknown;
 
   /**
-   * No `onItemDeleted` or `onBrowse`: the embedded view closes its own editor,
-   * and is itself the page a browse would open. `onAddItem` hands Organize's
-   * "Add item here" to that view.
+   * No `onItemDeleted` or `onBrowse`: the embedded view handles both. `onAddItem` hands Organize's "Add item
+   * here" to it.
    */
   /** Built from the lazy runtime before the first render; a render never sees it absent. */
   surfaces!: HostSurfaces;
@@ -132,11 +126,8 @@ export class HAventoryPanel extends StoreHostElement {
   }
 
   /**
-   * The app bar's first row over a page that is empty unless the runtime has
-   * failed to load. The title is the registration's,
-   * which is what the real bar shows, and the sidebar toggle is named by Home
-   * Assistant's catalog, since the card's own is in the runtime; without that
-   * name there is no button rather than a nameless one.
+   * The app bar's first row over an empty page, shown until the runtime loads. The toggle is named from HA's
+   * catalog; with no name there is no button.
    */
   protected override renderPlaceholder() {
     const title = this._configuredTitle();

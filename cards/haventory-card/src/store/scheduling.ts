@@ -23,10 +23,7 @@ export class Coalesced {
   }
 }
 
-/**
- * Which request of its kind is the newest: two reads can be in flight against
- * different filters, and the one that lands last is not always the newest.
- */
+/** Which request of a kind is newest, since the last to land is not always the newest. */
 export class Latest {
   private seq = 0;
 

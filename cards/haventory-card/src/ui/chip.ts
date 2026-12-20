@@ -2,10 +2,8 @@ import { css, html, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 
 /**
- * The card's chip vocabulary: the small pill that reports one fact beside the
- * thing it qualifies, at one size everywhere, with metrics from `--hv-chip-*`.
- * `.hv-pill` is an action, not a chip. `.hv-area-chip` and `.hv-status-chip`
- * share the metrics but not the hue vocabulary below.
+ * The chip vocabulary: one small pill size reporting one fact, metrics from `--hv-chip-*`. `.hv-pill` is an
+ * action, not a chip. `.hv-area-chip` and `.hv-status-chip` share metrics but not hues.
  *
  * Usage: `static styles = [tokens, base, chip, css\`...\`]`.
  */
@@ -33,11 +31,7 @@ export const chip = css`
     vertical-align: middle;
   }
 
-  /*
-   * A household writes these labels, so they must shrink and elide rather than
-   * spill over a tally beside them. text-overflow cannot act on an inline-flex
-   * box, so the elision sits on the label element inside it.
-   */
+  /* Household labels shrink and elide on an inner element, since text-overflow does not act on inline-flex. */
   .hv-area-chip,
   .hv-status-chip {
     max-width: 100%;
@@ -49,13 +43,8 @@ export const chip = css`
     text-overflow: ellipsis;
   }
 
-  /*
-   * A chip that carries the household's own words (a check-out's note) takes
-   * only the room its row's name leaves, up to its own width, and elides there:
-   * shrinking alongside the name would break the name first. It keeps a few
-   * letters so the chip never vanishes. It is a block box, since text-overflow
-   * does not act on an inline-flex one.
-   */
+  /* A chip with household text takes only the room the name leaves and elides, keeping a few letters. A block
+     box for text-overflow. */
   /* A chip that is itself a control, as in the filter panel. */
   .hv-chip.lg {
     gap: 5px;
@@ -76,10 +65,7 @@ export const chip = css`
     text-overflow: ellipsis;
   }
 
-  /*
-   * Pressable: an empty outline until hued or applied. The hue variants must
-   * come after this rule, since source order settles the equal specificity.
-   */
+  /* Pressable: an empty outline until hued or applied. Hue variants must follow this rule (equal specificity). */
   .hv-chip.toggle {
     cursor: pointer;
     background: none;
@@ -90,9 +76,8 @@ export const chip = css`
     background: var(--hv-hover-overlay);
   }
 
-  /* Fixed hues card-wide: blue for what the item carries (its state, its tags,
-     told apart by the tag's #), amber for a chore on the shelf, red for an item
-     out and late. A category takes no hue. */
+  /* Fixed hues card-wide: blue for what the item carries (state, tags with #), amber for a chore, red for out
+     and late. Categories take no hue. */
   .hv-chip.state {
     background: var(--hv-primary-tint);
     color: var(--hv-on-primary-tint);
@@ -127,10 +112,8 @@ export const chip = css`
     border-color: var(--hv-divider);
   }
 
-  /*
-   * Applied: a ring, card-wide. A hueless chip fills too; the hued ones restate
-   * their fill, since the three-class toggle-and-on rule would paint them blue.
-   */
+  /* Applied: a ring. Hueless chips also fill; hued ones restate their fill so the toggle-and-on rule does not
+     paint them blue. */
   .hv-chip.on {
     outline: 2px solid var(--hv-primary);
     outline-offset: 1px;
@@ -154,11 +137,8 @@ export const chip = css`
     cursor: default;
   }
 
-  /*
-   * The status chip, whose colour a household picks. Its tones in ui/tokens are
-   * held off the fixed hues above so the two never collide in a row. A tone
-   * class or an inline #rrggbb literal both set the same two properties.
-   */
+  /* The household-coloured status chip; its tones are held off the fixed hues above. A tone class or inline
+     #rrggbb set the same two properties. */
   .hv-status-chip {
     gap: 4px;
     background: var(--hv-status-bg, var(--hv-tone-neutral-bg));
@@ -210,10 +190,7 @@ export const chip = css`
     --hv-status-fg: var(--hv-tone-red-strong-fg);
   }
 
-  /*
-   * A chip beside the text it qualifies, centred by flex (vertical-align: middle
-   * sits low beside capitals). The text elides in its own element.
-   */
+  /* A chip beside the text it qualifies, centred by flex (vertical-align: middle sits low beside capitals). */
   .hv-chip-line {
     display: flex;
     align-items: center;
@@ -229,8 +206,8 @@ export const chip = css`
 export const TAG_MARK = '#';
 
 /**
- * A tag's name with its mark in one inline box, so the chip's flex gap does not
- * split them; the mark is kept out of the accessible name.
+ * A tag's name and mark in one inline box so the flex gap does not split them; the mark is hidden from the
+ * accessible name.
  */
 export function tagLabel(value: string): TemplateResult {
   return html`<span><span class="hv-tag-mark" aria-hidden="true">${TAG_MARK}</span>${value}</span>`;

@@ -57,9 +57,8 @@ export interface BulkResultView {
 }
 
 /**
- * `picker` opens the bar's own inline step. Without it the action leaves the
- * bar when pressed: check-in into the batch, check-out into the host's date
- * popover.
+ * `picker` opens the bar's own inline step; without it check-in goes to the batch and check-out to the host's
+ * date popover.
  */
 const actions = (): { id: BulkAction; label: string; glyph?: IconName; picker?: boolean }[] => [
   { id: 'move', label: t('hv.bulk.action.move'), glyph: 'mapMarker', picker: true },
@@ -72,8 +71,8 @@ const actions = (): { id: BulkAction; label: string; glyph?: IconName; picker?: 
 ];
 
 /**
- * The bulk action bar and its result panel. Bulk writes do not roll back, so
- * the panel lists each failure and can retry just those.
+ * The bulk action bar and its result panel. Bulk writes do not roll back, so failures are listed and can be
+ * retried.
  */
 @customElement('hv-bulk-bar')
 export class HVBulkBar extends LitElement {

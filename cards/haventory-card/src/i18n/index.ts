@@ -1,10 +1,8 @@
 /**
  * The card's copy, one dictionary per language, chosen by `hass.language`.
  *
- * A module singleton rather than a Lit context, because much of the copy lives
- * in plain functions with no host element. The language is fixed for a page's
- * lifetime; `setLanguage` reports a change so the two hosts can re-render.
- * `CONTRIBUTING.md` → "Adding a language" carries the recipe.
+ * A module singleton, since much copy lives in plain functions. `setLanguage` reports a change so the hosts
+ * re-render. `CONTRIBUTING.md` → "Adding a language" has the recipe.
  */
 
 import { en } from './en';
@@ -57,11 +55,7 @@ export function t(key: TranslationKey, params?: TranslationParams): string {
   return params ? interpolate(template, params) : template;
 }
 
-/**
- * One counted string. `Intl.PluralRules` picks `<key>.<category>`, falling back
- * to `<key>.other` and then English. `count` is a parameter, so a form may place
- * the number anywhere or leave it out.
- */
+/** One counted string: `Intl.PluralRules` picks `<key>.<category>`, falling back to `.other`, then English. */
 export function tn(key: PluralKey, count: number, params?: TranslationParams): string {
   const form: PluralForm = `${key}.${new Intl.PluralRules(language()).select(count)}`;
   const other = `${key}.other` as const;
