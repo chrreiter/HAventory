@@ -179,10 +179,7 @@ _DATA_KEY = {"item_name": "name", "location_name": "name"}
 
 
 def _context(name: str, data: dict[str, Any]) -> dict[str, Any]:
-    """The refused call's fields that it carried, with `name` read as `item_name` / `location_name`.
-
-    An absent field is left out, as the WebSocket refusal leaves it out.
-    """
+    """The refused call's fields, with `name` logged as `item_name` / `location_name`."""
 
     fields = ((field, _DATA_KEY.get(field, field)) for field in _CONTEXT_FIELDS[name])
     return {field: data[key] for field, key in fields if key in data}

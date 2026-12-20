@@ -369,8 +369,7 @@ def _write_location(write: _ItemWrite) -> None:
         location_id: uuid.UUID | None = None
         if raw is not None:
             location_id = parse_uuid4(raw, field_name="location_id")
-            # The payload's fault, so not `location_not_found`, which a
-            # command addressing the location answers as `not_found`.
+            # A payload field, not the addressed entity, so not `not_found`.
             require_reference(
                 location_id,
                 locations_by_id or {},
