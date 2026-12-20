@@ -111,11 +111,7 @@ class RepositorySnapshot:
 
 
 def _parse_reminder_date(value: str, field: str) -> date:
-    """Read a stored reminder date, naming it if a hand-edited store broke it.
-
-    A command's refusal, not a load's: the row loaded and the caller can mend it
-    by setting the reminder again, so this is `validation_error` on the wire.
-    """
+    """Parse a stored reminder date; a corrupt one is a `validation_error` the caller can fix."""
 
     try:
         return date.fromisoformat(value)
@@ -203,8 +199,7 @@ class Repository:
         slugs = require_string_list(slugs, field_name="slugs")
         if len(set(slugs)) != len(slugs):
             raise ValidationError("reorder must name every status exactly once")
-        # A well-formed list naming another set was read before someone added or
-        # deleted a status: stale, as a stale `expected_version` is.
+        # The status set changed since the client read it: stale.
         if set(slugs) != set(self._statuses_by_slug):
             raise ConflictError(
                 "reorder must name every status exactly once", key="status_order_stale"
@@ -242,8 +237,7 @@ class Repository:
         if reassign_to is not None:
             if reassign_to == slug:
                 raise ValidationError("cannot reassign a status to itself")
-            # A missing entity a payload field names is the payload's fault:
-            # `not_found` is kept for the entity a command addresses.
+            # A payload field, not the addressed entity, so not `not_found`.
             if reassign_to not in self._statuses_by_slug:
                 raise ValidationError(
                     f"status '{reassign_to}' not found",
