@@ -284,7 +284,11 @@ export class HVList extends LitElement {
 
   /** Set on the host so scrolling does not re-render rows; a pixel of slack for fractional scrollTop. */
   private _measure() {
-    const el = this.renderRoot.querySelector<HTMLElement>('.scroller[role="rowgroup"]');
+    // No fades over an open form: its Save row sticks to the bottom edge and would look disabled.
+    const el =
+      this.addingNew || this.editingItemId !== null
+        ? null
+        : this.renderRoot.querySelector<HTMLElement>('.scroller[role="rowgroup"]');
     this.toggleAttribute('more-above', el !== null && el.scrollTop > 1);
     this.toggleAttribute('more-below', el !== null && el.scrollTop + el.clientHeight < el.scrollHeight - 1);
   }

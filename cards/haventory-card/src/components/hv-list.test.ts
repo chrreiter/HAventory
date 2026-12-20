@@ -137,6 +137,12 @@ describe('hv-list: more past an end', () => {
     expect(el.hasAttribute('more-above')).toBe(true);
   });
 
+  it('never fades an open form, whose Save row sits on the bottom edge', async () => {
+    const el = await mount({ editorTemplate: () => html`<div></div>`, editingItemId: 'a' });
+    geometry(el.shadowRoot?.querySelector('[data-testid="list-rows"]') as HTMLElement, 0);
+    expect(el.hasAttribute('more-below')).toBe(false);
+  });
+
   it('keeps the fade through a re-render', async () => {
     const el = await mount();
     const scroller = el.shadowRoot?.querySelector('[data-testid="list-rows"]') as HTMLElement;
