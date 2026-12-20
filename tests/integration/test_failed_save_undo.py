@@ -1,8 +1,4 @@
-"""A write whose save fails leaves nothing behind, in memory or on disk.
-
-Every save writes the whole repository, so a change left in memory after its save
-failed would be written by the next save that succeeds.
-"""
+"""A write whose save fails leaves nothing behind, in memory or on disk."""
 
 from __future__ import annotations
 
@@ -36,12 +32,7 @@ class Seed:
 
 
 def _seeded(area_ids: dict[str, str]) -> tuple[Repository, Seed]:
-    """Two location trees in two areas, items in both, a custom status, an attachment.
-
-    Enough state that each write family has something to rewrite: a subtree to
-    move across areas, a status with items to reassign, tags, a category and a
-    checked-out item to keep the index sets non-trivial.
-    """
+    """Two location trees in two areas, items in both, a custom status and an attachment."""
 
     repo = Repository()
     kitchen = repo.create_location(name="Kitchen", area_id=area_ids["Kitchen"])

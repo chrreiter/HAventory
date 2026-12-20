@@ -1,25 +1,12 @@
-"""The keys the backend puts on the wire, pinned for the card's types to be checked against.
+"""Pin the backend's wire keys in ``tests/fixtures/wire_shapes.json`` for the card's types to be
+checked against.
 
-``cards/haventory-card/src/store/types.ts`` is a hand-written copy of the shapes
-the serializers here produce. Neither language can read the other, so the two
-meet in ``tests/fixtures/wire_shapes.json``:
+This drives the real commands and records each output key as ``required`` (in every sample) or
+``optional``; input shapes come from the backend ``TypedDict``s. ``wire-shapes.test.ts`` compares
+``types.ts`` with the same file. When this fails, regenerate the file (the failure prints the
+command), then fix ``types.ts``.
 
-* this module drives the real commands over a WebSocket connection to Home
-  Assistant, and derives each output shape's keys from what they actually sent: a key in every
-  sample is ``required``, a key in only some is ``optional``. For the input
-  shapes it reads the ``TypedDict`` key sets the backend validates against.
-* ``wire-shapes.test.ts`` holds a key spec per TypeScript interface that the
-  compiler ties to the interface, and compares it with the same file.
-
-So a field added, removed or renamed on either side fails one of the two
-halves of the gate, by name. When this module fails because the server's
-shapes moved, regenerate the file (the failure prints the command), then make
-``types.ts`` agree until the card's test passes.
-
-The samples have to cover the absence of every optional key as well as its
-presence, or an optional key reads as required: hence the tree read with and
-without a filter, the ``items`` event with and without a row, and a refusal
-that names no translation.
+Samples must cover each optional key's absence too, or it reads as required.
 """
 
 from __future__ import annotations
@@ -265,11 +252,8 @@ async def test_the_pinned_wire_shapes_are_what_the_backend_sends(
 async def test_a_wire_item_is_the_stored_item_plus_what_the_tree_derives(
     setup_entry, ws_connect
 ) -> None:
-    """The wire is the full row plus the derived fields.
-
-    The path is the one schema 1 saved on the row, and both it and the area are
-    empty for an item with no location. Neither item sits in a container, holds
-    one or has a link, and the wire says so rather than leaving the keys out.
+    """The wire is the full row plus derived fields, with empty relation keys present rather than
+    omitted.
     """
 
     golden = json.loads(GOLDEN.read_text())

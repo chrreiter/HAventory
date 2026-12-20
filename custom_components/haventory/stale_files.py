@@ -1,23 +1,14 @@
 """Remove files an earlier release shipped that this one no longer does.
 
-A HACS upgrade of an installed integration deletes
-``<config>/custom_components/haventory/`` before it extracts the release, but a
-manual install copies a release over the old files, and so does a HACS install
-over a directory HACS did not track. There a module a release deletes stays
-importable, and a renamed bundle stays served, for the life of the install. The list is explicit,
-never a glob: an operator's own files can sit in the same directory.
+A manual install copies over old files without deleting any, leaving retired modules importable and
+old bundles served. The list is explicit, never a glob, since operators can keep their own files
+here.
 
-The one exception is ``www/chunks/``, which holds nothing but the card build's
-chunks. Their names change with their content, so no explicit list could name
-them; the build's own manifest names the current ones, and every other ``.js``
-file there is a chunk an earlier release shipped.
+``www/chunks/`` is the exception: chunk names are content-hashed, so any ``.js`` there that the
+build manifest does not name is stale.
 
-Beside each ``.js`` in ``www/`` the build writes a ``.br`` and a ``.gz`` copy,
-and aiohttp serves whichever the browser accepts without checking that it still
-matches the ``.js``. A copy left from another build therefore serves that
-build's code, and the entry's name never changes, so a copy-over install keeps
-serving the old card. Each copy is kept only if it decompresses to the bytes of
-the ``.js`` beside it.
+aiohttp serves the ``.br`` / ``.gz`` beside each ``.js`` without checking they match, so a copy is
+kept only if it decompresses to the ``.js`` bytes.
 """
 
 from __future__ import annotations
@@ -37,9 +28,8 @@ LOGGER = context_logger(__name__)
 
 _PACKAGE_DIR = Path(__file__).parent
 
-# Paths relative to the integration directory, POSIX-separated. **A PR that
-# deletes or renames a file inside `custom_components/haventory/` appends it here
-# in the same PR**, and it stays listed. Directories are not swept.
+# Paths relative to the integration directory, POSIX-separated. **A PR that deletes or renames a
+# file in `custom_components/haventory/` appends it here**, and it stays. Directories are not swept.
 RETIRED_PATHS: tuple[str, ...] = ("areas.py", "health.py", "rate_limit.py")
 
 # The card build writes its chunks, and the manifest naming them, to
@@ -52,11 +42,7 @@ _COMPRESSED_SUFFIXES = (".br", ".gz")
 
 
 def _find_brotli_decompress() -> Callable[[bytes], bytes] | None:
-    """The Brotli decoder aiohttp itself would use, or ``None`` without one.
-
-    Home Assistant constrains Brotli but does not require it, so a Core install
-    can lack both modules.
-    """
+    """The Brotli decoder aiohttp would use, or ``None``; Home Assistant does not require one."""
     for name in ("brotlicffi", "brotli"):
         try:
             module = importlib.import_module(name)
@@ -70,9 +56,8 @@ _brotli_decompress = _find_brotli_decompress()
 
 
 def _target_path(relative_path: str) -> Path | None:
-    """The file ``relative_path`` names inside the integration directory, or ``None``.
-
-    A typo such as a stray ``../`` would otherwise delete from the config tree.
+    """The file ``relative_path`` names inside the integration directory, or ``None`` if it
+    escapes.
     """
     package_dir = _PACKAGE_DIR.resolve()
     candidate = (package_dir / relative_path).resolve()
@@ -129,11 +114,7 @@ async def async_sweep_retired_files(
 
 
 def chunks_named_by(manifest: Any) -> frozenset[str] | None:
-    """The chunk file names a Vite build manifest lists, or ``None`` if it is not one.
-
-    Each value's ``file`` is relative to ``www/``; the entry sits outside
-    ``chunks/`` and is not a chunk.
-    """
+    """The chunk file names a Vite build manifest lists, or ``None`` if it is not one."""
     if not isinstance(manifest, dict):
         return None
     names: set[str] = set()
@@ -202,10 +183,8 @@ async def async_sweep_stale_chunks(
 
 
 def _copy_matches(copy: Path, original: bytes) -> bool:
-    """Whether ``copy`` decompresses to ``original``. A copy it cannot read does not.
-
-    A ``.br`` without a Brotli decoder cannot be checked, so it counts as stale:
-    the ``.gz`` beside it is served instead.
+    """Whether ``copy`` decompresses to ``original``. Unreadable counts as stale, including
+    ``.br`` without a decoder.
     """
     try:
         data = copy.read_bytes()
@@ -263,10 +242,7 @@ def _delete_stale_compressed_copies(www_dir: Path) -> list[str]:
 async def async_sweep_compressed_copies(
     hass: HomeAssistant, www_dir: Path | None = None
 ) -> tuple[str, ...]:
-    """Delete the compressed copies that would serve other bytes than their ``.js``.
-
-    Runs after the chunk sweep, so a chunk it deleted takes its copies with it.
-    """
+    """Delete compressed copies that no longer match their ``.js``. Runs after the chunk sweep."""
     target = _PACKAGE_DIR / "www" if www_dir is None else www_dir
     removed = tuple(await hass.async_add_executor_job(_delete_stale_compressed_copies, target))
     if removed:

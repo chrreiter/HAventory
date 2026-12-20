@@ -72,12 +72,7 @@ def test_filter_q_matches_name_description_tags_and_location() -> None:
 
 
 def test_filter_q_is_accent_insensitive() -> None:
-    """q matching folds accents (NFKD) in both the query and the item text.
-
-    Folding one side only would let the index find an item the post-filter then
-    drops, so every direction is asserted: unaccented query against accented
-    text, accented against accented, and accented against unaccented.
-    """
+    """q matching folds accents on both sides, in every direction."""
     a = create_item_from_create({"name": "Probe Café"})
     b = create_item_from_create({"name": "Plain Mug"})
 
@@ -544,11 +539,7 @@ def test_filter_then_sort_pipeline() -> None:
 
 
 def test_validate_item_filter_accepts_every_declared_key() -> None:
-    """Keyed off the TypedDict, so a new filter key needs no second list.
-
-    Asserted explicitly because that coupling is what lets a later filter key be
-    added without touching the validator — incidental agreement would not.
-    """
+    """The validator is keyed off the TypedDict, so a new filter key needs no second list."""
 
     every_key: dict[str, object] = dict.fromkeys(ItemFilter.__annotations__, None)
     validate_item_filter(every_key)
@@ -581,11 +572,7 @@ def test_validate_item_filter_passes_none_through() -> None:
 
 @pytest.mark.parametrize("degenerate", ["", " ", "\t\n", 5, [], {}, True])
 def test_validate_item_filter_refuses_an_area_that_names_no_area(degenerate: object) -> None:
-    """The one key whose value is checked here: no scan predicate answers it.
-
-    Every other filter key is applied over the items themselves, so a value the
-    index cannot use still narrows. An area is applied by the index alone.
-    """
+    """Only ``area_id`` is value-checked here, since the index alone applies it."""
 
     with pytest.raises(ValidationError, match=r"area_id must be a non-empty string or null"):
         validate_item_filter({"area_id": degenerate})
@@ -728,12 +715,7 @@ def test_a_selection_of_only_unparseable_location_ids_matches_nothing() -> None:
 
 
 def test_the_location_selection_is_parsed_once_per_query(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """Not once per candidate item.
-
-    The selection is constant for the whole query, so the cost of parsing it
-    must not grow with the inventory. Pinned by counting, because the only
-    other evidence is a benchmark nobody re-runs.
-    """
+    """The location selection is parsed once per query, not per item."""
 
     by_id, root, mid, _leaf = _build_locations()
     items = [
@@ -771,9 +753,9 @@ def test_a_multi_select_key_that_is_not_a_list_of_strings_is_refused(key: str, b
 
 
 def test_validate_item_filter_accepts_the_multi_select_keys() -> None:
-    """Stated rather than incidental: the validator is keyed off the TypedDict,
-    so `categories` and `location_ids` were accepted the moment they were
-    declared there — no second list to extend."""
+    """The validator is keyed off the TypedDict, so `categories` and `location_ids` needed no
+    second list.
+    """
 
     assert {"categories", "location_ids"} <= set(ItemFilter.__annotations__)
     validate_item_filter({"categories": ["Tools"], "location_ids": [str(uuid.uuid4())]})
@@ -807,11 +789,7 @@ def test_sort_by_location_orders_on_the_denormalized_path() -> None:
 
 
 def test_sort_by_location_puts_unlocated_items_last_in_both_orders() -> None:
-    """The rule `date_sort_key` already applies to undated items.
-
-    A stored path key is "" for an item filed nowhere, which a plain ascending
-    sort would float to the top.
-    """
+    """Unplaced items sort last ascending, like undated items."""
 
     by_id, root, _mid, _leaf = _build_locations()
     assert by_id
@@ -830,11 +808,7 @@ def test_sort_by_location_puts_unlocated_items_last_in_both_orders() -> None:
 
 
 def test_unlocated_items_stay_last_behind_a_non_latin_location_name() -> None:
-    """A printable sentinel would not have outranked this path.
-
-    The key is built from location *names*, and an accented or non-Latin one
-    folds to a character well above the "~" the date rule uses.
-    """
+    """The sentinel outranks folded non-Latin location names."""
 
     accented = make_location(str(uuid.uuid4()), "Éclairage", None)
     accented = dataclasses.replace(accented, path=build_location_path([accented]))

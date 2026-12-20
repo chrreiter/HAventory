@@ -1,8 +1,5 @@
-"""The per-item status field (ok / missing / needs_repair): defaults, validation, filtering.
-
-Covers the model's creation and update rules, the strict and tolerant reads of a
-status, the filter, the repository round trip and the live status set a household
-can extend. The WebSocket side is in `tests/integration/test_ws_statuses.py`.
+"""The per-item status field: defaults, validation, filtering, round trip and the extensible set.
+WebSocket side: `tests/integration/test_ws_statuses.py`.
 """
 
 from __future__ import annotations

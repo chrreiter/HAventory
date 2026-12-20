@@ -1,9 +1,4 @@
-"""The persisted records are frozen: a write builds a new record and never edits one.
-
-The repository's indexes and its undo snapshot hold the records a write
-replaces, so a record edited in place would leave an index, or a restored
-snapshot, describing data that no longer exists.
-"""
+"""Persisted records are frozen; indexes and undo snapshots hold the replaced records."""
 
 from __future__ import annotations
 

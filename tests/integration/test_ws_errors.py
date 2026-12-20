@@ -1,10 +1,7 @@
 """Integration: what a client receives when a command fails.
 
-An error frame carries a `data` object Home Assistant's own `error_message` has no room for,
-and it must reach a real client intact. Refusals Home Assistant makes itself, a reused id or
-a command this build lacks, are answered by the connection before any handler runs. A failure
-the integration did not expect says nothing of its cause, and a write that failed announces
-nothing to subscribers.
+The `data` object must reach a real client intact. HA answers reused ids and unknown commands
+itself. Unexpected failures reveal no cause, and failed writes announce nothing.
 """
 
 from __future__ import annotations
@@ -39,12 +36,7 @@ async def test_the_error_context_reaches_the_client_intact(
 async def test_a_nested_error_payload_survives_the_wire(
     hass: HomeAssistant, hass_ws_client, setup_entry
 ) -> None:
-    """The richest `data` there is: a list of objects, not a flat string map.
-
-    An import document is rejected with one entry per problem, and the card
-    shows them field by field — so anything that flattened or dropped the
-    nesting on the way out would cost the whole message.
-    """
+    """The richest `data`: a list of per-problem objects from an import refusal, kept nested."""
 
     await setup_entry()
     client = await hass_ws_client(hass)
@@ -73,13 +65,7 @@ async def test_a_nested_error_payload_survives_the_wire(
 async def test_home_assistants_own_refusal_carries_no_data_key(
     hass: HomeAssistant, hass_ws_client, setup_entry
 ) -> None:
-    """The counter-case: `data` is ours, not something every frame arrives with.
-
-    A frame the command schema rejects is answered by Home Assistant before
-    `ws_guard` runs, and its envelope has no `data` at all. Without this the
-    assertions above would also pass if a real connection simply added the key
-    to everything.
-    """
+    """A schema refusal from HA has no `data`, proving the key is ours."""
 
     await setup_entry()
     client = await hass_ws_client(hass)

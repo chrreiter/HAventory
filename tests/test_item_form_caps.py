@@ -1,27 +1,7 @@
-"""The card's input caps must be the backend's, and something has to say so.
+"""The card editor's input caps in ``item-form.ts`` equal the backend's in ``validation.py``.
 
-``cards/haventory-card/src/ui/item-form.ts`` copies the size limits out of
-``validation.py`` so the editor refuses input before the round trip rather than
-showing a server error on save. Both halves are internally consistent — the
-card's own test checks the card's numbers against the card's numbers — so a
-drift shows up in neither suite:
-
-- a card cap *below* the backend's makes the editor refuse input the API would
-  have accepted, with a message naming a limit nobody set;
-- a card cap *above* it turns the client-side check into a round trip that fails
-  at the server with the ``validation_error`` the form exists to prevent.
-
-This is the same shape as ``tests/test_frontend_registration.py`` pinning
-``PANEL_ICON`` to the bundle's exported identifier, and as the platform floors in
-``tests/test_min_ha_version.py`` and ``tests/test_toolchain_pins.py``: a value
-written on both sides of a language boundary neither side can check alone. The
-caps are read out of the TypeScript with a regex, which is what those tests do to
-YAML and TOML — generating the card's constants from the Python would be a build
-step for nine numbers.
-
-The registered caps are checked by name and by value; the TypeScript is then
-swept for every ``*_MAX_*`` / ``*_MAX`` constant it declares, so a cap added on
-one side alone fails rather than passing unnoticed.
+A lower card cap refuses valid input; a higher one turns into a server ``validation_error``. Caps
+are read from the TypeScript by regex, and every ``*_MAX*`` constant there must be registered here.
 """
 
 from __future__ import annotations

@@ -1,11 +1,7 @@
-"""The card bundle's two frontend loaders, and the sidebar panel.
+"""The card bundle's two frontend loaders and the sidebar panel.
 
-The bundle is served from ``www/`` inside the package at ``/haventory_static/``,
-and one versioned URL goes to both loaders (the extra module URL and the Lovelace
-resource) and to the panel: two URLs for one bundle define the custom element
-twice, and the second definition throws. aiohttp cannot unregister a route, so
-the static path is registered once per Home Assistant run and its flag in
-``hass.data[DOMAIN]`` outlives the entry. ``LOVELACE_DATA`` is bound at import.
+Both loaders and the panel get one versioned URL: two URLs define the custom element twice and the
+second throws. aiohttp cannot unregister a route, so the static path is registered once per run.
 """
 
 from __future__ import annotations
@@ -53,33 +49,26 @@ _CARD_BUNDLE_PATH = _WWW_DIR / _CARD_FILENAME
 _STATIC_URL_PATH = "/haventory_static"
 _CARD_URL_PATH = f"{_STATIC_URL_PATH}/{_CARD_FILENAME}"
 
-# hass.data[DOMAIN] keys that outlive a config entry. aiohttp cannot unregister a
-# route, so a reload must not add the static path twice; the module URL has to be
-# removed as the exact string it was registered under.
+# hass.data[DOMAIN] keys that outlive an entry: the static path is registered once, and the module
+# URL is removed by its exact string.
 _STATIC_PATH_KEY = "static_path_registered"
 _EXTRA_JS_URL_KEY = "extra_js_url"
 
-# The (title, module URL) the sidebar panel is registered with, or absent. It
-# outlives a plain unload because a reload passes through one, and a browser on
-# `/haventory` is sent to the default dashboard once the panel leaves `hass.panels`.
+# The panel's (title, module URL). Survives an unload because a reload passes through one, and
+# removing the panel redirects an open browser.
 _PANEL_STATE_KEY = "panel_state"
 
 
 def _card_url() -> str:
-    """The one URL both frontend loaders receive, versioned as `?v=`.
-
-    The bundle is served without `Cache-Control`, so a browser falls back to
-    heuristic freshness and may hold an old bundle for days after an update; a
-    version bump is a new URL no cache can satisfy.
+    """The URL both loaders receive, versioned as `?v=` because the bundle has no
+    `Cache-Control`.
     """
     return f"{_CARD_URL_PATH}?v={quote(INTEGRATION_VERSION, safe='')}"
 
 
 def _points_at_card(resource_url: Any) -> bool:
-    """Does an already-registered Lovelace resource serve the HAventory card?
-
-    Paths, not whole URLs: matching the `?v=` too would register a second entry
-    for the same module, and the second `customElements.define` throws.
+    """Does an existing Lovelace resource serve the card? Compares paths, not `?v=`, so one
+    module is never registered twice.
     """
     if not isinstance(resource_url, str):
         return False
@@ -92,9 +81,8 @@ async def _async_lovelace_resources(
     """Return the Lovelace resource collection, loaded when it is a storage one."""
     resources = hass.data[LOVELACE_DATA].resources
 
-    # `async_items` is sync and reports nothing until the collection is loaded.
-    # `async_load` leaves `loaded` False, and the next write would then load and
-    # re-add every item, so the flag is set here too.
+    # `async_items` reports nothing until the collection is loaded, and `async_load` leaves `loaded`
+    # False, so set it here or the next write re-adds every item.
     if isinstance(resources, ResourceStorageCollection) and not resources.loaded:
         await resources.async_load()
         resources.loaded = True
@@ -109,11 +97,8 @@ async def _async_register_static_path(hass: HomeAssistant) -> bool:
         return True
 
     try:
-        # No Cache-Control: the entry goes out with ETag and Last-Modified only, so a
-        # browser applies heuristic freshness and may keep an entry it already holds.
-        # A release changes `?v=` and the chunk names carry a content hash, which is
-        # what keeps a household current; a rebuild that kept the version needs a
-        # hard reload or a fresh browser context.
+        # No Cache-Control (ETag and Last-Modified only): a release changes `?v=` and chunks are
+        # content-hashed; a same-version rebuild needs a hard reload.
         await hass.http.async_register_static_paths(
             [StaticPathConfig(_STATIC_URL_PATH, str(_WWW_DIR), cache_headers=False)]
         )
@@ -140,10 +125,8 @@ async def _async_register_static_path(hass: HomeAssistant) -> bool:
 
 
 def _register_extra_js_url(hass: HomeAssistant, url: str) -> None:
-    """Have the frontend load the card as an extra module on every dashboard.
-
-    This loader reaches YAML resource mode; HA Cast ignores it, which is what the
-    Lovelace resource is for.
+    """Load the card as an extra module on every dashboard; reaches YAML resource mode, which HA
+    Cast ignores.
     """
     try:
         add_extra_js_url(hass, url)
@@ -164,10 +147,8 @@ def _register_extra_js_url(hass: HomeAssistant, url: str) -> None:
 
 
 def release_extra_js_url(hass: HomeAssistant, fallback_url: str | None = None) -> None:
-    """Hand back the module URL registered at setup.
-
-    The stored string wins: it carries the version the card was registered
-    under, which an update may have moved on from.
+    """Remove the module URL registered at setup, by its stored string (the version may have
+    moved on).
     """
     url = hass.data.setdefault(DOMAIN, {}).pop(_EXTRA_JS_URL_KEY, None) or fallback_url
     if url is None:
@@ -202,13 +183,10 @@ def remove_sidebar_panel(hass: HomeAssistant) -> None:
 
 
 async def async_apply_sidebar_panel(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Converge the sidebar entry on what the options and the build ask for.
+    """Converge the sidebar entry on the options and the build.
 
-    A registration already in place is left as it is. Changing one means removing
-    it first, because `panel_custom.async_register_panel` does not forward
-    `update` and raises `Overwriting panel`, and while the panel is gone the
-    frontend sends whoever is on its page back to the default dashboard. So only
-    the sidebar toggle and a rename pay that cost.
+    An unchanged registration is left alone. A change must remove it first (`async_register_panel`
+    raises `Overwriting panel`), which briefly redirects anyone on the page.
     """
     bucket = hass.data.setdefault(DOMAIN, {})
 
@@ -292,10 +270,8 @@ async def _rewrite_card_resource(
     resources: ResourceStorageCollection, stale: dict[str, Any], url: str
 ) -> None:
     """Point an existing card entry at the current URL, rather than adding a second."""
-    # The three resource writes below catch everything: the collection loads its
-    # store on first use, so it can raise whatever reading that file raises
-    # (HomeAssistantError, a migration's error) besides ItemNotFound, ValueError
-    # and vol.Invalid. A refused resource is a warning, not a failed setup.
+    # The collection loads its store on first use and can raise anything reading that file raises,
+    # so the resource writes below catch everything. A refused resource is a warning.
     try:
         await resources.async_update_item(stale["id"], {"res_type": "module", "url": url})
         LOGGER.info(

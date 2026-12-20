@@ -1,9 +1,4 @@
-"""Tests for the exception taxonomy.
-
-The only thing here a client can notice is which WebSocket error code an
-exception rides out on, so that is the whole file: both schema refusals stay
-``storage_error`` instead of widening the taxonomy a card has to handle.
-"""
+"""Tests for the exception taxonomy: both schema refusals stay ``storage_error``."""
 
 from __future__ import annotations
 

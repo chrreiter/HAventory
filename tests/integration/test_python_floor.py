@@ -1,15 +1,7 @@
-"""Integration: the declared Python floor is one this Home Assistant installs on.
+"""Integration: the declared Python floor is not below the installed Home Assistant's own.
 
-``pyproject.toml`` declares the interpreter this project needs, and the Home
-Assistant release ``requirements-integration.txt`` pins declares its own. The
-second number is read from the installed Home Assistant.
-``tests/test_toolchain_pins.py`` holds every copy of the floor to the
-declaration and this holds the declaration to Home Assistant.
-
-A floor below HA's own is not a lax declaration but a misleading one: uv is free
-to hand such an environment an interpreter that then cannot resolve Home
-Assistant at all, and the failure reads as an unsatisfiable dependency rather
-than as an interpreter too old.
+A lower floor lets uv pick an interpreter that cannot resolve Home Assistant, failing as an
+unsatisfiable dependency. ``tests/test_toolchain_pins.py`` holds the copies to the declaration.
 """
 
 from __future__ import annotations

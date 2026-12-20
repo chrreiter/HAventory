@@ -1,13 +1,7 @@
 """HAventory integration setup and teardown.
 
-Stands the store, the repository and the runtime that carries them up, serves the
-card bundle and the media view, and registers the sidebar panel. Per-entry state
-lives on `entry.runtime_data`; `hass.data[DOMAIN]` keeps only the registrations
-Home Assistant cannot hand back, which outlive an entry and must not be made
-twice.
-
-The order inside `async_setup_entry` is a constraint: each step needs the ones
-before it.
+Per-entry state lives on `entry.runtime_data`; `hass.data[DOMAIN]` keeps only the registrations that
+outlive an entry. The steps in `async_setup_entry` depend on the ones before them.
 """
 
 from __future__ import annotations
@@ -75,11 +69,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
-    """Register the `haventory.*` services, once per Home Assistant run.
-
-    Here rather than per entry so an automation that names a service still
-    validates while the entry is unloaded or failed; each handler refuses
-    through `loaded_runtime` until an entry is loaded again.
+    """Register the `haventory.*` services once per run, so automations still validate while the
+    entry is unloaded.
     """
 
     services_mod.setup(hass)
@@ -142,17 +133,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: HAventoryConfigEntry) ->
 async def _async_load_repository(
     hass: HomeAssistant, entry: ConfigEntry, store: DomainStore
 ) -> Repository:
-    """Read the store into a repository, or stop setup and say why in Repairs.
+    """Read the store into a repository, or stop setup and raise a Repairs issue.
 
-    A newer or unreadable `schema_version`, or rows this build cannot read, each
-    raise `ConfigEntryError` with a Repairs card; only the last is fixable. A
-    store that cannot be read at all right now is transient and gets a retry.
-
-    A schema refusal is one ERROR line with no traceback: it is expected, the
-    stamps and the Repairs card say all an operator can act on, and Home
-    Assistant logs every `ConfigEntryError` with a traceback of its own. The
-    error is raised `from None`, or core's traceback would carry the refusal's
-    as well.
+    Schema and unreadable-row refusals raise `ConfigEntryError` `from None` (core logs its own
+    traceback); a store that cannot be read right now gets a retry.
     """
 
     try:
@@ -212,15 +196,13 @@ async def _async_load_repository(
             },
         )
         if not allowed:
-            # Every write persists immediately, so a partial load would rewrite the
-            # store without the unreadable rows on the first mutation. Refusing
-            # leaves the file intact; the repairs issue copies it, then sets the
-            # option this branch reads.
+            # Every write persists the whole store, so a partial load would drop the unreadable rows
+            # on the first mutation. Refuse instead; the repair copies the file and sets the opt-in
+            # read here.
             create_corrupt_store_issue(hass, load_report, store_key=store.key)
             raise ConfigEntryError(corrupt_store_message(load_report, store_key=store.key))
-    # Spend the opt-in on any load that reaches here, or a store that reads fine
-    # (a backup restored by hand) leaves it armed for the next corruption. Ahead
-    # of the update listener, so clearing it cannot trigger a reload.
+    # Spend the opt-in on any load that reaches here, before the update listener exists, so clearing
+    # it cannot trigger a reload.
     clear_lossy_load_option(hass, entry)
     return repository
 
@@ -228,18 +210,8 @@ async def _async_load_repository(
 async def _async_settle_load(
     hass: HomeAssistant, repository: Repository, store: DomainStore
 ) -> None:
-    """Write the store back the way it was just read, when the file says otherwise.
-
-    After a lossy load, the unreadable rows would otherwise stay on disk and the
-    refusal return on the next restart; the same holds for an item whose
-    location is gone, which the load unplaced, and a location whose parent is gone,
-    which the load made a root. The rows this overwrites are in
-    the copy `repairs.py` took before it set the lossy-load option.
-
-    After a migration, the file still carries the older stamp and whatever that
-    schema saved, such as schema 1's item paths. Rewriting once here, after the
-    load report has been checked, shrinks the file on the first start, and a
-    store setup refused is never reached.
+    """Rewrite the store once when what was loaded differs from the file (lossy load, repaired
+    references, or a migration).
     """
 
     if not repository.last_load_report.has_corruption:
@@ -274,9 +246,7 @@ def _register_media_view(hass: HomeAssistant) -> None:
     try:
         hass.http.register_view(media_mod.HaventoryMediaView())
     except RuntimeError, ValueError:
-        # What aiohttp's router raises adding a route.
-        # WARNING, not ERROR: the inventory works without it, but every
-        # attachment on every card is a broken image until it is fixed.
+        # WARNING, not ERROR: the inventory works without the view, only attachments break.
         LOGGER.warning(
             "Failed to register the HAventory media view; attachments will not load",
             extra={"op": "media_register"},
@@ -292,17 +262,10 @@ def _register_media_view(hass: HomeAssistant) -> None:
 
 
 async def _async_sweep_orphaned_media(hass: HomeAssistant, repository: Repository) -> None:
-    """Delete attachment files no stored metadata references.
+    """Delete attachment files no stored metadata references; a failure costs disk, never setup.
 
-    At setup, the one moment the metadata is complete and nothing is mid-write.
-    A failure costs disk, not data, so it never stops the entry from loading.
-
-    The corrupt-store repair loads without the rows it could not read and then
-    rewrites the store clean, so from that boot on nothing here names their
-    files. For as long as its backup exists, the files of every item the backup
-    holds and the store does not are kept, so restoring the backup brings the
-    pictures and manuals back with the items. A backup that cannot be read
-    raises, which skips the sweep rather than guessing.
+    Files of items held only by the corrupt-store backup are kept so restoring it brings them back;
+    an unreadable backup skips the sweep.
     """
     try:
         if repository.get_counts()["items_total"] == 0:
@@ -371,13 +334,11 @@ async def _async_flush_pending_writes(hass: HomeAssistant, *, op: str) -> None:
 
 
 async def _async_teardown_entry(hass: HomeAssistant, *, op: str, release_panel: bool) -> None:
-    """Give up everything the config entry owns, in the order that keeps it safe.
+    """Release everything the entry owns: flush, notify subscribers, then the frontend
+    registrations.
 
-    The entry is already not loaded here, so every step goes through
-    `find_runtime` (see `runtime.py`). Flush while the repository is reachable,
-    tell subscribers while the registry lists them, then hand back the frontend
-    registrations. `release_panel` is false for a reload, which would otherwise
-    throw a browser on the panel back to the default dashboard.
+    The entry is already unloaded here, so this goes through `find_runtime`. `release_panel` is
+    false for a reload, which would otherwise send an open panel to the default dashboard.
     """
 
     await _async_flush_pending_writes(hass, op=op)
@@ -389,11 +350,7 @@ async def _async_teardown_entry(hass: HomeAssistant, *, op: str, release_panel: 
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry; the WebSocket commands refuse until setup runs again.
-
-    Home Assistant sets `disabled_by` before it unloads a disabled entry and
-    leaves it alone on a reload, which is how the two tell the panel apart.
-    """
+    """Unload a config entry; a disabled entry also releases the panel."""
 
     # Platforms first, while the repository the entities read is still there.
     unloaded = bool(await hass.config_entries.async_unload_platforms(entry, list(PLATFORMS)))
@@ -402,10 +359,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, _entry: ConfigEntry) -> None:
-    """Take back the Lovelace resource and module URL, then tear down as unload does.
-
-    The `Store` file is kept, so re-adding the integration restores the inventory.
-    """
+    """Remove the Lovelace resource and module URL, then tear down. The store file is kept."""
 
     await async_unregister_frontend_module(hass)
     await _async_teardown_entry(hass, op="remove", release_panel=True)

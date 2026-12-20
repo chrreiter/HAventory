@@ -1,22 +1,12 @@
-"""The persisted shapes: items, locations, statuses, attachments and reminders.
+"""The persisted shapes: items, locations, statuses, attachments and reminders. Free of I/O.
 
-Every shape is a frozen record: a write builds a new record and the repository
-swaps it in, because its indexes and its undo snapshot hold the old one.
-Assigning a field is a type error and raises at run time. The collections
-inside are tuples, except ``Item.custom_fields``: a ``dict`` typed ``Mapping``,
-so the checker refuses an edit while a record stays deep-copyable, which a
-read-only mapping proxy is not.
+Records are frozen: a write swaps in a new record, since indexes and undo snapshots hold the old
+one. Collections are tuples, except ``Item.custom_fields`` (a ``dict`` typed ``Mapping``, so records
+stay deep-copyable).
 
-Each shape's ``to_dict`` is the stored and exported form. An item is the
-exception: the store saves its ``stored_form()``, which leaves ``location_path``
-out, because a load derives the path from the location tree, and every key that
-holds the value its absence loads as (``ITEM_ROW_TEMPLATE``). ``from_dict``, or the
-``load_*`` / ``validate_*`` function beside a nested shape, reads it back and
-refuses a row no write path could have written, so a load drops and reports the
-row rather than guessing. An absent field reads as its default, so an older store
-loads without a migration.
-
-Free of I/O.
+``to_dict`` is the stored and exported form, except an item stores ``stored_form()``, which omits
+``location_path`` and default-valued keys (``ITEM_ROW_TEMPLATE``). Readers refuse a row no write
+could have written; an absent field reads as its default.
 """
 
 from __future__ import annotations
@@ -58,9 +48,7 @@ from .validation import (
     validate_status_slug,
 )
 
-# A status is an immutable slug; "ok" is the default. Not a Literal: the set of
-# slugs is data read from the store, so status checks take the live set as
-# `known_statuses`.
+# Slugs are data read from the store, not a Literal, so checks take the live `known_statuses`.
 ItemStatus = str
 ITEM_STATUSES: Final[tuple[ItemStatus, ...]] = ("ok", "missing", "needs_repair")
 DEFAULT_ITEM_STATUS: Final[ItemStatus] = "ok"
@@ -74,16 +62,14 @@ ATTACHMENT_KINDS: Final[tuple[AttachmentKind, ...]] = ("picture", "manual")
 
 @dataclass(frozen=True)
 class LocationPath:
-    """A location's path from the root, carried by the location and by its items.
-
-    Built from the tree, never read from an item row: the repository hands the
-    location's own object to every item in it.
+    """A location's path from the root, built from the tree and shared by the location and its
+    items.
 
     Attributes:
-        id_path: The location ids from root to leaf.
-        name_path: The location names from root to leaf.
-        display_path: Human-readable path (e.g., "Garage / Shelf A / Bin 3").
-        sort_key: Case-insensitive key suitable for lexicographic sorting.
+        id_path: Location ids from root to leaf.
+        name_path: Location names from root to leaf.
+        display_path: Human-readable path, e.g. "Garage / Shelf A / Bin 3".
+        sort_key: Case-insensitive sort key.
     """
 
     id_path: tuple[uuid.UUID, ...]
@@ -94,11 +80,8 @@ class LocationPath:
     _wire_form: dict[str, Any] | None = field(default=None, init=False, repr=False, compare=False)
 
     def wire_form(self) -> dict[str, Any]:
-        """``to_dict()``, built once per path and shared by every item body that carries it.
-
-        Every item in a location holds that location's path object, so a page
-        of items costs one dict per location rather than one per item. Shared,
-        not copied: a caller reads it and never edits it.
+        """``to_dict()``, built once per path and shared by every item in the location. Do not
+        mutate.
         """
 
         cached = self._wire_form
@@ -119,12 +102,8 @@ class LocationPath:
 
     @classmethod
     def from_dict(cls, data: object) -> LocationPath:
-        """Read back what ``to_dict`` wrote; ``None`` reads as the empty path.
-
-        ``sort_key`` is derived from ``display_path`` and the stored copy is
-        not read, so a key written under another normalization cannot outlive
-        the load. A non-object or a non-UUID ``id_path`` entry is refused, so a
-        load reports the row.
+        """Read back what ``to_dict`` wrote; ``None`` is the empty path. ``sort_key`` is
+        re-derived, not read.
         """
 
         if data is None:
@@ -156,11 +135,9 @@ class ContainerRef:
 
 @dataclass(frozen=True, slots=True)
 class Containment:
-    """Where an item inside other items is, derived from them and never saved.
+    """Where a contained item is, derived from its containers and never saved.
 
-    ``path`` runs from the outermost container to the one holding the item.
-    ``location_id`` and ``area_id`` are the outermost container's own
-    placement, which the item takes as its own.
+    ``path`` runs outermost first; ``location_id`` and ``area_id`` are the outermost container's.
     """
 
     path: tuple[ContainerRef, ...]
@@ -191,10 +168,8 @@ class Location:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any], *, fallback_id: str | None = None) -> Location:
-        """Read back what ``to_dict`` wrote, refusing a row no write path wrote.
-
-        ``fallback_id`` is the key the row was stored under, for a row with no
-        ``id``.
+        """Read back what ``to_dict`` wrote. ``fallback_id`` is the storage key, for a row with
+        no ``id``.
         """
 
         parent_id = data.get("parent_id")
@@ -214,10 +189,8 @@ class Location:
 
 @dataclass(frozen=True)
 class StatusDefinition:
-    """One entry of the store's ``statuses`` collection.
-
-    Items store the immutable ``slug``, so renaming the ``label`` never rewrites
-    an item. ``order`` is display order alone.
+    """One status definition. Items store the immutable ``slug``, so renaming ``label`` rewrites
+    nothing.
     """
 
     slug: str
@@ -252,10 +225,8 @@ class ReminderInterval:
     count: int
 
 
-# Slotted, with the memos declared as fields that ``__init__`` sets to ``None``:
-# a filter or sort reads a few attributes of every item, and an attribute added
-# to a plain instance after construction makes every read of that instance
-# slower, which at ten thousand items cost more than the memos saved.
+# Slotted, with memos declared as fields: attributes added after construction slow every read, which
+# costs more than the memos save at 10k items.
 @dataclass(frozen=True, slots=True)
 class Item:
     """Persisted shape for an inventory item."""
@@ -272,18 +243,15 @@ class Item:
     checkout_note: str | None = None
     inspection_date: str | None = None  # YYYY-MM-DD
     inspection_note: str | None = None
-    # `reminder_date` is the next occurrence nobody has marked done, and what a
-    # bump advances. `reminder_anchor` is what the series is counted from, and a
-    # bump leaves it alone, so a series anchored on the 31st returns to the 31st
-    # in every month that has one. Neither exists without the other.
+    # `reminder_date` is the next unmarked occurrence and moves on a bump; `reminder_anchor` stays,
+    # so a 31st series returns to the 31st. Both or neither.
     reminder_date: str | None = None  # YYYY-MM-DD
     reminder_anchor: str | None = None  # YYYY-MM-DD
     reminder_interval: ReminderInterval | None = None
     reminder_note: str | None = None
     location_id: uuid.UUID | None = None
-    # An item sits in a location, directly in an area, inside another item, or
-    # nowhere: one at a time. In a location its area is the location tree's, so
-    # this stays None then.
+    # One placement at a time: location, area, container or none. In a location the area comes from
+    # the tree, so this is None.
     area_id: str | None = None
     # The item this one sits inside. Its place is then the container's, which
     # `containment` carries.
@@ -299,29 +267,21 @@ class Item:
     updated_at: str = field(default_factory=iso_utc_now)
     version: int = 1
     location_path: LocationPath = EMPTY_LOCATION_PATH
-    # Derived from the containers on every write and load, never saved; None
-    # while `container_id` is. For an item inside another, `location_path` is
-    # the outermost container's.
+    # Derived on every write and load, never saved; None while `container_id` is.
     containment: Containment | None = None
     # Absent from ItemCreate / ItemUpdate: only the attachment commands write it.
     attachments: tuple[AttachmentMeta, ...] = ()
-    # What `stored_form`, `search_text` and `name_sort_key` built. Outside
-    # equality, `repr` and the serialized shape; `dataclasses.replace` starts
-    # them over at `None`.
+    # Memos for `stored_form`, `search_text` and `name_sort_key`. Excluded from equality and `repr`;
+    # reset by `dataclasses.replace`.
     _stored_form: dict[str, Any] | None = field(default=None, init=False, repr=False, compare=False)
     _search_text: str | None = field(default=None, init=False, repr=False, compare=False)
     _name_sort_key: str | None = field(default=None, init=False, repr=False, compare=False)
 
     def with_location_path(self, path: LocationPath) -> Item:
-        """This item under a recomputed path; nothing else changes.
+        """This item under a recomputed path.
 
-        A location rename rewrites the path of every item below it, so this
-        copies the fields rather than calling ``__init__``: ``dataclasses.replace``
-        on a frozen record costs several times as much, and a path built from the
-        tree needs no re-check. The search text reads the path, so the copy
-        starts it over; the saved form leaves the path out and the folded name
-        never read it, so both carry across, and a rename's save writes the
-        rows below it without building them again.
+        Copies fields directly because `dataclasses.replace` is much slower across a large rename.
+        The search text memo is reset; the stored form and name key carry over.
         """
 
         moved = object.__new__(Item)
@@ -343,9 +303,8 @@ class Item:
 
     @property
     def placed_area_id(self) -> str | None:
-        """The area the item stands in directly or through its outermost container.
-
-        ``None`` for an item in a location, whose area is its tree's.
+        """The item's area, direct or through its outermost container; ``None`` when in a
+        location.
         """
 
         if self.container_id is None:
@@ -357,29 +316,17 @@ class Item:
         return self.containment.path if self.containment is not None else ()
 
     def with_containment(self, containment: Containment | None, path: LocationPath) -> Item:
-        """This item inside re-derived containers; nothing saved changes.
-
-        A container's rename or move reaches every item inside it this way, so
-        ``version`` and ``updated_at`` stay put, as they do for a location rename.
-        """
+        """This item under re-derived containment; ``version`` and ``updated_at`` stay put."""
 
         moved = self.with_location_path(path)
         object.__setattr__(moved, "containment", containment)
         return moved
 
     def stored_form(self) -> dict[str, Any]:
-        """The saved row, built once per record: ``to_dict()`` less what a load restores.
+        """The saved row, memoized: ``to_dict()`` minus ``location_path`` and default-valued keys.
 
-        The path is left out because the store derives it from the location
-        tree on load; the row's ``location_id`` and the location rows carry
-        everything it is built from. A field holding the value an absent key
-        loads as is left out too (``ITEM_ROW_TEMPLATE``), so most of a typical
-        row is never written; ``full_item_row`` puts the keys back. A save
-        writes every item, and building each dict again is most of what saving
-        a large inventory costs; ``serialize_item`` builds the wire body from
-        it for the same reason. The record is frozen and a write swaps in a new
-        one, so the dict stays true while this record is held. Shared, not
-        copied: a caller reads it and never edits it.
+        Rebuilding rows is most of a large save's cost. Valid while the frozen record is held;
+        shared, do not mutate.
         """
 
         cached = self._stored_form
@@ -389,11 +336,8 @@ class Item:
         return cached
 
     def search_text(self) -> str:
-        """The folded text a ``q`` query is matched against, built once per record.
-
-        Name, description, category, location path, container names, tags and
-        the three function notes, folded the way
-        ``normalize_text_for_sort`` folds the query.
+        """The folded text ``q`` matches against, memoized: name, description, category, path,
+        container names, tags and notes.
         """
 
         cached = self._search_text
@@ -417,11 +361,7 @@ class Item:
         return cached
 
     def name_sort_key(self) -> str:
-        """The name folded as a name sort orders it, built once per record.
-
-        Folding an accented name is most of what sorting by name costs, and
-        the sort and the cursor scan both read it for every item.
-        """
+        """The folded name for name sorting, memoized; folding is most of a name sort's cost."""
 
         cached = self._name_sort_key
         if cached is None:
@@ -430,12 +370,7 @@ class Item:
         return cached
 
     def to_dict(self) -> dict[str, Any]:
-        """The exported shape: the saved row plus ``location_path``.
-
-        An export stays readable on its own, so it carries the path the store
-        leaves out. The wire adds ``effective_area_id`` as well, in
-        ``serialization.serialize_item``.
-        """
+        """The exported shape: the saved row plus ``location_path``."""
 
         row = self._row()
         # The exported order puts the path before the attachments.
@@ -496,17 +431,9 @@ class Item:
     ) -> Item:
         """Read back what ``to_dict`` wrote, refusing a row no write path wrote.
 
-        ``fallback_id`` is the key the row was stored under, for a row with no
-        ``id``. ``known_statuses`` has to be the live set, or every item on a
-        custom status would be rewritten to the default.
-
-        An absent field reads as its default, so an older store loads without a
-        migration. A malformed name, id, link or attachment entry raises, so a
-        load drops and reports the row. A saved ``location_path`` is not read:
-        the item carries its location's own path object out of
-        ``locations_by_id``, and the empty path when that does not hold its
-        location. ``containment`` is left unset: the repository derives it, and
-        a contained item's path, from the other items.
+        ``known_statuses`` must be the live set, or custom statuses fall back to the default. A
+        stored ``location_path`` is ignored; the path comes from ``locations_by_id``.
+        ``containment`` is left for the repository to derive.
         """
 
         raw_location_id = data.get("location_id")
@@ -572,11 +499,9 @@ class Item:
         )
 
 
-# Every key of a full item row, in `Item._row` order, with the value `Item.from_dict`
-# reads when the key is absent. A stored row leaves out a key holding that value;
-# the keys in `_ALWAYS_SAVED` have no such value and are always written. Each
-# default here has to be exactly what a load of the absent key produces, which
-# `tests/test_serialized_shapes.py` pins, or a save and load would change the item.
+# Every full item row key, in `Item._row` order, with the value a load gives when absent. Stored
+# rows omit keys at that value; `_ALWAYS_SAVED` keys are always written.
+# `tests/test_serialized_shapes.py` pins these.
 ITEM_ROW_TEMPLATE: Final[Mapping[str, Any]] = MappingProxyType(
     {
         "id": None,
@@ -616,12 +541,8 @@ _FULL_ROW_TEMPLATE: Final = dict(ITEM_ROW_TEMPLATE)
 
 
 def full_item_row(stored: Mapping[str, Any]) -> dict[str, Any]:
-    """A stored item row with every key it leaves out put back at its default.
-
-    The wire and an import's view of the store read every key. Keys come out
-    in the full row's order; the values the stored row holds are shared, not
-    copied, as ``stored_form`` hands them out. An empty list or dict is built
-    new for each row, so no two rows share one.
+    """A stored row with omitted keys restored, in full-row order. Values are shared; empty
+    collections are new per row.
     """
 
     row = {**_FULL_ROW_TEMPLATE, **stored}
@@ -653,11 +574,8 @@ def validate_item_status(
     known_statuses: Collection[str] = ITEM_STATUSES,
     default: ItemStatus | None = None,
 ) -> ItemStatus:
-    """Return ``value`` when it is one of the live statuses, or refuse it.
-
-    Non-nullable: ``None`` is refused like any unknown value. A load path passes
-    ``default`` to read an absent or unknown stored status tolerantly, and must
-    pass the store's own ``known_statuses`` alongside it.
+    """Return ``value`` if it is a live status. ``None`` is refused; a load passes ``default``
+    with the store's ``known_statuses``.
     """
 
     if isinstance(value, str) and value in known_statuses:
@@ -740,10 +658,7 @@ def seed_status_definitions() -> dict[str, StatusDefinition]:
 
 
 def validate_attachment_meta(value: object) -> AttachmentMeta:
-    """Build an :class:`AttachmentMeta` from a stored/incoming mapping.
-
-    The id is also the file's name under the media root, hence UUID v4 only.
-    """
+    """Build an :class:`AttachmentMeta`. The id is the file name on disk, hence UUID v4 only."""
 
     if not isinstance(value, dict):
         raise ValidationError("attachment must be an object")
@@ -819,10 +734,8 @@ def load_related_ids(value: object) -> tuple[uuid.UUID, ...]:
 
 
 def load_attachments(value: object) -> tuple[AttachmentMeta, ...]:
-    """Read a stored ``attachments`` list; a missing or non-list value reads as none.
-
-    A malformed entry raises rather than being dropped: dropping it would lose
-    the only reference to a file on disk, which the orphan sweep then deletes.
+    """Read a stored ``attachments`` list. A malformed entry raises: dropping it would let the
+    orphan sweep delete the file.
     """
 
     if not isinstance(value, list):
@@ -831,10 +744,7 @@ def load_attachments(value: object) -> tuple[AttachmentMeta, ...]:
 
 
 def validate_reminder_interval(value: object) -> ReminderInterval | None:
-    """Validate `{unit, count}` into a `ReminderInterval`, or none.
-
-    A count below 1 is refused: its occurrences would never advance.
-    """
+    """Validate `{unit, count}` into a `ReminderInterval`, or none. Count must be at least 1."""
 
     if value is None:
         return None
@@ -881,10 +791,7 @@ def validate_reminder_rules(
 
 
 def load_reminder_anchor(value: object, *, reminder_date: str | None) -> str | None:
-    """Read a stored series anchor; an absent, unreadable or later one reads as the date.
-
-    An anchor after its date describes no series this build can walk.
-    """
+    """Read a stored anchor; an absent, unreadable or later one reads as the date."""
 
     if reminder_date is None:
         return None
@@ -897,11 +804,8 @@ def load_reminder_anchor(value: object, *, reminder_date: str | None) -> str | N
 
 
 def load_note(value: object, *, in_use: bool) -> str | None:
-    """Read a stored note; one no write could have left reads as none.
-
-    That is a note on a function the item does not use, and one the note rule
-    refuses. Dropping the note keeps the row, unlike a malformed link or
-    attachment, whose loss would take something else with it.
+    """Read a stored note; a note on an unused function reads as none rather than dropping the
+    row.
     """
 
     if not in_use:

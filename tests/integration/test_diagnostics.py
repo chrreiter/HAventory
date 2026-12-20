@@ -1,9 +1,4 @@
-"""Integration: the diagnostics platform, downloaded the way a user downloads it.
-
-This goes through the real HTTP endpoint the ⋮ menu links to, so it shows that
-Home Assistant finds the diagnostics platform without a manifest entry and that
-the payload survives Home Assistant's own JSON encoder.
-"""
+"""Integration: diagnostics through the real HTTP endpoint and Home Assistant's JSON encoder."""
 
 from __future__ import annotations
 
@@ -124,10 +119,7 @@ async def test_the_download_reports_shape_and_never_content(
 async def test_an_entry_whose_setup_failed_still_downloads(
     hass: HomeAssistant, hass_storage: dict, hass_client, monkeypatch, tmp_path
 ) -> None:
-    """Home Assistant offers the download on a failed entry, which is when it is wanted most.
-
-    A missing card bundle is the first answer to "the card will not render".
-    """
+    """Diagnostics download on a failed entry, reporting a missing card bundle."""
 
     data = {**_store_data(), "schema_version": CURRENT_SCHEMA_VERSION + 1}
     hass_storage[STORAGE_KEY] = stored_payload(data)

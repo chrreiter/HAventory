@@ -1,12 +1,7 @@
 """Canonical UTC timestamps and the household's local day.
 
-Every stored timestamp is the fixed-width ``YYYY-MM-DDTHH:MM:SSZ``, so string
-order is chronological order: sorting and the range filters compare them as
-strings, and ``is_canonical_utc_timestamp`` keeps any other ISO form out.
-
-Dates are not timestamps. ``today_local_date`` is the day in Home Assistant's
-configured time zone, and every due, overdue and reminder count measures against
-it rather than against the UTC date.
+Stored timestamps are fixed-width ``YYYY-MM-DDTHH:MM:SSZ``, so string order is chronological. Date
+counts use ``today_local_date``, not the UTC date.
 """
 
 from __future__ import annotations
@@ -39,10 +34,8 @@ def monotonic_timestamp_after(previous_ts: str) -> str:
 
 
 def is_canonical_utc_timestamp(ts: object) -> TypeGuard[str]:
-    """Return True when ``ts`` is exactly the canonical YYYY-MM-DDTHH:MM:SSZ form.
-
-    The separators are checked by position: ``datetime.fromisoformat`` alone
-    accepts forms that would compare wrong against canonical timestamps.
+    """True when ``ts`` is exactly YYYY-MM-DDTHH:MM:SSZ; ``fromisoformat`` alone accepts forms
+    that compare wrong.
     """
 
     if not (
@@ -62,10 +55,5 @@ def is_canonical_utc_timestamp(ts: object) -> TypeGuard[str]:
 
 
 def today_local_date() -> date:
-    """Today in Home Assistant's configured time zone.
-
-    Every date count, chip and reminder bump measures against this one day.
-    `dt_util.now()` reads the zone Home Assistant configured, so no `hass` is
-    needed.
-    """
+    """Today in Home Assistant's configured time zone."""
     return dt_util.now().date()

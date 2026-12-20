@@ -7,16 +7,13 @@ DOMAIN: str = "haventory"
 # release-please rewrites the literal on the annotation; it must match manifest.json.
 INTEGRATION_VERSION: str = "0.13.0"  # x-release-please-version
 
-# -----------------------------
-# Config-entry options
-# -----------------------------
-# The card heading; a dashboard's own `title:` still wins over it.
+# --- Config-entry options ---
+# The card heading; a dashboard's own `title:` wins.
 CONF_CARD_TITLE: str = "card_title"
 DEFAULT_CARD_TITLE: str = "HAventory"
 
-# The pills the card and the panel offer; a dashboard's `quick_filters:` still
-# wins for that card. Must match `QUICK_FILTER_KEYS` in
-# `cards/haventory-card/src/ui/quick-filters.ts` (pinned by a test).
+# A dashboard's `quick_filters:` wins for that card. Must match `QUICK_FILTER_KEYS` in the card's
+# `ui/quick-filters.ts` (pinned by a test).
 CONF_QUICK_FILTERS: str = "quick_filters"
 QUICK_FILTER_KEYS: tuple[str, ...] = (
     "total",
@@ -49,11 +46,8 @@ DEFAULT_TODO_ENTITY_ID: str = ""
 TODO_LINKS_STORAGE_KEY: str = "haventory_todo_links"
 TODO_LINKS_STORAGE_VERSION: int = 1
 
-# -----------------------------
-# Repairs
-# -----------------------------
-# Constant ids, so a repeat refusal updates one card; each is also the
-# `translation_key` under `issues` in `strings.json`.
+# --- Repairs ---
+# Constant ids, so a repeat refusal updates one issue; each is also its `translation_key`.
 ISSUE_SCHEMA_DOWNGRADE: str = "schema_downgrade"
 ISSUE_CORRUPT_SCHEMA_VERSION: str = "corrupt_schema_version"
 ISSUE_CORRUPT_STORE: str = "corrupt_store"
@@ -70,11 +64,9 @@ CONF_ALLOW_LOSSY_LOAD: str = "allow_lossy_load"
 # Where that repair copies the raw store before the lossy load.
 CORRUPT_BACKUP_STORAGE_KEY: str = "haventory_store_corrupt_backup"
 
-# -----------------------------
-# Item attachments
-# -----------------------------
-# Under the config directory, so backups carry them, but outside the package
-# (replaced on upgrade) and `<config>/www` (served without authentication).
+# --- Item attachments ---
+# Under the config directory so backups carry them, outside the package and the unauthenticated
+# `<config>/www`.
 MEDIA_SUBDIR: str = "haventory/attachments"
 
 # Both ids are matched against stored metadata before any path is built.
@@ -104,17 +96,13 @@ MEDIA_SIZE_THUMB: str = "thumb"
 THUMBNAIL_MAX_EDGE: int = 256
 THUMBNAIL_QUALITY: int = 80
 
-# **Bump this when an existing tile must not survive an encoder change**: the
-# sweep at the next setup removes the previous generation's files. Generation 1
-# is `.thumb.webp`, with no number.
+# Bump when existing thumbnails must not survive an encoder change; setup sweeps older generations.
+# Generation 1 is `.thumb.webp`.
 THUMBNAIL_GENERATION: int = 2
 THUMBNAIL_SUFFIX: str = f".thumb{THUMBNAIL_GENERATION}.webp"
 
-# -----------------------------
-# Status appearance
-# -----------------------------
-# Tokens the card resolves against the theme; the card holds the only copy of
-# what each looks like, and a test pins the two vocabularies together.
+# --- Status appearance ---
+# Theme tokens the card resolves; a test pins both vocabularies together.
 STATUS_COLORS: tuple[str, ...] = (
     "neutral",
     "neutral_strong",
@@ -144,19 +132,15 @@ STATUS_ICONS: tuple[str, ...] = (
 )
 DEFAULT_STATUS_ICON: str = "check"
 
-# -----------------------------
-# Entity platforms
-# -----------------------------
+# --- Entity platforms ---
 PLATFORMS: tuple[Platform, ...] = (Platform.SENSOR, Platform.CALENDAR)
 
 # Constant rather than entry-scoped (single entry); it pins `calendar.haventory`.
 CALENDAR_UNIQUE_ID: str = "haventory_calendar"
 
 
-# -----------------------------
-# Home Assistant bus events
-# -----------------------------
-# Fired after the durable write. Payload shapes: docs/data_shapes.md.
+# --- Home Assistant bus events ---
+# Fired after the durable write. Payloads: docs/data_shapes.md.
 EVENT_ITEM_CHANGED: str = "haventory_item_changed"
 EVENT_LOW_STOCK: str = "haventory_low_stock"
 

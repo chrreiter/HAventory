@@ -1,15 +1,7 @@
-"""The promoted inventory counts as sensor entities on one HAventory device.
+"""The promoted inventory counts as sensors on one HAventory device.
 
-Push only — no coordinator and no polling. Two things move a state: a mutation,
-through the dispatcher signal `events.py` sends, and the instance's local
-midnight, for the counts that are derived from the calendar and so change with
-no mutation at all. `SENSOR_DESCRIPTIONS`, below, is the catalog; nothing here is
-per-count.
-
-The signal carries the counts computed once for the write, and each entity
-keeps the value it last read. Every sensor reading `Repository.get_counts()`
-itself would walk the inventory once per entity per write. The value cannot go
-stale, because the two triggers above are the only things that move a count.
+Push only: a mutation's dispatcher signal and local midnight move a state. The signal carries the
+counts computed once per write, so entities never walk the inventory themselves.
 """
 
 from __future__ import annotations
@@ -37,11 +29,7 @@ from .runtime import find_runtime
 
 @dataclass(frozen=True, kw_only=True)
 class HaventorySensorEntityDescription(SensorEntityDescription):
-    """One inventory count exposed as a sensor.
-
-    ``key`` is a key of ``Repository.get_counts()``; ``date_derived`` counts also
-    move at local midnight.
-    """
+    """One count exposed as a sensor. ``date_derived`` counts also move at local midnight."""
 
     date_derived: bool = False
 
@@ -101,11 +89,8 @@ def device_info(entry: ConfigEntry) -> DeviceInfo:
         identifiers={(DOMAIN, entry.entry_id)},
         name="HAventory",
         manufacturer="HAventory",
-        # No model line: the device page prints it as stored and the registry has
-        # no translation for it, so any word would read English on a German
-        # install. `None` rather than an omitted key, because the registry leaves
-        # an omitted field as stored and a device registered with a model would
-        # keep showing it.
+        # No model line, since it would show untranslated. `None`, not omitted, or a previously
+        # stored model would stay.
         model=None,
         sw_version=INTEGRATION_VERSION,
         entry_type=DeviceEntryType.SERVICE,

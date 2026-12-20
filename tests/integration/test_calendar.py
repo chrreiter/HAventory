@@ -1,8 +1,5 @@
-"""Integration: `calendar.haventory` on the HAventory device.
-
-Covers the reserved entity_id, the `unique_id` and the state transitions of the
-entity as Home Assistant registers it. The projection
-the entity wraps is tested on its own (`tests/test_calendar_projection.py`).
+"""Integration: `calendar.haventory` entity id, `unique_id` and state transitions. The projection
+has its own tests.
 """
 
 from __future__ import annotations
@@ -97,10 +94,7 @@ async def test_async_get_events_projects_both_dated_fields(
 async def test_the_summaries_are_written_in_the_servers_language(
     hass: HomeAssistant, setup_entry
 ) -> None:
-    """Both surfaces the text reaches, in German: the event a calendar card
-    lists and the `message` attribute a notification automation templates.
-
-    The patterns come from `translations/de.json` through Home Assistant's own
+    """German summaries in both the event and the `message` attribute, via Home Assistant's
     loader.
     """
 
@@ -132,12 +126,7 @@ async def test_the_summaries_are_written_in_the_servers_language(
 async def test_checking_an_item_out_due_today_turns_the_calendar_on(
     hass: HomeAssistant, setup_entry
 ) -> None:
-    """A mutation repaints the entity with no polling and no time travel.
-
-    `on` means an event is running now, which for an all-day occurrence means
-    today's — `test_an_upcoming_date_is_announced_while_the_state_stays_off`
-    covers the other half.
-    """
+    """A mutation repaints the entity with no polling; `on` means today's event is running."""
 
     await setup_entry()
     assert hass.states.get(ENTITY_ID).state == "off"
@@ -224,12 +213,8 @@ async def test_unload_removes_the_entity(hass: HomeAssistant, setup_entry) -> No
 async def test_a_location_rename_reaches_the_calendar_at_once(
     hass: HomeAssistant, setup_entry, ws_connect
 ) -> None:
-    """The event description is the item's stored path, held in a cached state.
-
-    Nothing invalidated that state on a rename, so `calendar.haventory` kept
-    announcing the old path until local midnight or until some item happened to
-    be edited — and the README's own automation example templates exactly this
-    attribute to say where the item is.
+    """A rename updates the event description, which automations template to say where the item
+    is.
     """
 
     await setup_entry()
@@ -292,10 +277,8 @@ async def test_an_item_directly_in_an_area_is_described_by_the_areas_name(
 async def test_a_write_repaints_the_calendar_without_sorting_the_inventory(
     hass: HomeAssistant, setup_entry, monkeypatch
 ) -> None:
-    """Home Assistant reads `event` several times per state write, once per write.
-
-    The projection orders its own events, so a sorted copy of the inventory on
-    each read would be a name sort over every item, several times per write.
+    """Home Assistant reads `event` several times per state write; the inventory is walked once
+    and unsorted.
     """
 
     from custom_components.haventory import repository as repository_mod  # noqa: PLC0415

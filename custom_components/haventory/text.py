@@ -1,11 +1,7 @@
 """Text folding for search and sort.
 
-``normalize_text_for_sort`` is the one normalization both sides of a search go
-through, and the key a name sorts under, so "case-insensitive, accent-insensitive"
-means the same thing in a query, a stored path and an import's name match.
-
-``LocationPath.from_dict`` re-derives its ``sort_key`` from the display path on
-load, so a change to the fold reaches stored paths without a migration.
+``normalize_text_for_sort`` folds both sides of a search and the name sort key.
+``LocationPath.from_dict`` re-derives ``sort_key`` on load, so a fold change needs no migration.
 """
 
 from __future__ import annotations
@@ -31,20 +27,15 @@ _LATIN_FOLDS: Final = str.maketrans(
 
 
 def normalize_text_for_sort(text: str) -> str:
-    """Case- and accent-folded, whitespace-collapsed text for sorting and search.
-
-    The one normalization both sides of a search go through, so
-    "case-insensitive, accent-insensitive" means the same thing on each.
-    Only combining marks are dropped: a letter of any script stays, so a
-    Cyrillic or CJK query still has words to match with.
+    """Case- and accent-folded, whitespace-collapsed text. Only combining marks are dropped, so
+    any script still matches.
     """
 
     if not text:
         return ""
     if not text.isascii():
-        # Folded before the split because the fold can itself emit a mark
-        # ("İ" becomes "i" plus a combining dot), and once more on return
-        # because a compatibility form can decompose into capitals.
+        # Fold before the split (folding can emit a mark, e.g. "İ") and again on return
+        # (compatibility forms can decompose into capitals).
         decomposed = unicodedata.normalize("NFKD", text.casefold().translate(_LATIN_FOLDS))
         stripped = "".join(char for char in decomposed if not unicodedata.combining(char))
         # Recomposed so Hangul is matched and sorted by syllable, not by jamo.

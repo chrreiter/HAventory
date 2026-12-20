@@ -1,9 +1,4 @@
-"""Tests for HAventory models and helpers.
-
-Scenarios cover creation defaults, invalid payloads, tag normalization, field
-clearing via updates, denormalized location path generation, attachment
-metadata, and status definitions.
-"""
+"""Tests for HAventory models and helpers."""
 
 from __future__ import annotations
 
@@ -105,13 +100,7 @@ def test_tag_normalization_and_update_clears_fields() -> None:
     ],
 )
 def test_a_tags_value_that_is_not_a_list_of_strings_is_refused(value: object) -> None:
-    """The type is checked before the list is iterated.
-
-    A string iterates as its characters, so `tags: "chisel"` would store six
-    one-letter tags — a write the caller never asked for, from a type slip that
-    nothing else on the path can catch. An entry that is not a string is the
-    same slip one level down.
-    """
+    """Tags must be a list of strings; a bare string would store one tag per character."""
 
     with pytest.raises(ValidationError, match="tags must be a list of strings"):
         validate_tags(value)
@@ -153,12 +142,7 @@ def test_denormalized_location_path_generation() -> None:
 
 
 def test_the_chain_walk_ends_on_a_loop_instead_of_following_it() -> None:
-    """A store edited into a cycle must not cost the walk more than the cycle.
-
-    Every walk up the parent chain shares this one, including the ones the
-    item-index path takes on each mutation, so a loop has to end the walk
-    rather than spin in it.
-    """
+    """A cyclic store ends the parent walk rather than spinning."""
 
     first_id = str(uuid.uuid4())
     second_id = str(uuid.uuid4())
@@ -180,11 +164,7 @@ def test_the_chain_walk_ends_on_a_loop_instead_of_following_it() -> None:
     ],
 )
 def test_a_chain_that_reaches_no_root_is_refused(parent_id: str | None, message: str) -> None:
-    """A path is stored on every item under the node, so a partial one is refused.
-
-    The two ways a chain fails to reach a root are named apart: a parent no
-    location carries, and a parent the walk has already passed.
-    """
+    """A chain that does not reach a root is refused, naming a missing parent apart from a loop."""
 
     leaf_id = str(uuid.uuid4())
     missing_id = str(uuid.uuid4())
@@ -218,11 +198,7 @@ def test_monotonic_timestamp_after_strictly_increases() -> None:
 
 
 def test_monotonic_timestamp_after_steps_past_a_timestamp_in_the_future() -> None:
-    """A stamp the clock has not reached is stepped past by one second.
-
-    The path a store written on a machine whose clock ran ahead reaches, and the
-    one an item edited twice in the same second reaches.
-    """
+    """A stamp ahead of the clock is stepped past by one second."""
 
     ahead = "2999-01-01T00:00:00Z"
 
@@ -233,11 +209,8 @@ def test_monotonic_timestamp_after_steps_past_a_timestamp_in_the_future() -> Non
 
 
 def test_monotonic_timestamp_after_reads_the_clock_itself() -> None:
-    """One argument, so there is no clock the function can be told and ignore.
-
-    A caller-supplied "now" was read on the fast path only and dropped on the
-    other — exactly the input a caller passing it would be trying to control.
-    Whoever needs one brings it back with the behaviour on both paths.
+    """One argument, so there is no caller "now" to be honoured on one path and ignored on the
+    other.
     """
 
     with pytest.raises(TypeError):
@@ -312,11 +285,7 @@ def _item_payload_with_date(field: str, value: str) -> dict:
 def test_a_refused_date_names_the_field_that_carried_it(
     field: str, value: str, message: str
 ) -> None:
-    """The message is all a script or import author gets to work from.
-
-    It also pins the two texts themselves: all three fields share them, so a
-    reworded refusal changes what every automation surface reports.
-    """
+    """The refusal messages are pinned, since every automation surface reports them."""
 
     with pytest.raises(ValidationError) as refusal:
         create_item_from_create(_item_payload_with_date(field, value))
@@ -512,11 +481,7 @@ def test_a_malformed_status_definition_is_rejected(overrides: dict) -> None:
 
 
 def test_a_literal_colour_is_accepted_beside_the_tokens() -> None:
-    """A household wanting its own colour is not confined to the ten.
-
-    The ten stay the offered palette; a `#rrggbb` is the escape hatch beside
-    them, and the card derives the ink for it rather than looking one up.
-    """
+    """A `#rrggbb` colour is accepted beside the ten tokens."""
 
     doc = {"slug": "lent_out", "label": "Lent out", "order": 0, "color": "#2F6F4F"}
 
@@ -546,13 +511,7 @@ def test_every_colour_has_a_light_and_a_strong_variant() -> None:
 
 
 def test_a_stored_reminder_without_an_anchor_reads_as_its_own_date() -> None:
-    """A store written before the anchor existed carries none, and nothing rewrites it.
-
-    Before the anchor was stored, `reminder_date` was both the next occurrence
-    and the series origin, because a bump wrote one over the other. Reading the
-    absent anchor as the date is what keeps such a series walking; without it a
-    stored reminder would come back with no origin at all.
-    """
+    """An absent anchor reads as the date, as stores from before the anchor need."""
 
     item = Item.from_dict(
         {
@@ -702,12 +661,7 @@ def test_an_update_naming_neither_half_leaves_the_reminder_alone() -> None:
     "stored", [None, {}, {"unit": "months"}, {"unit": "aeons", "count": 1}, "monthly", 3]
 )
 def test_an_unreadable_stored_interval_loads_as_none(stored: object) -> None:
-    """The load path keeps the item and the anchor; only the recurrence is lost.
-
-    Strict on the way in (`validate_reminder_interval`), tolerant on the way
-    back out: refusing a whole store over one unreadable recurrence would cost
-    more than the recurrence is worth.
-    """
+    """An unreadable recurrence loses only the recurrence on load; the item and anchor stay."""
 
     assert load_reminder_interval(stored) is None
 

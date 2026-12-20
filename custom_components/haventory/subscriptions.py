@@ -1,15 +1,7 @@
 """The subscription registry and the fan-out that writes events onto the wire.
 
-`haventory/subscribe` records a topic and its filters against the connection
-that asked; every announcement is matched against those filters here. The
-registry is a field of the runtime, so it goes when the config entry does.
-
-A mutation announces through `events.py`, never through this module directly:
-that door also fires the bus event and repaints the entities.
-
-Delivery is best-effort: a broadcast runs after the mutation is persisted, so a
-failure on one connection must not reach the client whose command succeeded,
-nor stop the fan-out reaching the others.
+Mutations announce through `events.py`, never here directly. Delivery is best-effort: a failure on
+one connection must not reach the writer or stop the fan-out.
 """
 
 from __future__ import annotations
@@ -33,11 +25,9 @@ LOGGER = context_logger(__name__)
 def open_subscriptions(
     hass: HomeAssistant,
 ) -> dict[websocket_api.ActiveConnection, dict[int, Subscription]]:
-    """The open subscriptions, or an empty map when no runtime holds any.
-
-    Not a WeakKeyDictionary: HA's `ActiveConnection` cannot be weakly
-    referenced. Resolved without the loaded check, because a connection's close
-    callback can fire long after the entry went and must not raise.
+    """The open subscriptions, or an empty map. Not weak-keyed (`ActiveConnection` cannot be
+    weakly referenced), and no loaded check, since close callbacks can fire after the entry is
+    gone.
     """
 
     runtime = find_runtime(hass)
@@ -56,8 +46,7 @@ def register_subscription(
 
     open_subscriptions(hass).setdefault(conn, {})[sub_id] = sub
     _register_close_listener(hass, conn)
-    # HA core's `unsubscribe_events`, which the frontend's `subscribeMessage`
-    # tears down through, pops and calls this entry; without it every teardown
+    # Core's `unsubscribe_events` pops and calls this entry; without it every frontend teardown
     # answers `not_found`.
     conn.subscriptions[sub_id] = functools.partial(_drop_subscription, hass, conn, sub_id)
 
@@ -95,11 +84,8 @@ def _drop_subscription(
 
 
 def _register_close_listener(hass: HomeAssistant, conn: websocket_api.ActiveConnection) -> None:
-    """Have the connection drop its subscriptions when it closes.
-
-    HA calls every ``conn.subscriptions`` value on disconnect. The string key is
-    the idempotency marker: it cannot collide with HA's integer ids, and the
-    slotted ``ActiveConnection`` refuses an attribute set on it.
+    """Drop the connection's subscriptions on close. The string key cannot collide with HA's
+    integer ids and marks registration as done.
     """
 
     if "haventory/cleanup" not in conn.subscriptions:
@@ -109,11 +95,7 @@ def _register_close_listener(hass: HomeAssistant, conn: websocket_api.ActiveConn
 
 
 def _subscription_location_ids(sub: Subscription) -> list[str]:
-    """The locations a subscription is scoped to, scalar and list unioned.
-
-    The rule ``query.selected_location_ids`` applies to an ``ItemFilter``. The
-    list arrives validated; the scalar is whatever the client sent.
-    """
+    """The locations a subscription is scoped to: scalar and list unioned."""
 
     selection: list[str] = []
     scalar = sub.get("location_id")
@@ -234,11 +216,7 @@ def broadcast_event(
 
 
 def broadcast_counts(hass: HomeAssistant, counts: dict[str, Any] | None = None) -> None:
-    """Send the whole counts object on the `stats` topic.
-
-    ``counts`` is a set the caller has already computed after the write;
-    without one, they are computed here.
-    """
+    """Send the whole counts object on `stats`; computed here when ``counts`` is not given."""
 
     if counts is not None:
         counts_payload = counts
@@ -258,17 +236,13 @@ def broadcast_counts(hass: HomeAssistant, counts: dict[str, Any] | None = None) 
     broadcast_event(hass, topic="stats", action="counts", payload={"counts": counts_payload})
 
 
-# Sent to every open subscription when the entry serving it goes away: the
-# connection outlives the entry, and a client cannot otherwise tell a dead
-# backend from an inventory nobody is editing.
+# Sent when the serving entry goes away, so a client can tell a dead backend from a quiet one.
 BACKEND_UNAVAILABLE_ACTION = "unavailable"
 
 
 def notify_backend_unavailable(hass: HomeAssistant) -> None:
-    """Tell every open subscription that it has stopped delivering.
-
-    Called from teardown while the registry is still populated. Not a mutation,
-    so it bypasses `events.py`: nothing changed and nothing repaints.
+    """Tell every open subscription it has stopped. Called from teardown; bypasses `events.py`
+    since nothing changed.
     """
 
     for conn, subs in list(open_subscriptions(hass).items()):

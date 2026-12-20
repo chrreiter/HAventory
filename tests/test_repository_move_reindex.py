@@ -1,16 +1,5 @@
-"""Tests for the fast-path item reindexing on subtree moves.
-
-The subtree move/rename path rewrites each item's denormalized
-``location_path`` in place instead of running a full unindex/index cycle.
-These tests pin the invariants that must survive:
-
-- text search agrees with the denormalized path after moves/renames
-- rewriting the derived ``location_path`` leaves ``version`` and ``updated_at``
-  alone, so optimistic-concurrency tokens held by clients stay valid
-- effective-area buckets follow the subtree to its new ancestry
-- an edit that changes neither the name nor the parent link rebuilds nothing,
-  and each edit that does leaves the derived state a full rebuild would leave
-- an item that moves under its own power leaves one subtree and joins another
+"""Fast-path reindexing on subtree moves keeps search, ``version``, area buckets and derived
+state equal to a full rebuild.
 """
 
 from __future__ import annotations
@@ -211,13 +200,7 @@ def test_a_stored_area_below_the_root_is_dropped_on_load() -> None:
 
 
 def test_an_area_only_edit_rebuilds_no_path() -> None:
-    """A path is built from the name and the parent link.
-
-    An edit that moves neither leaves the paths as they stand, which is what
-    saves a deep tree a full walk per area reassignment. Identity is the
-    assertion a rebuild would fail: it replaces every location in the subtree
-    with an equal object.
-    """
+    """An edit changing neither name nor parent rebuilds no path (location identity is kept)."""
 
     repo, t = _build_tree()
     box_before = repo.get_location(t["box"].id)
@@ -238,11 +221,7 @@ def test_an_area_only_edit_rebuilds_no_path() -> None:
 
 @pytest.mark.parametrize("kind", ["rename", "move", "area"])
 def test_every_edit_leaves_the_derived_state_a_full_rebuild_would_leave(kind: str) -> None:
-    """Each of the three change kinds answers what building from scratch answers.
-
-    The oracle for a location's path is the chain it sits in, and the oracle for
-    the subtree counts is a repository loaded from the same content.
-    """
+    """Each change kind leaves the state a fresh load of the same content gives."""
 
     repo, t = _build_tree()
     edits = {

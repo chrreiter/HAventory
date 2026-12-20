@@ -1,9 +1,7 @@
-"""The stored and exported shape of an item and a location, and the way back off it.
+"""The stored and exported shape of items and locations.
 
-`tests/fixtures/stored_payload.json` is the golden document: loaded and exported
-again it must come back byte for byte. `stored_payload_schema1.json` is the same
-inventory as schema 1 saved it, item paths included. The wire's extra fields are
-checked in `tests/integration/test_wire_shapes.py`.
+`tests/fixtures/stored_payload.json` must round-trip byte for byte; `stored_payload_schema1.json` is
+the same inventory as schema 1. Wire fields are in `tests/integration/test_wire_shapes.py`.
 """
 
 from __future__ import annotations
@@ -85,13 +83,7 @@ def loaded_repository() -> Repository:
 
 
 def test_the_stored_payload_is_byte_for_byte_what_it_was() -> None:
-    """The golden document, loaded and exported again, is the golden document.
-
-    Refactoring the serializers is exactly the kind of change that moves a byte
-    without meaning to — a lost key, a reordered field, an ``int()`` dropped —
-    and every one of those is a store this build writes differently from the
-    last one a household ran.
-    """
+    """The golden document round-trips byte for byte."""
     exported = loaded_repository().export_state()
 
     assert dumped(exported) == golden_text()
@@ -103,11 +95,7 @@ def test_the_stored_payload_is_byte_for_byte_what_it_was() -> None:
 
 
 def test_a_schema_1_store_saves_as_the_golden_document() -> None:
-    """Upgrading leaves out each item's saved path and changes nothing else.
-
-    The schema-1 golden's paths are the ones its tree builds, so the export,
-    which still carries them, gives back the schema-1 item rows exactly.
-    """
+    """Upgrading drops each item's saved path and changes nothing else."""
     repo = Repository.from_state(json.loads(GOLDEN_SCHEMA_1.read_text(encoding="utf-8")))
 
     # Schema 1 saved no notes, so the golden's are the one thing it cannot give back.
@@ -128,12 +116,7 @@ def test_a_schema_1_store_saves_as_the_golden_document() -> None:
 
 
 def test_every_stored_field_reads_back_into_the_model() -> None:
-    """``from_dict`` is the inverse of the saved row, field for field.
-
-    The load path and the import path both build their models through it, so a
-    field one half of the pair learns and the other does not is a field a
-    restart drops without saying so.
-    """
+    """``from_dict`` inverts the saved row field for field."""
     payload = golden_payload()
     known = frozenset(payload["statuses"])
     item = next(entry for entry in payload["items"].values() if entry["name"] == "Cordless drill")
@@ -144,11 +127,7 @@ def test_every_stored_field_reads_back_into_the_model() -> None:
 
 
 def test_a_key_left_out_of_a_stored_row_loads_as_the_value_it_was_left_out_for() -> None:
-    """Each omitted key reads back as exactly the default it was omitted at.
-
-    A table entry that differs from what ``from_dict`` reads for the absent key
-    is a field a save and a load would silently change.
-    """
+    """Each omitted key reads back as the default it was omitted at."""
     bare = Item.from_dict(
         {
             "id": str(uuid.uuid4()),
@@ -179,23 +158,14 @@ def test_a_row_that_carries_no_path_reads_as_the_empty_one() -> None:
 
 @pytest.mark.parametrize("broken", ["garbage", 7, []])
 def test_a_path_of_the_wrong_shape_is_refused(broken: object) -> None:
-    """Absent is old; present and not an object is corrupt.
-
-    The load path turns this refusal into a dropped row named in the report,
-    rather than an entity carrying a path no write path could have written.
-    """
+    """An absent path is an older row; a present non-object is corrupt."""
 
     with pytest.raises(ValidationError):
         LocationPath.from_dict(broken)
 
 
 def test_the_export_document_carries_the_saved_item_plus_its_path() -> None:
-    """The document is a restore that stays readable on its own.
-
-    ``docs/data_shapes.md`` describes it as every source field plus the paths,
-    so an item row is the saved row with its defaults and ``location_path``
-    added back.
-    """
+    """An export item row is the saved row with defaults and ``location_path`` restored."""
     repo = loaded_repository()
 
     document = build_export_document(repo, schema_version=CURRENT_SCHEMA_VERSION)
@@ -220,13 +190,7 @@ def test_the_wire_location_is_the_stored_location() -> None:
 
 
 def test_a_serialized_payload_cannot_be_edited_back_into_the_repository() -> None:
-    """Every caller gets a payload it owns.
-
-    The collections are copied out, so an import plan or a card-bound frame can
-    be rewritten in place without the repository's own item changing under it —
-    which, for a mutable field on a live object, would be a corruption with no
-    write path behind it and nothing in a log.
-    """
+    """Callers get a payload they own: mutating it leaves the repository unchanged."""
     item = Item(
         id=uuid.uuid4(),
         name="Drill",

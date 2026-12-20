@@ -1,8 +1,7 @@
-"""Integration: which subscriptions an item write reaches, and how they are torn down.
+"""Integration: which subscriptions an item write reaches, and teardown.
 
-A subscription's filter is applied to an item as it stands after the write, so a client whose
-filtered set a write moved out from under it re-lists rather than waiting for a departure event.
-Teardown runs through either unsubscribe command or a disconnect.
+Filters apply to the item after the write, so a client whose set changed re-lists. Teardown runs
+through either unsubscribe or a disconnect.
 """
 
 from __future__ import annotations
@@ -150,10 +149,8 @@ async def test_a_location_write_is_announced_once_and_never_as_item_events(
 
 
 async def test_unsubscribe_commands_share_one_registry(setup_entry, ws_connect) -> None:
-    """Either command ends a subscription, and the other then finds nothing to end.
-
-    Core's `unsubscribe_events` is what the card's `subscribeMessage` sends; a `not_found`
-    there reaches the card as an unhandled rejection.
+    """Either command ends a subscription; a core `not_found` would reach the card as an
+    unhandled rejection.
     """
 
     await setup_entry()

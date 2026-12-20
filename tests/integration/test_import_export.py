@@ -1,7 +1,5 @@
-"""JSON import and export over a real WebSocket connection.
-
-Covers a backup restored into an emptied instance, the commands' refusals, the missing-file
-caveat of a metadata-only export, and what an import does to attachment files.
+"""JSON import and export over a real WebSocket: restore into an empty instance, refusals,
+missing files, attachments.
 """
 
 from __future__ import annotations
@@ -200,11 +198,7 @@ async def test_import_preview_reports_errors_without_mutating(
 async def test_import_preview_name_collision_survives_the_wire(
     hass: HomeAssistant, hass_ws_client, setup_entry
 ) -> None:
-    """The warning entry serializes through the real result envelope.
-
-    ``ws_import_preview`` passes the report to ``websocket_api.result_message``
-    unmodified, so only the real command layer proves the payload survives it.
-    """
+    """The warning entry survives the real `result_message` envelope."""
 
     await setup_entry()
     client = await hass_ws_client(hass)

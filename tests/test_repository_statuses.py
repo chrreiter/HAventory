@@ -1,11 +1,5 @@
-"""Tests for the repository's status layer.
-
-The status vocabulary is the one collection whose entries items *reference*, so
-deleting one is the only vocabulary edit that can orphan data. These tests pin
-the refusal and the reassign escape hatch, and the reindexing that has to follow
-a reassignment for the status filter to keep agreeing with the stored value.
-Beside that sits the item field itself: the counts and the status index the
-status filter reads, which is the repository half of what a card shows.
+"""The repository's status layer: delete's refusal and reassignment, the reindex after it, and
+the status counts and index.
 """
 
 from __future__ import annotations

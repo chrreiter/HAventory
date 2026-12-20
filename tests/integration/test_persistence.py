@@ -1,8 +1,5 @@
-"""Integration: persistence round-trips through the real HA Store.
-
-What a save writes, and the unload flush and the reload after it, which only a
-real core sequences around an entry's teardown. What a failed save leaves
-behind is in ``test_failed_save_undo.py``.
+"""Integration: persistence round-trips through the real HA Store, including the unload flush and
+reload.
 """
 
 from __future__ import annotations
@@ -22,11 +19,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 async def test_store_write_and_reload_roundtrip(
     hass: HomeAssistant, hass_storage: dict, setup_entry, ws_connect
 ) -> None:
-    """A save writes every stored collection whole, and nothing beyond them and the stamp.
-
-    A load keeps whatever the file holds, but a save writes only what the
-    repository emits, so a collection the repository forgot to emit survives a
-    restart and is erased by the first save after it, with nothing logged.
+    """A save writes every stored collection whole and nothing else, or a forgotten collection is
+    silently erased.
     """
 
     source = Repository()
@@ -57,12 +51,8 @@ async def test_store_write_and_reload_roundtrip(
 async def test_the_unload_flush_reaches_the_store_it_is_giving_up(
     hass: HomeAssistant, hass_storage: dict
 ) -> None:
-    """The last write lands, through the state transition that could have eaten it.
-
-    Home Assistant marks the entry `UNLOAD_IN_PROGRESS` before calling
-    `async_unload_entry` and deletes `runtime_data` only after it returns, so the
-    teardown flush runs against an entry that is no longer `LOADED`. Only a real
-    core sequences it that way.
+    """The last write is flushed during unload, when the entry is no longer `LOADED` but
+    `runtime_data` still exists.
     """
 
     entry = MockConfigEntry(domain=DOMAIN, data={}, title="HAventory")

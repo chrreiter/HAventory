@@ -1,10 +1,5 @@
-"""Items inside other items: a mobile container carries what it holds.
-
-An item has one place: a location, an area, or a container. A contained item's
-location, area and path are derived from its outermost container, so moving
-the container moves its contents without writing them. Filters, counts and
-sorting read that derived place. No item holds itself, and no chain runs more
-than ``CONTAINER_MAX_DEPTH`` containers deep.
+"""Items inside other items: one placement, derived from the outermost container, so moving it
+moves the contents unwritten. No self-containment, depth capped.
 """
 
 from __future__ import annotations

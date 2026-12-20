@@ -1,19 +1,12 @@
-"""pytest configuration for the HAventory integration tests.
+"""Fixtures for integration tests on a real ``hass``. Each is a factory, so a test can arrange state
+first:
 
-These tests drive the integration through a real ``hass``.
-
-The fixtures below are how a test drives the integration the way Home Assistant
-and a card do. Each is a factory, so a test arranges storage, patches or bus
-listeners first and then asks for the step:
-
-* ``setup_entry`` loads the entry through ``hass.config_entries``, optionally
-  over a seeded store.
-* ``ws_connect`` opens a WebSocket connection: ``send`` answers with the result
-  envelope, and the event frames that arrived on the way are kept on the client.
+* ``setup_entry`` loads the entry, optionally over a seeded store.
+* ``ws_connect`` opens a WebSocket; ``send`` returns the result, event frames are kept on the
+  client.
 * ``call_service`` calls a ``haventory.*`` service and returns its response.
-* ``fail_next_save`` makes the next save of the integration's store raise, and
-  can hold it open while a second write queues behind it.
-* ``add_areas`` creates areas in Home Assistant's own registry.
+* ``fail_next_save`` makes the next store save raise, optionally held open.
+* ``add_areas`` creates areas in Home Assistant's registry.
 """
 
 from __future__ import annotations
@@ -43,30 +36,17 @@ if TYPE_CHECKING:
 
 @pytest.fixture(autouse=True)
 def _auto_enable_custom_integrations(enable_custom_integrations):
-    """Let Home Assistant discover and load ``custom_components/haventory``.
-
-    ``enable_custom_integrations`` is a phacc fixture; wrapping it as autouse
-    means every test in this package can set up the integration from a config
-    entry without repeating the boilerplate.
-    """
+    """Let Home Assistant load ``custom_components/haventory`` in every test here."""
 
     yield
 
 
 @pytest.fixture
 def setup_entry(hass: HomeAssistant, hass_storage: dict[str, Any]) -> SetupEntry:
-    """Bring the integration up from a config entry, as Home Assistant does.
+    """Set up the integration through ``hass.config_entries``, as Home Assistant does.
 
-    ``hass.config_entries.async_setup`` rather than ``async_setup_entry``: only
-    the registry path moves the entry through its states, forwards the
-    platforms and lets a later reload or unload address it by ``entry_id``.
-    The returned entry is what those tests need afterwards.
-
-    ``stored`` seeds the store before setup reads it (see ``stored_payload``).
-
-    Setting up is a step inside a test, not a precondition of one, so this is a
-    factory rather than an autouse fixture — several tests fill `hass_storage`,
-    monkeypatch a module or listen on the bus before the entry may load.
+    ``stored`` seeds the store first. A factory, since many tests arrange storage, patches or
+    listeners before setup.
     """
 
     async def _setup(
@@ -84,12 +64,10 @@ def setup_entry(hass: HomeAssistant, hass_storage: dict[str, Any]) -> SetupEntry
 
 
 class WsClient:
-    """One WebSocket connection to the instance, speaking as a card does.
+    """One WebSocket connection, speaking as a card does.
 
-    Home Assistant refuses a message id that is not above the last one on the
-    connection, so ids are assigned here. A command's events are written before
-    its answer (a surface answers after it announces), so every event a command
-    caused is in ``event_frames`` by the time ``send`` returns.
+    Ids are assigned here (HA requires them to increase). A command's events arrive before its
+    answer, so they are in ``event_frames`` when ``send`` returns.
     """
 
     def __init__(self, socket: Any) -> None:
@@ -120,22 +98,13 @@ class WsClient:
         return int(result["id"])
 
     async def drain(self) -> None:
-        """Collect every event already queued, behind a ping's answer.
-
-        For events something other than this connection caused, a service call
-        or the clock. Frames arrive in order, so nothing broadcast before the
-        ping is still in flight once it answers.
-        """
+        """Collect every queued event, using a ping's answer as an ordering barrier."""
 
         result = await self.send("haventory/ping")
         assert result["success"] is True, result
 
     def events(self, topic: str | None = None) -> list[dict[str, Any]]:
-        """The ``event`` payloads received so far, oldest first.
-
-        The payload is where ``topic`` and ``action`` live. A test that only
-        cares about what follows a step clears ``event_frames`` before it.
-        """
+        """The ``event`` payloads received so far, oldest first."""
 
         return [
             frame["event"]
@@ -148,12 +117,8 @@ class WsClient:
 def ws_connect(
     hass: HomeAssistant, hass_ws_client: Any, hass_admin_user: Any
 ) -> Callable[[], Awaitable[WsClient]]:
-    """Open a WebSocket connection; call it after ``setup_entry``.
-
-    Connecting starts Home Assistant's HTTP app, after which the entry can no
-    longer register its views, so the entry loads first. The token is minted
-    when the connection opens, so a test that froze the clock first connects
-    under it: a token issued after the frozen instant is refused.
+    """Open a WebSocket; call after ``setup_entry``, since starting the HTTP app stops view
+    registration. The token is minted now, under any frozen clock.
     """
 
     async def _connect() -> WsClient:
@@ -166,10 +131,8 @@ def ws_connect(
 
 @pytest.fixture
 def call_service(hass: HomeAssistant) -> Callable[..., Awaitable[ServiceResponse]]:
-    """Call ``haventory.<service>`` and wait for it, returning its response.
-
-    A service that has a response is asked for it; one that has none returns
-    ``None``. A refusal raises, as it does for an automation.
+    """Call ``haventory.<service>`` and return its response (``None`` if it has none). A refusal
+    raises.
     """
 
     async def _call(service: str, **data: Any) -> ServiceResponse:
@@ -185,14 +148,8 @@ def call_service(hass: HomeAssistant) -> Callable[..., Awaitable[ServiceResponse
 def fail_next_save(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
     """Make the next save of the integration's store raise; call again to fail more.
 
-    Patched at ``Store.async_save``, the call the integration awaits, and only
-    for its own key, so Home Assistant's registries keep saving. ``Store``
-    catches the error a full disk raises and only logs it, so the default is a
-    bare ``OSError``: what ``Store`` lets through to the integration.
-
-    ``started`` and ``until`` hold that save open, for a test that lines a second
-    write up behind it: ``started`` is set as the save begins, and the save waits
-    for ``until`` before it raises.
+    Patches ``Store.async_save`` for this key only. Defaults to a bare ``OSError``, what ``Store``
+    lets through. ``started`` / ``until`` hold the save open so a second write can queue.
     """
 
     pending: list[tuple[BaseException, asyncio.Event | None, asyncio.Event | None]] = []

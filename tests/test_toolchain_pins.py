@@ -1,31 +1,9 @@
 """The Python floor, the Node floor and the ruff pin agree everywhere.
 
-Each is declared in exactly one place — ``requires-python``
-in ``pyproject.toml``, ``engines.node`` in the card's ``package.json``, and the
-``ruff==`` entry in the ``dev`` dependency group — and each is then copied into
-files that read nothing back. A copy that goes stale stays stale: the CodeQL
-workflow analysed Python on 3.12 for as long as nothing looked at it.
-
-The Python side works in two passes. Registered files are checked by count and
-by value, so changing a copy without changing the declaration fails; every
-committed file is then swept for the same spellings, so a copy in an
-unregistered file fails too. Adding a copy means registering it here or not
-writing it.
-
-The floor is declared at patch level because Home Assistant declares its own
-that way; most copies name only the series an interpreter belongs to — ruff's
-target, mypy's ``python_version``, the CI matrix. Both spellings are registered
-per file, so relaxing a patch-level copy to the series fails as loudly as
-changing the number does. Whether the declared patch is the one the pinned Home
-Assistant release demands cannot be read without HA installed, and is asserted
-in ``tests/integration/test_python_floor.py``.
-
-Two Python copies are shaped so no interpreter-version pattern can see them.
-``.github/rulesets/main.json`` names the required check ``backend (3.14)``, so a
-floor change renames it by hand, and a pull request blocked on a check that never
-reports says so at once. ``hacs.json``'s Home Assistant floor implies the
-interpreter, which ``tests/test_min_ha_version.py`` holds to the 2026.3 split
-where HA itself moved to 3.14.
+Each is declared once (``requires-python``, ``engines.node``, the ``ruff==`` dev pin). Registered
+copies are checked by count and value, then every committed file is swept for unregistered copies.
+Patch-level and series spellings are both registered per file. ``.github/rulesets/main.json``'s
+``backend (3.14)`` check name and ``hacs.json``'s HA floor are shaped so no pattern sees them.
 """
 
 from __future__ import annotations
@@ -55,25 +33,18 @@ def read_toml(path: Path) -> dict[str, Any]:
 
 
 def collapse(text: str) -> str:
-    """Text with wrapping, comment leaders and Markdown emphasis flattened away.
-
-    ``Python **3.14**`` split across two lines of prose is the same copy as
-    ``python3.14`` in a shell script, and a version that wrapped onto the next
-    line of a ``#`` comment block is the same copy again. One pattern has to see
-    all three, so the shapes that only separate them are removed first.
+    """Text with wrapping, comment leaders and Markdown emphasis flattened, so one pattern
+    matches every spelling.
     """
     return re.sub(r"\s+", " ", re.sub(r"(?m)^[ \t]*#+[ \t]?", "", text.replace("**", "")))
 
 
-# --------------------------------------------------------------------------
-# The Python floor
-# --------------------------------------------------------------------------
+# --- The Python floor ---
 
 _PY = r"3\.\d+(?:\.\d+)?"
 
-# Every spelling of an interpreter version this repository uses. Anchored on
-# "python" or on the "3.14-only" phrase so that release versions which merely
-# look alike (``aiohttp==3.14.2``) are not mistaken for the floor.
+# Interpreter version spellings, anchored on "python" or "3.14-only" so package versions like
+# ``aiohttp==3.14.2`` do not match.
 PYTHON_VERSION_FORMS = re.compile(
     "|".join(
         (
@@ -106,10 +77,7 @@ PYTHON_FLOOR_SITES: tuple[tuple[str, int, int], ...] = (
     (".claude/skills/test-haventory/SKILL.md", 3, 0),
 )
 
-# `dev/` holds the process documents: the release testing plan and the current
-# milestone's implementation plan, both of which quote configuration verbatim to
-# describe it — snapshots, not copies anyone keeps true, and the milestone plan
-# is deleted with the work it plans.
+# `dev/` documents quote configuration as snapshots, not maintained copies.
 SWEPT_SKIP_DIR_PREFIXES = ("dev/",)
 
 # Committed files that carry versions nobody here writes.
@@ -167,12 +135,7 @@ def python_versions_in(text: str) -> list[str]:
 
 
 def swept_files() -> list[Path]:
-    """Every committed text file that could carry a copy of a version.
-
-    Committed means read from the git index, not the working tree: a
-    contributor's local-only files are not copies anyone ships, and sweeping
-    them would fail the gate on one machine for files no other checkout has.
-    """
+    """Every committed text file (from the git index, so local-only files do not fail the gate)."""
     # S603/S607: the argument list is fixed, and `git` comes from PATH the same
     # way it did for the clone this test is reading.
     tracked = subprocess.run(  # noqa: S603
@@ -195,25 +158,13 @@ def swept_files() -> list[Path]:
 
 
 def test_the_floor_cannot_drop_below_the_syntax_the_source_uses() -> None:
-    """3.14 is a hard bottom, not a preference.
-
-    The integration uses PEP 758 unparenthesized ``except A, B:``, which no
-    older interpreter parses — an environment below the floor cannot import the
-    package at all, so lowering the declaration would not merely widen support.
-    """
+    """3.14 is a hard floor: PEP 758 syntax does not parse on older interpreters."""
     major, minor = (int(part) for part in declared_python_series().split("."))
     assert (major, minor) >= (3, 14)
 
 
 def test_the_floor_is_declared_at_patch_level() -> None:
-    """A series-only declaration admits interpreters Home Assistant refuses.
-
-    Home Assistant states its own floor at patch level — ``>=3.14.2`` for the
-    release ``requirements-integration.txt`` installs — so a declaration of
-    ``>=3.14`` here is satisfied by interpreters that cannot install Home
-    Assistant at all. The failure then surfaces as an unsatisfiable dependency
-    resolution rather than as an interpreter a couple of patch releases too old.
-    """
+    """The floor is declared at patch level, matching Home Assistant's own (``>=3.14.2``)."""
     assert re.fullmatch(r"\d+\.\d+\.\d+", declared_python_floor()), (
         f"requires-python declares {declared_python_floor()!r}, which names no patch release"
     )
@@ -258,9 +209,7 @@ def test_no_unregistered_file_states_an_interpreter_version() -> None:
     )
 
 
-# --------------------------------------------------------------------------
-# The Node floor
-# --------------------------------------------------------------------------
+# --- The Node floor ---
 
 # Prose states the floor as a major, or as the major and minor `engines` names.
 NODE_PROSE = re.compile(r"Node ?(\d+)(?:\.(\d+))?")
@@ -313,11 +262,7 @@ def values_for_key(node: Any, key: str) -> list[Any]:
 
 
 def test_ci_frontend_matrix_is_exactly_the_majors_engines_names() -> None:
-    """The matrix tests every supported major and nothing `engines` rejects.
-
-    Dropping a major from ``engines`` while CI keeps testing it — or the
-    reverse — is the failure this catches; nothing else reads the two together.
-    """
+    """The CI matrix tests exactly the majors `engines` allows."""
     matrix = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["frontend"]
     tested = {str(version) for version in matrix["strategy"]["matrix"]["node-version"]}
 
@@ -347,14 +292,9 @@ def test_prose_node_versions_agree_with_engines() -> None:
                 )
 
 
-# --------------------------------------------------------------------------
-# Tool pins written twice
-# --------------------------------------------------------------------------
-# The ``dev`` group pins ruff exactly because the formatter's output moves
-# between releases: a hook on one ruff reformats what CI's ``ruff format
-# --check`` on another rejects. The pre-commit rev is therefore a second copy
-# of the same number, and ``.github/dependabot.yml`` moves the two in one pull
-# request so the check below is what a bump passes, not what it trips over.
+# --- Tool pins written twice ---
+# ruff is pinned exactly because formatter output changes between releases; the pre-commit rev is a
+# second copy, bumped together by dependabot.
 
 
 def dev_dependency_pin(name: str) -> str:
@@ -377,12 +317,7 @@ def test_pre_commit_runs_the_pinned_ruff() -> None:
 
 
 def test_the_documented_commands_name_no_ruff_version() -> None:
-    """The skill installs the ``uv export``; a ``ruff==`` in it is a copy nothing moves.
-
-    Dependabot rewrites the pin in ``pyproject.toml``, the lock and the export,
-    and the pre-commit rev beside them. A version spelled into a shell command in
-    prose is the one copy it cannot see, and was why every ruff bump arrived red.
-    """
+    """No ``ruff==`` in the skill's prose; dependabot cannot see it."""
     text = (REPO_ROOT / ".claude/skills/test-haventory/SKILL.md").read_text(encoding="utf-8")
 
     assert re.findall(r"ruff==\S+", text) == []

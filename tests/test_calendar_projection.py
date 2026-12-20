@@ -1,9 +1,5 @@
-"""Tests for the calendar projection.
-
-`calendar.py` is a wrapper over these functions. What it adds, the entity
-platform, the device registry and the midnight rewrite, is tested in
-`tests/integration/test_calendar.py`; the projection touches no Home Assistant
-type at all.
+"""Tests for the calendar projection. The entity wrapper is tested in
+`tests/integration/test_calendar.py`.
 """
 
 from __future__ import annotations
@@ -242,11 +238,7 @@ def test_a_monthly_reminder_shows_every_occurrence_the_window_covers() -> None:
 
 
 def test_occurrences_before_the_window_are_not_drawn() -> None:
-    """The anchor may be years back; only what the window covers is projected.
-
-    Six months from 15 January lands on 15 January and 15 July, so the month
-    either side of one holds nothing at all.
-    """
+    """An old anchor projects only what the window covers."""
 
     smoke_alarm = _reminder("Smoke alarm", anchor="2020-01-15", unit="months", count=6)
 
@@ -348,13 +340,7 @@ def test_next_occurrence_after_is_where_a_bump_lands(
 
 
 def test_a_reminder_date_that_cannot_be_parsed_costs_only_that_item(caplog) -> None:
-    """One unreadable row costs that item its occurrences and nothing else.
-
-    The projection serves the whole entity, so raising on a row nobody can parse
-    would take every other item's occurrences down with it. Only a hand-edited
-    store can produce one — every write path and the import side refuse it — so
-    the answer is to leave that item off and say so once.
-    """
+    """One unreadable row costs only that item its occurrences, logged once."""
 
     broken = _reminder("Boiler", anchor="2026-08-10", reminder_date="next week")
     ladder = _item("Ladder", due="2026-08-10")
@@ -401,12 +387,7 @@ def test_one_unreadable_value_is_reported_once_however_often_it_is_read(caplog) 
 
 
 def test_a_bumped_series_keeps_the_anchor_s_day_of_month() -> None:
-    """The stored pair, projected: anchor 31 August, marked done through September.
-
-    The occurrences the household has already dealt with are behind
-    `reminder_date` and do not come back; everything ahead is still measured from
-    the anchor, so October is the 31st rather than the 30th the bump landed on.
-    """
+    """Anchor 31 August, done through September: October lands on the 31st."""
 
     item = _reminder(
         "Meter reading",
@@ -492,12 +473,7 @@ def test_next_event_writes_its_summary_the_same_way() -> None:
 
 
 def test_a_kind_the_patterns_are_missing_keeps_its_english() -> None:
-    """A translation that has not reached every key still projects a summary.
-
-    Home Assistant lays the requested language over English before this is
-    built, so a gap here means a mapping assembled some other way — and the
-    English pattern is a better answer than a title-less event.
-    """
+    """A missing translation key falls back to the English pattern."""
 
     events = build_events(
         [_item("Ladder", due="2026-08-10"), _item("Extinguisher", inspection="2026-08-20")],

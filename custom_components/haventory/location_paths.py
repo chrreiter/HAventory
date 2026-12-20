@@ -1,10 +1,7 @@
-"""The location path, derived from the location tree and never saved on an item.
+"""The location path, derived from the tree and never saved on an item.
 
-Items and locations both carry a ``LocationPath`` built here from the chain of
-parents. ``walk_location_chain`` ends quietly on a missing parent or a loop,
-because a corrupt store can contain one and the item index walks chains on every
-write. ``location_chain_to_root`` is the one that refuses, so no path is stored
-with its leading names missing.
+``walk_location_chain`` stops quietly on a missing parent or loop; ``location_chain_to_root``
+refuses a short chain.
 """
 
 from __future__ import annotations
@@ -20,12 +17,8 @@ from .text import normalize_text_for_sort
 def walk_location_chain(
     start_id: str | uuid.UUID, *, locations_by_id: Mapping[str, Location]
 ) -> Iterator[Location]:
-    """Yield the locations from ``start_id`` upwards, the node itself first.
-
-    Ends without raising on a parent id no location carries and on an id it has
-    already yielded, because a corrupt store can close a chain into a loop and
-    the item index walks it on every mutation. :func:`location_chain_to_root`
-    is the version that refuses a short chain.
+    """Yield locations from ``start_id`` upward, stopping without raising on a missing parent or
+    a loop.
     """
 
     cursor: str | None = str(start_id)
@@ -42,10 +35,7 @@ def walk_location_chain(
 def location_chain_to_root(
     leaf_id: str | uuid.UUID, *, locations_by_id: Mapping[str, Location]
 ) -> list[Location]:
-    """The chain root→leaf, refused when it does not reach a root.
-
-    A partial chain would store a display path missing its leading names.
-    """
+    """The chain root to leaf, refused when it does not reach a root."""
 
     chain = list(walk_location_chain(leaf_id, locations_by_id=locations_by_id))
     # Not `require_reference`: callers checked the leaf, so a miss is a broken tree.

@@ -1,8 +1,5 @@
-"""Stored records a test builds by hand, written the way the integration writes them.
-
-``stored_payload`` is the envelope Home Assistant's ``Store`` keeps under the
-integration's key, so a test seeding ``hass_storage`` writes the same version
-and key the real save does.
+"""Stored records built by hand. ``stored_payload`` is the envelope ``Store`` keeps, so seeded
+``hass_storage`` matches a real save.
 """
 
 from __future__ import annotations
@@ -17,12 +14,8 @@ from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION, STORAGE_
 
 
 def stored_payload(stored: Repository | Mapping[str, Any] | object) -> dict[str, Any]:
-    """What ``hass_storage`` holds under the integration's key for this dataset.
-
-    A ``Repository`` is written the way the integration's own save writes it. A
-    mapping is the store's ``data`` as given (copied), for a payload no save could
-    have written: an older schema, a corrupt row, a hand-edited file. Anything
-    else is written exactly as given, for a ``data`` that is not even a mapping.
+    """What ``hass_storage`` holds for this dataset: a ``Repository`` as saved, a mapping as
+    ``data`` (copied), anything else verbatim.
     """
 
     data: object

@@ -1,7 +1,5 @@
-"""Every relative link and every repository image in the public documents names a file.
-
-Only relative targets and this repository's raw URLs are checked: an ``http(s)://`` link
-is a network call, and a bare ``#anchor`` would need the Markdown rendered.
+"""Relative links and repository images in public docs resolve. External links and bare anchors
+are not checked.
 """
 
 from __future__ import annotations
@@ -15,9 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 #: `[text](target)` — the target is everything up to the closing paren.
 LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 
-#: Floors that make a green run mean something. Both sit well under the real
-#: numbers: passing them says the glob and the pattern still match, not that the
-#: documents are the size they were.
+#: Floors that show the glob and pattern still match.
 MIN_DOCUMENTS = 7
 MIN_RELATIVE_LINKS = 15
 
@@ -65,11 +61,8 @@ def test_every_relative_link_resolves() -> None:
     assert not broken, "dangling relative links:\n  " + "\n  ".join(broken)
 
 
-# `hacs.json` sets `render_readme`, so the HACS info panel renders `README.md`
-# from outside this repository, where a relative image path resolves against
-# nothing. The screenshots are therefore referenced by absolute
-# `raw.githubusercontent.com` URL — one string GitHub and HACS both resolve —
-# and that string is exactly what no other check would notice going stale.
+# HACS renders `README.md` off-repo, so screenshots use absolute `raw.githubusercontent.com` URLs,
+# checked here.
 
 #: `![alt](target)` — a link with a bang in front of it.
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)")
@@ -83,11 +76,7 @@ MIN_REPOSITORY_IMAGES = 3
 
 
 def _tracked_paths() -> set[str]:
-    """Every path git holds, which is what a raw URL can actually serve.
-
-    Existence on disk is not the property under test: a screenshot written but
-    never added resolves locally and 404s for every reader.
-    """
+    """Every path git tracks; a screenshot on disk but not committed would 404."""
     # S603/S607: a fixed argument list, and `git` from PATH as everywhere else.
     listing = subprocess.run(  # noqa: S603
         ["git", "-C", str(REPO_ROOT), "ls-files", "-z"],  # noqa: S607

@@ -1,10 +1,7 @@
 """The in-memory source of truth: items, locations, statuses and their indexes.
 
-Every index is maintained by hand on each write. ``_reset_state`` lists the
-fields and ``_index_item`` / ``_unindex_item`` fill and empty them, so a new
-index has to be added to all three.
-
-Synchronous and framework-agnostic: the caller persists and announces.
+Indexes are maintained by hand: a new one goes in ``_reset_state``, ``_index_item`` and
+``_unindex_item``. Synchronous; the caller persists and announces.
 """
 
 from __future__ import annotations
@@ -102,11 +99,7 @@ UNSET: Final = Unset.UNSET
 
 @dataclass(frozen=True, slots=True)
 class RepositorySnapshot:
-    """The records ``Repository.snapshot`` saw; opaque.
-
-    Records only: every index is derived from them, so ``restore`` rebuilds the
-    indexes rather than the snapshot copying each one.
-    """
+    """The records ``Repository.snapshot`` saw; ``restore`` rebuilds indexes from them."""
 
     items: dict[str, Item]
     locations: dict[str, Location]
@@ -141,14 +134,9 @@ def _place_shown(item: Item) -> tuple[object, ...]:
 class Repository:
     """In-memory repository maintaining indexes and providing operations.
 
-    Only an item edit moves an item's ``version``; a location rename or move
-    rewrites ``location_path`` under it and leaves ``version`` alone, and so
-    does a container's rename or move for the items inside it.
-
-    An item inside another is indexed under the place its outermost container
-    has, so a location or area selection, and every count, includes what the
-    containers there hold. A related link is saved on both items, so linking or
-    unlinking is an edit of both.
+    Only an item edit moves its ``version``; a location or container rename or move rewrites paths
+    without it. Contained items are indexed under their outermost container's place. Links are saved
+    on both items.
     """
 
     def __init__(self) -> None:
@@ -221,11 +209,8 @@ class Repository:
     def delete_status(
         self, slug: str, *, reassign_to: str | None = None
     ) -> tuple[StatusDefinition, list[str]]:
-        """Remove a definition, moving its items to ``reassign_to``.
-
-        Refuses while items carry the slug and ``reassign_to`` is absent, since
-        the next load would silently coerce them to the default. Returns the
-        definition and the ids of the items that moved, for the caller to announce.
+        """Remove a definition, moving its items to ``reassign_to``, which is required while
+        items carry the slug.
         """
 
         if slug == DEFAULT_ITEM_STATUS:
@@ -357,10 +342,8 @@ class Repository:
             self._remove_from_bucket(self._items_by_area_id, area_key, item_key)
 
     def effective_area_id(self, location_key: str) -> str | None:
-        """The first ``area_id`` from the location upwards, or ``None``.
-
-        A tree keeps its area on the root, so a caller must never read it off a
-        location's own ``area_id``.
+        """The first ``area_id`` from the location upward, or ``None``. Never read a location's
+        own ``area_id``.
         """
 
         for loc in walk_location_chain(location_key, locations_by_id=self._locations_by_id):
@@ -400,10 +383,8 @@ class Repository:
         return candidate, candidate != current_area
 
     def _find_location_root(self, location_key: str) -> str:
-        """The id at the top of the tree ``location_key`` sits in.
-
-        A chain ending on an unknown parent id answers with that id; every
-        caller tolerates a miss.
+        """The root id of the tree ``location_key`` sits in; a broken chain answers with the
+        unknown parent id.
         """
 
         root_key = location_key
@@ -473,13 +454,7 @@ class Repository:
         return result
 
     def _subtree_item_ids(self, location_key: str) -> set[str]:
-        """The items in a location or anywhere below it.
-
-        Derived on each call from the direct buckets, so a move has nothing to
-        rebuild and an item write walks no ancestors. A location the map does
-        not hold has no subtree, even while a location a lossy load kept still
-        names it as its parent.
-        """
+        """The items in a location or below it, derived from the direct buckets on each call."""
 
         if location_key not in self._locations_by_id:
             return set()
@@ -491,12 +466,8 @@ class Repository:
         )
 
     def _unrooted_location_ids(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
-        """Split the locations that never reach a root into members and descendants.
-
-        Returns ``(cycle_members, blocked_below)``: only a member's own
-        ``parent_id`` closes the loop, so only a member needs editing. Reported
-        rather than dropped, since dropping would cascade into children and items.
-        The shared acyclic memo keeps a deep tree at O(N).
+        """Split locations that never reach a root into ``(cycle_members, blocked_below)``; only
+        members need editing.
         """
 
         acyclic: set[str] = set()
@@ -541,12 +512,8 @@ class Repository:
             self._locations_by_id[loc_id] = replace(self._locations_by_id[loc_id], path=new_path)
 
     def _update_items_location_paths_for_locations(self, affected_location_ids: set[str]) -> None:
-        """Copy each location's recomputed path onto the items directly in it.
-
-        ``version`` and ``updated_at`` stay put: the path is derived, and bumping
-        ``version`` would invalidate every optimistic-concurrency token in the
-        subtree. The area buckets move here, once per location, only when the effective area
-        changed.
+        """Copy each location's recomputed path onto its direct items. ``version`` is not bumped,
+        or every token in the subtree would go stale.
         """
 
         for loc_id in affected_location_ids:
@@ -612,11 +579,8 @@ class Repository:
         return height
 
     def _check_container(self, item_key: str | None, container_key: str) -> None:
-        """Refuse putting ``item_key`` (``None`` for a new item) inside ``container_key``.
-
-        An item cannot hold itself, directly or through what it holds, and no
-        item may end up more than ``CONTAINER_MAX_DEPTH`` containers deep,
-        counting the items already inside the one being moved.
+        """Refuse putting ``item_key`` (``None`` for new) inside ``container_key``: no
+        self-containment and no chain over ``CONTAINER_MAX_DEPTH``.
         """
 
         if item_key is not None and (
@@ -636,11 +600,8 @@ class Repository:
 
     @staticmethod
     def _derive_containment(item: Item, items_by_id: dict[str, Item]) -> Item:
-        """``item`` with its containment and path derived from its containers.
-
-        The outermost container's placement and path are the item's own. The walk
-        stops at ``CONTAINER_MAX_DEPTH``, which writes enforce and a load repairs,
-        so a damaged chain cannot loop.
+        """``item`` with containment and path derived from its containers. The walk stops at
+        ``CONTAINER_MAX_DEPTH``, so it cannot loop.
         """
 
         if item.container_id is None:
@@ -671,11 +632,7 @@ class Repository:
         return item.with_containment(containment, path)
 
     def _refresh_contents(self, item_key: str) -> None:
-        """Re-derive the place of everything inside ``item_key`` after it changed.
-
-        Containers come before what they hold, so each item reads its
-        containers as they now are.
-        """
+        """Re-derive the place of everything inside ``item_key``, containers before contents."""
 
         for content_key in self.contents_below(item_key):
             old = self._items_by_id[content_key]
@@ -701,10 +658,7 @@ class Repository:
         return keys
 
     def _check_link_room(self, item_key: str | None, links: set[str], before: set[str]) -> None:
-        """Refuse a write that takes an item, or an item it links to, over the cap.
-
-        Only growth is refused, so an item already over the cap can still lose links.
-        """
+        """Refuse a write that grows an item's links over the cap; shrinking is always allowed."""
 
         if len(links) > RELATED_MAX_COUNT and len(links) > len(before):
             raise ValidationError(
@@ -723,9 +677,8 @@ class Repository:
                     )
 
     def _relink(self, item_key: str, *, added: Iterable[str], removed: Iterable[str]) -> None:
-        """Write the other half of each link ``item_key`` gained or lost.
-
-        An ordinary versioned edit of each other item: the link is saved on it.
+        """Write the other half of each link ``item_key`` gained or lost, as a versioned edit of
+        that item.
         """
 
         item_uuid = uuid.UUID(item_key)
@@ -832,13 +785,10 @@ class Repository:
         expected_version: int | None = None,
         contents: object = None,
     ) -> list[str]:
-        """Delete an item, dropping its links from the items it was linked to.
+        """Delete an item and drop its links from the others.
 
-        An item that holds others is refused unless ``contents`` says what
-        becomes of them. ``"release"``: what it held directly takes its place,
-        as an edit of each, and keeps whatever it holds in turn. ``"delete"``:
-        everything inside it, at any depth, is deleted with it. Returns the ids
-        of the contents deleted with it.
+        If it holds items, ``contents`` must be ``"release"`` (direct contents take its place) or
+        ``"delete"`` (all contents go too). Returns the ids deleted with it.
         """
 
         if contents not in (None, *CONTENTS_ON_DELETE):
@@ -926,13 +876,10 @@ class Repository:
     def bump_reminder(
         self, item_id: str | uuid.UUID, *, today: date, expected_version: int | None = None
     ) -> Item:
-        """Mark a recurring reminder done and move it on to its next occurrence.
+        """Mark a recurring reminder done and advance it, keeping the anchor.
 
-        The one write that moves `reminder_date` without re-anchoring the series,
-        so a series on the 31st returns to the 31st in every month that has one.
-        Counted from the later of the stored occurrence and `today` (the
-        household's day, which the caller supplies), so a long-missed reminder
-        lands on its next future occurrence. Otherwise an ordinary versioned edit.
+        Counts from the later of the stored date and ``today``, so a long-missed reminder lands in
+        the future.
         """
 
         current = self.get_item(item_id)
@@ -966,10 +913,8 @@ class Repository:
         attachments: Iterable[AttachmentMeta],
         expected_version: int | None,
     ) -> Item:
-        """Swap an item's attachment list, as an ordinary versioned item edit.
-
-        Not routed through ``apply_item_update``: ``ItemUpdate`` has no
-        ``attachments`` key, so only the attachment commands write it.
+        """Swap an item's attachment list as a versioned edit; ``ItemUpdate`` has no
+        ``attachments`` key.
         """
 
         current = self._item_at_version(item_id, expected_version)
@@ -985,11 +930,7 @@ class Repository:
         max_per_kind: int | None = None,
         expected_version: int | None = None,
     ) -> Item:
-        """Append attachment metadata, last among its kind, and return the item.
-
-        ``max_per_kind`` caps how many of this kind an item may carry. The
-        position is assigned here, since ``meta.order`` would tie with the cover.
-        """
+        """Append attachment metadata last among its kind. ``max_per_kind`` caps the kind."""
 
         current = self.get_item(item_id)
         same_kind = sum(1 for a in current.attachments if a.kind == meta.kind)
@@ -1012,9 +953,8 @@ class Repository:
         *,
         expected_version: int | None = None,
     ) -> tuple[Item, AttachmentMeta]:
-        """Drop one attachment entry, returning the item and the removed metadata.
-
-        The caller deletes the file the metadata names; nothing else records it.
+        """Drop one attachment entry; returns the item and the metadata, whose file the caller
+        deletes.
         """
 
         current = self.get_item(item_id)
@@ -1087,10 +1027,8 @@ class Repository:
                 yield item_key, attachment
 
     def find_attachment(self, item_id: str, attachment_id: str) -> AttachmentMeta | None:
-        """Look one attachment up by both ids, or ``None`` when nothing owns it.
-
-        The media view resolves files through here, so an id no metadata claims
-        never reaches the filesystem.
+        """Look up an attachment by both ids, or ``None``. The media view resolves files only
+        through here.
         """
 
         item = self._items_by_id.get(item_id)
@@ -1112,10 +1050,7 @@ class Repository:
         return buckets
 
     def _matching_items(self, flt: ItemFilter | None) -> list[Item]:
-        """The items ``flt`` keeps, narrowed through the indexes before the scan.
-
-        ``q`` is never indexed: it matches mid-word, which no bucket can narrow.
-        """
+        """The items ``flt`` keeps, narrowed by the indexes first. ``q`` is never indexed."""
 
         if not flt:
             return list(self._items_by_id.values())
@@ -1199,11 +1134,8 @@ class Repository:
         return frozenset(self._low_stock_item_ids)
 
     def get_counts(self) -> dict[str, Any]:
-        """Aggregate counts for ``haventory/stats``, ``haventory/health`` and events.
-
-        One day serves every date count, so a call spanning midnight
-        answers about one day. None of them is indexed: each moves with the
-        calendar, with no mutation to invalidate a bucket.
+        """Aggregate counts for stats, health and events. One day serves every date count; none
+        are indexed.
         """
 
         day = today_local_date().isoformat()
@@ -1233,10 +1165,8 @@ class Repository:
         }
 
     def count_matching_by_location(self, flt: ItemFilter | None = None) -> dict[str | None, int]:
-        """Count filter matches by the location each item is in (``None`` for none).
-
-        An item inside another counts where its outermost container is. Direct
-        counts: a caller wanting subtree totals rolls them up.
+        """Count matches per direct location (``None`` for none); contained items count at their
+        outermost container.
         """
 
         counts: dict[str | None, int] = {}
@@ -1249,12 +1179,8 @@ class Repository:
     def count_items_placed_in_areas(
         self, flt: ItemFilter | None = None
     ) -> dict[str, tuple[int, int | None]]:
-        """Per area, the items placed directly in it, and how many ``flt`` keeps.
-
-        Only an item with no location counts: one in a location belongs to
-        the tree, whose area is Home Assistant's to move. An area appears while
-        it holds an item, whether or not Home Assistant still knows it. The
-        second number is ``None`` when no filter was sent.
+        """Per area, items placed directly in it and how many ``flt`` keeps (``None`` without a
+        filter).
         """
 
         matching: dict[str, int] | None = None
@@ -1287,12 +1213,8 @@ class Repository:
     def _count_facets_matching(
         self, flt: ItemFilter
     ) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
-        """Tally categories (casefolded, as indexed), tags and statuses over the matches.
-
-        Statuses are tallied with ``flt``'s own ``status`` left out, so the picked
-        status does not zero every other row; categories and tags keep it, so a
-        picked status still narrows them. One request carries both meanings, so
-        the caller cannot drop the key for one tally alone.
+        """Tally categories, tags and statuses over the matches. Statuses ignore ``flt``'s own
+        ``status`` so other statuses do not read zero.
         """
 
         matches = self._matching_items(flt)
@@ -1316,14 +1238,10 @@ class Repository:
         return by_category, by_tag, by_status
 
     def get_distinct_field_values(self, flt: ItemFilter | None = None) -> dict[str, object]:
-        """Return distinct categories, tags, statuses, and custom-field keys.
+        """Distinct categories, tags, statuses and custom-field keys.
 
-        Categories group case-insensitively, displayed in their most frequent
-        casing (ties alphabetical). Statuses list only the slugs some item
-        carries. With ``flt``, each category, tag and status entry also carries
-        ``matching_count``; ``count`` stays whole-inventory and no entry is
-        dropped, because the same payload feeds autocomplete.
-        ``custom_field_keys`` is never filtered.
+        Categories group case-insensitively under their most frequent casing. With ``flt``, entries
+        gain ``matching_count`` but none is dropped, since autocomplete reads the same payload.
         """
 
         matching_categories, matching_tags, matching_statuses = (
@@ -1449,10 +1367,8 @@ class Repository:
         parent_id: str | uuid.UUID | Unset | None = UNSET,
         area_id: str | Unset | None = UNSET,
     ) -> Location:
-        """Rename a location, move it, set its area, or all three.
-
-        ``UNSET`` leaves ``parent_id`` / ``area_id`` alone; ``None`` moves the
-        location to the root / clears the area. An area goes to the tree's root.
+        """Rename, move or set the area of a location. ``UNSET`` leaves a field alone; ``None``
+        moves to root or clears the area.
         """
 
         key = str(location_id)
@@ -1533,15 +1449,11 @@ class Repository:
         # counts and which has no bucket of its own.
 
     def export_state(self) -> dict[str, Any]:
-        """The storage payload: ``items``, ``locations`` and ``statuses``, id-keyed.
+        """The storage payload: id-keyed ``items``, ``locations`` and ``statuses``.
 
-        ``async_persist_repo`` saves exactly this, so a collection omitted here
-        is erased by the next save; ``test_store_write_and_reload_roundtrip`` in
-        ``tests/integration/test_persistence.py`` pins that. Each item row is the
-        record's own ``stored_form``, so a caller reads the payload and never
-        edits it. Item rows carry no ``location_path``: ``load_state`` derives it
-        from the location rows. Nor do they carry a key at its default, so a
-        reader that needs every key goes through ``models.full_item_row``.
+        A collection missing here is erased by the next save. Item rows are the shared
+        ``stored_form``, without ``location_path`` or default-valued keys; use
+        ``models.full_item_row`` for every key.
         """
 
         return {
@@ -1558,10 +1470,8 @@ class Repository:
         }
 
     def load_state(self, data: dict[str, Any]) -> None:
-        """Replace the repository's content with a persisted payload.
-
-        What cannot be read goes into ``last_load_report``, on which setup
-        refuses rather than loading a partial dataset over a repairable file.
+        """Replace the content with a persisted payload. Unreadable rows go into
+        ``last_load_report``.
         """
 
         self._reset_state()
@@ -1622,12 +1532,8 @@ class Repository:
         )
 
     def _drop_areas_below_roots(self) -> None:
-        """Clear the ``area_id`` of every location that has a parent.
-
-        Only a root holds a tree's area, but a stored or imported row can still
-        carry one on a nested location, left there by an older build's move.
-        ``effective_area_id`` would read it ahead of the root's and file the
-        items below it in an area the tree is not in.
+        """Clear ``area_id`` on non-root locations; an older build could leave one, and it would
+        override the root's.
         """
 
         dropped = 0
@@ -1642,15 +1548,8 @@ class Repository:
             )
 
     def _reroot_locations_missing_parent(self) -> tuple[tuple[str, str], ...]:
-        """Make a root of each location whose ``parent_id`` names no loaded location.
-
-        A lossy load drops an unreadable row, and its children keep naming it.
-        The tree never reaches such a location, and every item write under it
-        refuses, since each rebuilds the path from the tree. Re-rooting keeps
-        the location with its subtree and items, and runs before paths are
-        derived and items load. A loop member's parent always exists, so this
-        never takes a location the cycle report names. The area needs nothing:
-        only a root holds one, and a location that sat below another had none.
+        """Make a root of each location whose parent is not loaded, keeping its subtree and
+        items. Runs before paths are derived.
         """
 
         missing: list[tuple[str, str]] = []
@@ -1664,12 +1563,8 @@ class Repository:
         return tuple(missing)
 
     def _derive_location_paths(self) -> None:
-        """Rebuild every location's path from the parent links just loaded.
-
-        An item's path is its location's, so a stale saved location path would
-        otherwise reach every item in it. A location whose chain never reaches
-        a root keeps the path it was saved with: the load report names it, and
-        no path can be built for it.
+        """Rebuild every location's path from the loaded parent links; a location with no root
+        keeps its saved path.
         """
 
         for key in list(self._locations_by_id):
@@ -1705,10 +1600,8 @@ class Repository:
         self._last_load_report = LoadReport()
 
     def _load_statuses(self, raw: object) -> None:
-        """Read the ``statuses`` collection: the stored map or an export's list.
-
-        An unreadable definition is skipped rather than failing the load, and
-        ``ok`` is always re-seeded, since every item falls back to it.
+        """Read ``statuses`` from the stored map or an export's list. Unreadable entries are
+        skipped; ``ok`` is always re-seeded.
         """
 
         entries: list[object]
@@ -1738,12 +1631,8 @@ class Repository:
         )
 
     def snapshot(self) -> RepositorySnapshot:
-        """Everything ``restore`` needs to put the repository back as it is now.
-
-        Shallow by design, so a write pays for copying three maps of references
-        and never for copying records or indexes: the records are frozen, so a
-        write replaces an ``Item``, ``Location`` or ``StatusDefinition`` rather
-        than editing one.
+        """A shallow snapshot for ``restore``: records are frozen, so copying the three maps is
+        enough.
         """
 
         return RepositorySnapshot(
@@ -1754,13 +1643,10 @@ class Repository:
         )
 
     def restore(self, snapshot: RepositorySnapshot, *, if_changed: bool = False) -> None:
-        """Put back the records ``snapshot`` saw and rebuild every index from them.
+        """Restore the snapshot's records and rebuild every index.
 
-        The rebuild walks the whole inventory. ``if_changed`` skips it while
-        every record is still the very one the snapshot saw, which is right
-        only after a refusal: a refusal is raised before its write touches
-        anything, while any other exception may have left an index half-edited
-        under unchanged records.
+        ``if_changed`` skips the rebuild while every record is unchanged, which is only safe after a
+        refusal.
         """
 
         if if_changed and all(
@@ -1794,15 +1680,8 @@ class Repository:
 
 
 def _cut_broken_containers(items: dict[str, Item]) -> list[tuple[str, str, PlaceBreak]]:
-    """Unplace each item whose container chain never reaches a placed item.
-
-    A chain breaks on a container the load does not hold (its row was
-    unreadable), loops back on itself, or runs deeper than
-    ``CONTAINER_MAX_DEPTH``; no write makes any of them. The item whose own
-    ``container_id`` breaks the chain is cut, first in id order, until every
-    chain holds, so the items below it keep their place inside it. Returns
-    ``(item id, container id, reason)`` for each one cut, which the load reports
-    as an item whose place is gone.
+    """Unplace each item whose container chain is missing, loops or is too deep, cutting the
+    first broken link in id order. Returns ``(item id, container id, reason)`` per cut.
     """
 
     def breaks_at(key: str) -> tuple[str, PlaceBreak] | None:
@@ -1839,12 +1718,8 @@ def _cut_broken_containers(items: dict[str, Item]) -> list[tuple[str, str, Place
 
 
 def _complete_links(items: dict[str, Item]) -> None:
-    """Make every link name a loaded item other than its own, on both sides.
-
-    Writes always save both halves; a load meets one half alone only where the
-    other item's row was unreadable or the file was edited by hand. A link to
-    an item the load does not hold is dropped, and a half link is completed
-    rather than dropped, which keeps what the file says.
+    """Make every link name another loaded item on both sides: drop links to missing items,
+    complete half links.
     """
 
     partners: dict[str, set[uuid.UUID]] = {key: set() for key in items}

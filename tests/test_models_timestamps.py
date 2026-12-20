@@ -1,9 +1,5 @@
-"""Tests pinning the canonical-timestamp invariant.
-
-Sorting and range filters compare timestamps lexicographically, so validation
-must accept EXACTLY the canonical YYYY-MM-DDTHH:MM:SSZ form. fromisoformat
-alone would also accept a space separator, ISO week dates, or basic-format
-times — inputs that then compare chronologically wrong as strings.
+"""The timestamp validator accepts exactly YYYY-MM-DDTHH:MM:SSZ, since timestamps compare as
+strings.
 """
 
 from __future__ import annotations

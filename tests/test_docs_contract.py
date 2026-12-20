@@ -1,10 +1,4 @@
-"""Hold `docs/backend_api_contract.md` to the code it describes.
-
-Two claims in that document are lists of names the code owns: the `item/bulk`
-kinds a row may name, and the quick-filter vocabulary `haventory/config` reports.
-A list nobody checks is a promise a client author reads once and builds against,
-so each is compared here against its source of truth.
-"""
+"""Hold `docs/backend_api_contract.md`'s name lists (bulk kinds, quick filters) to the code."""
 
 from __future__ import annotations
 
@@ -18,12 +12,7 @@ CONTRACT = Path(__file__).resolve().parents[1] / "docs" / "backend_api_contract.
 
 
 def test_contract_names_every_kind_a_bulk_row_may_take() -> None:
-    """The op table is wider than the batch, so the two lists are held together.
-
-    `ops.OPS` also carries the writes only a command or a service can make — a
-    create, a reminder bump, the location verbs — and `item/bulk` refuses
-    those. The document is where a client author reads which is which.
-    """
+    """`item/bulk` accepts only part of `ops.OPS`; the document lists which."""
 
     text = CONTRACT.read_text(encoding="utf-8")
     line = next(ln for ln in text.splitlines() if ln.lstrip().startswith("- Supported `kind`"))

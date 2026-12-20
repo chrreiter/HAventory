@@ -1,22 +1,8 @@
-"""Consistency checks over a loaded repository, run as the suite's oracle.
+"""Repository index consistency checks, the suite's oracle.
 
-Every check compares the repository's indexes against the entities they index:
-an item that says it is checked out has to be in the checked-out set, a location
-bucket has to hold exactly the items pointing at it, and the counts served to
-clients have to agree with the collections they summarise. Drift here is a bug
-in the repository, not in the data, which is why the issue strings are symbol-
-like names rather than sentences — they name the invariant that broke.
-
-That is also why the checks live here and not in the integration. Nothing a
-household can do produces a hit, so ``haventory/health`` answered with an empty
-list on every install that ever ran it; what the checks are worth is the
-guarantee they give a refactor of ``repository.py``. ``conftest.py`` runs them
-after every test, against every repository the test built, so an index left
-disagreeing with the entities it indexes fails the test that touched it.
-
-Reaching into the private index attributes is the point here: they are the
-subject. A test that needs one of them for its own assertions asks
-``internal_indexes`` rather than growing a second reach-in.
+Drift is a repository bug, so issues are symbol-like invariant names. ``conftest.py`` runs these
+after every test against every repository it built. Reading private indexes is the point; tests use
+``internal_indexes`` rather than reaching in again.
 """
 
 from __future__ import annotations
@@ -64,11 +50,7 @@ def internal_indexes(repo: Repository) -> InternalIndexes:
 def _collect_item_status_issues(
     item_id: str, item: Item, status_to_item_ids: dict[str, set[str]]
 ) -> list[str]:
-    """Check the item's membership in the status index against its status.
-
-    Only non-default statuses are bucketed, so a default-status item found in
-    any bucket is drift just as much as a flagged item missing from its own.
-    """
+    """Check status index membership; only non-default statuses are bucketed."""
 
     issues: list[str] = []
     status = str(getattr(item, "status", DEFAULT_ITEM_STATUS))
@@ -135,9 +117,8 @@ def _collect_item_memo_issues(item: Item) -> list[str]:
     """A memo the record built that no longer says what it would build now."""
 
     issues: list[str] = []
-    # `export_state` hands out this dict itself, and every save writes it again:
-    # a caller that edits it in place puts the edit in the store file from then
-    # on, while the item in memory never had it.
+    # `export_state` hands out this dict and every save writes it, so editing it in place would leak
+    # into the file.
     stored = item._stored_form
     if stored is not None and stored != item._stored_row():
         issues.append("item_saved_form_edited_after_it_was_built")
@@ -275,11 +256,8 @@ def _check_links(idx: InternalIndexes) -> list[str]:
 
 
 def collect_index_issues(repo: Repository) -> list[str]:
-    """Return the repository's consistency issues; an empty list is what healthy means.
-
-    The counts are compared here rather than anywhere else because they are
-    served straight to clients: a number that has drifted from the collection it
-    summarises is the same class of bug as a bucket that has.
+    """Return consistency issues; empty means healthy. Counts are checked since clients see them
+    directly.
     """
 
     idx = internal_indexes(repo)

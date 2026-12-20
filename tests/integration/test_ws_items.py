@@ -1,7 +1,5 @@
-"""Integration: the item, bulk and query commands over a real WebSocket connection.
-
-What a card writes and reads back, what each refusal answers and leaves alone,
-and where Home Assistant's own schema refuses a frame before the integration sees it.
+"""Integration: item, bulk and query commands over a real WebSocket, including HA's own schema
+refusals.
 """
 
 from __future__ import annotations
@@ -60,12 +58,7 @@ async def test_ws_item_create_get_list(hass: HomeAssistant, hass_ws_client, setu
 async def test_ws_rename_keeps_item_versions_valid(
     hass: HomeAssistant, hass_ws_client, setup_entry
 ) -> None:
-    """A location rename must not spend the client's optimistic-concurrency token.
-
-    The rename rewrites the item's derived ``location_path``; a client holding
-    the pre-rename ``version`` for an unrelated field must still be able to
-    update.
-    """
+    """A location rename does not bump the item's `version`."""
 
     await setup_entry()
     client = await hass_ws_client(hass)
@@ -124,11 +117,8 @@ async def test_ws_rename_keeps_item_versions_valid(
 async def test_ws_subscribe_accepts_area_id_and_refuses_unknown_keys(
     hass: HomeAssistant, hass_ws_client, setup_entry
 ) -> None:
-    """Real HA applies the subscribe schema.
-
-    The two halves of the schema change — ``area_id`` accepted, including as an
-    explicit null, and anything else still refused — are asserted against a real
-    connection.
+    """Real HA applies the subscribe schema: ``area_id`` (including null) accepted, anything else
+    refused.
     """
 
     await setup_entry()
@@ -168,12 +158,8 @@ async def test_ws_item_get_unknown_returns_error(
 
 
 async def test_widened_frames_answer_validation_error(setup_entry, ws_connect) -> None:
-    """The fields typed ``object`` reach the handler and answer through the guard.
-
-    Home Assistant refuses a schema mismatch before ``ws_guard`` runs, so a
-    frame the schema rejects can only ever answer ``invalid_format``. This is
-    the mode that applies the real voluptuous schemas, so it is the one that can
-    tell the two answers apart.
+    """``object``-typed fields reach the handler and answer through the guard; a real schema
+    mismatch is ``invalid_format``.
     """
 
     await setup_entry()
@@ -245,9 +231,8 @@ async def test_item_list_input_hardening_over_the_real_schema(setup_entry, ws_co
 TAGS_MESSAGE = "tags must be a list of strings"
 DATE_MESSAGE = "inspection_date must be a valid calendar date (YYYY-MM-DD)"
 
-# (command, payload, (code, what the message says)). The tag and date messages are exact; the
-# rest only name the offending key. Item commands run against an item that carries tags and an
-# inspection date, which a refusal must leave as it was.
+# (command, payload, (code, message fragment)). Tag and date messages are exact; the rest name the
+# key. A refusal must leave the item unchanged.
 EXACT_MESSAGES = {TAGS_MESSAGE, DATE_MESSAGE}
 V = "validation_error"
 EDIT_REFUSALS = [
@@ -445,10 +430,8 @@ async def test_bulk_whole_batch_outcomes(
 async def test_card_write_commands_over_the_real_schemas(
     hass: HomeAssistant, hass_ws_client, setup_entry
 ) -> None:
-    """Every write the card sends passes its real schema and takes effect.
-
-    The refusals a user can hit answer ``validation_error`` and ``conflict``
-    rather than ``invalid_format``, which is what a schema mismatch would give.
+    """Every write the card sends passes its real schema; user-facing refusals are
+    ``validation_error`` or ``conflict``.
     """
 
     await setup_entry()

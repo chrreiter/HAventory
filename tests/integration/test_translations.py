@@ -1,16 +1,8 @@
-"""Integration: the shipped ``translations/`` directory, read by real Home Assistant.
+"""Integration: the shipped ``translations/`` as real Home Assistant resolves them.
 
-The first half reads the documents the way Home Assistant resolves them: with a
-profile set to a language, a screen comes back translated or falls back to
-English. The second half compares the documents to each other, which would stay
-green if Home Assistant could not find or parse them. hassfest validates the
-*shape* in CI and says nothing about whether a given language resolves or whether
-two files agree on their keys and placeholders.
-
-So the claim under test is the one a German household makes: with a profile set
-to Deutsch, the config flow, the options screen, the entity names, the
-quick-filter options and the service catalog come back in German, and a
-language nothing ships for falls back to English rather than to a key.
+A German profile gets German config flow, options, entity names, quick filters and services; an
+unshipped language falls back to English. The second half compares files for keys and placeholders,
+which hassfest does not check.
 """
 
 from __future__ import annotations
@@ -59,10 +51,8 @@ async def test_german_entities_selectors_and_services_resolve(hass: HomeAssistan
 
 
 async def test_a_language_nothing_ships_falls_back_to_english(hass: HomeAssistant) -> None:
-    """No dictionary, no keys on the screen — the English string stands in.
-
-    Home Assistant does this itself; the test is here because it is the whole
-    reason a partial set of languages is safe to ship.
+    """An unshipped language falls back to English, which is what makes a partial set safe to
+    ship.
     """
 
     swedish = await _catalog(hass, "sv", "config")
@@ -97,11 +87,7 @@ def _flatten(node: object, prefix: str = "") -> dict[str, str]:
 
 
 def test_translation_strings_carry_no_urls() -> None:
-    """hassfest fails the build on a URL in a translation string.
-
-    It only runs in CI, so catch the mistake here: a link belongs in a
-    `{placeholder}` the flow fills, never inline in the string.
-    """
+    """No URL inside a translation string (hassfest fails CI on one); use a `{placeholder}`."""
 
     for path in _translation_files():
         text = path.read_text(encoding="utf-8")
@@ -109,12 +95,7 @@ def test_translation_strings_carry_no_urls() -> None:
 
 
 def test_translations_mirror_the_strings_key_tree() -> None:
-    """Every shipped language answers to exactly the keys `strings.json` declares.
-
-    A key only one language carries is a screen that renders in English for
-    everyone else with nothing to say so, and a key a language carries that
-    `strings.json` has dropped is dead weight nothing reads.
-    """
+    """Every language has exactly the keys `strings.json` declares."""
 
     expected = set(_flatten(json.loads((INTEGRATION / "strings.json").read_text(encoding="utf-8"))))
     for path in sorted((INTEGRATION / "translations").glob("*.json")):
@@ -123,15 +104,7 @@ def test_translations_mirror_the_strings_key_tree() -> None:
 
 
 def test_translations_repeat_their_placeholders() -> None:
-    """A `{placeholder}` renames or vanishes silently, and renders literally.
-
-    Home Assistant fills these by name — `{docs_url}` on the options screen,
-    `{error}` and `{storage_key}` on a repairs issue — so a German value that
-    spells one differently prints the braces on the screen, and one that drops
-    it loses the only concrete detail the sentence carried. Nothing else
-    catches it: hassfest validates the shape of the file, not the insides of
-    its strings.
-    """
+    """Placeholders match across languages, or the braces render literally."""
 
     english = _flatten(json.loads((INTEGRATION / "strings.json").read_text(encoding="utf-8")))
     placeholder = re.compile(r"\{(\w+)\}")
@@ -143,12 +116,8 @@ def test_translations_repeat_their_placeholders() -> None:
 
 
 def test_translation_flow_sections_match_strings() -> None:
-    """`translations/en.json` must repeat every section `strings.json` declares.
-
-    Home Assistant renders the config flow, the options flow and the service
-    catalog from the translation file; `strings.json` is only the source
-    hassfest validates. An edit that lands in one file but not the other ships a
-    screen with the stale text and nothing fails.
+    """`translations/en.json` repeats every section of `strings.json`, since HA renders from the
+    translation file.
     """
 
     strings = json.loads((INTEGRATION / "strings.json").read_text(encoding="utf-8"))

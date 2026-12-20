@@ -146,11 +146,8 @@ def test_a_disabled_level_records_nothing(caplog) -> None:
 
 
 def test_every_module_logs_through_the_adapter() -> None:
-    """The `logging.getLogger` sweep: one walk over the package source, one list of offenders.
-
-    Read from the source, so a module counts whether or not anything imports
-    it. A log context is told apart by its `op` key, which every one carries and no
-    WebSocket event payload does: those name their domain on the wire.
+    """Sweep the package source for `logging.getLogger`. A log context is identified by its `op`
+    key.
     """
 
     offenders = []

@@ -1,13 +1,7 @@
-"""Integration: config entry lifecycle against a real Home Assistant core.
+"""Integration: config entry lifecycle on a real core.
 
-Verifies the integration sets up and tears down cleanly through the real
-``hass.config_entries`` machinery. Teardown especially: real Home Assistant has
-no API to take a WebSocket command back out on unload, so "the commands are still
-registered and refuse" must hold rather than "the commands are gone".
-
-The reload tests talk to a real WebSocket rather than calling handlers: unload,
-setup and the subscription registry all move under one connection that outlives
-them.
+WebSocket commands cannot be unregistered, so after unload they must stay registered and refuse.
+Reload tests use one real connection that outlives the entry.
 """
 
 from __future__ import annotations
@@ -73,11 +67,7 @@ async def test_config_entry_setup_and_unload(hass: HomeAssistant) -> None:
 async def test_unloaded_entry_leaves_the_ws_api_refusing(
     hass: HomeAssistant, hass_ws_client, setup_entry
 ) -> None:
-    """An entry that owns nothing serves nothing — the reload window, held open.
-
-    A reload is this state followed by a setup, so what a command meets here is
-    what it meets mid-reload.
-    """
+    """An entry that owns nothing serves nothing: the reload window, held open."""
 
     entry = await setup_entry()
     client = await hass_ws_client(hass)
@@ -88,10 +78,7 @@ async def test_unloaded_entry_leaves_the_ws_api_refusing(
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
 
-    # Still dispatched — Home Assistant has no API to unregister a command — and
-    # answering the contract's storage_error rather than serving dropped state.
-    # A refused write must not reach the repository either: the list after the
-    # setup below would show it.
+    # Still dispatched, answering storage_error, and the refused write never reaches the repository.
     refusals = (
         {"type": "haventory/item/list"},
         {"type": "haventory/ping"},
@@ -123,12 +110,8 @@ async def test_a_command_during_teardown_is_refused_and_a_failed_flush_still_unl
     ws_connect,
     fail_next_save,
 ) -> None:
-    """While the unload flushes, the entry is no longer `LOADED` but its runtime is still there.
-
-    The commands go through the loaded-entry lookup and the flush through the one
-    that ignores entry state (`runtime.py`); were they swapped, the command below
-    would write into an inventory that is being given up. A save that fails at
-    that moment is logged at ERROR and the unload still completes.
+    """During unload's flush, commands refuse while the flush still reaches the runtime; a failed
+    save is logged and unload completes.
     """
 
     entry = await setup_entry()
@@ -155,11 +138,7 @@ async def test_a_command_during_teardown_is_refused_and_a_failed_flush_still_unl
 async def test_disabled_entry_refuses_like_a_removed_one(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture, setup_entry, ws_connect
 ) -> None:
-    """Disabling is the case with no setup coming to end it.
-
-    The dashboard's connection outlives the entry, and its close callbacks fire
-    whenever the tab goes, long after the runtime they would look up is gone.
-    """
+    """After disabling, close callbacks fire long after the runtime is gone and must not raise."""
 
     entry = await setup_entry()
     ws = await ws_connect()
@@ -182,12 +161,8 @@ async def test_disabled_entry_refuses_like_a_removed_one(
 async def test_reload_tells_an_open_subscriber_and_lets_it_re_subscribe(
     hass: HomeAssistant, hass_ws_client, setup_entry
 ) -> None:
-    """The whole loop a dashboard left open goes through, over one connection.
-
-    The connection outlives the config entry, so the subscription it opened is
-    the one thing a reload breaks without any error reaching the client: no
-    further event would arrive and nothing would say why. The teardown signal is
-    what turns that into something a card can act on.
+    """A reload ends the subscription with the teardown signal, the only thing that tells the
+    card.
     """
 
     first_sub, second_sub = 10, 12

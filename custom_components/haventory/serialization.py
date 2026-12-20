@@ -1,7 +1,5 @@
-"""Canonical wire shapes for items and locations.
-
-One serializer per entity, shared by the WebSocket API and the ``haventory.*``
-services, so both answer with the shapes `docs/data_shapes.md` specifies.
+"""Wire shapes for items and locations, shared by the WebSocket API and the services (see
+`docs/data_shapes.md`).
 """
 
 from __future__ import annotations
@@ -15,10 +13,8 @@ from .runtime import find_runtime
 
 
 def effective_area_id_for_item(hass: HomeAssistant, item: Item) -> str | None:
-    """The item's area: its location tree's, else its own; ``None`` without a runtime.
-
-    An item inside another reads both off its outermost container. An item in a
-    location never carries an area of its own, so the two sources never compete.
+    """The item's area, from its location tree or else its own (outermost container's when
+    contained); ``None`` without a runtime.
     """
 
     placed_location_id = item.placed_location_id
@@ -30,16 +26,11 @@ def effective_area_id_for_item(hass: HomeAssistant, item: Item) -> str | None:
 
 
 def serialize_item(hass: HomeAssistant, item: Item) -> dict[str, Any]:
-    """The saved row with every key, plus what is derived from the location tree.
+    """The wire body: the full saved row plus ``location_path``, ``container_path``,
+    ``content_count`` and ``effective_area_id``.
 
-    The one place a saved form becomes a wire body: the keys the store leaves
-    out at their defaults are put back, and ``location_path``,
-    ``container_path``, ``content_count`` and ``effective_area_id`` are added
-    here. The outer dict is new, but the lists and dicts inside it are the
-    record's cached saved form, which the next save writes to the store file,
-    and the path's cached dict, which every item in the location shares: no
-    caller edits them, and a surface that hands the body to code outside this
-    integration copies it first.
+    Nested values are shared with the record's cache; do not mutate, and copy before handing to
+    outside code.
     """
 
     runtime = find_runtime(hass)

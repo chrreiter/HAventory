@@ -1,26 +1,11 @@
-"""One operation per write, and the one place a write is committed.
+"""One op per write, and `commit` / `commit_batch`, the one place a write is committed.
 
-An op takes the payload as a plain dict (whatever the surface's schema let
-through, minus its envelope), makes the repository call and returns the
-`Written` that says what the write earns. A surface never runs an op itself:
-it calls `commit` (one write) or `commit_batch` (a `haventory/items/bulk`
-batch), which run the op, persist, free what the saved write orphaned, then
-announce. Each surface keeps its own schemas, envelope and the shape of its
-answer.
+Order: run the op, persist, free orphaned files, announce, then the surface replies. Announcing
+first would report a change that may still fail; unlinking first would orphan metadata.
 
-The order is the same for every write: persist, then free files, then
-announce, then reply. Announcing first would tell subscribers about a change
-the caller is about to be told failed; a file unlinked before the save would
-leave stored metadata naming nothing if the save then failed.
-
-A write whose op raises or whose save fails is undone. Every save writes the
-whole repository, so a failed change left in memory would reach disk with the
-next unrelated write that succeeds, and nobody would have been told about it.
-The undo restores a snapshot taken before the op, which is only sound while no
-other write can change the repository between that snapshot and the save
-settling: the runtime's `write_lock` is held across the op, the save and the
-undo. The ops are synchronous, so the only wait it adds is queueing behind
-another save.
+A failed op or save restores a snapshot taken before the op, since the next successful save would
+otherwise persist the half-done change. The runtime's `write_lock` is held across op, save and undo
+to keep that sound.
 """
 
 from __future__ import annotations
@@ -68,19 +53,12 @@ UNCHANGED = "unchanged"
 
 @dataclass(frozen=True, slots=True)
 class Written:
-    """What one write earns once it is saved: the event, and what to do first.
+    """What a saved write earns: its event and follow-up work.
 
-    ``noun`` picks the topic, ``entity`` is the body the event carries and the
-    surface answers with, and ``action`` is the event, or ``UNCHANGED``.
-
-    The rest is set only by the writes that need it. ``repaint`` is False for
-    the location edit that re-anchors a subtree without moving a path.
-    ``counts`` is False for an item edit that moves no count. ``detached`` are
-    the attachments whose bytes go once the save lands. ``reassigned`` are the
-    items a status delete rewrote, as saved. ``carried`` are the other items an
-    item write changed, each with its action and whether it was saved as an edit
-    of that item (a link's other half, an item released from a deleted
-    container) or only moved with its container, which saves nothing of its own.
+    ``noun`` picks the topic, ``entity`` is the body, ``action`` the event or ``UNCHANGED``.
+    ``repaint`` and ``counts`` are False when nothing they cover moved. ``detached`` attachments are
+    unlinked after the save; ``reassigned`` are items a status delete rewrote; ``carried`` are other
+    items the write changed, each with its action and whether it was saved as its own edit.
     """
 
     noun: Literal["item", "location", "status", "dataset"]
@@ -97,9 +75,8 @@ Op = Callable[[HomeAssistant, dict[str, Any]], Written]
 
 
 def _repo(hass: HomeAssistant) -> Repository:
-    # A WebSocket command cannot be unregistered and the services are kept
-    # registered on purpose, so this lookup is what makes both refuse while the
-    # entry is not loaded.
+    # WebSocket commands cannot be unregistered and services stay registered, so this lookup makes
+    # both refuse while unloaded.
     return loaded_runtime(hass).repository
 
 
@@ -136,12 +113,8 @@ def _update(
 def _with_carried(
     hass: HomeAssistant, written: Written, before: Item | None, after: Item
 ) -> Written:
-    """``written`` plus the other items the write changed.
-
-    Each item whose link the write added or removed was saved with the other
-    half. Each item inside ``after`` moved with it when the write changed where
-    ``after`` is or what it is called, and saved nothing of its own. A container
-    ``after`` entered or left saved nothing either, but its `content_count` moved.
+    """``written`` plus the other items it changed: link partners (saved), contents moved with
+    ``after`` (unsaved), and containers whose `content_count` moved.
     """
 
     repo = _repo(hass)
@@ -178,9 +151,8 @@ def _with_carried(
 def _recounted(
     hass: HomeAssistant, containers: Iterable[object], *, skip: Iterable[str] = ()
 ) -> list[tuple[str, dict[str, Any], bool]]:
-    """An unsaved ``updated`` for each container whose `content_count` a write moved.
-
-    ``skip`` names items the write already carries, as saved edits.
+    """An unsaved ``updated`` per container whose `content_count` moved; ``skip`` names items
+    already carried.
     """
 
     repo = _repo(hass)
@@ -191,11 +163,8 @@ def _recounted(
 def _require_known_placement_area(
     hass: HomeAssistant, payload: dict[str, Any], stored_area_id: str | None
 ) -> None:
-    """Check a payload's ``area_id`` against HA's areas, only when it changes the area.
-
-    An item whose area was removed stays editable: re-sending its own area, or
-    naming none, is not checked. A payload that also names a location is left
-    for the placement rule to refuse as a conflict.
+    """Check ``area_id`` against HA's areas only when it changes, so an item with a removed area
+    stays editable.
     """
 
     area_id = payload.get("area_id")
@@ -340,9 +309,7 @@ def _op_reminder_bump(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     repo = _repo(hass)
     updated = repo.bump_reminder(
         _payload_item_id(payload),
-        # The instance's local day, as the calendar and the card use: counting
-        # from the UTC day would skip tomorrow's occurrence for an evening bump
-        # west of Greenwich.
+        # The instance's local day, or an evening bump west of UTC would skip tomorrow's occurrence.
         today=today_local_date(),
         expected_version=payload.get("expected_version"),
     )
@@ -377,11 +344,8 @@ def _op_reminder_clear(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
 
 
 def _op_item_attachment_add(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
-    """Record an attachment whose bytes the surface already wrote.
-
-    ``meta`` is the `AttachmentMeta` the surface built from the consumed upload.
-    A failed save leaves the file with no saved metadata, which setup's orphan
-    sweep collects.
+    """Record an attachment whose bytes the surface already wrote; a failed save leaves an orphan
+    for setup's sweep.
     """
 
     meta: AttachmentMeta = payload["meta"]
@@ -457,9 +421,8 @@ def _op_location_update(hass: HomeAssistant, payload: dict[str, Any]) -> Written
     loc = repo.update_location(
         location_id, name=payload.get("name"), parent_id=parent, area_id=area_id
     )
-    # One event per call, decided by what changed rather than by which keys were
-    # sent. An area reassignment is a move: every item under it gets a new
-    # `effective_area_id`, which is what a client filtered by area re-lists on.
+    # One event per call, by what changed. An area reassignment is a move, since `effective_area_id`
+    # changes below it.
     is_anchored_at = (loc.parent_id, repo.effective_area_id(location_key))
     renamed = loc.name != before.name
     if is_anchored_at != was_anchored_at:
@@ -611,14 +574,8 @@ async def commit_batch(
 ) -> list[Written | None]:
     """Run a `haventory/items/bulk` batch: every row, one save, then the events.
 
-    A row that is refused, or names a kind outside `BULK_KINDS`, is handed to
-    ``refused`` with its index as it fails and reads None in the result; it
-    stops no other row. A batch with no successful row saves and announces
-    nothing. Any other exception, which may have left its row half-applied,
-    and a failed save both undo every row and raise: a snapshot per row would
-    undo only that one, but costs a copy of every record map for each row. The
-    events are each row's own with the repaint and the counts held back, then
-    one of each for the batch.
+    A refused row goes to ``refused`` and reads None; it stops no other row. A batch with no success
+    saves nothing. Any other exception, or a failed save, undoes the whole batch and raises.
     """
 
     runtime = loaded_runtime(hass)
@@ -654,14 +611,8 @@ async def commit_batch(
 def _as_of_batch_start(
     repo: Repository, before: RepositorySnapshot, payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Read a row's ``expected_version`` as the version its item had when the batch began.
-
-    A client builds a batch from one read, and an earlier row can move an item
-    it never names: a delete takes its links off the items it was linked to, a
-    release moves what a box held. The batch holds the write lock, so every
-    change since ``before`` came from its own rows, and the version the client
-    read is exactly the one ``before`` holds. That version stands for the
-    item's current one; any other is checked as it is.
+    """Treat a row's ``expected_version`` as the item's version when the batch began, since an
+    earlier row may have moved it.
     """
 
     expected = payload.get("expected_version")
@@ -701,9 +652,8 @@ async def _free_files(hass: HomeAssistant, writes: Sequence[Written]) -> None:
     detached = [pair for w in writes for pair in w.detached]
     if detached:
         await media_mod.async_delete_attachments(hass, detached)
-    # `replace` can drop an attachment's only reference, and that metadata was
-    # the only record of where its file is; sweeping against the new metadata
-    # deletes exactly those files.
+    # `replace` can drop an attachment's only reference; sweeping against the new metadata deletes
+    # exactly those files.
     if any(w.noun == "dataset" for w in writes):
         await media_mod.async_sweep_orphans(hass, _repo(hass).iter_attachments())
 

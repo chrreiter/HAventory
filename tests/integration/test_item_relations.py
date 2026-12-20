@@ -1,9 +1,7 @@
-"""Integration: related items and items inside other items, through the WebSocket API.
+"""Integration: related and contained items through the WebSocket API.
 
-A write reaches every item it changed: a link is saved on the other item, which
-gets an ``updated`` event and an ``haventory_item_changed``; an item that only
-moved with its container gets a ``moved`` event on the items topic and no bus
-event, as with a location move. Imports and exports keep both relations.
+A link is saved on both items (``updated`` plus a bus event); contents that moved with a container
+get ``moved`` and no bus event. Import and export keep both relations.
 """
 
 from __future__ import annotations

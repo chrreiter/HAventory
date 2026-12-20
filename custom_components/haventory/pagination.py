@@ -1,10 +1,7 @@
-"""Cursor pagination over an item list the caller has already sorted.
+"""Cursor pagination over a sorted item list.
 
-A cursor is base64 of a small JSON object naming the sort, the low-stock grouping
-and the last item's sort key and id, and the next page starts at the first item
-strictly after that position. A cursor is client input: one that is too long,
-does not decode, or was minted under another sort or grouping is refused, never
-read as page one, because a paging client would loop.
+A cursor is base64 JSON of the sort, grouping, last sort key and id. A cursor that is too long,
+malformed, or minted under another sort is refused, never read as page one, or a client would loop.
 """
 
 from __future__ import annotations
@@ -50,12 +47,8 @@ _ID_SPACE = 1 << 128
 
 
 def _id_threshold(last_id: str) -> int:
-    """The highest id integer whose text sorts at or below ``last_id``, or -1.
-
-    Ids order by their integer exactly as by their text, so an id comes after
-    the cursor's exactly when its integer exceeds this. A minted cursor names
-    a real id and gets that id's integer. A forged one naming no UUID is still
-    compared as the text it is, by finding where it falls between two ids.
+    """The highest id integer whose text sorts at or below ``last_id``, or -1. Handles forged
+    non-UUID ids by position.
     """
 
     try:

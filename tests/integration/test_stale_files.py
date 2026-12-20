@@ -1,11 +1,5 @@
-"""Integration: setup sweeps the files earlier releases left in the install.
-
-The sweep deletes files out of the installed integration directory, so a wrong
-entry or a wrong manifest costs an operator's files or the card itself. These
-tests load the entry through Home Assistant and check what is left on disk.
-`_PACKAGE_DIR` is redirected at a throwaway directory because it normally names
-this checkout's own `custom_components/haventory/`, which a test must never
-delete from.
+"""Integration: setup sweeps files earlier releases left behind. `_PACKAGE_DIR` points at a
+throwaway directory so the checkout is never touched.
 """
 
 from __future__ import annotations
@@ -178,12 +172,7 @@ async def test_setup_sweeps_the_chunks_the_manifest_does_not_name(
 async def test_setup_sweeps_compressed_copies_that_are_not_their_file(
     install_dir: Path, monkeypatch, setup_entry, brotli_available: bool
 ) -> None:
-    """aiohttp serves a copy in place of its `.js` unchecked; only a matching one stays.
-
-    The entry keeps its name across releases, so a copy-over install leaves the old
-    entry's copies beside the new entry. Without a Brotli decoder a `.br` cannot be
-    checked and goes; the `.gz` beside it is served instead.
-    """
+    """Only compressed copies matching their `.js` stay; a `.br` that cannot be checked goes."""
 
     # Stands in for Brotli: the sweep only needs a decoder that inverts the encoder.
     monkeypatch.setattr(

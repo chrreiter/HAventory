@@ -1,11 +1,5 @@
-"""Tests for the refusals a person reads, in their own language.
-
-A refusal names a key under ``exceptions`` in ``strings.json``. Home Assistant's
-frontend words a service error from that file, and the card words a WebSocket
-refusal from its own catalog under ``hv.serverError.<key>``. Neither side can
-see the other, so the keys, their placeholders and their wording are held
-together here, across the language boundary, along with the raise sites that
-name them.
+"""Refusal translations: the keys, placeholders and wording in ``strings.json`` and the card's
+``hv.serverError.<key>``, plus the raise sites that name them.
 """
 
 from __future__ import annotations
