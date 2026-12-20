@@ -18,7 +18,8 @@ export const tokens = css`
 
     /* Text */
     --hv-text-secondary: var(--secondary-text-color, light-dark(#727272, #9b9b9b));
-    --hv-text-tertiary: light-dark(#9e9e9e, #7d7d7d);
+    /* Counts, hints and placeholders: the quietest grey that still clears 4.5:1 on a raised surface. */
+    --hv-text-tertiary: light-dark(#6e6e6e, #8c8c8c);
 
     /* --hv-divider: control outlines and surface edges. --hv-row-divider: lines within a surface. */
     --hv-row-divider: light-dark(#ededed, #2e2e2e);
@@ -448,7 +449,7 @@ export const base = css`
   .hv-tally {
     flex: none;
     font-size: var(--hv-font-caption);
-    opacity: 0.65;
+    opacity: 0.85;
   }
 
   /* A path segment that is an item: the box sits on the text's baseline and

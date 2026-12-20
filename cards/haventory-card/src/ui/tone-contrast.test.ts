@@ -218,6 +218,30 @@ describe('chip variant contrast', () => {
   }
 });
 
+/** Counts, hints and placeholders: 11 to 13px text on the card, the sidebar and a raised row. */
+describe('quiet text contrast', () => {
+  const decls = declarations();
+
+  it.each(['light', 'dark'] as const)('clears WCAG AA on every surface in the %s theme', (theme) => {
+    const card = SURFACE[theme] as unknown as Rgb;
+    const ink = over(resolve('--hv-text-tertiary', theme, decls), card);
+    for (const under of [card, over(resolve('--hv-surface-raised', theme, decls), card)]) {
+      expect(contrast(ink, under), `on rgb(${under.join(', ')})`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+/** The search box and the checked-out pill, on the primary colour Home Assistant ships. */
+it('keeps white text readable on the app bar washes', () => {
+  const css = componentCss('hv-full-app-bar');
+  const bar: Rgb = [0, 154, 199];
+  for (const selector of ['\\.appbar \\.search', '\\.appbar \\.hv-chip']) {
+    const wash = css.match(new RegExp(`${selector} \\{[^}]*background: ([^;]+);`))?.[1];
+    const fill = over(parseColor(defined(wash, selector)), bar);
+    expect(contrast(fill, [255, 255, 255]), selector).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 /** The app bar's selection fill (white text) and the Add pill's ink (on white), both from one token. */
 describe('primary-strong contrast', () => {
   const decls = declarations();
