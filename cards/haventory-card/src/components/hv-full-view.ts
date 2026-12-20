@@ -200,7 +200,14 @@ export class HVFullView extends LitElement {
         flex: none;
         min-height: 0;
         box-sizing: border-box;
-        max-height: min(80dvh, calc(100% - 116px));
+        /* At most about half, so the rows a live filter changes stay in view beside it. */
+        max-height: max(50%, min(240px, calc(100% - 116px)));
+      }
+      /* A phone stages its edits, so the rows change only once the panel closes. */
+      @media (max-width: 700px) {
+        .panel-holder {
+          max-height: min(80dvh, calc(100% - 116px));
+        }
       }
       /* The display above would otherwise beat the browser's [hidden] rule. */
       .panel-holder[hidden] {
