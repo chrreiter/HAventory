@@ -126,8 +126,7 @@ def _subscription_location_ids(sub: Subscription) -> list[str]:
 
 
 def _item_matches_filter(item: dict[str, Any], sub: Subscription, *, day: str) -> bool:
-    # The serialized item carries the stored `YYYY-MM-DD` text, so the rule
-    # `query.item_inspection_is_overdue` applies to an `Item` is applied as is.
+    # The serialized item holds the stored `YYYY-MM-DD` text, which the rule reads as is.
     if sub.get("inspection_overdue_only") and not date_passed(
         item.get("inspection_date"), day, inclusive=False
     ):

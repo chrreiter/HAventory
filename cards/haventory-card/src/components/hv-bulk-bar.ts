@@ -72,11 +72,8 @@ const actions = (): { id: BulkAction; label: string; glyph?: IconName; picker?: 
 ];
 
 /**
- * The bulk action bar, its inline pickers, and the per-operation result state.
- * `haventory/item/bulk` does not roll back, so the result panel names each
- * failure and can retry just those. Pickers open inline rather than as a
- * second dialog; the delete confirmation and check-out's due date are asked by
- * the host.
+ * The bulk action bar and its result panel. Bulk writes do not roll back, so
+ * the panel lists each failure and can retry just those.
  */
 @customElement('hv-bulk-bar')
 export class HVBulkBar extends LitElement {

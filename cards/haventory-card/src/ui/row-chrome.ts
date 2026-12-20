@@ -26,10 +26,7 @@ export interface DueState {
   low: boolean;
   /** The due date has passed: the day itself is not yet late. */
   overdue: boolean;
-  /**
-   * `inspection_date` is the day the item is next due to be inspected, so that
-   * day is already asking: inclusive, unlike the due date.
-   */
+  /** Inspection is due on the day itself, unlike the due date. */
   inspectionDue: boolean;
 }
 

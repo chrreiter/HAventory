@@ -369,8 +369,7 @@ def _write_location(write: _ItemWrite) -> None:
         location_id: uuid.UUID | None = None
         if raw is not None:
             location_id = parse_uuid4(raw, field_name="location_id")
-            # The payload's fault, so not `location_not_found`, which a
-            # command addressing the location answers as `not_found`.
+            # A payload field, not the addressed entity, so not `not_found`.
             require_reference(
                 location_id,
                 locations_by_id or {},
@@ -512,13 +511,7 @@ def apply_item_update(
 
 
 def bumped(item: Item, **changes: Any) -> Item:
-    """``item`` with ``changes``, as a versioned edit: the version moves on and
-    ``updated_at`` moves strictly forward, as :func:`apply_item_update` does.
-
-    For the edits the repository makes beside a payload (a link's far end, a
-    released box's contents, a reassigned status, the attachment list).
-    """
-
+    """``item`` with ``changes``, bumping ``version`` and ``updated_at`` as an update does."""
     return replace(
         item,
         **changes,
