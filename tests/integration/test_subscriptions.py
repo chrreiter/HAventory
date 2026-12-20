@@ -114,22 +114,22 @@ async def test_a_location_write_is_announced_once_and_never_as_item_events(
     update, move = "haventory/location/update", "haventory/location/move_subtree"
     # (command, payload, announced actions, the area an item/list must now find the item under)
     steps = [
-        # An unchanged `new_parent_id` beside a new name is a plain rename.
+        # An unchanged `parent_id` beside a new name is a plain rename.
         (
             update,
-            {"location_id": "shelf", "name": "Shelf A", "new_parent_id": "home"},
-            ["renamed"],
+            {"location_id": "shelf", "name": "Shelf A", "parent_id": "home"},
+            ["updated"],
             None,
         ),
-        (update, {"location_id": "shelf", "name": "Shelf A", "new_parent_id": "home"}, [], None),
+        (update, {"location_id": "shelf", "name": "Shelf A", "parent_id": "home"}, [], None),
         # The card sends every field; the area it names is the one the tree already resolves to.
         (update, {"location_id": "shelf", "name": "Shelf A", "area_id": "kitchen"}, [], "kitchen"),
         (update, {"location_id": "home", "area_id": "garage"}, ["moved"], "garage"),
         (update, {"location_id": "shelf", "area_id": "bedroom"}, ["moved"], "bedroom"),
-        (move, {"location_id": "shelf", "new_parent_id": "other"}, ["moved"], "pantry"),
+        (move, {"location_id": "shelf", "parent_id": "other"}, ["moved"], "pantry"),
         (
             update,
-            {"location_id": "shelf", "new_parent_id": "home", "area_id": "kitchen"},
+            {"location_id": "shelf", "parent_id": "home", "area_id": "kitchen"},
             ["moved"],
             "kitchen",
         ),

@@ -50,7 +50,7 @@ def test_negative_schema_cases() -> None:
         SCHEMA_ITEM_ADJUST_QTY({"item_id": "i", "delta": "x"})
 
     with pytest.raises(vol.Invalid):
-        SCHEMA_ITEM_CHECK_OUT({"item_id": "i"})
+        SCHEMA_ITEM_CHECK_OUT({"due_date": "2030-01-01"})
 
     with pytest.raises(vol.Invalid):
         SCHEMA_ITEM_MOVE({})
@@ -91,8 +91,8 @@ def test_item_helper_schemas_types() -> None:
     ci = SCHEMA_ITEM_CHECK_IN({"item_id": "i"})
     assert ci["item_id"] == "i"
 
-    mv = SCHEMA_ITEM_MOVE({"item_id": "i", "new_location_id": None})
-    assert mv["new_location_id"] is None
+    mv = SCHEMA_ITEM_MOVE({"item_id": "i", "location_id": None})
+    assert mv["location_id"] is None
 
     dl = SCHEMA_ITEM_DELETE({"item_id": "i"})
     assert dl["item_id"] == "i"

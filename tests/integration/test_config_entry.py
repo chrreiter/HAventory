@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 
 import pytest
 from custom_components.haventory.const import (
@@ -210,6 +211,7 @@ async def test_reload_tells_an_open_subscriber_and_lets_it_re_subscribe(
         "action": "unavailable",
         "ts": signal["event"]["ts"],
     }
+    assert signal["event"]["ts"].endswith("Z")
 
     # The old subscription is gone with the entry that served it...
     await client.send_json({"id": 11, "type": "haventory/item/create", "name": "Before"})
@@ -339,7 +341,8 @@ async def test_the_reads_the_card_makes_before_it_renders(setup_entry, ws_connec
 
     ping = (await ws.send("haventory/ping", echo={"hello": "world"}))["result"]
     assert ping["echo"] == {"hello": "world"}
-    assert ping["ts"]
+    # The canonical form every stored timestamp and bus event uses.
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", ping["ts"])
 
     version = (await ws.send("haventory/version"))["result"]
     assert version["integration_version"] == INTEGRATION_VERSION

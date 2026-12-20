@@ -522,7 +522,7 @@ class Item:
         )
         raw_area_id = data.get("area_id")
         if raw_area_id is not None and (not isinstance(raw_area_id, str) or not raw_area_id):
-            raise ValueError("item.area_id must be a non-empty string or null")
+            raise ValidationError("item.area_id must be a non-empty string or null")
         raw_container_id = data.get("container_id")
         container_id = (
             parse_uuid4(str(raw_container_id), field_name="item.container_id")
@@ -530,7 +530,7 @@ class Item:
             else None
         )
         if sum(v is not None for v in (location_id, raw_area_id, container_id)) > 1:
-            raise ValueError("item has more than one of location_id, area_id and container_id")
+            raise ValidationError("item has more than one of location_id, area_id and container_id")
         created_at = _coerce_canonical_ts(data.get("created_at"))
         checked_out = bool(data.get("checked_out", False))
         return cls(
@@ -808,7 +808,7 @@ def load_related_ids(value: object) -> tuple[uuid.UUID, ...]:
     if value is None:
         return ()
     if not isinstance(value, list):
-        raise ValueError("item.related_ids must be a list")
+        raise ValidationError("item.related_ids must be a list")
     return sorted_ids([parse_uuid4(raw, field_name="item.related_ids") for raw in value])
 
 

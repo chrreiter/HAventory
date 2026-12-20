@@ -54,7 +54,7 @@ async def test_every_item_service_delivers_one_event_with_its_action(
     calls: list[tuple[str, dict, str]] = [
         ("item_update", {"item_id": item_id, "name": "Widget Pro"}, "updated"),
         ("item_update", {"item_id": item_id, "location_id": garage["id"]}, "moved"),
-        ("item_move", {"item_id": item_id, "new_location_id": None}, "moved"),
+        ("item_move", {"item_id": item_id, "location_id": None}, "moved"),
         ("item_adjust_quantity", {"item_id": item_id, "delta": 2}, "quantity_changed"),
         ("item_set_quantity", {"item_id": item_id, "quantity": 7}, "quantity_changed"),
         ("item_check_out", {"item_id": item_id, "due_date": "2030-01-01"}, "checked_out"),
@@ -98,7 +98,7 @@ async def test_location_services_deliver_locations_events(
     await ws.drain()
 
     events = ws.events("locations")
-    assert [e["action"] for e in events] == ["created", "renamed", "deleted"]
+    assert [e["action"] for e in events] == ["created", "updated", "deleted"]
     assert events[0]["location"]["name"] == "Garage"
     # No item changed, so nothing goes on the bus.
     assert on_bus == []

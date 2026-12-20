@@ -594,7 +594,7 @@ export class HVCardShell extends LitElement {
 
       <hv-list
         .statuses=${st?.statuses ?? null}
-        .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
+        .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
         .media=${this._workspace.media}
         data-testid="card-list"
         .items=${st?.items ?? []}

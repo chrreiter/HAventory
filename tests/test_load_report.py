@@ -207,7 +207,7 @@ def test_a_re_rooted_location_and_its_items_can_be_edited() -> None:
     assert repo.update_location(ids["fach"], name="Fach 2").name == "Fach 2"
     assert repo.get_item(ids["item"]).location_path.display_path == "Fach 2"
     assert repo.get_location(ids["box"]).path.display_path == "Fach 2 / Box"
-    assert repo.update_location(ids["fach"], new_parent_id=ids["keller"]).parent_id is not None
+    assert repo.update_location(ids["fach"], parent_id=ids["keller"]).parent_id is not None
 
 
 def test_a_loop_is_reported_as_a_cycle_and_not_as_a_missing_parent() -> None:

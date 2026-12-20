@@ -534,7 +534,7 @@ export class ItemWorkspace implements ReactiveController {
       html`<hv-item-editor
       .statuses=${st?.statuses ?? null}
       data-testid=${opts.testid}
-      .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
+      .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
       .media=${this.media}
       .mediaConfig=${st?.mediaConfig ?? null}
       ?noHeader=${opts.noHeader ?? false}
@@ -626,7 +626,7 @@ export class ItemWorkspace implements ReactiveController {
       ${ref(this.sheet)}
       .statuses=${st?.statuses ?? null}
       data-testid=${opts.testid}
-      .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
+      .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
       .media=${this.media}
       .mediaConfig=${st?.mediaConfig ?? null}
       .relations=${this.relations}

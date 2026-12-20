@@ -339,7 +339,7 @@ haventory-card                     Lovelace element; store owner
 ```
 
 The sidebar's Status, Categories and Tags sections are rendered by `hv-full-sidebar` itself
-rather than by a component of their own: they are flat lists of `distinct_values` entries.
+rather than by a component of their own: they are flat lists of `item/distinct_values` entries.
 
 Each of those lists (status, categories and tags) is **one tab stop**, not one per row,
 because the list is as long as the household's vocabulary and a stop per row would put that
@@ -356,12 +356,12 @@ same module, one level deeper, because a tree's rows also open and close.
 draw `CATEGORY_CHIP_LIMIT` (4) and `TAG_CHIP_LIMIT` (8) chips and collapse the rest behind a
 "More…" chip carrying the hidden tally. A selected value past the cut is drawn anyway, and
 the expansion is per mount, left alone by "Clear all" and by the sheet's Cancel. Both lists
-arrive from `distinct_values` sorted alphabetically, so the cut is taken over `count` (ties
+arrive from `item/distinct_values` sorted alphabetically, so the cut is taken over `count` (ties
 by value), never over the filter-priced `matching_count`, which moves as a filter is built
 and would reshuffle the row under the pointer. Expanding hands back the alphabetical order.
 
 Each of the four headings offers a create action, and the three that can be counted state
-how many of their thing there is. Categories and tags come with their `distinct_values`
+how many of their thing there is. Categories and tags come with their `item/distinct_values`
 length; locations are counted by `countLocations` in `store/location-tree.ts`, which walks
 every depth and takes the same optional filter needle `hv-location-tree` matches rows with.
 Creating differs by facet because the backend does: a location is a real object and is
@@ -777,7 +777,7 @@ notifies only for the slices named, which is how each container below the root (
 | `countMatching(filters)` | Prices an unapplied filter with a `limit: 1` probe. Powers the mobile sheet's "Show N items". |
 | `listAllMatching(filter)` / `loadAll()` | Omitting `limit` returns every match in one request; used by "Load all N to select" and by tag/category rewrites. |
 | `setFilters(patch)` | Clears the selection (a row that is no longer listed cannot stay selected) and only rebuilds subscriptions when the *location* scope changes. |
-| `bulkExecute(ops, opts)` | Chunks `haventory/items/bulk` (25 ops per call), reports progress, and returns `{succeeded, failed, cancelled}`. |
+| `bulkExecute(ops, opts)` | Chunks `haventory/item/bulk` (25 ops per call), reports progress, and returns `{succeeded, failed, cancelled}`. |
 | `refreshAll()` | Clears the degraded flags, reloads every cache, and re-subscribes with a fresh retry budget. The contract's prescribed recovery. |
 | `exportDocument(scope)` | `'view'` forwards the active filter. |
 | selection API | `toggleSelected`, `setSelected`, `clearSelection`, `selectAllLoaded`, `loadAllThenSelectAll`. |
@@ -1011,7 +1011,7 @@ Any other key in that record is ignored, so an older or newer payload never brea
   answer to every selected item. A `check-out` run detail carrying no `dueDate` key at all is
   how the bar says "ask"; `dueDate: null` is a user who chose no due date. Check-in stays
   immediate.
-- **Per-operation results.** `haventory/items/bulk` returns a result per operation and
+- **Per-operation results.** `haventory/item/bulk` returns a result per operation and
   partial failure is normal, so the result panel names every failed row, translates its
   error, and offers a retry scoped to those. Retries rebuild their operations rather than
   replaying them, because an `op_id` must never be reused: a repeat costs the whole batch.
@@ -1055,7 +1055,7 @@ through `mountHost`, which builds the store over a mock hass first. Every intera
 carries a testid. Use these helpers rather than a per-file copy.
 
 `src/test.utils.ts` provides `makeMockHass()`, an in-memory backend mirroring the WS
-contract, including `items/bulk` with per-op results, a real nested `location/tree` with
+contract, including `item/bulk` with per-op results, a real nested `location/tree` with
 counts, and hooks for the failure paths: `__failNext`, `__failSubscribe`, `__setItems`,
 `__setLocations`, plus a `__calls` log. It **throws on an unhandled command**, so adding a WS
 call without extending the mock fails loudly.

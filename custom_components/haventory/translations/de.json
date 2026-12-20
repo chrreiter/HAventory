@@ -163,6 +163,10 @@
           "name": "Bereichs-ID",
           "description": "Die ID eines Home-Assistant-Bereichs, in den der Gegenstand direkt kommt, ohne Ort. Ort und Bereich zugleich anzugeben wird abgelehnt, und die Angabe des einen entfernt den anderen."
         },
+        "container_id": {
+          "name": "Behälter-ID",
+          "description": "Die ID eines Gegenstands, in den dieser gelegt wird. Der Gegenstand ist dann dort, wo jener ist. Mehr als eins von Ort, Bereich und Behälter anzugeben wird abgelehnt."
+        },
         "tags": {
           "name": "Labels",
           "description": "Eine Liste von Labels. Beim Speichern werden Leerzeichen am Rand entfernt, alles kleingeschrieben und doppelte Einträge zusammengefasst."
@@ -178,6 +182,10 @@
         "custom_fields": {
           "name": "Eigene Felder",
           "description": "Zusätzliche eigene Felder als Name und Wert. Ein Wert ist Text, eine Zahl oder wahr/falsch."
+        },
+        "related_ids": {
+          "name": "IDs verknüpfter Gegenstände",
+          "description": "Die IDs anderer Gegenstände, mit denen dieser verknüpft wird. Jede Verknüpfung wird bei beiden Gegenständen gespeichert."
         }
       }
     },
@@ -249,6 +257,10 @@
           "name": "Bereichs-ID",
           "description": "Die ID eines Home-Assistant-Bereichs, in dem der Gegenstand direkt liegt, ohne Ort. Wird einer als ID angegeben, entfällt der andere; beide als ID anzugeben wird abgelehnt. Mit null wird nur der Bereich entfernt."
         },
+        "container_id": {
+          "name": "Behälter-ID",
+          "description": "Die ID eines Gegenstands, in den dieser gelegt wird; mit null kommt er heraus. Mehr als eins von Ort, Bereich und Behälter anzugeben wird abgelehnt."
+        },
         "tags": {
           "name": "Labels",
           "description": "Die vollständige Liste der Labels; sie ersetzt die gespeicherten. Null löscht alle."
@@ -268,6 +280,14 @@
         "custom_fields_unset": {
           "name": "Eigene Felder entfernen",
           "description": "Die Namen der eigenen Felder, die vom Gegenstand entfernt werden."
+        },
+        "related_add": {
+          "name": "Gegenstände verknüpfen",
+          "description": "Die IDs der Gegenstände, mit denen dieser verknüpft wird. Eine bestehende Verknüpfung bleibt, wie sie ist."
+        },
+        "related_remove": {
+          "name": "Verknüpfungen lösen",
+          "description": "Die IDs verknüpfter Gegenstände, deren Verknüpfung gelöst wird. Eine nicht bestehende wird übergangen."
         }
       }
     },
@@ -297,17 +317,17 @@
           "name": "Gegenstands-ID",
           "description": "Die ID des Gegenstands, der verschoben werden soll."
         },
-        "new_location_id": {
-          "name": "Neue Orts-ID",
-          "description": "Die ID des Orts, an den der Gegenstand kommt; in der WebSocket-API heißt dieses Feld location_id. Ohne Angabe oder mit null hat er danach keinen Ort mehr."
+        "location_id": {
+          "name": "Orts-ID",
+          "description": "Die ID des Orts, an den der Gegenstand kommt. Ohne Angabe oder mit null hat er danach keinen Ort mehr."
         },
-        "new_area_id": {
-          "name": "Neue Bereichs-ID",
-          "description": "Die ID eines Home-Assistant-Bereichs, in den der Gegenstand direkt kommt, ohne Ort; in der WebSocket-API heißt dieses Feld area_id. Mehr als eins von Ort, Bereich und Behälter anzugeben wird abgelehnt. Ohne alle drei Angaben ist der Gegenstand nirgends abgelegt."
+        "area_id": {
+          "name": "Bereichs-ID",
+          "description": "Die ID eines Home-Assistant-Bereichs, in den der Gegenstand direkt kommt, ohne Ort. Mehr als eins von Ort, Bereich und Behälter anzugeben wird abgelehnt. Ohne alle drei Angaben ist der Gegenstand nirgends abgelegt."
         },
-        "new_container_id": {
-          "name": "Neue Behälter-ID",
-          "description": "Die ID eines Gegenstands, in den dieser gelegt wird; in der WebSocket-API heißt dieses Feld container_id. Der Gegenstand ist dann dort, wo jener ist. Mehr als eins von Ort, Bereich und Behälter anzugeben wird abgelehnt."
+        "container_id": {
+          "name": "Behälter-ID",
+          "description": "Die ID eines Gegenstands, in den dieser gelegt wird. Der Gegenstand ist dann dort, wo jener ist. Mehr als eins von Ort, Bereich und Behälter anzugeben wird abgelehnt."
         },
         "expected_version": {
           "name": "Erwartete Version",
@@ -361,7 +381,7 @@
         },
         "due_date": {
           "name": "Rückgabedatum",
-          "description": "Wann der Gegenstand zurück soll, als JJJJ-MM-TT."
+          "description": "Wann der Gegenstand zurück soll, als JJJJ-MM-TT. Ohne Angabe gibt es kein Rückgabedatum."
         },
         "checkout_note": {
           "name": "Notiz zur Ausleihe",
@@ -431,9 +451,9 @@
           "name": "Name",
           "description": "Ein neuer Name für den Ort."
         },
-        "new_parent_id": {
-          "name": "Neue ID des übergeordneten Orts",
-          "description": "Die ID des Orts, in den dieser verschoben wird; in der WebSocket-API heißt dieses Feld parent_id. Null verschiebt ihn auf die oberste Ebene."
+        "parent_id": {
+          "name": "ID des übergeordneten Orts",
+          "description": "Die ID des Orts, in den dieser kommt. Null macht ihn zu einem Ort oberster Ebene."
         },
         "area_id": {
           "name": "Bereichs-ID",
@@ -490,6 +510,9 @@
     },
     "location_not_found": {
       "message": "Diesen Ort gibt es nicht mehr. Vielleicht hat ihn jemand gelöscht."
+    },
+    "item_location_not_found": {
+      "message": "Den gewählten Ort gibt es nicht mehr. Vielleicht hat ihn jemand gelöscht."
     },
     "parent_not_found": {
       "message": "Den übergeordneten Ort gibt es nicht mehr."
@@ -610,6 +633,9 @@
     },
     "status_not_found": {
       "message": "Den Status „{slug}“ gibt es nicht mehr."
+    },
+    "reassign_target_not_found": {
+      "message": "Den Status „{slug}“, zu dem die Gegenstände wechseln sollen, gibt es nicht mehr."
     },
     "status_in_use": {
       "message": "Der Status „{slug}“ wird noch von Gegenständen verwendet (Anzahl: {count}). Wähle zuerst einen Status, auf den sie verschoben werden."

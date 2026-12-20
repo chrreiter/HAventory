@@ -49,10 +49,12 @@ SCHEMA_ITEM_CREATE = vol.Schema(
         vol.Optional("reminder_note"): vol.Any(str, None),
         vol.Optional("location_id"): vol.Any(str, None),
         vol.Optional("area_id"): vol.Any(str, None),
+        vol.Optional("container_id"): vol.Any(str, None),
         vol.Optional("tags", default=[]): [str],
         vol.Optional("category"): vol.Any(str, None),
         vol.Optional("low_stock_threshold"): vol.Any(int, None),
         vol.Optional("custom_fields", default={}): {str: _SCALAR},
+        vol.Optional("related_ids"): [str],
     }
 )
 
@@ -74,11 +76,14 @@ SCHEMA_ITEM_UPDATE = vol.Schema(
         vol.Optional("reminder_note"): vol.Any(str, None),
         vol.Optional("location_id"): vol.Any(str, None),
         vol.Optional("area_id"): vol.Any(str, None),
+        vol.Optional("container_id"): vol.Any(str, None),
         vol.Optional("tags"): vol.Any([str], None),
         vol.Optional("category"): vol.Any(str, None),
         vol.Optional("low_stock_threshold"): vol.Any(int, None),
         vol.Optional("custom_fields_set"): {str: _SCALAR},
         vol.Optional("custom_fields_unset"): [str],
+        vol.Optional("related_add"): [str],
+        vol.Optional("related_remove"): [str],
     }
 )
 
@@ -93,9 +98,9 @@ SCHEMA_ITEM_DELETE = vol.Schema(
 SCHEMA_ITEM_MOVE = vol.Schema(
     {
         vol.Required("item_id"): str,
-        vol.Optional("new_location_id"): vol.Any(str, None),
-        vol.Optional("new_area_id"): vol.Any(str, None),
-        vol.Optional("new_container_id"): vol.Any(str, None),
+        vol.Optional("location_id"): vol.Any(str, None),
+        vol.Optional("area_id"): vol.Any(str, None),
+        vol.Optional("container_id"): vol.Any(str, None),
         vol.Optional("expected_version"): int,
     }
 )
@@ -119,7 +124,7 @@ SCHEMA_ITEM_SET_QTY = vol.Schema(
 SCHEMA_ITEM_CHECK_OUT = vol.Schema(
     {
         vol.Required("item_id"): str,
-        vol.Required("due_date"): str,
+        vol.Optional("due_date"): vol.Any(str, None),
         vol.Optional("checkout_note"): vol.Any(str, None),
         vol.Optional("expected_version"): int,
     }
@@ -145,7 +150,7 @@ SCHEMA_LOCATION_UPDATE = vol.Schema(
     {
         vol.Required("location_id"): str,
         vol.Optional("name"): str,
-        vol.Optional("new_parent_id"): vol.Any(str, None),
+        vol.Optional("parent_id"): vol.Any(str, None),
         vol.Optional("area_id"): vol.Any(str, None),
     }
 )
@@ -159,7 +164,7 @@ _CONTEXT_FIELDS: dict[str, tuple[str, ...]] = {
     "item_create": ("item_name",),
     "item_update": ("item_id",),
     "item_delete": ("item_id",),
-    "item_move": ("item_id", "new_location_id", "new_area_id", "new_container_id"),
+    "item_move": ("item_id", "location_id", "area_id", "container_id"),
     "item_adjust_quantity": ("item_id", "delta"),
     "item_set_quantity": ("item_id", "quantity"),
     "item_check_out": ("item_id", "due_date"),
@@ -174,30 +179,10 @@ _DATA_KEY = {"item_name": "name", "location_name": "name"}
 
 
 def _context(name: str, data: dict[str, Any]) -> dict[str, Any]:
-    """The refused call's fields, with `name` read as `item_name` / `location_name`."""
+    """The refused call's fields, with `name` logged as `item_name` / `location_name`."""
 
-    return {field: data.get(_DATA_KEY.get(field, field)) for field in _CONTEXT_FIELDS[name]}
-
-
-def _op_payload(name: str, payload: dict[str, Any]) -> dict[str, Any]:
-    """Translate `item_move`'s `new_*_id` fields to the op's placement fields.
-
-    Automations are written against the service's field names, so they stay.
-    """
-
-    if name != "item_move":
-        return payload
-    moved = {
-        key: value
-        for key, value in payload.items()
-        if key not in {"new_location_id", "new_area_id", "new_container_id"}
-    }
-    # All always set: a move names the whole placement, so a call that omits
-    # all three leaves the item unplaced.
-    moved["location_id"] = payload.get("new_location_id")
-    moved["area_id"] = payload.get("new_area_id")
-    moved["container_id"] = payload.get("new_container_id")
-    return moved
+    fields = ((field, _DATA_KEY.get(field, field)) for field in _CONTEXT_FIELDS[name])
+    return {field: data[key] for field, key in fields if key in data}
 
 
 # Insertion order is registration order. `reminder_bump` is its own service because
@@ -234,7 +219,7 @@ def _handler(
     async def _handle(call: ServiceCall) -> dict[str, Any]:
         data = dict(call.data)
         try:
-            written = await ops.commit(hass, name, _op_payload(name, data))
+            written = await ops.commit(hass, name, data)
             # The whole entity: the next call in an automation needs its `version`.
             # Copied, because the response goes to Python outside this integration
             # (a python_script, another integration) that may edit it, and an

@@ -4,7 +4,7 @@ import { serverErrorText } from './server-error';
 import type { Run } from './connection-health';
 import type { BulkFailure, BulkOperation, BulkResults, Item } from './types';
 
-/** Operations per `haventory/items/bulk` call, so progress and cancel work per chunk. */
+/** Operations per `haventory/item/bulk` call, so progress and cancel work per chunk. */
 export const BULK_CHUNK_SIZE = 25;
 
 let bulkOpSeq = 0;

@@ -369,8 +369,10 @@ def _write_location(write: _ItemWrite) -> None:
         if raw is not None:
             location_id = parse_uuid4(raw, field_name="location_id")
             if locations_by_id is None or str(location_id) not in locations_by_id:
+                # A payload field, not the addressed entity, so not `not_found`.
                 raise ValidationError(
-                    "location_id must reference an existing location", key="location_not_found"
+                    "location_id must reference an existing location",
+                    key="item_location_not_found",
                 )
             draft.area_id = None
             draft.container_id = None

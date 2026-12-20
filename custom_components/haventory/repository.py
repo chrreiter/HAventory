@@ -111,7 +111,7 @@ class RepositorySnapshot:
 
 
 def _parse_reminder_date(value: str, field: str) -> date:
-    """Read a stored reminder date, naming it if a hand-edited store broke it."""
+    """Parse a stored reminder date; a corrupt one is a `validation_error` the caller can fix."""
 
     try:
         return date.fromisoformat(value)
@@ -197,8 +197,11 @@ class Repository:
         """Rewrite display order from a full permutation of the live slugs."""
 
         slugs = require_string_list(slugs, field_name="slugs")
-        if sorted(slugs) != sorted(self._statuses_by_slug):
-            raise ValidationError(
+        if len(set(slugs)) != len(slugs):
+            raise ValidationError("reorder must name every status exactly once")
+        # The status set changed since the client read it: stale.
+        if set(slugs) != set(self._statuses_by_slug):
+            raise ConflictError(
                 "reorder must name every status exactly once", key="status_order_stale"
             )
         for order, slug in enumerate(slugs):
@@ -234,10 +237,11 @@ class Repository:
         if reassign_to is not None:
             if reassign_to == slug:
                 raise ValidationError("cannot reassign a status to itself")
+            # A payload field, not the addressed entity, so not `not_found`.
             if reassign_to not in self._statuses_by_slug:
                 raise ValidationError(
                     f"status '{reassign_to}' not found",
-                    key="status_not_found",
+                    key="reassign_target_not_found",
                     placeholders={"slug": reassign_to},
                 )
 
@@ -365,18 +369,18 @@ class Repository:
         self._index_item(new)
 
     def _parse_new_parent(
-        self, new_parent_id: str | uuid.UUID | Unset | None, current_parent: uuid.UUID | None
+        self, parent_id: str | uuid.UUID | Unset | None, current_parent: uuid.UUID | None
     ) -> tuple[bool, uuid.UUID | None]:
         """Return ``(parent_changed, target_parent_id)``; UNSET is no change."""
 
-        if new_parent_id is UNSET:
+        if parent_id is UNSET:
             return False, current_parent
-        if new_parent_id is None:
+        if parent_id is None:
             return (current_parent is not None), None
-        if isinstance(new_parent_id, str | uuid.UUID):
-            candidate = parse_uuid4(new_parent_id, field_name="new_parent_id")
+        if isinstance(parent_id, str | uuid.UUID):
+            candidate = parse_uuid4(parent_id, field_name="parent_id")
             return (str(candidate) != str(current_parent)), candidate
-        raise ValidationError("new_parent_id must be a UUID v4 string or null")
+        raise ValidationError("parent_id must be a UUID v4 string or null")
 
     def _parse_area_change(
         self, area_id: str | Unset | None, current_area: str | None
@@ -429,7 +433,7 @@ class Repository:
     ) -> None:
         if target_parent_id is not None and str(target_parent_id) not in self._locations_by_id:
             raise ValidationError(
-                "new_parent_id must reference an existing location", key="parent_not_found"
+                "parent_id must reference an existing location", key="parent_not_found"
             )
         if str(target_parent_id) == location_key:
             raise ValidationError(
@@ -759,7 +763,7 @@ class Repository:
         self._relink(str(item.id), added=links, removed=())
         LOGGER.debug(
             "Item created",
-            extra={"op": "create_item", "item_id": item.id},
+            extra={"op": "create_item", "item_id": str(item.id)},
         )
         return item
 
@@ -1071,8 +1075,13 @@ class Repository:
         attachment_ids = require_string_list(attachment_ids, field_name="attachment_ids")
         current = self.get_item(item_id)
         of_kind = {str(a.id) for a in current.attachments if a.kind == kind}
-        if sorted(attachment_ids) != sorted(of_kind):
+        if len(set(attachment_ids)) != len(attachment_ids):
             raise ValidationError(
+                f"reorder must name every attachment of kind '{kind}' exactly once"
+            )
+        # Another set was read before an attachment was added or removed: stale.
+        if set(attachment_ids) != of_kind:
+            raise ConflictError(
                 f"reorder must name every attachment of kind '{kind}' exactly once",
                 key="attachment_order_stale",
             )
@@ -1449,19 +1458,19 @@ class Repository:
         location_id: str | uuid.UUID,
         *,
         name: str | None = None,
-        new_parent_id: str | uuid.UUID | Unset | None = UNSET,
+        parent_id: str | uuid.UUID | Unset | None = UNSET,
         area_id: str | Unset | None = UNSET,
     ) -> Location:
         """Rename a location, move it, set its area, or all three.
 
-        ``UNSET`` leaves ``new_parent_id`` / ``area_id`` alone; ``None`` moves the
+        ``UNSET`` leaves ``parent_id`` / ``area_id`` alone; ``None`` moves the
         location to the root / clears the area. An area goes to the tree's root.
         """
 
         key = str(location_id)
         loc = self.get_location(key)
         updated_name = validate_write_name(name) if name is not None else loc.name
-        parent_changed, target_parent_id = self._parse_new_parent(new_parent_id, loc.parent_id)
+        parent_changed, target_parent_id = self._parse_new_parent(parent_id, loc.parent_id)
         parsed_area, area_change_requested = self._parse_area_change(area_id, loc.area_id)
 
         if parent_changed:

@@ -21,7 +21,7 @@ NO_AREA = ["", " ", "\t\n", 5, [], {}, True]
 
 
 async def test_areas_list_reads_real_registry(hass: HomeAssistant, hass_ws_client) -> None:
-    """An area created in the real registry appears in haventory/areas/list."""
+    """An area created in the real registry appears in haventory/area/list."""
 
     area_reg = ar.async_get(hass)
     created = area_reg.async_create("Garage")
@@ -32,11 +32,11 @@ async def test_areas_list_reads_real_registry(hass: HomeAssistant, hass_ws_clien
     await hass.async_block_till_done()
 
     client = await hass_ws_client(hass)
-    await client.send_json({"id": 1, "type": "haventory/areas/list"})
+    await client.send_json({"id": 1, "type": "haventory/area/list"})
     resp = await client.receive_json()
 
     assert resp["success"] is True, resp
-    areas = resp["result"]["areas"]
+    areas = resp["result"]
     by_id = {a["id"]: a["name"] for a in areas}
     assert by_id.get(created.id) == "Garage"
 
@@ -247,7 +247,7 @@ async def test_a_placement_in_a_location_and_an_area_is_refused_on_every_surface
         await ws.send("haventory/item/move", item_id=item_id, **both),
     ]
     bulk = await ws.send(
-        "haventory/items/bulk",
+        "haventory/item/bulk",
         operations=[
             {"op_id": "u", "kind": "item_update", "payload": {"item_id": item_id, **both}},
             {"op_id": "m", "kind": "item_move", "payload": {"item_id": item_id, **both}},
@@ -266,8 +266,8 @@ async def test_a_placement_in_a_location_and_an_area_is_refused_on_every_surface
             "item_move",
             {
                 "item_id": item_id,
-                "new_location_id": both["location_id"],
-                "new_area_id": both["area_id"],
+                "location_id": both["location_id"],
+                "area_id": both["area_id"],
             },
         ),
     ):
@@ -297,7 +297,7 @@ async def test_an_area_is_checked_only_when_an_item_changes_it(
     ]
     assert [r["error"]["translation_key"] for r in unknown] == ["area_not_found"] * 3
     with pytest.raises(ValidationError):
-        await call_service("item_move", item_id=item_id, new_area_id="nowhere")
+        await call_service("item_move", item_id=item_id, area_id="nowhere")
 
     ar.async_get(hass).async_delete(cellar)
     edited = await _create(ws, "haventory/item/update", item_id=item_id, quantity=4, area_id=cellar)
@@ -325,13 +325,13 @@ async def test_item_writes_leave_every_location_as_it_was(
     await _create(ws, "haventory/item/create", name="New", area_id=attic)
     await _create(ws, "haventory/item/update", item_id=ids[0], area_id=attic)
     await ws.send(
-        "haventory/items/bulk",
+        "haventory/item/bulk",
         operations=[
             {"op_id": "a", "kind": "item_move", "payload": {"item_id": ids[1], "area_id": attic}},
             {"op_id": "b", "kind": "item_delete", "payload": {"item_id": ids[2]}},
         ],
     )
-    await call_service("item_move", item_id=ids[0], new_location_id=world["shelf"]["id"])
+    await call_service("item_move", item_id=ids[0], location_id=world["shelf"]["id"])
     await call_service("item_update", item_id=ids[1], area_id=world["areas"]["Cellar"])
     await call_service("item_create", name="From service", area_id=attic)
     document = await _create(ws, "haventory/export")
@@ -353,9 +353,7 @@ async def test_no_location_edit_changes_an_items_own_area(
     await _create(ws, "haventory/location/update", location_id=shelf, name="Rack")
     await _create(ws, "haventory/location/update", location_id=shelf, area_id=attic)
     other = await _create(ws, "haventory/location/create", name="Other")
-    await _create(
-        ws, "haventory/location/move_subtree", location_id=shelf, new_parent_id=other["id"]
-    )
+    await _create(ws, "haventory/location/move_subtree", location_id=shelf, parent_id=other["id"])
     await _create(ws, "haventory/item/delete", item_id=world["located"]["id"])
     await _create(ws, "haventory/location/delete", location_id=shelf)
 

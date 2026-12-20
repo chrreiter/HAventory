@@ -35,7 +35,7 @@ describe('Store', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(listCalls).toBe(1);
 
-    hass.__emit('locations', 'renamed', { location: loc });
+    hass.__emit('locations', 'updated', { location: loc });
     await new Promise((r) => setTimeout(r, 0));
     expect(listCalls).toBe(2);
 

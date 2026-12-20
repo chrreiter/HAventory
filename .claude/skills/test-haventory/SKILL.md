@@ -98,7 +98,7 @@ RUN="uv run --no-project --with aiohttp python $S"
 
 $RUN baseline      # counts + version, proves the deployed code imported (needs Python 3.14)
 $RUN fuzz          # malformed single-mutation inputs; asserts dataset untouched
-$RUN bulkfuzz      # adversarial haventory/items/bulk
+$RUN bulkfuzz      # adversarial haventory/item/bulk
 $RUN subteardown   # HA-core unsubscribe_events teardown (the card's path)
 $RUN statsprobe    # stats broadcast: ~1 counts event per mutation
 $RUN races         # rename vs. item versions, concurrent rename, adjust serialization

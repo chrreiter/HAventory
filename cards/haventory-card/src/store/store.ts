@@ -229,7 +229,7 @@ export class Store {
     if (evt.topic !== 'locations') return;
     void Promise.all([this.refreshLocationsFlat(), this.refreshLocationTree()]).catch(() => undefined);
     // Moving or renaming a location rewrites every `location_path` in its subtree.
-    if (evt.action === 'reloaded' || evt.action === 'moved' || evt.action === 'renamed') {
+    if (evt.action === 'reloaded' || evt.action === 'moved' || evt.action === 'updated') {
       void this.listItems(true);
     }
   }
@@ -480,7 +480,7 @@ export class Store {
 
   async updateLocation(
     locationId: string,
-    changes: { name?: string; areaId?: string | null; newParentId?: string | null },
+    changes: { name?: string; areaId?: string | null; parentId?: string | null },
   ): Promise<Location> {
     return this.reference.updateLocation(locationId, changes);
   }
@@ -491,8 +491,8 @@ export class Store {
   }
 
   /** Move a whole subtree under a new parent (null = top level). Descendant paths update live. */
-  async moveLocationSubtree(locationId: string, newParentId: string | null): Promise<Location> {
-    const moved = await this.reference.moveLocationSubtree(locationId, newParentId);
+  async moveLocationSubtree(locationId: string, parentId: string | null): Promise<Location> {
+    const moved = await this.reference.moveLocationSubtree(locationId, parentId);
     // Denormalized item location_path values changed for the whole subtree.
     await this.listItems(true);
     return moved;

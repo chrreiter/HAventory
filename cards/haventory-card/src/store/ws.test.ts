@@ -114,10 +114,10 @@ describe('WSClient payload shaping', () => {
     const ws = new WSClient(hass);
 
     await ws.updateLocation('l1', { name: 'Attic' });
-    await ws.updateLocation('l2', { newParentId: null });
+    await ws.updateLocation('l2', { parentId: null });
 
     expect(hass.sent[0]).toEqual({ type: 'haventory/location/update', location_id: 'l1', name: 'Attic' });
-    expect(hass.sent[1]).toHaveProperty('new_parent_id', null);
+    expect(hass.sent[1]).toHaveProperty('parent_id', null);
     expect(hass.sent[1]).not.toHaveProperty('name');
   });
 });

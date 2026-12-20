@@ -132,7 +132,7 @@ async def test_the_services_move_into_a_box_and_release_its_contents(
     box = await _ok(ws, "haventory/item/create", name="Toolbox")
     meter = await _ok(ws, "haventory/item/create", name="Meter")
 
-    await call_service("item_move", item_id=meter["id"], new_container_id=box["id"])
+    await call_service("item_move", item_id=meter["id"], container_id=box["id"])
     assert (await _ok(ws, "haventory/item/get", item_id=meter["id"]))["container_id"] == box["id"]
 
     await call_service("item_delete", item_id=box["id"], contents="release")

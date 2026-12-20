@@ -120,8 +120,11 @@ def test_reordering_must_name_every_attachment_of_that_kind() -> None:
     repo.add_attachment(item.id, first)
     item = repo.add_attachment(item.id, second)
 
-    with pytest.raises(ValidationError, match="every attachment"):
+    # Another set is stale, a repeat is malformed.
+    with pytest.raises(ConflictError, match="every attachment"):
         repo.reorder_attachments(item.id, "picture", [str(first.id)])
+    with pytest.raises(ValidationError, match="every attachment"):
+        repo.reorder_attachments(item.id, "picture", [str(first.id), str(first.id)])
 
 
 def test_the_cap_is_per_kind_and_the_eleventh_picture_is_refused() -> None:

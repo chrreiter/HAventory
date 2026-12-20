@@ -266,7 +266,7 @@ async def test_a_location_rename_reaches_the_calendar_at_once(
     )["location"]
     ws = await ws_connect()
     moved = await ws.send(
-        "haventory/location/move_subtree", location_id=garage["id"], new_parent_id=cellar["id"]
+        "haventory/location/move_subtree", location_id=garage["id"], parent_id=cellar["id"]
     )
     assert moved["success"] is True, moved
     await hass.async_block_till_done()

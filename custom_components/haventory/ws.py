@@ -6,6 +6,9 @@ schema type has Home Assistant refuse the frame as `invalid_format` before the
 guard runs, and log the client's payload at ERROR while naming nothing.
 
 A mutation announces itself through `events.py`, never `subscriptions.py`.
+
+Frame-shape refusals carry no translation key: the card never sends such a
+frame, so only a client author sees them.
 """
 
 from __future__ import annotations
@@ -15,7 +18,6 @@ import contextlib
 import functools
 import json
 from collections.abc import AsyncIterator, Callable
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
 import voluptuous as vol
@@ -112,9 +114,17 @@ def _log_rejection(exc: Exception, context: dict[str, Any]) -> dict[str, Any]:
 
 
 def _context_from_msg(op: str, msg: _Msg, fields: tuple[str, ...]) -> dict[str, Any]:
-    # `name` is a reserved LogRecord key, so it is logged under the entity's name.
-    name_key = "item_name" if op.startswith("item_") else "location_name"
-    return {"op": op, **{(name_key if f == "name" else f): msg[f] for f in fields if f in msg}}
+    """The refused request's fields, each under the one name the logs use for it.
+
+    `name` is a reserved LogRecord key, so it is logged under the entity's name;
+    `unsubscribe`'s `subscription` is the id `subscribe` logs as `subscription_id`.
+    """
+
+    renamed = {
+        "name": "item_name" if op.startswith("item_") else "location_name",
+        "subscription": "subscription_id",
+    }
+    return {"op": op, **{renamed.get(f, f): msg[f] for f in fields if f in msg}}
 
 
 def ws_guard(
@@ -221,25 +231,20 @@ def _bulk_op_error(
 ) -> dict[str, object]:
     """The verdict one refused row reads under its `op_id`, logged as `ws_guard` would."""
 
-    context = _context_from_msg("items_bulk_op_failed", payload, _BULK_OP_CONTEXT_FIELDS)
+    # Logged under the row's own op, as the single command would be.
+    context = _context_from_msg(kind, payload, _BULK_OP_CONTEXT_FIELDS)
     context["op_id"] = op_id
-    context["kind"] = kind
+    context["bulk"] = True
     error = _log_rejection(exc, context)
-    return {"success": False, "error": {**error, "context": context}}
+    return {"success": False, "error": {**error, "data": context}}
 
 
 def _answer(written: ops.Written) -> Any:
-    """What a committed write answers with on this surface.
+    """The result of a committed write; a delete returns the entity as it was."""
 
-    A delete answers `null`, since its body is a pre-delete snapshot; a status
-    delete answers the removed status and how many items it rewrote.
-    """
-
-    if written.action != "deleted":
-        return written.entity
-    if written.noun == "status":
+    if written.action == "deleted" and written.noun == "status":
         return {"status": written.entity, "reassigned": len(written.reassigned)}
-    return None
+    return written.entity
 
 
 async def _mutate(
@@ -264,7 +269,7 @@ async def _mutate(
 
 @_command("haventory/ping", {vol.Optional("echo"): object})
 async def ws_ping(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    result = {"echo": msg.get("echo"), "ts": datetime.now(UTC).isoformat()}
+    result = {"echo": msg.get("echo"), "ts": iso_utc_now()}
     conn.send_message(websocket_api.result_message(msg["id"], result))
 
 
@@ -308,7 +313,7 @@ async def ws_stats(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     conn.send_message(websocket_api.result_message(msg["id"], _repo(hass).get_counts()))
 
 
-@_command("haventory/distinct_values", {vol.Optional("filter"): object})
+@_command("haventory/item/distinct_values", {vol.Optional("filter"): object})
 async def ws_distinct_values(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     # A filter adds a matching count per value; the list itself never shrinks,
     # because the same payload feeds autocomplete.
@@ -762,7 +767,7 @@ async def ws_item_move(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     await _mutate(hass, conn, msg, "item_move")
 
 
-@_command("haventory/items/bulk", {vol.Required("operations"): object})
+@_command("haventory/item/bulk", {vol.Required("operations"): object})
 async def ws_items_bulk(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     operations = _validate_bulk_ops(msg.get("operations"))
     # Seeded in request order, so the answer lists rows as they were sent.
@@ -784,7 +789,7 @@ async def ws_items_bulk(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
         LOGGER.info(
             "Bulk operation completed",
             extra={
-                "op": "items_bulk",
+                "op": "item_bulk",
                 "total_ops": len(operations),
                 "successful": successful,
                 "failed": len(operations) - successful,
@@ -846,11 +851,11 @@ async def ws_location_get(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     "haventory/location/update",
     {
         vol.Required("location_id"): object,
-        vol.Optional("new_parent_id"): object,
+        vol.Optional("parent_id"): object,
         vol.Optional("name"): object,
         vol.Optional("area_id"): object,
     },
-    ("location_id", "new_parent_id", "name"),
+    ("location_id", "parent_id", "name"),
 )
 async def ws_location_update(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     await _mutate(hass, conn, msg, "location_update")
@@ -903,8 +908,8 @@ async def ws_location_tree(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
 
 @_command(
     "haventory/location/move_subtree",
-    {vol.Required("location_id"): object, vol.Optional("new_parent_id"): object},
-    ("location_id", "new_parent_id"),
+    {vol.Required("location_id"): object, vol.Optional("parent_id"): object},
+    ("location_id", "parent_id"),
 )
 async def ws_location_move_subtree(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     await _mutate(hass, conn, msg, "location_move_subtree")
@@ -966,10 +971,10 @@ async def ws_status_delete(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     await _mutate(hass, conn, msg, "status_delete")
 
 
-@_command("haventory/areas/list")
-async def ws_areas_list(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
+@_command("haventory/area/list")
+async def ws_area_list(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     areas = [{"id": a.id, "name": a.name} for a in ar.async_get(hass).async_list_areas()]
-    conn.send_message(websocket_api.result_message(msg["id"], {"areas": areas}))
+    conn.send_message(websocket_api.result_message(msg["id"], areas))
 
 
 @_command("haventory/area/item_counts", {vol.Optional("filter"): object})
@@ -1171,7 +1176,7 @@ HANDLERS: tuple[WebSocketCommandHandler, ...] = (
     ws_status_update,
     ws_status_reorder,
     ws_status_delete,
-    ws_areas_list,
+    ws_area_list,
     ws_area_item_counts,
     ws_export,
     ws_import_preview,

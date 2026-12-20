@@ -277,14 +277,10 @@ export interface StatsCounts {
   no_location_count: number;
 }
 
-/** An HA area as `haventory/areas` reports it: registry id and display name. */
+/** An HA area as `haventory/area/list` reports it: registry id and display name. */
 export interface AreaRef {
   id: string;
   name: string;
-}
-
-export interface AreasListResult {
-  areas: AreaRef[];
 }
 
 /**
@@ -298,7 +294,7 @@ export interface AreaItemCount {
   matching_direct_count?: number;
 }
 
-/** A distinct field value with its usage count (see haventory/distinct_values). */
+/** A distinct field value with its usage count (see haventory/item/distinct_values). */
 export interface DistinctValue {
   value: string;
   count: number;
@@ -306,7 +302,7 @@ export interface DistinctValue {
   matching_count?: number;
 }
 
-/** Result of haventory/distinct_values: distinct categories, tags and statuses with counts. */
+/** Result of haventory/item/distinct_values: distinct categories, tags and statuses with counts. */
 export interface DistinctValues {
   categories: DistinctValue[];
   tags: DistinctValue[];
@@ -367,7 +363,7 @@ export interface LocationTreeNode {
   children: LocationTreeNode[];
 }
 
-// ---------- Bulk operations (haventory/items/bulk) ----------
+// ---------- Bulk operations (haventory/item/bulk) ----------
 
 /** The batch endpoint has no `item_create`. */
 export type BulkOpKind =
@@ -395,7 +391,8 @@ export interface BulkOpError {
   code: string;
   /** English; what the row shows when the catalog has no `translation_key` for it. */
   message: string;
-  context: Record<string, unknown>;
+  /** The refused row's context, under the key a whole command's refusal uses. */
+  data: Record<string, unknown>;
   translation_domain?: string;
   translation_key?: string;
   translation_placeholders?: Record<string, string>;
@@ -419,7 +416,7 @@ export interface ServerError {
 
 export type BulkOpResult = { success: true; result: Item } | { success: false; error: BulkOpError };
 
-/** Raw haventory/items/bulk response: one entry per op_id. */
+/** Raw haventory/item/bulk response: one entry per op_id. */
 export interface BulkResults {
   results: Record<string, BulkOpResult>;
 }
@@ -427,8 +424,8 @@ export interface BulkResults {
 /** A failed operation paired back up with the op that produced it. */
 export interface BulkFailure {
   op: BulkOperation;
-  /** No `context` when the card reports the failure itself (a lost call, a missing result). */
-  error: Omit<BulkOpError, 'context'> & Partial<Pick<BulkOpError, 'context'>>;
+  /** No `data` when the card reports the failure itself (a lost call, a missing result). */
+  error: Omit<BulkOpError, 'data'> & Partial<Pick<BulkOpError, 'data'>>;
   /** Item id the op targeted, when it had one — lets the UI name the row. */
   itemId: string | null;
 }
@@ -555,7 +552,7 @@ export interface LocationsEventPayload extends BaseEventPayload {
   topic: 'locations';
   // Absent on `reloaded`.
   location?: Location;
-  action: 'created' | 'renamed' | 'moved' | 'deleted' | 'reloaded';
+  action: 'created' | 'updated' | 'moved' | 'deleted' | 'reloaded';
 }
 
 export interface StatsEventPayload extends BaseEventPayload {
@@ -656,7 +653,7 @@ export interface StoreState {
   filters: StoreFilters;
   selection: Set<string>;
   errorQueue: ErrorEntry[];
-  areasCache: AreasListResult | null;
+  areasCache: AreaRef[] | null;
   locationTreeCache: LocationTreeNode[] | null;
   /** Items placed directly in an area, per area, read with the tree under the same filter. */
   areaItemCountsCache: AreaItemCount[] | null;

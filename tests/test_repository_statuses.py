@@ -11,7 +11,7 @@ status filter reads, which is the repository half of what a card shows.
 from __future__ import annotations
 
 import pytest
-from custom_components.haventory.exceptions import NotFoundError, ValidationError
+from custom_components.haventory.exceptions import ConflictError, NotFoundError, ValidationError
 from custom_components.haventory.item_writes import ItemUpdate
 from custom_components.haventory.query import ItemFilter
 from custom_components.haventory.repository import Repository
@@ -86,7 +86,7 @@ def test_reordering_rewrites_display_order() -> None:
 def test_reordering_must_name_every_slug_exactly_once() -> None:
     repo = Repository()
 
-    with pytest.raises(ValidationError, match="every status"):
+    with pytest.raises(ConflictError, match="every status"):
         repo.reorder_statuses(["ok", "missing"])
 
     with pytest.raises(ValidationError, match="every status"):

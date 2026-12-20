@@ -289,7 +289,7 @@ describe('hv-organize-values: tags and categories', () => {
       const first = defined(ops[0], 'first op');
       res.results[first.op_id] = {
         success: false,
-        error: { code: 'conflict', message: 'version conflict', context: {} },
+        error: { code: 'conflict', message: 'version conflict', data: {} },
       };
       return res;
     };

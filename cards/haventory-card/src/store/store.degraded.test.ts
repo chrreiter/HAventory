@@ -412,7 +412,7 @@ describe('Store: a card built while the backend cannot answer', () => {
       await vi.advanceTimersByTimeAsync(60_000);
 
       expect(store.state.value.items.map((i) => i.id)).toEqual(['1']);
-      expect(store.state.value.areasCache?.areas[0]?.name).toBe('Kitchen');
+      expect(store.state.value.areasCache?.[0]?.name).toBe('Kitchen');
       expect(store.state.value.degraded.liveUpdates).toBe('live');
     }),
   );

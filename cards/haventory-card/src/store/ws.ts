@@ -4,7 +4,7 @@ import type {
   ContentsOnDelete,
   AnyEventPayload,
   AreaItemCount,
-  AreasListResult,
+  AreaRef,
   AttachmentKind,
   BulkOperation,
   BulkResults,
@@ -59,7 +59,7 @@ export class WSClient {
 
   /** With a filter each category and tag also carries `matching_count`; the lists never shrink. */
   distinctValues(filter?: ItemFilter) {
-    const msg: Record<string, unknown> = { type: 'haventory/distinct_values' };
+    const msg: Record<string, unknown> = { type: 'haventory/item/distinct_values' };
     if (filter) msg.filter = filter;
     return callWS<DistinctValues>(this.hass, msg);
   }
@@ -99,7 +99,7 @@ export class WSClient {
   }
 
   deleteItem(itemId: string, expectedVersion?: number, contents?: ContentsOnDelete) {
-    return this.itemCommand<null>('item/delete', itemId, contents ? { contents } : {}, expectedVersion);
+    return this.itemCommand('item/delete', itemId, contents ? { contents } : {}, expectedVersion);
   }
 
   adjustQuantity(itemId: string, delta: number, expectedVersion?: number) {
@@ -126,7 +126,7 @@ export class WSClient {
 
   /** A mixed batch keyed by `op_id`; each entry succeeds or fails on its own, with no rollback. */
   bulk(operations: BulkOperation[]) {
-    return callWS<BulkResults>(this.hass, { type: 'haventory/items/bulk', operations });
+    return callWS<BulkResults>(this.hass, { type: 'haventory/item/bulk', operations });
   }
 
   // ---------- Attachments ----------
@@ -206,24 +206,24 @@ export class WSClient {
   /** Rename, re-area and/or re-parent the whole subtree in one call. */
   updateLocation(
     locationId: string,
-    changes: { name?: string; areaId?: string | null; newParentId?: string | null },
+    changes: { name?: string; areaId?: string | null; parentId?: string | null },
   ) {
     const msg: Record<string, unknown> = { type: 'haventory/location/update', location_id: locationId };
     if (changes.name !== undefined) msg.name = changes.name;
     if (changes.areaId !== undefined) msg.area_id = changes.areaId;
-    if (changes.newParentId !== undefined) msg.new_parent_id = changes.newParentId;
+    if (changes.parentId !== undefined) msg.parent_id = changes.parentId;
     return callWS<Location>(this.hass, msg);
   }
 
   deleteLocation(locationId: string) {
-    return callWS<null>(this.hass, { type: 'haventory/location/delete', location_id: locationId });
+    return callWS<Location>(this.hass, { type: 'haventory/location/delete', location_id: locationId });
   }
 
-  moveLocationSubtree(locationId: string, newParentId: string | null) {
+  moveLocationSubtree(locationId: string, parentId: string | null) {
     return callWS<Location>(this.hass, {
       type: 'haventory/location/move_subtree',
       location_id: locationId,
-      new_parent_id: newParentId,
+      parent_id: parentId,
     });
   }
 
@@ -242,7 +242,7 @@ export class WSClient {
   }
 
   listAreas() {
-    return callWS<AreasListResult>(this.hass, { type: 'haventory/areas/list' });
+    return callWS<AreaRef[]>(this.hass, { type: 'haventory/area/list' });
   }
 
   // ---------- Import / export (data safety) ----------

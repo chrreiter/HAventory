@@ -732,7 +732,7 @@ def test_a_readable_stored_interval_loads_intact() -> None:
     ],
 )
 def test_the_reader_refuses_a_placement_no_write_could_have_made(row: dict[str, object]) -> None:
-    with pytest.raises(ValueError, match="area_id"):
+    with pytest.raises(ValidationError, match="area_id"):
         Item.from_dict({"id": str(uuid.uuid4()), "name": "Ladder", **row})
 
 

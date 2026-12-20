@@ -804,7 +804,7 @@ async def test_attachment_refusals(
         (
             "reorder",
             {"item_id": item_id, "kind": "picture", "attachment_ids": [first["id"]]},
-            "validation_error",
+            "conflict",
         ),
     ]
     for command, payload, code in refusals:
@@ -875,12 +875,12 @@ async def test_bulk_delete_frees_files_only_after_a_write_that_lands(
     ]
 
     fail_next_save()
-    failed = await ws.send("haventory/items/bulk", operations=batch)
+    failed = await ws.send("haventory/item/bulk", operations=batch)
 
     assert failed["error"]["code"] == "storage_error"
     assert all(path.is_file() for path in paths)
 
-    results = (await ws.send("haventory/items/bulk", operations=batch))["result"]["results"]
+    results = (await ws.send("haventory/item/bulk", operations=batch))["result"]["results"]
 
     assert results["a"]["success"] is True
     assert results["b"]["error"]["code"] == "conflict"

@@ -285,7 +285,7 @@ async def test_a_bulk_batch_announces_each_row_and_settles_once(
         ]
 
     result = await ws.send(
-        "haventory/items/bulk",
+        "haventory/item/bulk",
         operations=batch(
             "item_set_quantity",
             {"Batteries": {"quantity": 1}, "Bulbs": {"quantity": 1}, "Candles": {"quantity": 5}},
@@ -305,7 +305,7 @@ async def test_a_bulk_batch_announces_each_row_and_settles_once(
     ws.event_frames.clear()
     low_stock.clear()
     await ws.send(
-        "haventory/items/bulk", operations=batch("item_delete", {"Batteries": {}, "Dowels": {}})
+        "haventory/item/bulk", operations=batch("item_delete", {"Batteries": {}, "Dowels": {}})
     )
     await hass.async_block_till_done()
     assert [
@@ -317,7 +317,7 @@ async def test_a_bulk_batch_announces_each_row_and_settles_once(
     ws.event_frames.clear()
     low_stock.clear()
     failed = await ws.send(
-        "haventory/items/bulk",
+        "haventory/item/bulk",
         operations=[{"op_id": "a", "kind": "item_set_quantity", "payload": {"item_id": "nope"}}],
     )
     assert failed["result"]["results"]["a"]["success"] is False

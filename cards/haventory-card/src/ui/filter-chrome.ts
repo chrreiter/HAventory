@@ -153,7 +153,7 @@ export function renderFilterChips(st: StoreState | null, opts: FilterActions): T
     .statuses=${st?.statuses ?? null}
     .filters=${st?.filters ?? defaultFilters()}
     .locations=${st?.locationsFlatCache ?? null}
-    .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
+    .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
     @remove-filter=${(e: HvEvent<'hv-filter-chips', 'remove-filter'>) => opts.setFilters(e.detail.patch)}
     @clear-filters=${opts.clearFilters}
   ></hv-filter-chips>`;
@@ -176,7 +176,7 @@ export function renderFilterPanel(st: StoreState | null, opts: FilterPanelOption
     data-testid=${ifDefined(opts.testid)}
     .filters=${st?.filters ?? defaultFilters()}
     .distinct=${st?.distinctValuesCache ?? null}
-    .areas=${st?.areasCache?.areas ?? AREAS_NOT_LOADED}
+    .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
     .locations=${st?.locationsFlatCache ?? null}
     .locationTree=${st?.locationTreeCache ?? []}
     .areaItemCounts=${st?.areaItemCountsCache ?? []}

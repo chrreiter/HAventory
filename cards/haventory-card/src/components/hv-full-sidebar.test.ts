@@ -686,7 +686,7 @@ describe('hv-full-sidebar: status', () => {
     const original = hass.callWS.bind(hass);
     hass.callWS = (async (msg: Record<string, unknown>) => {
       const result = await original(msg);
-      if (String(msg.type) !== 'haventory/distinct_values') return result;
+      if (String(msg.type) !== 'haventory/item/distinct_values') return result;
       const older = { ...(result as DistinctValues) };
       delete older.statuses;
       return older;

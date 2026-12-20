@@ -35,7 +35,7 @@ export interface MockConfig {
    * leaves it; `null` is a backend saying it has no opinion.
    */
   quickFilters?: string[] | null;
-  /** What `haventory/areas/list` reports — the HA area registry, read-only. */
+  /** What `haventory/area/list` reports — the HA area registry, read-only. */
   areas?: AreaRef[];
   /** The status vocabulary; defaults to the built-in three the backend seeds. */
   statuses?: StatusDefinition[];
@@ -73,7 +73,7 @@ export interface MockHass extends HassLike {
    * navigation instead of staying at one round.
    */
   __topicSubscriberCount(topic?: AnyEventPayload['topic']): number;
-  /** Replace what `haventory/areas/list` reports, as an HA area edit would. */
+  /** Replace what `haventory/area/list` reports, as an HA area edit would. */
   __setAreas(areas: AreaRef[]): void;
   /**
    * Drop the socket and bring it back, the way Home Assistant does.
@@ -240,8 +240,8 @@ export function makeMockHass(initial?: MockConfig): MockHass {
             ...(quickFilters === undefined ? {} : { quick_filters: quickFilters }),
           } as unknown as T;
         }
-        case 'haventory/areas/list': {
-          return { areas } as unknown as T;
+        case 'haventory/area/list': {
+          return areas as unknown as T;
         }
         case 'haventory/export': {
           const doc: ExportDocument = {
@@ -297,7 +297,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
           };
           return summary as unknown as T;
         }
-        case 'haventory/distinct_values': {
+        case 'haventory/item/distinct_values': {
           // Mirror the backend: distinct categories (case-insensitive), tags and
           // the statuses items carry, each with a usage count, sorted
           // case-insensitively by value. With a filter each entry also carries
@@ -419,15 +419,15 @@ export function makeMockHass(initial?: MockConfig): MockHass {
           const next: Location = { ...loc };
           if ('name' in msg) next.name = String((msg as any).name);
           if ('area_id' in msg) next.area_id = ((msg as any).area_id ?? null) as string | null;
-          if ('new_parent_id' in msg) {
-            const newParentId = ((msg as any).new_parent_id ?? null) as string | null;
-            if (newParentId === locationId) {
+          if ('parent_id' in msg) {
+            const parentId = ((msg as any).parent_id ?? null) as string | null;
+            if (parentId === locationId) {
               throw { code: 'validation_error', message: 'a location cannot be its own parent' };
             }
-            next.parent_id = newParentId;
+            next.parent_id = parentId;
             next.path = {
               ...next.path,
-              id_path: newParentId ? [newParentId, next.id] : [next.id],
+              id_path: parentId ? [parentId, next.id] : [next.id],
             };
           }
           locations = locations.map((l) => (l.id === locationId ? next : l));
@@ -465,19 +465,19 @@ export function makeMockHass(initial?: MockConfig): MockHass {
             throw { code: 'validation_error', message: 'cannot delete a location that contains items' };
           }
           locations = locations.filter((l) => l.id !== locationId);
-          return null as unknown as T;
+          return loc as unknown as T;
         }
         case 'haventory/location/move_subtree': {
           const locationId = String((msg as any).location_id);
-          const newParentId = (msg as any).new_parent_id ?? null;
+          const parentId = (msg as any).parent_id ?? null;
           const loc = locations.find((l) => l.id === locationId);
           if (!loc) throw { code: 'not_found', message: 'location not found' };
           const moved: Location = {
             ...loc,
-            parent_id: newParentId,
+            parent_id: parentId,
             path: {
               ...loc.path,
-              id_path: newParentId ? [String(newParentId), loc.id] : [loc.id],
+              id_path: parentId ? [String(parentId), loc.id] : [loc.id],
             },
           };
           locations = locations.map((l) => (l.id === locationId ? moved : l));
@@ -572,8 +572,9 @@ export function makeMockHass(initial?: MockConfig): MockHass {
         }
         case 'haventory/item/delete': {
           const itemId = String((msg as any).item_id);
+          const removed = items.find((i) => i.id === itemId);
           items = items.filter((i) => i.id !== itemId);
-          return null as unknown as T;
+          return (removed ?? null) as unknown as T;
         }
         case 'haventory/item/check_out': {
           const it = findItem(msg);
@@ -656,9 +657,9 @@ export function makeMockHass(initial?: MockConfig): MockHass {
           const areaId = ((msg as any).area_id ?? null) as string | null;
           return replaceItem({ ...it, location_id: locationId, area_id: areaId }) as unknown as T;
         }
-        case 'haventory/items/bulk': {
+        case 'haventory/item/bulk': {
           // Mirror the backend: run each op independently, key results by op_id,
-          // never roll back. Note the per-op error key is `context`, not `data`.
+          // never roll back. A row's context is under `data`, as a whole refusal's is.
           const operations =
             ((msg as any).operations as
               { op_id: string; kind: string; payload: Record<string, unknown> }[] | undefined) ?? [];
@@ -683,7 +684,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
             if (!inner) {
               results[op.op_id] = {
                 success: false,
-                error: { code: 'validation_error', message: `unknown kind ${kind}`, context: { kind } },
+                error: { code: 'validation_error', message: `unknown kind ${kind}`, data: { kind } },
               };
               continue;
             }
@@ -697,7 +698,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
                 error: {
                   code: anyErr?.code ?? 'unknown_error',
                   message: anyErr?.message ?? 'failed',
-                  context: { op_id: op.op_id, kind },
+                  data: { op_id: op.op_id, kind },
                 },
               };
             }

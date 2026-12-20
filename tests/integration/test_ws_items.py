@@ -182,7 +182,7 @@ async def test_widened_frames_answer_validation_error(setup_entry, ws_connect) -
     frames = [
         ("item/create", {"name": "Hammer", "quantity": 1.5}),
         ("item/create", {"name": 42}),
-        ("items/bulk", {"operations": "oops"}),
+        ("item/bulk", {"operations": "oops"}),
         # The collections a caller writes whole: the schema types them loosely,
         # so a bare string reaches the model and is refused there.
         ("item/create", {"name": "Hammer", "tags": "chisel"}),
@@ -297,12 +297,24 @@ EDIT_REFUSALS = [
     pytest.param(
         "item/update_custom_fields", {"set": {"bad": [1, 2, 3]}}, (V, ""), id="non_scalar_field"
     ),
+    # A location the payload names, not the item the command addresses: not `not_found`.
     pytest.param(
-        "distinct_values", {"filter": {"categorie": "Tools"}}, (V, "categorie"), id="distinct_key"
+        "item/update",
+        {"location_id": "00000000-0000-4000-8000-000000000000"},
+        (V, "existing location"),
+        id="unknown_location",
     ),
-    pytest.param("distinct_values", {"filter": "low_stock_only"}, (V, ""), id="distinct_string"),
+    pytest.param(
+        "item/distinct_values",
+        {"filter": {"categorie": "Tools"}},
+        (V, "categorie"),
+        id="distinct_key",
+    ),
+    pytest.param(
+        "item/distinct_values", {"filter": "low_stock_only"}, (V, ""), id="distinct_string"
+    ),
     # Home Assistant's own schema refusal, not the guard's.
-    pytest.param("distinct_values", {"bogus": 1}, ("invalid_format", ""), id="distinct_bogus"),
+    pytest.param("item/distinct_values", {"bogus": 1}, ("invalid_format", ""), id="distinct_bogus"),
 ]
 
 
@@ -317,7 +329,7 @@ async def test_a_refused_command_leaves_the_item_unchanged(
         "haventory/item/create", name="Torch", tags=["spare"], inspection_date="2026-01-01"
     )
     item = made["result"]
-    if command.startswith("item/"):
+    if command.startswith("item/") and command != "item/distinct_values":
         payload = {"item_id": item["id"], "expected_version": item["version"], **payload}
 
     res = await ws.send(f"haventory/{command}", **payload)
@@ -362,7 +374,8 @@ async def test_fields_the_card_writes_round_trip(setup_entry, ws_connect) -> Non
 
     deleted = await ws.send("haventory/item/delete", item_id=item_id)
     assert deleted["success"] is True
-    assert deleted["result"] is None
+    # The item as it stood, as the service and a bulk row answer.
+    assert deleted["result"]["id"] == item_id
     gone = await ws.send("haventory/item/get", item_id=item_id)
     assert gone["error"]["code"] == "not_found"
 
@@ -417,7 +430,7 @@ async def test_bulk_whole_batch_outcomes(
         "empty": [],
     }[shape]
 
-    resp = await ws.send("haventory/items/bulk", operations=operations)
+    resp = await ws.send("haventory/item/bulk", operations=operations)
 
     assert resp["success"] is success, resp
     if success:
@@ -519,7 +532,7 @@ async def test_card_write_commands_over_the_real_schemas(
         {
             "type": "haventory/location/move_subtree",
             "location_id": garage,
-            "new_parent_id": basement,
+            "parent_id": basement,
         }
     )
     tree = await ok({"type": "haventory/location/tree"})
@@ -530,7 +543,7 @@ async def test_card_write_commands_over_the_real_schemas(
             {
                 "type": "haventory/location/move_subtree",
                 "location_id": garage,
-                "new_parent_id": parent,
+                "parent_id": parent,
             },
             "validation_error",
         )
@@ -574,7 +587,7 @@ async def test_bulk_batch_answers_each_row_on_its_own(setup_entry, ws_connect) -
         _op("good_fields", "item_update_custom_fields", item_id=iid, set={"color": "red"}),
     ]
 
-    resp = await ws.send("haventory/items/bulk", operations=operations)
+    resp = await ws.send("haventory/item/bulk", operations=operations)
 
     assert resp["success"] is True, resp
     results = resp["result"]["results"]
@@ -611,7 +624,7 @@ async def test_a_bulk_row_is_checked_against_the_version_the_batch_started_from(
     }
 
     resp = await ws.send(
-        "haventory/items/bulk",
+        "haventory/item/bulk",
         operations=[
             # Deleting the tent takes its link off the tarp, moving the tarp's version.
             _op("tent", "item_delete", item_id=tent["id"], expected_version=listed[tent["id"]]),
@@ -648,7 +661,7 @@ async def test_a_refusal_answers_alike_from_the_command_and_from_bulk(
     ws = await ws_connect()
 
     single = await ws.send(f"haventory/{command}", **payload)
-    batch = await ws.send("haventory/items/bulk", operations=[_op("a", kind, **payload)])
+    batch = await ws.send("haventory/item/bulk", operations=[_op("a", kind, **payload)])
 
     assert single["success"] is False
     assert single["error"]["code"] == "validation_error"
@@ -680,11 +693,15 @@ async def test_distinct_values_answers_over_the_wire(setup_entry, ws_connect) ->
         res = await ws.send("haventory/item/create", **item, **threshold)
         assert res["success"] is True, res
 
-    plain = (await ws.send("haventory/distinct_values"))["result"]
-    nulled = (await ws.send("haventory/distinct_values", filter=None))["result"]
-    low = (await ws.send("haventory/distinct_values", filter={"low_stock_only": True}))["result"]
-    none = (await ws.send("haventory/distinct_values", filter={"q": "nothing here"}))["result"]
-    missing = (await ws.send("haventory/distinct_values", filter={"status": "missing"}))["result"]
+    plain = (await ws.send("haventory/item/distinct_values"))["result"]
+    nulled = (await ws.send("haventory/item/distinct_values", filter=None))["result"]
+    low = (await ws.send("haventory/item/distinct_values", filter={"low_stock_only": True}))[
+        "result"
+    ]
+    none = (await ws.send("haventory/item/distinct_values", filter={"q": "nothing here"}))["result"]
+    missing = (await ws.send("haventory/item/distinct_values", filter={"status": "missing"}))[
+        "result"
+    ]
 
     def counts(result: dict[str, Any], facet: str, key: str = "count") -> dict[str, int]:
         return {e["value"]: e[key] for e in result[facet]}
