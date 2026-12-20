@@ -141,13 +141,7 @@ export class HVFullView extends LitElement {
           --hv-tap-min: 44px;
           --hv-input-font: 16px;
         }
-        /*
-         * The panel pads its own sides by the gutter when mobile, on top of the
-         * holder's, which left its content a gutter right of the heading and
-         * the divider above it. The scroll box reaches back over that gutter, so
-         * the content starts at the heading's edge and the applied chip's ring
-         * (it draws 3px outside its box) still has room inside the box.
-         */
+        /* Undoes the mobile panel's own gutter, so its content aligns with the heading. */
         .panel-scroll {
           margin-inline: calc(-1 * var(--hv-gutter));
         }

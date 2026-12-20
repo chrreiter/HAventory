@@ -81,21 +81,15 @@ export const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-/**
- * One glyph size per role, so a close or a chevron reads the same on every
- * screen. A glyph outside these roles (a stepper's, the lightbox's) is sized
- * to the control it fills.
- */
+/** Glyph size per role. Steppers and the lightbox size their own. */
 export const ICON_SIZE = {
-  /** A sheet's, dialog's or notice's close, and a bar's back. */
+  /** Close or back. */
   close: 20,
-  /** The × that removes one value: a chip, a date, a field, an attachment. */
+  /** The × that removes one value. */
   remove: 14,
-  /** A dropdown's or an expander's chevron. */
   chevron: 15,
-  /** The plus on an add action. */
   add: 16,
-  /** A row's own action: edit, or the row's ⋮. */
+  /** A row's edit or ⋮. */
   row: 18,
 } as const;
 

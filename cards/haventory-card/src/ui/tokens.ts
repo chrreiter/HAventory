@@ -22,11 +22,7 @@ export const tokens = css`
     --hv-text-secondary: var(--secondary-text-color, light-dark(#727272, #9b9b9b));
     --hv-text-tertiary: light-dark(#9e9e9e, #7d7d7d);
 
-    /*
-     * Lines. --hv-divider outlines a control and marks where one surface ends
-     * and another begins; --hv-row-divider is every line inside one surface,
-     * between rows and between a sheet's header, body and footer.
-     */
+    /* --hv-divider: control outlines and surface edges. --hv-row-divider: lines within a surface. */
     --hv-row-divider: light-dark(#ededed, #2e2e2e);
 
     /* Primary / accent */
@@ -108,7 +104,7 @@ export const tokens = css`
     --hv-radius-panel: 12px;
     --hv-radius-dialog: 14px;
     --hv-radius-input: 8px;
-    /* A box inset in a sheet or panel: a grouped list, a menu, a hint. */
+    /* An inset box: a grouped list, a menu, a hint. */
     --hv-radius-box: 10px;
     --hv-radius-chip: 999px;
     --hv-chip-font-size: var(--hv-font-caption);
@@ -376,7 +372,6 @@ export const base = css`
     font-weight: 500;
   }
 
-  /* Section label: the one uppercase group heading. */
   .hv-label {
     font-size: var(--hv-font-caption);
     font-weight: 500;

@@ -227,7 +227,7 @@ export class HVEditorAttachments extends LitElement {
         flex: none;
         display: inline-grid;
         place-items: center;
-        /* A row action's size, growing to the tap minimum where the host sets one. */
+        /* Row-action size; grows to the tap minimum. */
         width: max(28px, var(--hv-tap-min, 0px));
         height: max(28px, var(--hv-tap-min, 0px));
         padding: 0;

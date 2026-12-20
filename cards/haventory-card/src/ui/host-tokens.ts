@@ -18,21 +18,11 @@ export const hostTokens = css`
     --hv-radius-card: var(--ha-card-border-radius, 12px);
     --hv-font: var(--ha-card-font-family, var(--paper-font-body1_-_font-family, Roboto, sans-serif));
 
-    /*
-     * Spacing. A sheet, dialog, popover or panel insets its content by
-     * --hv-gutter, so what opens from one view lines up with what opened
-     * before it; the full view's page and table, which fill a window, take
-     * --hv-gutter-page.
-     */
+    /* Content inset of a sheet, dialog or panel; the full view's page is wider. */
     --hv-gutter: 16px;
     --hv-gutter-page: 20px;
 
-    /*
-     * Type: six sizes. Caption for section labels, tallies and hints; meta for
-     * secondary lines; body for content; body-lg for a phone's primary lines
-     * and prominent values; title for a sheet's or dialog's heading; heading
-     * for the card's and an item's name.
-     */
+    /* Type scale. */
     --hv-font-caption: 11px;
     --hv-font-meta: 12.5px;
     --hv-font-body: 13.5px;

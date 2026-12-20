@@ -69,7 +69,7 @@ export class HVOverflowMenu extends LitElement {
       :host {
         display: inline-block;
       }
-      /* Takes the bar's ink, which differs between its normal and selection fills. */
+      /* Inherits the bar's ink, which differs in selection mode. */
       .trigger.on-primary {
         color: inherit;
       }
