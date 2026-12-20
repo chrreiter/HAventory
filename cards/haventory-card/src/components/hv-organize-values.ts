@@ -324,6 +324,10 @@ export class HVOrganizeValues extends LitElement {
     const merging = editing.mode === 'merge';
     const others = merging ? this._otherValues(value) : [];
     const target = this._valueDraft.trim();
+    const unchanged = !target || target === value;
+    const commit = () => {
+      if (!unchanged) void this._runRewrite(value, target, merging ? 'merge' : 'rename');
+    };
 
     return keyed(
       `${editing.mode}:${value}`,
@@ -351,6 +355,7 @@ export class HVOrganizeValues extends LitElement {
                   @input=${(e: Event) => {
                     this._valueDraft = (e.target as HTMLInputElement).value;
                   }}
+                  @keydown=${onEnter(commit)}
                 />
               </label>`
           }
@@ -372,8 +377,8 @@ export class HVOrganizeValues extends LitElement {
           },
           testid: 'value-apply',
           label: merging ? t('hv.action.merge') : t('hv.action.rename'),
-          disabled: !target || target === value,
-          onCommit: () => void this._runRewrite(value, target, merging ? 'merge' : 'rename'),
+          disabled: unchanged,
+          onCommit: commit,
         })}
       </div>`,
     );

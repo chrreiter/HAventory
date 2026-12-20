@@ -11,6 +11,7 @@ import { chip } from '../ui/chip';
 import { searchBox } from '../ui/filter-chrome';
 import { LocationPicker } from '../ui/location-picker';
 import { icon, ICON_SIZE } from '../ui/icons';
+import { onEnter } from '../ui/keyboard';
 import { counted } from '../ui/plural';
 import { AREAS_NOT_LOADED, areaChangePreview, areaNameById } from '../ui/area';
 import type { AreaChangePreview } from '../ui/area';
@@ -372,6 +373,7 @@ export class HVOrganizeLocations extends LitElement {
               @input=${(e: Event) => {
                 this._locName = (e.target as HTMLInputElement).value;
               }}
+              @keydown=${onEnter(() => void this._saveLocation())}
             />
           </div>
           ${
