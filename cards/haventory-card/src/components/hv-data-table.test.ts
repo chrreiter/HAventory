@@ -55,9 +55,7 @@ describe('hv-data-table: area', () => {
     expect(q(el, '[data-testid="cell-location"]')?.textContent?.trim()).toBe('—');
   });
 
-  // An area "Kitchen" over a root location "Kitchen" — the way a household
-  // names both — put the same word twice in the cell, "Kitchen Kitchen", where
-  // the card's own rows had already stopped doing it. One rule, both surfaces.
+  // An area and root location of the same name show the word once.
   it('drops the area mark when the path already opens with that name', async () => {
     const rooted = (display_path: string) => ({
       id_path: [],
@@ -115,9 +113,7 @@ describe('hv-data-table: a path too long for its column', () => {
       (s) => s.textContent ?? '',
     );
 
-  // Elided as one run of text the cell showed the area mark and "Küc…" — three
-  // letters of a five-segment path, naming nothing, with the leaf the reader is
-  // after nowhere on the row.
+  // A long path elides by segment, keeping the leaf, not as one run of text.
   it('keeps every segment of a deep path whole', async () => {
     const el = await mountPath(DEEP);
     const names = segments(el).map((s) => s.replace(' › ', ''));
@@ -125,9 +121,8 @@ describe('hv-data-table: a path too long for its column', () => {
     expect(names).toEqual(['Küche', 'Hochschrank', 'Oberstes Fach', 'Vorratsbox', 'Backzutaten']);
   });
 
-  // The separator rides inside the segment ahead of it, so a wrap can never
-  // open a line with a lone "›" — and the path still reads as one string when
-  // it is copied or announced.
+  // The separator rides inside the preceding segment, so no line opens with "›" and the path copies as one
+  // string.
   it('never leaves a separator to start a line on its own', async () => {
     const el = await mountPath(DEEP);
     const parts = segments(el);
@@ -140,9 +135,7 @@ describe('hv-data-table: a path too long for its column', () => {
     );
   });
 
-  // The reported cell was "🏠 Living Room (" — the mark, an opening bracket and
-  // nothing after it. Punctuation inside a location name travels with the word
-  // it belongs to and cannot be left holding a cell on its own.
+  // Punctuation in a location name stays with its word.
   it('never strands the punctuation inside a location name', async () => {
     const el = await mountPath('Wohnzimmer (Nord) / Regal');
     const parts = segments(el);
@@ -180,10 +173,7 @@ describe('hv-data-table: narrow screens', () => {
 
   const cellOf = (el: HVDataTable) => q(el, '[data-testid="cell-location"]')!;
 
-  // At phone width the table scrolls sideways and the LOCATION column is off
-  // the right edge, but its wrapped path still set the row's height: a
-  // five-segment path made a 129px row against 65px for a one-segment one, for
-  // a column the reader cannot see. One line, whatever the depth.
+  // At phone width the off-screen Location column takes one line, so it does not set the row height.
   it('writes the path on one line where the column is scrolled off screen', async () => {
     const el = await mountNarrow(DEEP);
     const cell = cellOf(el);
@@ -265,10 +255,7 @@ function cssAtEveryWidth(): string {
 
 const PIN_RULE = /\.name-head, \.name-cell, \.select-cell \{([^}]*)\}/;
 
-// At 1280 with Home Assistant's sidebar docked, the panel's table is about
-// 600px wider than its box and the row's actions sit at its far end, so using
-// them pans every name out of view. jsdom lays nothing out, so what is
-// assertable is that the pinning rules apply outside the phone's media query.
+// The pinning rules apply outside the phone media query too (jsdom cannot measure the overflow itself).
 describe('hv-data-table: the pinned name column', () => {
   it('pins the name header and cells at every width, with an opaque full-height fill', () => {
     const pin = PIN_RULE.exec(cssAtEveryWidth())?.[1] ?? '';
@@ -322,9 +309,7 @@ describe('hv-data-table: the pinned name column', () => {
     );
   });
 
-  // The header alone holds the table's full width, so the browser keeps a pan
-  // the rows no longer need: at 1280 docked the pinned name sat over a clipped
-  // Due header, and the empty state, only as wide as the box, was out of view.
+  // With no rows the header drops its full width, so the empty state is in view.
   it('comes back to rest when its last row goes', async () => {
     const el = await mount([{ id: '1' }, { id: '2' }]);
     el.scrollLeft = 606;
@@ -391,10 +376,7 @@ describe('hv-data-table: columns', () => {
     expect(q(el, '[data-testid="cell-category"]')?.querySelector('.hv-chip')).toBe(null);
   });
 
-  // Cut at the cell's edge the column showed one chip of six and half of the
-  // next — "#re…", sometimes a bare "#" — with no count to say the rest
-  // existed. jsdom lays nothing out, so what is assertable is that nothing
-  // clips and the chips have somewhere to go.
+  // Tag chips wrap rather than clip.
   it('wraps a long tag set onto more lines instead of cutting a chip', async () => {
     const tags = ['essen', 'vorrat', 'trocken', 'reserve', 'küche', 'bio'];
     const el = await mount([{ id: '1', tags }], { columns: ['tags'] });
@@ -522,11 +504,7 @@ describe('hv-data-table: the checked-out chip names an overdue loan', () => {
   });
 });
 
-// Both chips are unshrinkable, so on a row carrying both they take 138px of the
-// 250px name track and leave 112px of name — about sixteen characters, at the
-// table's floor width and at 390px alike, where the same cell is pinned.
-// Dropping one is what buys the name back; which one to drop is the choice the
-// phone row already makes on its single line.
+// A row carrying both unshrinkable chips drops one to leave room for the name, as the phone row does.
 describe('hv-data-table: the name cell picks one chip', () => {
   const bothWays = { quantity: 1, low_stock_threshold: 5 };
 
@@ -577,9 +555,7 @@ describe('hv-data-table: row thumbnail', () => {
 
     const img = q<HTMLImageElement>(el, '[data-testid="row-thumb"]');
     expect(img).toBeTruthy();
-    // `size=thumb`: a 36px tile served the stored file was up to 8 MB of
-    // download per row. The parameter is signed with the path, so it has to be
-    // on the URL before signing rather than appended to a signed one.
+    // `size=thumb` is on the URL before signing, since the parameter is signed with the path.
     expect(img?.getAttribute('src')).toBe(
       `/api/haventory/media/i-thumb/att-1?${MEDIA_NAME_TOKEN_PARAM}=` +
         `${attachmentNameToken(makeAttachment({ id: 'att-1' }))}` +
@@ -920,9 +896,7 @@ describe('hv-data-table: keyboard', () => {
   });
 
   it('leaves a key pressed on a control inside the row to that control', async () => {
-    // Enter on Edit already opens the editor; the row acting on the same press
-    // would open it a second time, and Delete on any of the three buttons would
-    // ask to delete the item.
+    // Keys on a row's buttons belong to the button, not the row.
     const el = await mount([{ id: 'item-1' }]);
     const seen = captured(el, ['open-item', 'request-delete', 'increment', 'decrement']);
     const edit = q(el, '[data-testid="table-edit"]') as HTMLElement;
@@ -1063,9 +1037,7 @@ describe('hv-data-table: status column', () => {
     ]);
   });
 
-  // Every value in the column is a chip, or half of it would read as a second
-  // column interleaved with the first. The colour is the status definition's,
-  // not one of the fixed semantic hues — a household chooses it.
+  // Every status cell is a chip in the household's own colour.
   it('chips every value and paints each from its own definition', async () => {
     const el = await mount(mixed, { columns: ['status'] });
     const cells = all(el, '[data-testid="cell-status"]');
@@ -1143,10 +1115,8 @@ describe('hv-data-table: selection mode', () => {
     expect(seen).toEqual(['select-all', 'clear']);
   });
 
-  // jsdom does not run the shadow-DOM cascade, so nothing here can read the
-  // painted border. The two halves that produce it are assertable separately:
-  // the box keeps `.box` in every state, and the sort-header reset that would
-  // otherwise outrank it is keyed to a class the box does not carry.
+  // jsdom has no shadow cascade, so assert the two halves: the box keeps `.box`, and the sort-header reset is
+  // keyed to a class it lacks.
   it('keeps the header checkbox on .box through none, some and all', async () => {
     const el = await mount([{ id: '1' }, { id: '2' }], { selectable: true });
     const master = () => q(el, '[data-testid="table-select-all"]') as HTMLElement;
@@ -1180,9 +1150,7 @@ describe('hv-data-table: selection mode', () => {
   });
 });
 
-// Check out, Check in, a due date and Delete lived on the card's rows only, so
-// the surface built for working through the whole inventory offered the fewest
-// actions per row. Same component, same list, same events.
+// The table rows offer the same item actions as the card rows.
 describe('hv-data-table: row menu', () => {
   const menu = (el: HVDataTable, index = 0) =>
     all(el, '[data-testid="table-row-menu"]')[index] as HTMLElement & {
@@ -1207,9 +1175,7 @@ describe('hv-data-table: row menu', () => {
     expect(menu(el, 0).entries).toEqual(rowMenuEntries(makeItem({ id: '1', name: 'In' })));
   });
 
-  // No anchor travels with it: everything the menu opens on this surface is
-  // centred, because the ⋮ it would hang from sits in a column the table scrolls
-  // sideways out of view.
+  // Menus from the table are centred, since the ⋮ can scroll out of view.
   it('reports the picked action and the row it came from, and nothing else', async () => {
     const el = await mount([{ id: '1', name: 'Drill' }]);
     const seen: Record<string, unknown>[] = [];
@@ -1269,9 +1235,7 @@ describe('hv-data-table: the day turning over', () => {
   const mounted: HVDataTable[] = [];
 
   beforeEach(() => {
-    // The clock is module-level and arms on its first subscriber, so every
-    // table this file mounted earlier has to be disconnected before the fake
-    // clock is installed — otherwise the deadline is still the real midnight.
+    // The day clock is module-level, so disconnect earlier tables before installing the fake clock.
     document.body.innerHTML = '';
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 22, 23, 59, 58));

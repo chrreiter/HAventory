@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Coalesced } from './scheduling';
 
-// The unit under test *is* a timer, so every case here drives a fake clock:
-// waiting out a real 50 ms window can only ever assert "by now", while advancing
-// to the millisecond before and the millisecond itself asserts the delay.
+// The unit is a timer, so every case drives a fake clock to assert the exact delay.
 describe('Coalesced', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

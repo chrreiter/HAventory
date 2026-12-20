@@ -123,9 +123,7 @@ describe('hv-list-row: content', () => {
     }
   });
 
-  // The standard card is in its phone layout at any ordinary dashboard width,
-  // and that branch hangs no chips off the row at all — so the one line it has
-  // says it instead, and the badge is not invisible on the commonest surface.
+  // The phone row's line carries the badge, since that branch draws no chips.
   it('says it on the phone row, where there is no room for a chip', async () => {
     const el = await mount({ inspection_date: '2020-05-06' }, { mobile: true });
     const secondary = q(el, '[data-testid="row-secondary"]');
@@ -161,9 +159,7 @@ describe('hv-list-row: content', () => {
     expect(q(dateless, '[data-testid="row-lead"]')?.textContent?.trim()).toBe('Checked out · lent to Tom');
   });
 
-  // An inspection date names the day the item is next due to be inspected, so
-  // that day is already asking — the same inclusive boundary the pill's count
-  // and the `inspection_due_only` filter use, so the row and the pill agree.
+  // Inspection due includes today, matching the pill and the `inspection_due_only` filter.
   it('badges an inspection due today', async () => {
     for (const mobile of [false, true]) {
       const el = await mount({ inspection_date: toIsoDate() }, { mobile });
@@ -202,9 +198,7 @@ describe('hv-list-row: content', () => {
     expect(secondary?.classList.contains('overdue')).toBe(false);
   });
 
-  // The two the tone has to tell apart on one line: a flagged item whose
-  // inspection is also due says the status and stays amber, because that is
-  // what the line ends up printing.
+  // A flagged item whose inspection is also due shows the status and stays amber.
   it('keeps the flagged tone when an inspection is due behind it', async () => {
     const el = await mount({ status: 'needs_repair', inspection_date: '2020-05-06' }, { mobile: true });
     const secondary = q(el, '[data-testid="row-secondary"]');
@@ -263,9 +257,7 @@ describe('hv-list-row: interaction', () => {
     expect(seen).toEqual(['open-item', 'request-delete', 'increment', 'decrement']);
   });
 
-  // Enter on Edit already opens the editor, and an open ⋮ menu holds the
-  // keyboard: the row answering the same press would open the item behind the
-  // menu, and Delete anywhere in that group would ask to delete it.
+  // Keys on the Edit button or an open ⋮ menu are theirs, not the row's.
   it('leaves a key pressed on a control inside the row to that control', async () => {
     const el = await mount({ id: 'item-1' });
     const seen = captured(el, ['open-item', 'request-delete', 'increment', 'decrement']);
@@ -285,9 +277,7 @@ describe('hv-list-row: interaction', () => {
     expect(q(desktop, '[data-testid="row-edit"]')).toBeTruthy();
     expect(q(desktop, '[data-testid="row-menu"]')).toBeTruthy();
 
-    // jsdom does not evaluate shadow-DOM CSS, so assert the hook the stylesheet
-    // keys off (`:host([mobile]) .hover-actions { display: none }`) rather than
-    // a computed style it cannot produce.
+    // jsdom does not evaluate shadow CSS, so assert the `mobile` hook the stylesheet keys off.
     const mobile = await mount({ id: '1' }, { mobile: true });
     expect(mobile.hasAttribute('mobile')).toBe(true);
     expect(mobile.shadowRoot?.querySelector('.hover-actions')).toBeTruthy();
@@ -363,9 +353,7 @@ describe('hv-list-row: mobile affordances', () => {
   });
 
   it('spends the phone row on the room, and marks it as a room', async () => {
-    // The area travels through the elision as the leading segment — the half
-    // elidePath keeps — and comes back out of it as the pill the wide row hangs
-    // beside a path. As plain text it was only a space away from the path.
+    // The area survives elision as the leading segment and returns as the pill.
     const el = await mount(
       { category: null, effective_area_id: 'area-workshop', location_path: deepPath },
       { mobile: true, areas: [{ id: 'area-workshop', name: 'Garage' }] },
@@ -417,9 +405,7 @@ describe('hv-list-row: mobile affordances', () => {
     expect(q(el, '[data-testid="row-secondary"]')?.textContent?.trim()).toBe('No location');
   });
 
-  // The mark is decorative, so the word has to be there for a reader who cannot
-  // see it — and the row's own title already spells the area out, which is the
-  // one place it must not be doubled.
+  // The area word is there for screen readers, without doubling the row's title.
   it('names the area for a screen reader without repeating it in the title', async () => {
     const el = await mount(
       { category: null, effective_area_id: 'area-workshop', location_path: deepPath },
@@ -472,9 +458,7 @@ describe('hv-list-row: mobile affordances', () => {
     expect(q(el, '[data-testid="row-low"]')).toBe(null);
   });
 
-  // Pinned clock: the due date has to stay in the future *and* in the current
-  // year for the label to read "due Jul 28" — a literal date drifts into
-  // "Overdue" and into the with-year format as the real calendar moves.
+  // Pinned clock, so "due Jul 28" stays future and current-year.
   it('replaces the stepper with Check in for a checked-out row', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 6, 20));
@@ -508,9 +492,7 @@ describe('hv-list-row: mobile affordances', () => {
   });
 });
 
-// Both hosts set --hv-tap-min to 44px on a phone, which would make the stepper
-// the tallest thing in the row, so its buttons take their own size. jsdom does
-// not evaluate shadow-DOM CSS, so these read the stylesheet the element ships.
+// The stepper takes its own size rather than the phone's 44px `--hv-tap-min`; read from the shipped stylesheet.
 describe('hv-list-row: the phone stepper’s size', () => {
   async function rowCss() {
     const el = await mount({}, { mobile: true });
@@ -563,10 +545,7 @@ describe('hv-list-row: the phone stepper’s size', () => {
   });
 });
 
-// An ellipsis only ever replaces text, and the area pill in the middle of this
-// line is an atomic box: a checked-out row with an overdue date left it no room
-// and it was cut where the edge fell — "Living Ro" — while every other row on
-// the same screen elided its path with a "…".
+// A row that cannot fit the area pill wraps it away rather than cutting it.
 describe('hv-list-row: the phone line’s pieces', () => {
   const deepPath = {
     id_path: [],
@@ -659,9 +638,7 @@ describe('hv-list-row: the phone line’s pieces', () => {
     expect(css).not.toMatch(/:host\(\[mobile\]\) \.secondary \.hv-area-chip \{[^}]*margin-right/);
   });
 
-  // The state coloured the whole line, so the location behind the lead was
-  // painted with it: a flagged row printed its shelf in amber, at a weight no
-  // other row's path had, and the path read as part of the warning.
+  // Only the lead takes the state colour, not the location path.
   it('gives the state tone to the lead only, leaving the path in the line’s own ink', () => {
     const css = componentCss('hv-list-row');
 
@@ -674,12 +651,7 @@ describe('hv-list-row: the phone line’s pieces', () => {
   });
 });
 
-/*
- * Bulk selection lives on the full view's `hv-data-table`, which draws its own
- * checkbox column. The card's list has one job — open the item — so a row here
- * navigates on click and draws nothing that would claim otherwise, whatever a
- * host sets on it.
- */
+/* Bulk selection lives on hv-data-table; a list row only opens its item. */
 describe('hv-list-row: one job per row', () => {
   it('opens the item on click and offers the hover actions', async () => {
     const el = await mount({ id: 'item-1' });
@@ -706,9 +678,7 @@ describe('hv-list-row thumbnail', () => {
 
     const img = q<HTMLImageElement>(el, '[data-testid="row-thumb"]');
     expect(img).toBeTruthy();
-    // `size=thumb`: a 36px tile served the stored file was up to 8 MB of
-    // download per row. The parameter is signed with the path, so it has to be
-    // on the URL before signing rather than appended to a signed one.
+    // `size=thumb` is on the URL before signing, since the parameter is signed with the path.
     expect(img?.getAttribute('src')).toBe(
       `/api/haventory/media/i-thumb/att-1?${MEDIA_NAME_TOKEN_PARAM}=` +
         `${attachmentNameToken(makeAttachment({ id: 'att-1' }))}` +
@@ -754,11 +724,7 @@ describe('hv-list-row thumbnail', () => {
   });
 });
 
-/**
- * A restore that brought the store back without the media directory leaves
- * every picture on every item in this state, so it is a screenful of tiles and
- * not one odd row.
- */
+/** A restore without the media directory leaves every picture missing. */
 describe('hv-list-row: a picture whose file is gone', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -891,9 +857,7 @@ describe('hv-list-row: the day turning over', () => {
   }
 
   beforeEach(() => {
-    // The clock is module-level and arms on its *first* subscriber, so every
-    // row this file mounted earlier has to be disconnected before the fake
-    // clock is installed — otherwise the deadline is still the real midnight.
+    // The day clock is module-level, so disconnect earlier rows before installing the fake clock.
     document.body.innerHTML = '';
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 22, 23, 59, 58));
@@ -904,9 +868,7 @@ describe('hv-list-row: the day turning over', () => {
     vi.useRealTimers();
   });
 
-  // The row's chips are read off the clock at render and nothing else redraws
-  // it, so a wall tablet showing this list kept yesterday's chips until
-  // somebody edited something.
+  // Row chips re-render when the day turns.
   it('badges an inspection dated tomorrow once tomorrow arrives', async () => {
     const el = await mountAndTrack({ inspection_date: '2026-08-23' });
     expect(q(el, '[data-testid="row-inspection-due"]')).toBe(null);

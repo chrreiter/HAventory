@@ -1,8 +1,4 @@
-/**
- * The Locations tab of the organize dialog, mounted on its own: the managed
- * tree, the editor, the area consequence, merge, the delete guard and the id
- * an automation names. How the dialog hosts the tab is `hv-organize-dialog.test.ts`.
- */
+/** The Locations tab on its own. How the dialog hosts it is `hv-organize-dialog.test.ts`. */
 import './hv-organize-locations';
 import { componentCss, defined, makeItem, mountHost, q, settle, stubClipboard } from '../test.utils';
 import type { ClipboardStub } from '../test.utils';
@@ -82,10 +78,7 @@ function recordUpdates(store: Awaited<ReturnType<typeof mount>>['store']) {
   return calls;
 }
 
-/**
- * Open the editor over an existing location, the way the tree's ✎ does. The tree
- * opens collapsed, so a nested location is only reachable once `under` is opened.
- */
+/** Open the editor over an existing location, as ✎ does; `under` must be opened to reach a nested one. */
 async function editLocation(id: string, opts: MountOpts & { under?: string } = {}) {
   const { under, ...mountOpts } = opts;
   const ctx = await mountTree(mountOpts);
@@ -200,10 +193,8 @@ describe('hv-organize-locations: locations', () => {
     expect(store.state.value.locationsFlatCache?.some((l) => l.name === 'Attic')).toBe(true);
   });
 
-  // The area dropdown's empty value has to say what it does. The backend keeps a tree's
-  // area on the tree root and resolves it downwards, so a nested location inherits from
-  // the tree rather than from the parent named in the picker below it, and a top-level
-  // location has nothing above it to inherit from at all.
+  // The empty area option says what it does: nested locations inherit from the tree root, top-level ones have
+  // nothing above.
   describe('area default option', () => {
     const areaDefault = (sr: ShadowRoot) =>
       (q(sr, '[data-testid="location-area"]') as HTMLSelectElement).options[0]?.textContent?.trim();
@@ -227,9 +218,7 @@ describe('hv-organize-locations: locations', () => {
     });
   });
 
-  // The select reads like a per-location field and is not one: the backend keeps a
-  // tree's area on its root, so saving one rewrites every location in the tree —
-  // including the ones the editor does not show.
+  // The area select warns that it rewrites the whole tree.
   describe('area change preview', () => {
     const previewText = (sr: ShadowRoot) =>
       q(sr, '[data-testid="location-area-preview"]')?.textContent?.replace(/\s+/g, ' ').trim();
@@ -334,9 +323,7 @@ describe('hv-organize-locations: locations', () => {
       expect(control().getAttribute('aria-expanded'), picker).toBe('true');
       expect(control().getAttribute('aria-controls'), picker).toBe(id);
       expect(sr.getElementById(id)?.querySelector('hv-location-tree'), `${picker} open`).toBeTruthy();
-      // The tree opens under the control, or under the row holding it — never
-      // as another item inside that row: the merge row is a flex line carrying
-      // the source, the arrow and the target, and a 200px box would join it.
+      // The tree opens below the merge row, not inside it.
       const holder = sr.getElementById(id) as HTMLElement;
       const after = control().parentElement === holder.parentElement ? control() : control().parentElement;
       expect(holder.previousElementSibling, `${picker} placement`).toBe(after);
@@ -357,10 +344,7 @@ describe('hv-organize-locations: locations', () => {
     expect(disabled).toContain('garage');
   });
 
-  // Re-parenting rides along with the rename in one `location/update`. The two
-  // halves that matter — send the move only when the parent really changed, and
-  // send an explicit null for "top level" — were asserted only by the POC's
-  // location selector, which spoke to the host in `update-location` events.
+  // A move is sent with the rename only when the parent changed, with an explicit null for top level.
   describe('re-parenting', () => {
     const tree = [loc('garage', 'Garage'), loc('shelf-a', 'Shelf A', 'garage'), loc('attic', 'Attic')];
 
@@ -412,9 +396,7 @@ describe('hv-organize-locations: locations', () => {
     });
   });
 
-  // An area heads the top level rather than sitting anywhere in the tree, so
-  // moving a subtree into one is both halves at once: out to the top level, and
-  // into that area. The picker is where both are said in one gesture.
+  // Picking an area moves the subtree to the top level of that area in one gesture.
   describe('filing a subtree under an area', () => {
     const tree = [loc('garage', 'Garage', null, 'area-garage'), loc('shelf-a', 'Shelf A', 'garage')];
 
@@ -457,9 +439,7 @@ describe('hv-organize-locations: locations', () => {
     });
   });
 
-  // Only a root holds an area, so a top-level location placed under another
-  // location gives its own up for the tree it joins. The form has to say so,
-  // and the save must not send a cleared area, which would clear that tree.
+  // A root moved under another location gives up its area, and no cleared area is sent.
   describe('a top-level location with an area joining another tree', () => {
     const tree = [
       loc('garage', 'Garage', null, 'area-garage'),
@@ -563,9 +543,7 @@ describe('hv-organize-locations: locations', () => {
     expect(store.state.value.locationsFlatCache).toHaveLength(0);
   });
 
-  // Every row in Organize opens the items behind it the same way, so a
-  // location row is not the odd one out: a name that does nothing beside a
-  // category row whose count is the way in.
+  // A location row's name opens its items, like other Organize rows.
   it('opens the items behind a location from its name or its count', async () => {
     const items = [makeItem({ id: '1', location_id: 'shelf-a' })];
     for (const testid of ['tree-row', 'tree-count']) {
@@ -756,9 +734,7 @@ describe('hv-organize-locations: locations', () => {
   });
 });
 
-// Every disclosure renders after the row that opened it, inside a `.body` that
-// scrolls, so one opened from a row near the bottom lands below the fold and
-// the tap reads as having done nothing.
+// A disclosure opened near the bottom of the scrolling `.body` scrolls into view.
 describe('hv-organize-locations: disclosures come into view', () => {
   const locations = [loc('garage', 'Garage', null, 'area-garage'), loc('shelf-a', 'Shelf A', 'garage')];
   const items = [
@@ -766,9 +742,7 @@ describe('hv-organize-locations: disclosures come into view', () => {
     makeItem({ id: '2', tags: ['aa'], category: 'Consumables', status: 'missing' }),
   ];
 
-  // jsdom performs no layout and implements no `scrollIntoView`, so these pin
-  // the call and its options; whether the element ends up visible is a live
-  // check.
+  // jsdom has no layout or `scrollIntoView`, so pin the call and its options.
   type Scrollable = { scrollIntoView?: (options?: unknown) => void };
   let scrolls: { el: Element; options: unknown }[] = [];
   beforeEach(() => {
@@ -829,9 +803,7 @@ describe('hv-organize-locations: disclosures come into view', () => {
     expect(scrolls[1]?.el).toBe(q(sr, '[data-testid="location-editor"]'));
   });
 
-  // On a phone the ⋮ sheet replaces the row's separate buttons, so it is the
-  // only way into edit, merge and delete — and opened from a row near the
-  // bottom it stands almost entirely off screen unless it is scrolled to.
+  // On a phone the ⋮ sheet is the only way to the row's actions, so it scrolls into view.
   it('brings the location ⋮ sheet into view', async () => {
     const { el, sr, tree } = await mountTree({ items, locations, mobile: true });
     await clickTree({ el, tree }, '[data-testid="tree-more"][data-id="garage"]');
@@ -868,10 +840,7 @@ describe('hv-organize-locations: the id an automation names', () => {
 
   afterEach(() => clipboard());
 
-  // What raising the label takes and how it goes away are `CopyFlash`'s own
-  // spec in `ui/clipboard.test.ts`. What the tab owes is the wiring: the id
-  // of the location under edit goes in, the label comes back off the
-  // controller, and the next open of the editor takes it back.
+  // `CopyFlash` is specced in `ui/clipboard.test.ts`; here, the wiring and the reset on the next open.
   it('shows a location its id, copies it, and forgets it on the next open', async () => {
     const { el, sr } = await editLocation('garage', { locations });
     expect(q(sr, '[data-testid="location-id"]')?.textContent?.trim()).toBe('garage');

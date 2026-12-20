@@ -89,9 +89,7 @@ describe('hv-location-tree: hierarchy', () => {
   });
 });
 
-// The sidebar draws its status, category and tag rows from the same fragment,
-// one list under the other in the same column — so the shape has to come from
-// there rather than from a rule here that only looked like it.
+// The row shape comes from the shared fragment the sidebar facets also use.
 describe('hv-location-tree: the shared browse row', () => {
   it('puts every row on it, with the twisty in the shared slot', async () => {
     const el = await mount({ showAll: true, showOrphans: true });
@@ -109,9 +107,7 @@ describe('hv-location-tree: the shared browse row', () => {
     }
   });
 
-  // A leaf has nothing to expand, and the All-items and No-location rows have
-  // no twisty at all — but a name that started further left on those rows would
-  // put three insets in one column.
+  // Every row reserves the twisty slot so names align.
   it('holds the slot open on a row with no twisty to put in it', async () => {
     const el = await mount({ nodes: [{ ...defined(tree[0], 'tree node 0'), children: [] }], showAll: true });
     const leadless = [...(el.shadowRoot?.querySelectorAll('.hv-browse-row') ?? [])].filter(
@@ -170,9 +166,7 @@ describe('hv-location-tree: counts and decorations', () => {
     expect(row.querySelector('svg[data-icon="alert"]')).toBe(null);
   });
 
-  // The row clears the location either way, but a picker is assigning one, not
-  // browsing: "All items" there read as a set of items and delivered an empty
-  // location field.
+  // In a picker the clear row is not labelled "All items".
   it('lets the host rename the clear row for a picker', async () => {
     const el = await mount({ showAll: true, allLabel: 'No location', allIcon: 'close' });
     const row = q(el, '[data-testid="tree-all"]');
@@ -307,9 +301,7 @@ describe('hv-location-tree: filtering and cycle guard', () => {
   });
 });
 
-// aria-expanded on its own says only that something opened; which element it
-// opened was left to whatever happened to follow the row in reading order — and
-// a collapsed node renders no descendants at all, so there was nothing to name.
+// aria-controls names the child container, present even while collapsed.
 describe('hv-location-tree: what a row discloses', () => {
   const row = (el: HVLocationTree, id: string) =>
     q(el, `[data-testid="tree-row"][data-id="${id}"]`) as HTMLElement;
@@ -372,9 +364,7 @@ describe('hv-location-tree: what a row discloses', () => {
     expect(row(el, 'garage').getAttribute('aria-expanded')).toBe('true');
   });
 
-  // Location ids are uuids today, so the escaping is what keeps this honest for
-  // ids from anywhere else: distinct keys can never land on one container, and
-  // what comes out has to be usable as a selector.
+  // Escaping keeps distinct keys distinct and selector-safe for any id.
   it('keeps two ids apart however the raw ids are punctuated', async () => {
     const kid = (parent: string) => [node(`${parent}/kid`, 'Kid', parent, [1, 1])];
     const el = await mount({
@@ -446,10 +436,7 @@ describe('hv-location-tree: area grouping', () => {
     expect(heads(el)[0]?.querySelector('[data-icon="home"]')).toBeTruthy();
   });
 
-  // The band's name is the thing that shortens when it outgrows the column —
-  // the tally beside it has to stay whole, because a clipped number reads as a
-  // smaller one and nothing says it was cut. What elision takes, the title
-  // gives back, the way the sidebar's category and tag rows do it.
+  // The band name elides, the tally stays whole, and the title restores the name.
   it('keeps the full area name reachable when the band has to shorten it', async () => {
     const el = await mountAreas({
       areas: [{ id: 'area-kitchen', name: 'Ground Floor Utility Room' }, defined(AREAS[1], 'second area')],
@@ -722,9 +709,7 @@ describe('hv-location-tree: manage mode', () => {
   });
 });
 
-// A first run has no locations at all, and the picker is where the concept is
-// first met — so the empty state carries the way in rather than naming a menu
-// three steps away.
+// With no locations, the picker's empty state offers to create one.
 describe('hv-location-tree: the first location', () => {
   it('stays a plain statement unless a host can act on it', async () => {
     const el = await mount({ nodes: [] });
@@ -811,9 +796,7 @@ describe('hv-location-tree: the first location', () => {
   });
 });
 
-// An item's location is often one that does not exist yet, and the picker is
-// open in the middle of filling the form: the new location is made where it
-// belongs, from the row it goes inside, without leaving the form.
+// A location can be created from the row it goes inside, without leaving the form.
 describe('hv-location-tree: creating a location where it belongs', () => {
   type Created = { name: string; parentId: string | null; areaId: string | null };
   const areaTree = [node('cellar', 'Cellar', null, [0, 0], [], 'area-keller'), ...tree];
@@ -928,9 +911,7 @@ describe('hv-location-tree: creating a location where it belongs', () => {
   });
 });
 
-// The row highlights across its full width, so the part of it that answers a
-// click is the whole of it — the way the facet rows beside it and this tree's
-// own All-items and No-location rows already work.
+// The whole highlighted row answers a click.
 describe('hv-location-tree: the whole row is the target', () => {
   const selections = (el: HVLocationTree) => {
     const seen: (string | null)[] = [];
@@ -987,10 +968,7 @@ describe('hv-location-tree: the whole row is the target', () => {
   });
 });
 
-// A tree is one tab stop with a roving tabindex, not one per row: this tree
-// stands between the full view's search box and its table, and with the seeded
-// household expanded it put more than forty stops in that gap. Tab lands on the
-// tree once, the arrows move inside it, Tab leaves.
+// The tree is one tab stop with a roving tabindex.
 describe('hv-location-tree: one tab stop', () => {
   const stops = (el: HVLocationTree) =>
     [
@@ -1103,14 +1081,9 @@ describe('hv-location-tree: one tab stop', () => {
   });
 });
 
-// Renaming, merging and deleting a location happen on the row and nowhere
-// else, so a keyboard has to arrive at them: they ride with the stop, and the
-// count stays out of the way — it repeats what the row's own Enter does, and a
-// stop per count would make the tree one stop per location again.
+// Row actions ride with the tab stop; the count does not get its own stop.
 describe('hv-location-tree: the managed row carries its actions', () => {
-  // What Tab would land on, in the order it would reach them. A control with no
-  // tabindex attribute is still a stop when the browser makes it one, so the
-  // property is what counts here rather than the attribute.
+  // What Tab would land on, in order, by the `tabIndex` property.
   const stops = (el: HVLocationTree) =>
     [...(el.shadowRoot?.querySelectorAll<HTMLElement>('[role="tree"] *') ?? [])]
       .filter((n) => n.tabIndex >= 0)

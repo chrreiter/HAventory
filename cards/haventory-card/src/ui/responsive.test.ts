@@ -59,9 +59,7 @@ describe('ResponsiveController', () => {
   });
 });
 
-// Two breakpoints, two questions: the card's own width decides in-card layout,
-// the viewport decides what an overlay does. Feeding the card measurement to a
-// dialog is what put the full-bleed organize page on a desktop monitor.
+// The card's width decides in-card layout; the viewport decides overlay behaviour.
 describe('NARROW_QUERY', () => {
   it('is a viewport query, distinct from the card-element breakpoint', () => {
     expect(NARROW_QUERY).toBe('(max-width: 700px)');
@@ -125,9 +123,7 @@ describe('ViewportNarrow', () => {
     }
   });
 
-  // The callback is for state that only means something at one width — a staged
-  // filter set counts controls the surface stops drawing. Connecting is not a
-  // change: there is nothing held from a previous answer to drop.
+  // The callback is for width-dependent state; connecting is not a change.
   it('tells the host when the answer flips, and not when it first reads one', () => {
     const media = stub(true);
     try {

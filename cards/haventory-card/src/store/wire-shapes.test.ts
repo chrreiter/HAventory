@@ -25,16 +25,11 @@ import type {
 } from './types';
 
 /**
- * The interfaces in `types.ts` against the keys the backend actually sends.
+ * The interfaces in `types.ts` against the keys the backend sends.
  *
- * `tests/integration/test_wire_shapes.py` drives the real commands and serializers
- * and writes what they sent to `tests/fixtures/wire_shapes.json`: per output
- * shape, the keys in every sample (`required`) and those in only some
- * (`optional`); per input shape, the keys of the `TypedDict` the backend
- * validates against. That test fails when the file is out of date, and this
- * one fails when `types.ts` disagrees with it. Each spec below is tied to its
- * interface by the compiler, so neither side can move without the gate saying
- * which field.
+ * `tests/integration/test_wire_shapes.py` records them in `tests/fixtures/wire_shapes.json` (required and
+ * optional keys per output shape, `TypedDict` keys per input shape). That test fails when the file is stale;
+ * this one fails when `types.ts` disagrees with it.
  */
 
 const PINNED = JSON.parse(

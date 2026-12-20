@@ -7,10 +7,7 @@ import { addDays } from '../ui/relative-time';
 import type { Item } from '../store/types';
 import type { HVEditorDates } from './hv-editor-dates';
 
-/**
- * The element as the editor holds it: every `change` is merged back into
- * `.model`, which is what the dates and the dialog read.
- */
+/** The element as the editor holds it: each `change` is merged into `.model`. */
 async function mount(
   item: Item | null,
   props: Partial<HVEditorDates> = {},
@@ -102,9 +99,7 @@ describe('hv-editor-dates', () => {
     expect(q(all3.el, '.add-row')).toBe(null);
   });
 
-  // The mobile sheet has asked for a due date, with quick offsets and a way to
-  // decline one, since the revamp. The editor flipped a flag and left you to
-  // find the date field yourself. Same component, both widths.
+  // Checking out in the editor asks for a due date with quick offsets, at both widths.
   it('asks for a due date through the same dialog the sheet uses', async () => {
     const { el } = await mount(makeItem({ id: '1', name: 'Multimeter', checked_out: false }));
     const button = q(el, '[data-testid="editor-checked-out"]') as HTMLButtonElement;
@@ -270,9 +265,7 @@ describe('hv-editor-dates', () => {
     expect(buttons(el)).not.toContain('editor-add-inspection');
   });
 
-  // A switch says "this is a property, set it either way". Checking something
-  // out is an act, and the detail sheet has always said so — same words, same
-  // icons, so the two surfaces cannot teach different things.
+  // Check-out is an action button with the detail sheet's words and icons, not a switch.
   it('offers checking out as an action, in the same words the sheet uses', async () => {
     const { el } = await mount(makeItem({ id: '1', checked_out: true, due_date: '2099-01-01' }));
     expect(q(el, '[data-testid="editor-check-in"]')?.textContent?.trim()).toBe('Check in');
@@ -360,9 +353,7 @@ describe('hv-editor-dates', () => {
     expect(dateInput().value).toBe('');
   });
 
-  // The custom row is open because an interval of somebody's own is in force.
-  // Reopened after a removal, its chip would still be lit as the one that set
-  // the date, which is the state the presets are never left in.
+  // Reopened after a removal, the custom chip is no longer lit.
   it('shuts the +X days row when the section is removed', async () => {
     const { el } = await mount(makeItem({ id: '1', inspection_date: null }));
     await openSection(el, 'inspection');
@@ -545,9 +536,7 @@ describe('hv-editor-dates: reminders', () => {
 // has to move them.
 describe('hv-editor-dates: the day turning over', () => {
   beforeEach(() => {
-    // The clock is module-level and arms on its first subscriber, so every
-    // element this file mounted earlier has to be disconnected before the fake
-    // clock is installed.
+    // The day clock is module-level, so disconnect earlier elements before installing the fake clock.
     document.body.innerHTML = '';
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 22, 23, 59, 58));

@@ -43,10 +43,7 @@ describe('hv-bottom-sheet', () => {
     expect(el.shadowRoot?.querySelector('[data-testid="sheet-handle"]')).toBe(null);
   });
 
-  // The sheet reports a dismissal and leaves the closing to the host, whose
-  // state the `open` binding comes from. Closing itself put it out of step with
-  // that binding — Lit had committed `true` and would never write it back — so
-  // a host that wanted to ask something first had nowhere to put the sheet back.
+  // The sheet reports a dismissal and leaves the closing to the host, keeping the `open` binding in step.
   it('emits cancel from the scrim and from Escape without closing itself', async () => {
     for (const trigger of ['scrim', 'escape'] as const) {
       const el = await mount();
@@ -78,9 +75,8 @@ describe('hv-bottom-sheet', () => {
 
 describe('hv-bottom-sheet: drag to dismiss', () => {
   /**
-   * jsdom has no PointerEvent, and the handlers only read clientY, timeStamp
-   * and pointerId — MouseEvent carries the first two and the third is only
-   * passed straight to setPointerCapture, which is stubbed.
+   * jsdom has no PointerEvent; the handlers read only clientY, timeStamp and pointerId (passed to the stubbed
+   * setPointerCapture).
    */
   async function grip(el: HVBottomSheet) {
     const node = el.shadowRoot?.querySelector('[data-testid="sheet-grip"]') as HTMLElement;
@@ -159,11 +155,8 @@ describe('hv-bottom-sheet: drag to dismiss', () => {
     expect(el.open).toBe(true);
   });
 
-  // Pinning current behaviour, not endorsing it: unlike the six surfaces that use
-  // `ui/dialog-focus`, this sheet never moves focus into itself. Its Escape
-  // handler therefore only fires once focus is already inside — which it is in
-  // practice, because the sheet's own content takes it. Changing this is a
-  // behaviour change and belongs in its own commit.
+  // Pins current behaviour: unlike `ui/dialog-focus` surfaces, the sheet never moves focus into itself, so
+  // Escape fires only once focus is inside.
   it('leaves focus where it was when it opens', async () => {
     const opener = document.createElement('button');
     document.body.appendChild(opener);
@@ -212,10 +205,7 @@ describe('hv-bottom-sheet: drag to dismiss', () => {
   });
 });
 
-// An Android keyboard can cover the page without the page getting shorter:
-// Chrome shrinks only the visual viewport, and the Home Assistant app's WebView
-// sometimes misses the resize. A sheet pinned to the page's bottom then hides
-// its Save row under the keyboard.
+// An Android keyboard can cover the page without resizing it, hiding a bottom-pinned Save row.
 describe('hv-bottom-sheet: on-screen keyboard', () => {
   const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
 

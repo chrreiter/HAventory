@@ -202,9 +202,7 @@ describe('hv-full-bulk: running an action over the selection', () => {
       return { ...mounted, popover };
     }
 
-    // Opened by a bar at the foot of the table, so it has no body to be a step
-    // inside of and stays a centred dialog. That says nothing about how big its
-    // controls should be: on the narrow branch a finger has to hit them.
+    // A centred dialog, but with touch-sized controls on the narrow branch.
     it('takes finger-sized controls on the narrow branch and stays a centred dialog', async () => {
       for (const mobile of [false, true]) {
         const { el, popover } = await selectTwoAndCheckOut(mobile);
@@ -361,9 +359,7 @@ describe('hv-full-bulk: running an action over the selection', () => {
       expect(bulkOps(hass)).toEqual([{ item_id: 'box', contents: 'release', expected_version: 3 }]);
     });
 
-    // Deleting one half of a link bumps the other half's version, so a
-    // version-checked row for it would fail when the halves land in
-    // different chunks of the selection.
+    // A delete bumps the linked item's version, which a later chunk would otherwise send stale.
     it('sends no version check for an item with links', async () => {
       const items = [
         makeItem({ id: 'vac', related_ids: ['bags'], version: 4 }),

@@ -127,9 +127,8 @@ describe('validateForm', () => {
     expect(validateForm({ ...base(), name: 'A', customFields: rows })).toEqual([]);
   });
 
-  // That these caps hold the *same* numbers as the backend is checked across the
-  // language boundary, in `tests/test_item_form_caps.py`. This covers the other
-  // half: that the editor actually enforces each one before the round trip.
+  // Cap values matching the backend is checked in `tests/test_item_form_caps.py`; this checks the editor
+  // enforces them.
   it('refuses input past every size cap', () => {
     const over = [
       { model: { description: 'd'.repeat(4001) }, field: 'description' },
@@ -176,9 +175,7 @@ describe('validateForm', () => {
     expect(validateForm({ ...base(), name: 'A', tags })).toEqual([]);
   });
 
-  // The caps refuse growth past the stored item, never the stored item itself —
-  // so an over-cap item already in the store can be saved, including by the
-  // edit that trims some of the excess, and only what an edit adds is capped.
+  // Caps limit growth past the stored item, so an over-cap item can still be saved, including a partial trim.
   describe('with a stored item as baseline', () => {
     const legacyDescription = 'd'.repeat(4500);
     const legacyTags = Array.from({ length: 55 }, (_, i) => `tag-${i}`);
@@ -431,11 +428,7 @@ describe('placement in an area', () => {
 });
 
 describe('toUpdatePayload', () => {
-  // A form is filled from one copy of the item and saved against another: while
-  // it was open, another member's edit reached the card and moved the version
-  // the save is checked against, so the write is accepted. A field nobody here
-  // touched must stay out of the payload — sending the form's copy of it puts
-  // their change back the way it was, with nothing for either side to notice.
+  // Fields nobody touched stay out of the payload, so a concurrent edit to them is not reverted.
   it('carries the fields this edit changed and nothing else', () => {
     const item = makeItem({ name: 'Multimeter', description: 'mine', quantity: 10, tags: ['meter'] });
     const model = { ...formFromItem(item), description: 'mine, typo fixed' };

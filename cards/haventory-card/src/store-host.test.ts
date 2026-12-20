@@ -24,12 +24,8 @@ afterEach(() => {
   localStorage.clear();
 });
 
-// Home Assistant unmounts the card and the panel on every in-app navigation
-// away — the sidebar, the back button, another dashboard — and instantiates a
-// fresh element on the way back. The subscriptions the store opens live on the
-// connection, which survives all of that, so what the element releases on the
-// way out is what decides whether the socket carries one card's worth of
-// traffic or one per page the user has visited.
+// HA unmounts and recreates hosts on every navigation while the connection survives, so the element must
+// release its subscriptions.
 describe.each(['haventory-card', 'haventory-panel'])('%s: the store lifecycle', (tag) => {
   async function mountHost(hass: MockHass): Promise<Host> {
     const { el } = await mountComponent<Host>(tag);
@@ -122,9 +118,7 @@ describe.each(['haventory-card', 'haventory-panel'])('%s: the store lifecycle', 
   });
 });
 
-// Home Assistant assigns a new `hass` to every card on every state change in the
-// instance, so a host that reads its styles on each one pays for the whole
-// house's traffic. Only a new theme, or a new selected theme, earns a read.
+// HA assigns a new `hass` on every state change; only a theme change earns a style read.
 describe.each(['haventory-card', 'haventory-panel'])('%s: style work per hass assignment', (tag) => {
   const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 

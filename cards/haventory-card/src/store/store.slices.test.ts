@@ -3,11 +3,7 @@ import { Store } from './store';
 import { Slice, combineSlices } from './slice';
 import { makeMockHass, makeItem } from '../test.utils';
 
-/**
- * The store's state is held in slices, each notified on its own: a banner or a
- * count changing must not wake a surface that reads only the location tree.
- * `state` still reads every slice as one flat object.
- */
+/** State is held in slices notified separately; `state` still reads them as one flat object. */
 
 const fast = { retryBaseMs: 0 };
 

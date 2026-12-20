@@ -3,10 +3,7 @@ import './hv-editor-category';
 import { all, componentCss, mountComponent, q } from '../test.utils';
 import type { HVEditorCategory } from './hv-editor-category';
 
-/**
- * The field as the editor holds it: every `change` is written back as
- * `.value`, which is what the list narrows on.
- */
+/** The field as the editor holds it: each `change` is written back as `.value`. */
 async function mount(props: Partial<HVEditorCategory> = {}) {
   const { el } = await mountComponent<HVEditorCategory>('hv-editor-category', {
     suggestions: ['Hardware', 'Tools'],
@@ -45,10 +42,7 @@ const key = async (el: HVEditorCategory, k: string) => {
   return event;
 };
 
-/**
- * The listbox is the element the combobox names, so it stays put and empties
- * out instead of leaving — shut means hidden with nothing in it, not gone.
- */
+/** The listbox the combobox names stays in the DOM, hidden and empty when shut. */
 function expectListShut(el: HVEditorCategory) {
   const list = q<HTMLElement>(el, '[data-testid="editor-category-list"]');
   expect(list).toBeTruthy();
@@ -210,9 +204,7 @@ describe('hv-editor-category', () => {
     expectListShut(el);
   });
 
-  // The status, type and unit selects beside it draw their chevron from one
-  // `.hv-select` wrapper; the toggle sits in that same chevron, so the glyph
-  // has their size, ink and place instead of a copy of them.
+  // The toggle sits in the shared `.hv-select` chevron, matching the other selects.
   it('draws the toggle in the chevron the editor selects draw', async () => {
     const { el } = await mount();
     const toggle = q(el, '[data-testid="editor-category-toggle"]');

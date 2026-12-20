@@ -83,9 +83,7 @@ describe('hv-confirm', () => {
     expect(el.shadowRoot?.activeElement).toBe(el.shadowRoot?.querySelector('[data-testid="confirm-accept"]'));
   });
 
-  // The question is raised over work in progress, so declining it has to put the
-  // caret back where it was taken from — including inside another component's
-  // shadow root, which is where every form that asks this question lives.
+  // Declining returns the caret to where it was, including inside another shadow root.
   it('hands focus back to the control the question was raised from', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);

@@ -13,9 +13,7 @@ async function mount(entries: HVOverflowMenu['entries']) {
 const item = (el: HVOverflowMenu, id: string) =>
   el.shadowRoot?.querySelector(`[data-testid="overflow-item"][data-id="${id}"]`) as HTMLElement;
 
-// Read the children directly rather than through a `:scope` selector: an engine
-// that answers it with null turns "no such direct child" into a test that
-// passes whatever the row renders.
+// Read children directly; an engine answering `:scope` with null would pass vacuously.
 const directChild = (host: HTMLElement, cls: string) =>
   Array.from(host.children).find((c) => c.classList.contains(cls)) ?? null;
 
@@ -50,10 +48,7 @@ describe('hv-overflow-menu', () => {
 });
 
 describe('hv-overflow-menu: narrow screens', () => {
-  // The scrim was a ::before on the menu. A negative-z-index child paints after
-  // the background of the element establishing the stacking context and before
-  // its content, so the wash landed on top of the menu's own white surface and
-  // under its text: the sheet looked like it had no background at all.
+  // The scrim is a sibling, since a ::before would paint over the menu's own background.
   it('paints the scrim behind the sheet, not over its surface', async () => {
     const el = await mount([{ id: 'refresh', label: 'Refresh data' }]);
     const scrim = el.shadowRoot?.querySelector('[data-testid="overflow-scrim"]') as HTMLElement;
@@ -122,11 +117,7 @@ describe('hv-overflow-menu: narrow screens', () => {
   });
 });
 
-// A list filtered down to a single row leaves hv-list's scroller shorter than
-// the open menu. Anchored inside the row, the popup sits inside that scroller's
-// clip, where neither opening direction fits — down and flipped up both leave a
-// sliver. The menu is viewport-fixed instead, so no ancestor's overflow can cut
-// it.
+// The menu is viewport-fixed so a short row scroller cannot clip it.
 describe('hv-overflow-menu: escaping ancestor clips', () => {
   it('carries live placement coordinates while open', async () => {
     const el = await mount([{ id: 'refresh', label: 'Refresh data' }]);

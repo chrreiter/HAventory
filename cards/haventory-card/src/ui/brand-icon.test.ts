@@ -80,9 +80,7 @@ describe('the HAventory icon set', () => {
 });
 
 describe('the mark path', () => {
-  // `ha-svg-icon` sets no fill-rule, so nonzero decides: the crates are holes
-  // only while they run against the house, and the handle slots are solid only
-  // while they run with it. Reverse a group and the mark fills in.
+  // `ha-svg-icon` uses nonzero fill: the crates must wind against the house and the handle slots with it.
   const subpaths = HAVENTORY_MARK_PATH.split('Z').slice(0, -1);
 
   it('is one house, three crates and three handle slots', () => {

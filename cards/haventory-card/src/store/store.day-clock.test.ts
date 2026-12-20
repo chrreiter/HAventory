@@ -3,13 +3,8 @@ import { Store } from './store';
 import { makeMockHass, makeItem, callCount } from '../test.utils';
 
 /**
- * A file of its own, because the day clock is module state: it arms on its
- * first subscriber and every later one joins the deadline already set. A store
- * built by another spec in the same file would therefore have armed it against
- * the real midnight, and the fake clock here would never reach it.
- *
- * What is under test is the backstop for a device that slept through the
- * backend's own midnight broadcast of the counts.
+ * Its own file, because the day clock is module state armed by its first subscriber. Covers the backstop for a
+ * device that slept through the backend's midnight broadcast.
  */
 const TOMORROW = '2026-08-23';
 

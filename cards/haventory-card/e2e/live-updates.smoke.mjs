@@ -67,10 +67,8 @@ try {
   process.exit(0);
 }
 
-// The card picks its layout from its own rendered width, and every assertion below
-// is on `hv-list-row` — the narrow branch. A `type: panel` view hands the card the
-// whole content area and renders the table instead, so this asks for a view that
-// holds the card in a normal column.
+// Every assertion is on `hv-list-row`, the narrow branch, so use a view holding the card in a normal column (a
+// panel view renders the table).
 const urlPath = await cardPath('column', { override: flag('--path', null) });
 
 // Unique, greppable names so we never collide with real data and cleanup is targeted.
@@ -79,11 +77,9 @@ const stamp = Date.now();
 const nameA = `e2e_smoke_${stamp}_a`; // created under this name
 const nameB = `e2e_smoke_${stamp}_b`; // renamed to this out-of-band to prove live replace
 
-// --- in-page out-of-band WS command --------------------------------------
-// Runs INSIDE the browser page (same origin as HA, so no CORS). Opens a fresh HA
-// WebSocket, performs the auth handshake, sends exactly one command, resolves with
-// {result} or {error}, then closes. Deliberately NOT the card's connection: the card
-// must learn of the change purely through its own subscription.
+// --- in-page out-of-band WS command ---
+// Runs inside the page: a fresh HA WebSocket that authenticates, sends one command and closes. Not the card's
+// connection, so the card learns of the change only through its subscription.
 /**
  * @param {import('playwright').Page} page
  * @param {Record<string, unknown>} command
@@ -135,8 +131,7 @@ async function wsCommand(page, command) {
 
 // --- small polling helper (no @playwright/test expect here) --------------
 /**
- * The predicate is handed the page it polls rather than closing over it, so
- * every caller polls the page `waitFor` is waiting on.
+ * Poll `predicate` with the page `waitFor` is waiting on.
  *
  * @param {import('playwright').Page} page
  * @param {(page: import('playwright').Page) => Promise<boolean>} predicate
@@ -151,11 +146,8 @@ async function waitFor(page, predicate, { timeout = 12000, interval = 250, label
   }
 }
 
-// Locator for the card row carrying a given item name. Playwright CSS selectors
-// pierce the open shadow roots (haventory-card -> hv-card-shell -> hv-list ->
-// hv-list-row). The item name is always rendered (unlike the optional columns the
-// full view can hide), so it is the reliable signal that a live event reached the
-// card's list.
+// The card row carrying an item name (Playwright CSS pierces open shadow roots). The name always renders, so it
+// is the reliable signal.
 /** @type {(page: import('playwright').Page, name: string) => import('playwright').Locator} */
 const rowByName = (page, name) => page.locator('haventory-card hv-list-row', { hasText: name });
 
@@ -260,9 +252,9 @@ try {
   await browser.close();
 }
 
-// --- verdict -------------------------------------------------------------
-// Only card-relevant noise fails the run: uncaught page exceptions, or console
-// errors that mention the integration. Generic HA-frontend network chatter is ignored.
+// --- verdict ---
+// Only card-relevant noise fails the run: uncaught page exceptions or console errors mentioning the
+// integration.
 const cardConsoleErrors = consoleErrors.filter((t) => /haventory/i.test(t));
 const problems = [];
 if (failure) problems.push(`assertion: ${failure.message}`);

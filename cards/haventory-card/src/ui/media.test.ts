@@ -103,9 +103,7 @@ describe('attachmentNameToken', () => {
   });
 
   it('follows the same title-then-filename precedence the header does', () => {
-    // A title of only whitespace is not a title, so the filename is the name
-    // served — and the token has to agree, or the URL would change for a name
-    // that did not.
+    // A whitespace-only title falls back to the filename, and the token must match.
     expect(attachmentNameToken(attachment({ title: '   ' }))).toBe(
       attachmentNameToken(attachment({ title: '' })),
     );
@@ -277,10 +275,7 @@ describe('MediaUrls', () => {
   });
 
   it('does not re-sign for a reader that expressed no opinion about the name', async () => {
-    // Every row calls `get` with a token and `presence` without one, and
-    // `presence` reads the URL through `get`. Treating "no token" as a mismatch
-    // makes the two re-sign over each other on every render, and because each
-    // answer asks the host to render again, the component never settles.
+    // `presence` reads through `get` without a token; treating that as a mismatch would re-sign forever.
     const signer = deferredSigner();
     const urls = new MediaUrls(host());
     urls.configure(signer.sign);
@@ -384,9 +379,7 @@ describe('MediaUrls', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    // The read above found the URL lapsed and asked again, which is the point:
-    // a refresh that failed is not remembered as "no URL is coming" the way a
-    // first signing that failed is.
+    // A failed refresh is retried, unlike a failed first signing.
     expect(urls.get('item-1', 'att-1')).toBe('/first');
     signer.resolve('/second');
     await Promise.resolve();

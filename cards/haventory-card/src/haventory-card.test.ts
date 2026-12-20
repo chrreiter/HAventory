@@ -33,10 +33,8 @@ afterEach(() => {
   localStorage.clear();
 });
 
-// `haventory-card` is what Home Assistant instantiates; everything the user
-// sees lives in `hv-card-shell`, including the shared host surfaces. What is
-// left here is the contract with Lovelace — config, sizing, picker metadata —
-// and the proof that the wiring holds end-to-end through the real element.
+// `haventory-card` is what HA instantiates; the UI lives in `hv-card-shell`. Here: the Lovelace contract
+// (config, sizing, picker metadata) and end-to-end wiring.
 describe('haventory-card: the Lovelace element', () => {
   it('passes the configured title down as the heading', async () => {
     const { sr } = await mountCard({ title: 'My Custom Inventory' });
@@ -199,9 +197,7 @@ describe('haventory-card: the Lovelace element', () => {
     });
   });
 
-  // Home Assistant reads these off `customElements.get(type)` and never imports
-  // from the bundle, so the class is the only surface worth asserting: a module
-  // export can be perfectly correct and still never be looked at.
+  // HA reads these off `customElements.get(type)`, so assert the class, not a module export.
   describe('the picker statics, on the surface HA reads', () => {
     type CardClass = CustomElementConstructor & {
       getStubConfig?: () => { type: string; title: string };
@@ -242,9 +238,7 @@ describe('haventory-card: the Lovelace element', () => {
   });
 });
 
-// The host surfaces live in the shell; these cases prove the wiring holds
-// end-to-end through the element Home Assistant actually creates — an action
-// raised inside the full view lands on a working surface.
+// An action raised inside the full view lands on a working host surface, through the real element.
 describe('haventory-card: host surfaces through the real element', () => {
   type Shell = HTMLElement & {
     shadowRoot: ShadowRoot;

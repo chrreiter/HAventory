@@ -27,9 +27,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-// Infinite scroll on the standard card hangs off this one event: the list
-// reports how far down the scroller is and the shell decides whether to fetch
-// the next page. Nothing else in the card asserts the ratio it reports.
+// The list reports its scroll ratio and the shell decides whether to fetch the next page.
 describe('hv-list: paging', () => {
   it('reports how far down the rows the viewport reaches', async () => {
     const el = await mount({ items: many(200) });
@@ -152,9 +150,7 @@ describe('hv-list: more past an end', () => {
 });
 
 describe('hv-list: editing', () => {
-  // The template is a stable callback, so Lit re-runs it only when one of this
-  // component's own properties changes. The token is how a host says its editor
-  // needs redrawing for a reason nothing here binds.
+  // The template re-runs only on this component's own property changes; the token lets a host force a redraw.
   it('re-runs the editor template when the opaque token changes', async () => {
     let runs = 0;
     const el = await mount({
@@ -173,9 +169,7 @@ describe('hv-list: editing', () => {
   });
 });
 
-// The three render branches are mutually exclusive and only the row branch was
-// covered. The third is the subtle one: an "add item" expander over an empty
-// list must not also draw the empty state telling the user there is nothing yet.
+// An add-item expander over an empty list does not also draw the empty state.
 describe('hv-list: which branch renders', () => {
   it('draws skeletons while the first page is still loading', async () => {
     const el = await mount({ items: [], loading: true });

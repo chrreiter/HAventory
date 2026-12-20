@@ -109,9 +109,7 @@ describe('syncRovingTabindex', () => {
     expect(rows.map((r) => r.getAttribute('tabindex'))).toEqual(['-1', '0']);
   });
 
-  // A row's own rename, merge and delete buttons have no key to reach them by,
-  // so they ride with their row: Tab from the active one steps through that
-  // row's actions and then leaves the list.
+  // Row actions have no arrow key, so Tab from the active row steps through them and then leaves the list.
   it('takes the actions of a row in and out of the tab order with it', () => {
     const rows = tree([
       { value: 'garage', actions: 2 },
@@ -240,9 +238,7 @@ describe('rovingTarget', () => {
     expect(rovingTarget(press(label, 'ArrowDown'), rows)).toBe(rows[2]);
   });
 
-  // Handled keys are claimed so the sidebar does not scroll out from under the
-  // row they just moved to; everything else is left to the browser and to the
-  // button's own Enter and Space.
+  // Handled keys are prevented so the sidebar does not scroll; others pass through.
   it('claims the keys it answers to and no others', () => {
     const rows = list(['blue', 'green', 'red']);
     const handled = press(defined(rows[0], 'row 0'), 'ArrowDown');

@@ -2,32 +2,19 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { en } from './en';
 
-/**
- * A key nothing reads is a key every language still has to carry.
- *
- * `catalog.test.ts` checks that a key is translated, paired and placeholder-
- * clean; none of that notices a key no source file reaches. Such a key costs a
- * line in every dictionary, a row in every wording review, and its share of the
- * bundle, for a string that never renders — and two of them sat in both
- * dictionaries for a release before anyone looked.
- */
+/** A key nothing reads still costs every dictionary a line; `catalog.test.ts` does not notice it. */
 
 const SRC = join(__dirname, '..');
 
 /**
- * Prefixes a call site completes at run time, and what completes them.
- *
- * A prefix is a hole in the sweep below — every key under it counts as read —
- * so it is written down here rather than taken from whatever the regex happens
- * to find, and the second test fails when the tree grows one this list does not
- * name.
+ * Prefixes a call site completes at run time, listed explicitly since each one is a hole in the sweep; the
+ * second test fails on an unlisted one.
  */
 const COMPUTED_PREFIXES = [
   // `counted(n, noun)` over `CountNoun`, itself read off the key universe.
   'hv.count.',
-  // The one namespace three call sites complete: `columnLabel(key)` over
-  // `ColumnKey`, the sort select over `SORT_FIELDS`, the organize dialog's
-  // tabs over `OrganizeTab`.
+  // Completed by `columnLabel(key)` over `ColumnKey`, the sort select over `SORT_FIELDS`, and the organize tabs
+  // over `OrganizeTab`.
   'hv.field.',
   // The organize dialog's rewrite progress line — one prefix per stage,
   // completed with the operation being run.

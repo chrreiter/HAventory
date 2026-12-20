@@ -22,13 +22,7 @@ function pluralForm(key: string): { base: string; category: string } | null {
   return { base, category };
 }
 
-/**
- * The English a dictionary's value stands in for.
- *
- * A language may carry a category English does not — Polish needs `few` — and
- * the English it replaces is then the `.other` form, which is what `tn` would
- * have fallen back to.
- */
+/** The English a dictionary value stands in for; a category English lacks (Polish `few`) maps to `.other`. */
 function englishFor(key: string): string | undefined {
   if (enKeys.has(key)) return en[key as keyof typeof en];
   const form = pluralForm(key);
@@ -39,21 +33,10 @@ function placeholders(value: string): Set<string> {
   return new Set([...value.matchAll(PLACEHOLDER)].map((m) => defined(m[1], 'placeholder name')));
 }
 
-/**
- * Languages that claim to answer every key, and are checked for it.
- *
- * A dictionary outside this list may be half-finished — `t` falls through to
- * English — and is still held to the checks below that apply to any dictionary.
- */
+/** Languages claiming to answer every key. Others may be partial and are still held to the general checks. */
 const COMPLETE = ['de'];
 
-/**
- * Per language, the values that are identical to the English on purpose.
- *
- * Some words are the same in both languages — a product name, a borrowed term,
- * a symbol — and those are listed here so that being identical is a decision
- * somebody took rather than a key pasted across and forgotten.
- */
+/** Per language, values deliberately identical to the English. */
 const IDENTICAL_TO_ENGLISH: Readonly<Record<string, readonly string[]>> = {
   de: [
     // Loan words and international terms German uses unchanged.
@@ -75,9 +58,7 @@ const IDENTICAL_TO_ENGLISH: Readonly<Record<string, readonly string[]>> = {
 
 describe('the key universe', () => {
   it('answers every counted key with `.other`', () => {
-    // `tn` asks `Intl.PluralRules` for a category and falls back to `.other`,
-    // then to English. A base English writes no `.other` for is a string that
-    // renders as nothing at the count nobody tested with.
+    // Every counted base needs an English `.other`, the final fallback.
     for (const key of enKeys) {
       const cut = key.lastIndexOf('.');
       if (!CATEGORIES.includes(key.slice(cut + 1))) continue;
@@ -90,9 +71,7 @@ describe.each(Object.entries(DICTIONARIES).filter(([tag]) => tag !== 'en'))(
   'the %s dictionary',
   (tag, dictionary) => {
     it('carries no key English has dropped', () => {
-      // A rename leaves the old key behind in every other dictionary, where it
-      // is dead weight nothing reads and nothing else notices. A counted form
-      // English has no word for — Polish `few` — is not one of those.
+      // No dictionary keeps a key English dropped; extra plural categories are allowed.
       const orphans = Object.keys(dictionary).filter((key) => !enKeys.has(key) && !pluralForm(key));
       expect(orphans).toEqual([]);
     });
@@ -119,11 +98,7 @@ describe.each(Object.entries(DICTIONARIES).filter(([tag]) => tag !== 'en'))(
 
 describe.each(COMPLETE)('the %s dictionary', (tag) => {
   it('is complete', () => {
-    // Not implied by the type: `CompleteDictionary` is what makes an omission a
-    // compile error, and this is what makes it a red test for anyone reading
-    // the suite rather than the compiler output. A counted key is owed `.other`
-    // and nothing else — a language that does not inflect the noun writes one
-    // form, and `tn` reaches it for every count.
+    // A complete dictionary carries every key, and every counted key's `.other`.
     const dictionary = defined(DICTIONARIES[tag], 'dictionary');
     const missing = [...enKeys].filter((key) => {
       if (key in dictionary) return false;
@@ -134,11 +109,7 @@ describe.each(COMPLETE)('the %s dictionary', (tag) => {
   });
 });
 
-/**
- * Whether a language sets an ellipsis off from the word before it, as Home
- * Assistant's own catalog for that language does: "Wird geladen …" beside
- * "Loading…".
- */
+/** Whether a language spaces its ellipsis, as HA's catalog does ("Wird geladen …" vs "Loading…"). */
 const ELLIPSIS_SPACED: Readonly<Record<string, boolean>> = { en: false, de: true };
 
 describe.each(Object.entries(DICTIONARIES))('the %s ellipsis', (tag, dictionary) => {

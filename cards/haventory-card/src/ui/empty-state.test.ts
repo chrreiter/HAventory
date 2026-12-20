@@ -24,9 +24,7 @@ describe('emptyStateCopy', () => {
   });
 
   it('offers nothing while the rows are still coming', () => {
-    // Every offer answers a question this one has not asked yet: clearing the
-    // filters would undo a fetch that has not reported, and "add your first
-    // item" claims a count nobody has.
+    // Before the first answer there is nothing to offer: no filters to clear, no count to claim.
     expect(emptyStateCopy('loading').offers).toEqual([]);
   });
 
@@ -52,9 +50,7 @@ describe('emptyKindFor', () => {
   });
 
   it('says the rows are on their way rather than blaming the filters', () => {
-    // Changing a filter empties the list and refills it when the answer
-    // arrives. Naming the filters during that gap accuses one of matching
-    // nothing before anything has been counted.
+    // While a filter change is loading, the filters are not blamed for an empty result.
     expect(emptyKindFor(state({ loading: true, filters: { q: 'glue' } }))).toBe('loading');
     expect(emptyKindFor(state({ loading: true, filters: { locationIds: ['loc-1'] } }))).toBe('loading');
     expect(emptyKindFor(state({ loading: true }))).toBe('loading');

@@ -49,9 +49,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-// `haventory-panel` is what Home Assistant's custom-panel loader instantiates.
-// It is the card's sibling host: same store lifecycle, same browser-owned
-// surfaces, with the extended view embedded rather than thrown over the page.
+// `haventory-panel`, the card's sibling host for HA's custom-panel loader, with the full view embedded.
 describe('haventory-panel: the surface', () => {
   it('renders the extended view embedded and already open', async () => {
     const { view } = await mountPanel();
@@ -69,9 +67,7 @@ describe('haventory-panel: the surface', () => {
   });
 });
 
-// A panel has no Lovelace config, so the options flow is the only thing that
-// can narrow its pills — the reason the setting exists on the integration at
-// all rather than only in card YAML.
+// A panel has no Lovelace config, so only the options flow narrows its pills.
 describe('haventory-panel: quick-filter pills', () => {
   it.each([
     ['offers every pill while the integration has no opinion', { quickFilters: null }, null],
@@ -407,9 +403,7 @@ describe('haventory-panel: the shared dialog surfaces', () => {
     expect(dialog(sr, 'host-diagnostics').open).toBe(true);
   });
 
-  // The panel shares the one `matchMedia` subscription the surfaces keep rather
-  // than holding its own, so the page and the card agree at a single width
-  // without either owning the query.
+  // The panel shares the surfaces' one `matchMedia` subscription.
   it.each([
     ['hands every dialog the phone form on a phone viewport', true],
     ['keeps them centred on a desktop viewport', false],
@@ -447,9 +441,7 @@ describe('haventory-panel: the ⋮ menu', () => {
     ]);
   });
 
-  // The phone toolbar drops its column-picker button because this entry is the
-  // route to the same dialog there. If it ever left the menu, the panel would
-  // have no way to choose columns on a phone at all.
+  // The phone toolbar drops its column-picker button, so this menu entry must stay.
   it('keeps the columns entry on a phone, where the toolbar button is gone', async () => {
     const restore = stubViewport(true);
     try {

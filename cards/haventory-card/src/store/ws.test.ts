@@ -2,11 +2,8 @@ import { WSClient } from './ws';
 import type { AnyEventPayload, HassLike } from './types';
 
 /**
- * `WSClient` is the only place the card decides what actually goes on the wire,
- * and `makeMockHass` is deliberately lenient about it: `item/update` strips
- * `expected_version` before applying, and `subscribeMessage` hands back a plain
- * function. Both leniencies are useful for the store tests and both hide code
- * here, so this file drives `WSClient` against purpose-built doubles instead.
+ * `WSClient` against purpose-built doubles: `makeMockHass` strips `expected_version` and returns a plain
+ * unsubscribe function, which would hide what is tested here.
  */
 
 /** Records every message and returns whatever the test queues up. */
@@ -28,9 +25,7 @@ function makeSpyHass(): HassLike & { sent: Record<string, unknown>[] } {
 
 describe('WSClient payload shaping', () => {
   it('sends expected_version only when one was supplied', async () => {
-    // Optimistic concurrency is invisible to every other test in the suite: the
-    // mock backend discards `expected_version` before applying an update, so the
-    // whole argument chain could be dropped with the suite still green.
+    // The mock backend discards `expected_version`, so only this test sees it sent.
     const hass = makeSpyHass();
     const ws = new WSClient(hass);
 
@@ -447,9 +442,7 @@ describe('WSClient: status definitions', () => {
     expect(hass.sent[2]).toMatchObject({ slug: 'lent_out', label: 'On loan' });
   });
 
-  // The backend refuses a delete that would orphan items, so the target is what
-  // turns a refusal into a completed move — but it must not be sent when absent,
-  // or an unused status could not be deleted at all.
+  // The target is sent only when given, or an unused status could not be deleted.
   it('omits reassign_to unless a target was chosen', async () => {
     const hass = makeSpyHass();
     const ws = new WSClient(hass);

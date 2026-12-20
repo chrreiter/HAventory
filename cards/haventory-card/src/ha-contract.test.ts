@@ -4,11 +4,8 @@ import { HA_THEME_VARS, SURFACE_VARS, registerCustomCard } from './ha-contract';
 import { defined } from './test.utils';
 
 /**
- * The contract in `ha-contract.ts` is only worth writing if it stays true, and
- * the only thing that can keep it true is a sweep of the sources. These read
- * the tree the way `tests/test_min_ha_version.py` reads it for the Home
- * Assistant floor: enumerate what may name a thing, and fail when something
- * else does.
+ * Sweeps that keep `ha-contract.ts` true: enumerate what may name a thing and fail on anything else, as
+ * `tests/test_min_ha_version.py` does for the HA floor.
  */
 
 const SRC = join(__dirname);
@@ -28,20 +25,14 @@ const read = (path: string) => readFileSync(path, 'utf8');
 const relative = (path: string) => path.slice(SRC.length + 1).replace(/\\/g, '/');
 
 /**
- * The sweeps below are about what the card *renders*, and a comment renders
- * nothing — `ui/icons` names `<ha-icon>` to explain why the glyphs are inlined
- * instead, which is the rule being kept rather than broken. The `[^:]` guard
- * keeps a `https://` inside a string from swallowing the rest of its line.
+ * Comments are stripped first, since they render nothing (`ui/icons` names `<ha-icon>` to explain the rule).
+ * The `[^:]` guard keeps `https://` in a string from swallowing its line.
  */
 const code = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 
 describe('the Home Assistant contact surface', () => {
-  // The value of this row of the contract is that it is empty. HA's frontend
-  // components are registered lazily inside its own bundle, are not published
-  // for card authors, and are not versioned — and none of them exists in jsdom,
-  // so one rendered here would break after a user's upgrade rather than in CI.
-  // It did happen: the card editor rendered `ha-form` for one text field for a
-  // release, which is the shape of regression this exists to catch.
+  // No `ha-*` element is rendered: they are lazily registered, unpublished, unversioned and absent from jsdom,
+  // so one would break only after an upgrade.
   it('renders no ha-* element anywhere in the card', () => {
     const offenders: string[] = [];
     for (const path of sourceFiles()) {
@@ -57,10 +48,7 @@ describe('the Home Assistant contact surface', () => {
     expect(offenders).toEqual([]);
   });
 
-  // Every one of these is read with a fallback of its own, which is what makes
-  // a renamed Home Assistant variable cost the binding and not the card. A
-  // binding added without a line in the contract would be a dependency nobody
-  // had recorded — so this sweeps every source file, not only `ui/tokens`.
+  // Every HA variable is read with a fallback and recorded in the contract; this sweeps every source file.
   it('binds no Home Assistant theme variable the contract does not name', () => {
     const bound = new Set<string>();
     for (const path of sourceFiles()) {
@@ -77,9 +65,7 @@ describe('the Home Assistant contact surface', () => {
     for (const name of SURFACE_VARS) expect(HA_THEME_VARS).toContain(name);
   });
 
-  // `callWS` and `subscribeMessage` are Home Assistant's, so the card names
-  // them in one place and every caller goes through the wrappers there. A
-  // second call site is a second thing to find when an upgrade breaks one.
+  // `callWS` and `subscribeMessage` have one call site each, behind the wrappers.
   it('reaches Home Assistant through the contract and nowhere else', () => {
     const offenders: string[] = [];
     for (const path of sourceFiles()) {
@@ -103,9 +89,7 @@ describe('registerCustomCard', () => {
     expect(window.customCards).toEqual([{ type: 'haventory-card', name: 'HAventory', description: 'x' }]);
   });
 
-  // The bundle can be evaluated twice on one page — a Lovelace resource and an
-  // extra module URL are the same file loaded two ways — and a second entry
-  // would show the card twice in the picker.
+  // The bundle can be evaluated twice on a page, so the picker entry is added once.
   it('does not add the same card twice', () => {
     registerCustomCard({ type: 'haventory-card', name: 'HAventory', description: 'x' });
     registerCustomCard({ type: 'haventory-card', name: 'HAventory', description: 'x' });

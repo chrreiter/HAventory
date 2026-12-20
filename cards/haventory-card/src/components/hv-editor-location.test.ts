@@ -13,10 +13,7 @@ const garage: Location = {
 
 const tree: LocationTreeNode[] = [{ ...garage, direct_item_count: 0, subtree_item_count: 0, children: [] }];
 
-/**
- * The field as the editor holds it: every `change` is written back as
- * `.value`, which is what the trigger names and the tree marks.
- */
+/** The field as the editor holds it: each `change` is written back as `.value`. */
 async function mount(props: Partial<HVEditorLocation> = {}) {
   const { el } = await mountComponent<HVEditorLocation>('hv-editor-location', {
     locations: [garage],
@@ -188,13 +185,7 @@ describe('hv-editor-location', () => {
     expect(el.shadowRoot?.getElementById(id)?.querySelector('hv-location-tree')).toBeTruthy();
   });
 
-  // The modal had a dedicated Clear button next to the location field; here the
-  // same job belongs to the tree's own clear row, and it has to reach the form
-  // as a null rather than being quietly dropped.
-  //
-  // That row is called "All items" in the sidebar, where clearing the location
-  // does show every item. In a picker it assigns one, so the same wording
-  // promised a set of items and produced an empty field instead.
+  // The tree's clear row reaches the form as null, labelled for a picker rather than "All items".
   it('puts an item back to no location at all', async () => {
     const { el, changes } = await mount({ value: 'garage' });
 
@@ -220,10 +211,7 @@ describe('hv-editor-location', () => {
     expect(trigger(el).querySelector('.value')?.textContent).toBe('Garage');
   });
 
-  // Naming a root after the room it stands in is the ordinary thing a household
-  // does, and the field then printed the same word twice with a chip's edge
-  // between them. Same rule as the rows, the table cell and the sheet's crumb —
-  // the picker elides too, and the pairing survives in the button's title.
+  // A root named after its area appears once; the title keeps both.
   it('drops the area mark when the chosen path already opens with that name', async () => {
     const kitchen = { id: 'kitchen', name: 'Kitchen', parent_id: null, area_id: 'area-kitchen' };
     for (const path of ['Kitchen', 'Kitchen / Pantry']) {
@@ -414,10 +402,8 @@ describe('hv-editor-location: creating the first location from the picker', () =
     expect(treeEl(el)).toBeNull();
   });
 
-  // The inline expander reaches this form through a template callback `hv-list`
-  // re-invokes only when one of its own properties changes. A location create
-  // changes none of them, so `locations` can stay empty for as long as the form
-  // is open — and the field would name nothing it had just filled.
+  // `hv-list` re-runs the template only on its own property changes, so a created location must reach the field
+  // without `locations` updating.
   it('names the location it created even when the host list never catches up', async () => {
     const { el } = await mount({ ...empty, createLocation: async () => created });
     await openTree(el);

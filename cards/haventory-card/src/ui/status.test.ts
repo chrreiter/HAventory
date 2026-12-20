@@ -66,9 +66,7 @@ describe('ui/status: rendering a slug', () => {
     });
   });
 
-  // A household's own colour has no token to name, so it arrives as the fill
-  // itself. The two paths are exclusive: a class would resolve against the
-  // theme, which is exactly what a literal colour is asking not to do.
+  // A literal household colour is applied as a fill, never with a theme class.
   it('hands a literal colour over as an inline declaration, not a class', () => {
     const hex: StatusDefinition[] = [
       { slug: 'lent_out', label: 'Lent out', order: 0, color: '#2f6f4f', icon: 'hand' },
@@ -83,9 +81,7 @@ describe('ui/status: rendering a slug', () => {
     expect(isHexColor('#2f6f4f')).toBe(true);
     expect(isHexColor('#2F6F4F')).toBe(true);
     expect(isHexColor('amber_strong')).toBe(false);
-    // Neither shorthand nor a named CSS colour: the backend accepts one
-    // spelling, and anything else would be painted as a fill the browser
-    // silently drops.
+    // Only the backend's one spelling is accepted; anything else would be silently dropped by the browser.
     expect(isHexColor('#fff')).toBe(false);
     expect(isHexColor('rebeccapurple')).toBe(false);
     expect(isHexColor(null)).toBe(false);
@@ -122,9 +118,7 @@ describe('ui/status: the built-in three in the reader’s language', () => {
   });
 
   it('prints each of them as the catalog’s word for its slug, in every language', () => {
-    // The key is spelled from the slug here and looked up from a table there:
-    // a built-in the table forgets keeps its stored English in every language,
-    // which is the failure #536 is about and nothing else would notice.
+    // Every built-in slug must have a key, or it keeps its stored English (#536).
     for (const tag of LANGUAGES) {
       setLanguage(tag);
       for (const def of seeded()) {
@@ -134,9 +128,7 @@ describe('ui/status: the built-in three in the reader’s language', () => {
     }
   });
 
-  // Rule one. A rename is a household saying what it wants these called; from
-  // then on the stored words are the answer, in every language, or a household
-  // that renamed a status would see it renamed only in the language it typed.
+  // Rule one: a renamed status shows the stored name in every language.
   it('prints a renamed built-in as stored, in every language', () => {
     const renamed: StatusDefinition[] = [
       { slug: 'ok', label: 'Alles gut', order: 0, color: 'green', icon: 'check' },
@@ -170,9 +162,7 @@ describe('ui/status: the built-in three in the reader’s language', () => {
     );
   });
 
-  // Rule three. The stand-in stands in for a fresh store, so a chip drawn
-  // before `haventory/config` answers has to say what the same chip says
-  // after — otherwise every page load rewords three chips a moment in.
+  // Rule three: the stand-in before `haventory/config` answers renders the same text as after.
   it('says the same word before and after haventory/config answers, in every language', () => {
     const wording = (slug: string, defs: StatusDefinition[] | null) => {
       const host = document.createElement('div');
@@ -235,9 +225,7 @@ describe('ui/status: pricing a slug', () => {
     expect(statusCount(counts, 'in_transit')).toBe(0);
   });
 
-  // The map prices every defined slug, so a slug missing from one that arrived
-  // is a status nothing defines — the vocabulary and the counts are a moment
-  // out of step, and no number is honest where a zero would look measured.
+  // A slug missing from an arrived map shows no number rather than a misleading zero.
   it('reports nothing for a slug the map that arrived does not carry', () => {
     const counts: StatsCounts = { ...base, status_counts: { ok: 998 } };
     expect(statusCount(counts, 'mystery')).toBeNull();
@@ -276,10 +264,7 @@ describe('renderStatusChip', () => {
     expect([...(chip?.classList ?? [])].filter((c) => c.startsWith('tone-'))).toEqual([]);
   });
 
-  // A cell's own text-overflow cannot reach inside an inline-flex chip, so a
-  // label longer than its column hard-cut mid-word. The wrapper is what the
-  // shared rule in ui/chip.ts elides — and every surface that chips a status
-  // gets it from here rather than restating it.
+  // The wrapper is what `ui/chip.ts` elides; every status chip gets it from here.
   it('wraps the label so it can elide inside a narrow cell', () => {
     const label = chipOf('lent_out')?.querySelector('.hv-chip-text');
     expect(label?.textContent).toBe('Lent out');

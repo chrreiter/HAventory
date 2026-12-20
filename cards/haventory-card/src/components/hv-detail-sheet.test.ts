@@ -30,17 +30,10 @@ async function mount(item: Partial<Item>, props: Partial<HVDetailSheet> = {}) {
   return el;
 }
 
-/**
- * The lightbox is a component of its own — shared with the edit form on every
- * host — so its panel sits one shadow root below this sheet's.
- */
+/** The lightbox is its own component, one shadow root below this sheet. */
 const lightbox = (el: HVDetailSheet, sel = '[data-testid="lightbox"]') =>
   q(el, 'hv-lightbox')?.shadowRoot?.querySelector<HTMLElement>(sel) ?? null;
-/**
- * A host's own update does not carry its children's, and the sheet renders the
- * lightbox as a child — so anything that opens or moves it needs the child's
- * update too.
- */
+/** The lightbox is a child, so opening or moving it needs the child's update too. */
 const settle = async (el: HVDetailSheet) => {
   await settleEl(el);
   await q<HTMLElement & { updateComplete?: Promise<unknown> }>(el, 'hv-lightbox')?.updateComplete;
@@ -101,11 +94,7 @@ describe('hv-detail-sheet: area', () => {
     expect(crumb?.querySelector('.hv-area-chip')).toBe(null);
   });
 
-  // Naming a root location after the room it stands in is the ordinary thing to
-  // do, and it put "Kitchen Kitchen" on the crumb. The card's rows and the
-  // table's Location cell answer this the same way; the crumb is a clipped
-  // one-line chip like both of them, and the pairing it drops stays readable in
-  // full in its title.
+  // A root location named after its area appears once in the crumb; the title keeps both.
   const KITCHEN = [{ id: 'area-kitchen', name: 'Kitchen' }];
   const rooted = (display_path: string) => ({
     id_path: [],
@@ -164,9 +153,7 @@ describe('hv-detail-sheet: read view', () => {
     ]);
   });
 
-  // Same row, same size, same shape: without a marker on the chip itself,
-  // "Tools" and "electric" are one control wearing one fill and only a
-  // household that already knows its own vocabulary can tell which is which.
+  // Tag chips carry a marker so they differ from category chips.
   it('tells a category chip from a tag chip without reading either label', async () => {
     const el = await mount({ category: 'Tools', tags: ['electric'] });
     const category = q(el, '[data-testid="sheet-category"]')!;
@@ -221,9 +208,7 @@ describe('hv-detail-sheet: read view', () => {
     expect((q(zero, '[data-testid="sheet-increment"]') as HTMLButtonElement).disabled).toBe(false);
   });
 
-  // The stepper stays disabled for a checked-out item because the server
-  // refuses the change; the list row swaps in "Check in", and the sheet has no
-  // such slot, so a line under the buttons says why they are grey.
+  // A checked-out item's disabled stepper gets a line explaining why.
   it('says why the stepper is disabled for a checked-out item, and only then', async () => {
     const out = await mount({ checked_out: true, quantity: 3 });
     const hint = q(out, '[data-testid="sheet-qty-hint"]');
@@ -325,10 +310,7 @@ describe('hv-detail-sheet: read view', () => {
     expect(fact('location')?.textContent).toContain('No location');
   });
 
-  // The crumb in the header bar elides, so it is the fact row that has to carry
-  // every segment and the area the path sits in. jsdom lays nothing out, so
-  // what is assertable is that no segment is missing and each has somewhere to
-  // go — a path cut off at "Workshop › Parts C…" names nothing to act on.
+  // The location fact row shows every segment and the area (the crumb elides).
   it('gives the location a fact row, in full and with its area', async () => {
     const el = await mount(
       {
@@ -465,9 +447,7 @@ describe('hv-detail-sheet: read view', () => {
     }
   });
 
-  // Marking the inspection fact and leaving Due plain marks the smaller thing:
-  // an amber Next inspection directly under a Due fact in ordinary black, on an
-  // item whose chip above already says "Overdue".
+  // When both dates are overdue, both facts are marked.
   it('marks a Due date that has passed, the way the inspection fact beneath it is marked', async () => {
     const el = await mount({ checked_out: true, due_date: '2020-01-01' });
     const due = all(el, '[data-testid="sheet-fact"]').find((f) => f.dataset.key === 'due');
@@ -575,11 +555,7 @@ describe('hv-detail-sheet: edit view', () => {
     expect(q(el, '[data-testid="sheet-qty"]')).toBeTruthy();
   });
 
-  // Every cancel in the card is composed, and the form sits inside the sheet
-  // that would read one as its own dismissal. The form's own way out is the
-  // read view, the same place the Back arrow lands. The footer button and
-  // Escape are one path inside the form, so the sheet sees the same event
-  // from both.
+  // The form's cancel returns to the read view, from the footer button and Escape alike.
   it.each([
     [
       'lands the form’s own Cancel on the read view',
@@ -681,10 +657,7 @@ describe('hv-detail-sheet: edit view', () => {
     expect(footerSave().textContent).toContain('Saving');
   });
 
-  /**
-   * Rename the item in the form, press the editor's footer Save, and take the
-   * save in hand the way a host does: `busy` rises the moment it has the event.
-   */
+  /** Rename in the form, press Save, and take the save as a host does (`busy` rises at once). */
   async function saveFromSheet(el: HVDetailSheet, name = 'New') {
     const editor = await openEditor(el);
     await typeName(el, editor, name);
@@ -819,9 +792,7 @@ describe('hv-detail-sheet: edit view', () => {
   });
 });
 
-// The sheet published a `dirty` getter and nothing read it: a scrim tap, a
-// swipe-down or the Back arrow took the typing with them. The sheet answers for
-// the form it hosts — a host outside cannot see into this shadow root.
+// The sheet guards dismissals (scrim, swipe, Back) when the form holds typing.
 describe('hv-detail-sheet: a dirty form is asked about before it goes', () => {
   let host = discardAsker();
   beforeEach(() => {
@@ -1131,9 +1102,7 @@ describe('hv-detail-sheet: pictures', () => {
     expect(lightbox(el)).toBeNull();
   });
 
-  // That close takes the thumbnail focus would have gone back to with it, so
-  // there is nothing left to return to and focus falls out of the sheet —
-  // onto <body>, where the sheet's own Escape can no longer reach it.
+  // Closing removes the thumbnail focus would return to, so focus falls to <body>.
   it('keeps focus in the sheet when the photo it would return to is gone', async () => {
     const el = await mount(
       { id: 'i-1', name: 'Drill', version: 3, attachments: shots() },
@@ -1157,9 +1126,7 @@ describe('hv-detail-sheet: pictures', () => {
   });
 });
 
-// Stepping, wrapping, the counter and the single-photo case belong to the
-// lightbox and are pinned in hv-lightbox.test.ts. The sheet only hosts one, so
-// what is pinned here is the boundary between the two.
+// Lightbox behaviour is pinned in hv-lightbox.test.ts; this covers the boundary.
 describe('hv-detail-sheet: lightbox navigation', () => {
   const shots = () => [
     makeAttachment({ id: 'att-1' }),
@@ -1205,11 +1172,7 @@ describe('hv-detail-sheet: lightbox navigation', () => {
   });
 });
 
-/**
- * A restore that brought the store back without the config directory's media
- * tree leaves every picture like this, so the strip is a run of these rather
- * than one odd tile.
- */
+/** A restore without the media tree leaves every picture missing. */
 describe('hv-detail-sheet: a picture whose file is gone', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -1452,11 +1415,7 @@ describe('hv-detail-sheet: the id an automation names', () => {
     expect(componentCss('hv-detail-sheet')).toMatch(/\.fact \.value\.id \{[^}]*user-select: all/);
   });
 
-  // What raising the label takes and how it goes away are `CopyFlash`'s own
-  // spec in `ui/clipboard.test.ts`. What the sheet owes is the wiring: the id
-  // it is showing goes in, the label comes back off the controller, and the
-  // move to another item takes it back — a label left standing would name the
-  // id of the item before this one.
+  // `CopyFlash` is specced in `ui/clipboard.test.ts`; here, the wiring and the reset on moving to another item.
   it('copies the id it is showing, and forgets it on the next item', async () => {
     const el = await mount({ id: UUID });
     expect(button(el).textContent?.trim()).toBe('Copy');
@@ -1509,10 +1468,7 @@ describe('hv-detail-sheet: the action pair', () => {
   });
 });
 
-// The form belongs to an item id: the store re-binds `.item` on every
-// broadcast, and that must not take the typing, while another item is
-// another form. The sheet keys the form by id, so the form keeps no list
-// of what to forget.
+// The sheet keys the form by item id, so a rebind keeps typing and another item is another form.
 describe('hv-detail-sheet: the edit form belongs to an item id', () => {
   async function editing(el: HVDetailSheet) {
     const editor = await openEditor(el);

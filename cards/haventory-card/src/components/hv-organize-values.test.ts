@@ -1,8 +1,4 @@
-/**
- * The Categories and Tags tab of the organize dialog, mounted on its own: the
- * value list, the draft values, rename, merge and remove as batch rewrites, and
- * the touch sheet. How the dialog hosts the tab is `hv-organize-dialog.test.ts`.
- */
+/** The Categories and Tags tab on its own. How the dialog hosts it is `hv-organize-dialog.test.ts`. */
 import { setLanguage } from '../i18n';
 import './hv-organize-values';
 import { all, defined, makeItem, mountHost, q, settle } from '../test.utils';
@@ -131,9 +127,7 @@ describe('hv-organize-values: tags and categories', () => {
     );
   });
 
-  // A browser draws a `<datalist>` as chrome of its own, and the Home Assistant
-  // companion app's Android WebView draws none at all: a list the browser owns
-  // never opens there, so the targets have to be the card's own elements.
+  // Merge targets are the card's own elements, since Android's WebView draws no `<datalist>`.
   it('draws the merge targets itself rather than as browser suggestions', async () => {
     const { el, sr } = await mount({ items, kind: 'tag' });
 
@@ -324,10 +318,7 @@ describe('hv-organize-values: tags and categories', () => {
     expect(store.state.value.items.flatMap((i) => i.tags)).not.toContain('batery');
   });
 
-  // The confirmation is a dialog inside the Organize dialog's tab and reports
-  // its own dismissal as `cancel` — the same event that tells the host to take
-  // Organize down. An event leaving this element would pass the dialog on its
-  // way there, so backing out of one tag's delete must not leave it.
+  // The confirmation's `cancel` stays inside, or it would close Organize too.
   it('keeps Organize open when the remove confirmation is cancelled', async () => {
     for (const how of ['click', 'escape'] as const) {
       const { el, sr } = await mount({ items, kind: 'tag' });
@@ -363,12 +354,8 @@ describe('hv-organize-values: tags and categories', () => {
     }
   });
 
-  // What a real browser does with that return: the ✕ sits in row actions that
-  // are `visibility: hidden` again once the pointer is on the confirmation,
-  // and focusing an undrawn element is a silent no-op — jsdom lays nothing out
-  // and accepts it, so the refusal is modelled by stubbing the button's
-  // `focus`. The rescue lands on the row, whose `:focus-within` re-reveals the
-  // actions, and Tab continues from the user's place in the list (#678).
+  // The ✕ is hidden again when focus returns, so focusing it is a no-op (modelled by stubbing `focus`); focus
+  // lands on the row instead (#678).
   it('lands focus on the row when the browser refuses the hidden ✕', async () => {
     const { el, sr } = await mount({ items, kind: 'tag' });
     const row = all(sr, '[data-testid="value-row"]').find((r) => r.dataset.value === 'batery')!;
@@ -441,18 +428,14 @@ describe('hv-organize-values: mobile value actions', () => {
   });
 });
 
-// Every disclosure renders after the row that opened it, inside a `.body` that
-// scrolls, so one opened from a row near the bottom lands below the fold and
-// the tap reads as having done nothing.
+// A disclosure opened near the bottom of the scrolling `.body` scrolls into view.
 describe('hv-organize-values: disclosures come into view', () => {
   const items = [
     makeItem({ id: '1', location_id: 'shelf-a', tags: ['battery'], category: 'Tools' }),
     makeItem({ id: '2', tags: ['aa'], category: 'Consumables', status: 'missing' }),
   ];
 
-  // jsdom performs no layout and implements no `scrollIntoView`, so these pin
-  // the call and its options; whether the element ends up visible is a live
-  // check.
+  // jsdom has no layout or `scrollIntoView`, so pin the call and its options.
   type Scrollable = { scrollIntoView?: (options?: unknown) => void };
   let scrolls: { el: Element; options: unknown }[] = [];
   beforeEach(() => {
@@ -516,9 +499,7 @@ describe('hv-organize-values: the language in force', () => {
   });
 
   it('composes the {noun} strings without an article, so both genders read right', async () => {
-    // "Kategorie" is feminine and "Label" neuter; a German value carrying
-    // "Ein …" or "Neues …" in front of the placeholder is wrong for one of
-    // the two. The categories tab is the one that broke, so it is the pin.
+    // The German placeholder avoids a gendered article ("Kategorie" is feminine, "Label" neuter).
     setLanguage('de');
     const { el, sr } = await mount({ kind: 'category' });
     (q(sr, '[data-testid="organize-new-value"]') as HTMLButtonElement).click();

@@ -57,9 +57,7 @@ describe('renderStatBadges', () => {
     expect(renderStatBadges({ statsCounts: null, filters: defaultFilters() }, null, cardOptions())).toBe(null);
   });
 
-  // The pills are filter toggles, not decoration; a dashboard that never checks
-  // anything out has no use for the checked-out one. The config decides what is
-  // on offer, the count still decides whether there is anything to say.
+  // The config decides which pills are offered; the count decides whether one shows.
   it('draws every pill by default', () => {
     const { host } = draw(stocked(), null, cardOptions());
     expect(testids(host)).toEqual(['badge-total', 'badge-low', 'badge-out']);
@@ -72,9 +70,7 @@ describe('renderStatBadges', () => {
 
   // Allowed is not the same as shown: the count gate is unchanged.
   it('still hides an allowed pill whose count is zero', () => {
-    // The total is not in this config either, so the row comes out empty — which
-    // is what `any` is for: a surface that gives the badges a row of their own
-    // has to know there is nothing to put in it.
+    // With nothing to show, the row is empty and `any` reports false.
     const { host, badges } = draw(state({ items_total: 1 }), ['low_stock', 'checked_out'], cardOptions());
     expect(testids(host)).toEqual([]);
     expect(badges?.any).toBe(false);

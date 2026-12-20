@@ -57,9 +57,7 @@ describe('onEscape', () => {
     return { closed, prevented, stopped };
   }
 
-  // One Escape dismisses one thing: without stopping the key, a popover opened
-  // from a form takes the form with it, and a dialog opened from another closes
-  // both.
+  // One Escape closes one layer; the key must stop at the innermost.
   it('takes the key out of circulation on the way to closing', () => {
     expect(press('Escape')).toEqual({ closed: 1, prevented: true, stopped: true });
   });

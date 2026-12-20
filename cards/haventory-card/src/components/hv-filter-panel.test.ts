@@ -203,9 +203,7 @@ describe('hv-filter-panel: status', () => {
     expect(chipTexts(el, 'filter-status')).toEqual(['OK 856', 'Lent out 100', 'In transit 0']);
   });
 
-  // A chosen status shows its own colour; the rest stay outlines, so the row
-  // reads as choices rather than as facts. The default never fills, because
-  // "OK" is not a state worth marking.
+  // A chosen status fills with its colour; the rest stay outlines, and the default never fills.
   it('fills a selected status with its own tone and leaves the default plain', async () => {
     const el = await mount({ status: 'needs_repair' });
     const chip = q(el, '[data-testid="filter-status"][data-value="needs_repair"]')!;
@@ -216,9 +214,7 @@ describe('hv-filter-panel: status', () => {
     );
   });
 
-  // #536: the three the backend seeds are stored in English because they are
-  // data a household owns; the chips are what a household reads, and those
-  // follow the reader. A rename is the household's own word and outranks both.
+  // #536: seeded statuses display in the reader's language; a rename shows as written.
   it('names the built-in three in the reader\u2019s language, a renamed one as stored', async () => {
     setLanguage('de');
     const seeded = await mount();
@@ -322,10 +318,8 @@ describe('hv-filter-panel: tags', () => {
 });
 
 /**
- * A vocabulary larger than the label cap, counted so the most-used labels are
- * also the alphabetically first: these cases are about how many chips the cap
- * leaves, and read the same whichever order the cut takes. Which labels the cut
- * keeps is pinned below, on a vocabulary where the two orders disagree.
+ * A vocabulary over the label cap, counted so most-used is also alphabetically first; these cases are about how
+ * many chips show. Which ones is pinned below.
  */
 const manyTags = (count: number) =>
   Array.from({ length: count }, (_, i) => ({
@@ -395,9 +389,7 @@ describe('hv-filter-panel: the label cap', () => {
     expect(all(el, '[data-testid="filter-tag"]')).toHaveLength(30);
   });
 
-  // The point of the cap: a stop per label put the household's whole
-  // vocabulary between the sort controls and whatever follows the panel — the
-  // item list on a desktop, the sheet's Cancel and Show N items on a phone.
+  // The cap keeps the vocabulary from pushing the list (or the sheet's buttons) far down.
   it('spends the same tab stops on a large vocabulary as on a small one', async () => {
     const stopsIn = async (count: number) => {
       const el = await mount({}, withTags(count));
@@ -414,9 +406,8 @@ describe('hv-filter-panel: the label cap', () => {
 });
 
 /**
- * What `distinct_values` answers on a household whose common labels are late in
- * the alphabet: twelve tags and six categories, alphabetical, the counts spread
- * so the head of the alphabet is the rare end of the vocabulary.
+ * `distinct_values` for a household whose common labels sort late: twelve tags and six categories, rare ones
+ * first alphabetically.
  */
 const skewed = {
   categories: [
@@ -469,9 +460,7 @@ describe('hv-filter-panel: which labels the cut keeps', () => {
     expect(tally(el, `${testid}-more`)).toBe(hidden);
   });
 
-  // Fed in reverse so the answer cannot come from the sort being stable: two
-  // equally used labels are ordered by the value, and the panel's order does not
-  // depend on which one the backend happened to send first.
+  // Fed in reverse so ties are ordered by value, not by arrival order.
   it('orders two equally used labels alphabetically', async () => {
     const tags: DistinctValue[] = [
       { value: 'zinc', count: 9 },
@@ -528,9 +517,7 @@ describe('hv-filter-panel: show only vs sort', () => {
     expect(seen).toEqual([{ lowStockOnly: true }, { lowStockFirst: true }]);
   });
 
-  // These four were the only facet controls in the card with no number beside
-  // them — and the renderer already had a slot for one, filled with a hardcoded
-  // null, while both app bars printed the very same counts a few pixels away.
+  // These facets show counts like every other facet control.
   it('states how many items each Show-only facet would keep', async () => {
     const el = await mount(
       {},
@@ -704,9 +691,7 @@ describe('hv-filter-panel: dates and location', () => {
     expect(chip().getAttribute('aria-controls')).toBe(id);
     const open = el.shadowRoot?.getElementById(id);
     expect(open?.querySelector('hv-location-tree'), 'tree open inside the holder').toBeTruthy();
-    // The tree opens under the chip row, not as another item in it: the row is
-    // a wrapping flex line, and a 230px box joining it would sit beside the
-    // Area select rather than below the group.
+    // The tree opens below the chip row, not as a flex item beside the Area select.
     expect(open?.parentElement?.classList.contains('chips')).toBe(false);
     expect(open?.previousElementSibling?.classList.contains('chips')).toBe(true);
   });
@@ -804,9 +789,7 @@ describe('hv-filter-panel: footer and staging', () => {
     expect(el.working.categories).toEqual([]);
   });
 
-  // Clearing stages like every other edit in the sheet: sent straight to the
-  // store, the list behind the sheet reloads while every control in the sheet
-  // keeps its old value.
+  // Clearing stages like every other sheet edit.
   it('clears the staged draft, not the applied filters', async () => {
     const el = await mount(
       { categories: ['Hardware'], tags: ['metric'], lowStockOnly: true },
@@ -852,9 +835,7 @@ describe('hv-filter-panel: footer and staging', () => {
 });
 
 describe('hv-filter-panel: native control affordances', () => {
-  // The drawn chevron sits over a select that fills the field: beside a select
-  // only as wide as its own text, clicking the arrow — the obvious target —
-  // does nothing at all.
+  // The select fills the field, so clicking the drawn chevron opens it.
   it('lets the select own the whole field, chevron included', async () => {
     const el = await mount();
     for (const testid of ['filter-sort-field', 'filter-area']) {
@@ -870,9 +851,7 @@ describe('hv-filter-panel: native control affordances', () => {
 });
 
 describe('hv-filter-panel: changed', () => {
-  // Two bare date inputs side by side are indistinguishable: with the labels
-  // screen-reader-only, a sighted user cannot tell which one filters on updated
-  // and which on created.
+  // The two date inputs carry visible labels.
   it('labels each date filter visibly, not only for screen readers', async () => {
     const el = await mount();
 
@@ -1004,10 +983,8 @@ describe('hv-filter-panel: inspection due', () => {
 });
 
 /**
- * The seven chips that hold a filter's on/off state, and the filter that turns
- * each one on. The location chip and the two "More…" chips are not among them:
- * the first is a disclosure that names the location it holds, the others only
- * reveal the rest of a capped group's tail.
+ * The seven on/off filter chips and the filter each turns on. The location chip and "More…" chips are
+ * disclosures.
  */
 const STATEFUL_CHIPS: { name: string; sel: string; on: Partial<StoreFilters> }[] = [
   {
@@ -1028,9 +1005,7 @@ const STATEFUL_CHIPS: { name: string; sel: string; on: Partial<StoreFilters> }[]
 ];
 
 describe('hv-filter-panel: pressed state', () => {
-  // Colour was the whole signal on the desktop panel, so a screen reader could
-  // not tell an active filter from an inactive one — while the same facets
-  // announced their state in the sheet, on both app bars and in the sidebar.
+  // On/off chips expose their state to screen readers, as elsewhere.
   it('announces every chip pressed or not, on both widths', async () => {
     for (const mobile of [false, true]) {
       for (const chip of STATEFUL_CHIPS) {
@@ -1095,10 +1070,7 @@ describe('hv-filter-panel: pressed state', () => {
     }
   });
 
-  // The sheet carried `warning` at rest, where `.hv-chip.warning` paints the
-  // amber fill on its own — so a phone showed "Filters — 0 active" above three
-  // chips that looked applied. The desktop chip beside it only pairs the hue
-  // with `on`.
+  // An idle sheet chip is not painted with the applied amber.
   it('tints a warning chip when it is selected, never at rest', async () => {
     const el = await mount({}, { mobile: true });
     const chipOf = (testid: string) => q(el, `[data-testid="${testid}"]`)!;

@@ -2,10 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { makeItem, defined, mountStore } from '../test.utils';
 
 /**
- * The facet lists and the per-location counts beside them: what the card asks
- * for, what it prices against the active filter, and which answer is allowed to
- * land when two requests overlap. A value the user names before any item
- * carries it is a draft, and rides the same lists.
+ * Facet lists and per-location counts: what is asked, what is priced against the filter, which overlapping
+ * answer wins, and drafts.
  */
 
 /** Past the window item events gather in before the one tally they cause. */
@@ -46,9 +44,7 @@ describe('Store', () => {
     expect(store.state.value.distinctValuesCache?.categories).toEqual([{ value: 'Tools', count: 1 }]);
   });
 
-  // A category or tag exists only through the items carrying it — the backend
-  // has no registry to create an empty one in. A value the user names up front
-  // is therefore kept on the card until an item adopts it.
+  // Values exist only through items, so a named value stays on the card until an item adopts it.
   it('lists a newly named category alongside the ones in use, at zero', async () => {
     const { store } = await mountStore({ items: [makeItem({ id: '1', category: 'Tools' })] });
 
@@ -188,10 +184,7 @@ describe('Store', () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1', category: 'Tools' })] });
     const before = hass.__messages.filter((m) => m.type === 'haventory/item/distinct_values').length;
 
-    // What a filter panel does: several keys in a row, one answer wanted.
-    // The coalescing window is a 250 ms debounce, so the test drives that clock
-    // rather than out-waiting it: installed here, after init, so the setup above
-    // keeps running on real timers.
+    // Several filter keys in a row coalesce over the 250 ms debounce; fake timers are installed after init.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       store.setFilters({ checkedOutOnly: true });
@@ -238,10 +231,7 @@ describe('Store', () => {
     }
   });
 
-  // Not every facet refetch is debounced — a reload or a batch lands
-  // beside a filter change — so two can be in flight at once, and the response
-  // that lands last is not the one that was issued last. The newest request is
-  // the only one allowed to assign.
+  // Overlapping facet refetches: only the newest request may assign.
   it('drops a facet response from a superseded request', async () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1', category: 'Fresh' })] });
 
