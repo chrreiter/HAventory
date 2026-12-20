@@ -1,8 +1,4 @@
-/**
- * The card's case folds. The backend folds categories and tags by case only
- * (`text.category_key`, `validation.normalize_tags`), so these do too: a
- * value the card calls new is one the backend stores apart.
- */
+/** Case folds matching the backend's (`text.category_key`, `normalize_tags`). */
 
 /** A tag as the backend stores it: trimmed and lowercased. */
 export function normalizeTag(raw: string): string {
@@ -30,10 +26,7 @@ export function compareText(a: string, b: string): number {
   return a.toLowerCase().localeCompare(b.toLowerCase());
 }
 
-/**
- * Whether two lists hold the same strings in the same order. Not a joined
- * string: a tag may contain the separator, so `['a b']` and `['a', 'b']` differ.
- */
+/** Same strings in the same order (not a joined string: a tag can contain the separator). */
 export function sameList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }

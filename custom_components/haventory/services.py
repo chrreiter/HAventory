@@ -27,11 +27,8 @@ LOGGER = context_logger(__name__)
 
 _SCALAR = vol.Any(str, int, float, bool)
 
-# The item fields are written out again in `ws.py`, with other validators on
-# purpose: a service schema types each field for Home Assistant's own service
-# form and error, while a WebSocket command takes `object` so the domain
-# validator names what is wrong. `test_both_surfaces_take_every_item_write_field`
-# holds both to `ItemCreate` / `ItemUpdate`.
+# Separate from `ws.py`'s schemas on purpose: these type each field for HA's
+# service form. `test_both_surfaces_take_every_item_write_field` keeps them in step.
 SCHEMA_ITEM_CREATE = vol.Schema(
     {
         vol.Required("name"): str,

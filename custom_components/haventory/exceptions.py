@@ -177,12 +177,7 @@ class CorruptSchemaVersionError(StorageError):
 def log_refusal(
     logger: logging.LoggerAdapter[logging.Logger], exc: BaseException, context: Mapping[str, object]
 ) -> str:
-    """Log one boundary refusal at the level its code earns, and return the code.
-
-    The one log call a WebSocket command, a bulk row and a service share, so a
-    refusal reads alike in the log whichever surface it came through.
-    """
-
+    """Log a refusal at its code's level and return the code; shared by every surface."""
     code = error_code(exc)
     logger.log(
         log_severity(code, exc), str(exc), extra={**context}, exc_info=log_exc_info(code, exc)

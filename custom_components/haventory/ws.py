@@ -96,11 +96,7 @@ def _error_envelope(
 
 
 def _log_rejection(exc: Exception, context: dict[str, Any]) -> dict[str, Any]:
-    """Log one refusal and return the wire's error body.
-
-    Shared by a whole command and one bulk row, so both log a refusal alike.
-    """
-
+    """Log a refusal and return its error body."""
     log_refusal(LOGGER, exc, context)
     return error_body(exc)
 

@@ -278,12 +278,7 @@ def normalize_string_list(value: object, *, field_name: str, casefold: bool = Fa
 
 
 def require_int(value: object, *, field_name: str, minimum: int | None = None) -> int:
-    """Return ``value`` when it is an integer, refusing a bool, a float and text.
-
-    ``type(...) is int`` rather than ``isinstance``, because ``True`` is an
-    ``int`` to Python and is never a count a client meant.
-    """
-
+    """Return ``value`` if it is an int (not a bool) at least ``minimum``."""
     if type(value) is not int or (minimum is not None and value < minimum):
         bound = f" of at least {minimum}" if minimum is not None else ""
         raise ValidationError(f"{field_name} must be an integer{bound}")
@@ -293,12 +288,7 @@ def require_int(value: object, *, field_name: str, minimum: int | None = None) -
 def require_reference(
     value: uuid.UUID | str, known: Container[str], *, field_name: str, entity: str, key: str
 ) -> None:
-    """Refuse an id a payload field names when no stored ``entity`` has it.
-
-    A ``validation_error``, since the payload is at fault; ``not_found`` is kept
-    for the entity a command addresses. ``key`` names the field's own refusal.
-    """
-
+    """Refuse a payload id naming no stored ``entity`` (``validation_error``, not ``not_found``)."""
     if str(value) not in known:
         raise ValidationError(f"{field_name} must reference an existing {entity}", key=key)
 

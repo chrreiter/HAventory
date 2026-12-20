@@ -53,11 +53,5 @@ def normalize_text_for_sort(text: str) -> str:
 
 
 def category_key(category: str | None) -> str:
-    """The key a category groups, filters and counts under: trimmed and casefolded.
-
-    Case only, unlike :func:`normalize_text_for_sort`: a category is picked
-    from the list ``item/distinct_values`` offers rather than typed as a query,
-    so two spellings that differ by an accent stay two categories.
-    """
-
+    """A category's grouping key: trimmed and casefolded, accents kept (unlike sort)."""
     return (category or "").strip().casefold()

@@ -219,10 +219,7 @@ export interface ItemPickerOptions {
   onPick: (item: Item) => void;
 }
 
-/**
- * An `hv-item-search` wired as an inline picker. The pick is stopped here, so
- * a form or sheet around the picker never reads it as its own event.
- */
+/** An `hv-item-search` as an inline picker; the pick event stops here. */
 export function itemPicker(opts: ItemPickerOptions) {
   return html`<hv-item-search
     data-testid=${opts.testid}
