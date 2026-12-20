@@ -84,7 +84,8 @@ mode, so HAventory skips the resource and the frontend module carries the card.
 
 ## Updating
 
-HACS offers new releases like any other integration. Install the update, restart Home
+New releases show up under **Settings → Updates**, from the Marketplace (or HACS on a Home
+Assistant before 2026.11), with the release notes. Install the update, restart Home
 Assistant, and reload open browser tabs once. HAventory upgrades its stored data by itself
 on the first start.
 

@@ -2,7 +2,6 @@
 
 [![CI](https://github.com/chrreiter/HAventory/actions/workflows/ci.yml/badge.svg)](https://github.com/chrreiter/HAventory/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/chrreiter/HAventory?include_prereleases)](https://github.com/chrreiter/HAventory/releases)
-[![HACS: Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 [![License: Apache-2.0](https://img.shields.io/github/license/chrreiter/HAventory)](LICENSE)
 
 **Know what you own, where it is, and when it needs you, without leaving Home Assistant.**
@@ -87,14 +86,19 @@ It is probably not what you want if you need:
 
 ## Install
 
+<!-- ha-marketplace:exclude-start -->
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=chrreiter&repository=HAventory&category=integration)
 
-Minimum Home Assistant **2026.7.0**, with [HACS](https://hacs.xyz/) installed. HAventory is
-not in the HACS default store yet, so it goes in as a custom repository. The button above
-opens your own Home Assistant and does steps 1 and 2 for you.
+Minimum Home Assistant **2026.7.0**. HAventory installs through the
+[Marketplace](https://www.home-assistant.io/integrations/marketplace/), which replaced HACS in
+Home Assistant 2026.11, or through HACS on an older Home Assistant. It is not in the catalog
+yet, so it goes in from a link. The button above opens your own Home Assistant and does
+steps 1 and 2 for you, in either one.
 
-1. In Home Assistant, open **HACS → ⋮ → Custom repositories**.
-2. Add `https://github.com/chrreiter/HAventory` with category **Integration**.
+1. Open **Settings → Marketplace → Add from link**. With HACS, open
+   **HACS → ⋮ → Custom repositories** instead.
+2. Add `chrreiter/HAventory` with type **Integration**. The Marketplace needs its GitHub
+   connection for this.
 3. Install **HAventory**, then restart Home Assistant.
 4. Add it under **Settings → Devices & services → Add integration → HAventory**:
 
@@ -105,6 +109,7 @@ opens your own Home Assistant and does steps 1 and 2 for you.
 The card ships inside the integration and registers itself: there is no resource to add by
 hand, YAML-mode dashboards included. More on setup, the card's options, updating and
 removing: [`docs/installing.md`](docs/installing.md).
+<!-- ha-marketplace:exclude-end -->
 
 ## First steps
 
@@ -136,7 +141,8 @@ it, with copy-paste examples.
 - **Backups.** A Home Assistant backup carries the inventory and its photos. HAventory's own
   JSON export carries the data but not the files:
   [backups and import](docs/installing.md#backups-export-and-import).
-- **Updating.** HACS offers new releases like any other integration. Take a Home Assistant
+- **Updating.** New releases show up under **Settings → Updates** like any other
+  integration's. Take a Home Assistant
   backup first if you might want to go back, because a release that changes the storage
   format cannot be undone without it: [updating](docs/installing.md#updating).
 - **Android companion app.** The *Take photo* tile opens the file picker there, not the

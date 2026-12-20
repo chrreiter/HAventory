@@ -30,7 +30,7 @@ there:
 
 | Floor | Declared in |
 |---|---|
-| Home Assistant | `hacs.json` (`homeassistant`), which HACS enforces at install |
+| Home Assistant | `hacs.json` (`homeassistant`), which the Marketplace and HACS enforce at install |
 | Python | `pyproject.toml` (`requires-python`) |
 | Node | `cards/haventory-card/package.json` (`engines`) |
 
@@ -272,10 +272,10 @@ version by hand.
    `scripts/check_release_zip.py` asserts the archive would extract to a working
    integration, the asset is attached to the release, and the draft is published last.
 
-That order is what makes a release safe to install. `zip_release` in `hacs.json` means HACS
-installs the attached zip and nothing else, so a release whose asset is missing or wrongly
-nested installs an integration that does nothing. HACS never shows a draft, so the release
-only becomes installable once its bundle is on it. The tag exists that early because
+That order is what makes a release safe to install. `zip_release` in `hacs.json` means the
+Marketplace (and HACS) installs the attached zip and nothing else, so a release whose asset
+is missing or wrongly nested installs an integration that does nothing. Neither shows a
+draft, so the release only becomes installable once its bundle is on it. The tag exists that early because
 `force-tag-creation` makes release-please push it explicitly.
 
 If the run fails after the tag and before the publish, the draft stays a draft and nobody

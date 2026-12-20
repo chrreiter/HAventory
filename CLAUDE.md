@@ -13,7 +13,7 @@ The released version lives in `custom_components/haventory/manifest.json` and
 `scripts/check_version_consistency.py` plus `tests/test_release_version_consistency.py` hold
 the two together. Never hand-edit either.
 
-**Platform floors** are declared once each: Home Assistant in `hacs.json` (what HACS enforces,
+**Platform floors** are declared once each: Home Assistant in `hacs.json` (what the Marketplace and HACS enforce,
 and what `requirements-integration.txt` pins the tests to), Python as
 `requires-python` in `pyproject.toml`, Node as `engines` in the card's `package.json`.
 `tests/test_min_ha_version.py` and `tests/test_toolchain_pins.py` enumerate every copy, fail
@@ -87,7 +87,7 @@ Each module documents its own traps. This is the map to which file to open.
 ### Frontend: `cards/haventory-card/`
 Lit + TypeScript + Vite. `src/` holds the `haventory-card` container, the `hv-*` components
 and `store/`. Builds into `custom_components/haventory/www/`, which is git-ignored and inside
-the integration package, the only tree HACS copies, and is served at `/haventory_static/`.
+the integration package, the only tree the Marketplace copies, and is served at `/haventory_static/`.
 The build is three pieces: `haventory-card.js`, a small entry that every page loads and that
 the two loaders reach on one identical versioned URL; `chunks/core-<hash>.js`, everything the
 entry imports statically; and `chunks/runtime-<hash>.js`, the store, the catalogs and every
@@ -163,8 +163,8 @@ reversed in a pull request.
 
 **GitHub issues**, filed with the templates in `.github/ISSUE_TEMPLATE/`. Milestones say
 which release an issue is staged for, and there is no second tracker. The release that
-matters is the first public one (public repository, HACS custom repository, default-store
-submission), and it is **`1.0.0`** ([#278](https://github.com/chrreiter/HAventory/issues/278)),
+matters is the first public one (the Marketplace catalog listing, which is still a
+`hacs/default` submission), and it is **`1.0.0`** ([#278](https://github.com/chrreiter/HAventory/issues/278)),
 cut once the owner has run the `0.x` releases on the household's own inventory and is
 satisfied with it. Until then each `0.x` patch carries what that use turns up, each finding
 filed as its own issue. What is left before the tag is the checklist in #278, and what is

@@ -8,7 +8,7 @@ window nobody is on call to meet.
 
 Only the most recent release. Fixes ship as a new release; there are no backports and no
 long-term-support line. The minimum supported Home Assistant version is declared in
-`hacs.json`, and HACS enforces it at install time.
+`hacs.json`, and the Marketplace and HACS enforce it at install time.
 
 ## Reporting a vulnerability
 
@@ -41,7 +41,7 @@ have. A proof of concept is welcome but not required.
 **Out of scope**, because they are somebody else's to fix. Report them upstream, but do say
 so if HAventory's particular use of them is what makes the problem reachable:
 
-- Home Assistant itself, HACS, and third-party dependencies.
+- Home Assistant itself, the Marketplace or HACS, and third-party dependencies.
 - A Home Assistant instance exposed to the internet without authentication in front of it.
 - The security of the machine Home Assistant runs on.
 
