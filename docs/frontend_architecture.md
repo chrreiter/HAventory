@@ -119,9 +119,9 @@ and what a refused one leaves on screen, the read sheet's item, the check-out st
 dispatch table for every event a row can raise. It renders the editor, the phone's add
 sheet, the read sheet and the check-out popover, and the notice its host places beside the
 banner stacks when a delete made elsewhere closed the form or the sheet. The hooks are the
-four things that genuinely differ: where a row tap goes, who answers a delete, which shadow root
-the open form is in, and whether the host opens the two phone sheets, which it does where it
-lays out for a phone.
+things that genuinely differ: where a row tap goes, who answers a delete, which shadow root
+the open form is in, where focus goes once it closes, and whether the host opens the two
+phone sheets, which it does where it lays out for a phone.
 
 ---
 
@@ -700,7 +700,7 @@ the type checker, and `set` is the only way to change it, so no write can skip t
 | `empty-state.ts` | The four empty-list situations: which one applies (`emptyKindFor`), its copy and offered actions, and the markup. |
 | `area.ts` | Resolving the HA area behind a location: id to name, and the ancestor walk that mirrors the backend's own resolver. |
 | `location-path.ts` | The `/` to `›` convention for a location path, a location's label with a caller-supplied fallback, and the area-beside-the-path composition (`itemPathParts` / `locationPathParts` / `pathTitle` / `renderAreaChip`). |
-| `dialog-focus.ts` | Initial focus and focus return for modal surfaces. Opening must move focus into the panel or its Escape handler never fires. |
+| `dialog-focus.ts` | Initial focus, focus return and the Tab loop (`focusLoop`) for modal surfaces. Opening must move focus into the panel, and Tab must not leave it, or its Escape handler never fires. |
 | `media.ts` | Item attachments: the media path builder, the `MediaUrls` signed-URL cache (request, reuse, refresh before expiry, a distinguishable failed state, and the liveness probe that tells a reference whose file is gone from one that opens), `PictureFallback` for the surfaces that let the browser try the URL first, the per-kind `pictures()` / `manuals()` selectors and the title-or-filename fallback, and the `MediaBindings` shape a host hands its components. |
 | `downscale.ts` | Re-encoding an oversized photo in the browser before it is uploaded: the size and type rules, the capped-edge arithmetic, and the decode/encode seam. Fails open: anything that does not work hands the original file back. |
 | `status.ts` | The item-status vocabulary: the definitions a surface renders from (the backend's, or the built-in three until `haventory/config` answers), the label, tone-class and glyph lookups with their fallbacks, the colour and glyph vocabularies the management picker offers, and `renderStatusChip`, one renderer so the mark cannot drift between a table cell and a detail sheet. |

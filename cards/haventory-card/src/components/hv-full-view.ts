@@ -11,7 +11,7 @@ import { counted, showingCount } from '../ui/plural';
 import { nextZBase } from '../utils/zindex';
 import { activeFilterCount, defaultFilters, soleLocationId } from '../store/store';
 import { emptyKindFor, emptyPlaceFor, renderEmptyState } from '../ui/empty-state';
-import { deepFocusables } from '../ui/dialog-focus';
+import { deepActiveElement, deepFocusables } from '../ui/dialog-focus';
 import {
   PATH_SEPARATOR,
   areaMarkName,
@@ -283,6 +283,10 @@ export class HVFullView extends LitElement {
     editItem: (itemId) => this._openItem(itemId),
     requestDelete: (detail) => this._emit('request-delete', detail),
     drawsSheet: () => this._viewport.narrow,
+    focusOpener: (from) => {
+      if (from === 'new') this._bar?.focusAdd();
+      else this.renderRoot.querySelector('hv-data-table')?.focusRow(from);
+    },
   });
 
   private readonly _emit = emitter<'hv-full-view'>(this);
@@ -348,7 +352,7 @@ export class HVFullView extends LitElement {
     if (changed.has('open')) {
       if (this.open) {
         this._zBase = nextZBase();
-        this._prevFocus = (document.activeElement as HTMLElement) ?? null;
+        this._prevFocus = deepActiveElement();
         this._selecting = this.startSelecting;
       } else {
         this._filtersOpen = false;

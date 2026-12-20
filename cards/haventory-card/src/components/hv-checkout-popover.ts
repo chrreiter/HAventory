@@ -2,6 +2,7 @@ import { t } from '../i18n';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
+import { focusLoop } from '../ui/dialog-focus';
 import { onEscape } from '../ui/keyboard';
 import { icon } from '../ui/icons';
 import { DEFAULT_CUSTOM_DAYS, addDays, formatDate } from '../ui/relative-time';
@@ -344,7 +345,7 @@ export class HVCheckoutPopover extends LitElement {
         style="z-index:${z}"
         @click=${this._cancel}
       ></div>
-      ${card}
+      ${focusLoop(card)}
     `;
   }
 }

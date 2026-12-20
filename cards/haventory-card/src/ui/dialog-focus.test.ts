@@ -332,3 +332,26 @@ describe('focusStranded', () => {
     expect(focusStranded()).toBe(true);
   });
 });
+
+// A row's ⋮ is only drawn while its row is hovered or focused, so it refuses focus once a dialog held it.
+it('DialogFocus: falls back to the row around an opener that refuses focus', () => {
+  const row = document.createElement('div');
+  row.tabIndex = 0;
+  const actions = document.createElement('span');
+  const opener = document.createElement('button');
+  actions.attachShadow({ mode: 'open' }).appendChild(opener);
+  row.appendChild(actions);
+  const panel = document.createElement('div');
+  panel.tabIndex = -1;
+  document.body.append(row, panel);
+
+  const focus = new DialogFocus();
+  opener.focus();
+  focus.sync(true, () => panel);
+  opener.focus = () => undefined;
+  panel.remove();
+  focus.sync(false, () => null);
+
+  expect(document.activeElement).toBe(row);
+  row.remove();
+});

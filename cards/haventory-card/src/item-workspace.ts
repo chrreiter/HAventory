@@ -6,6 +6,7 @@ import type { ReactiveController, ReactiveControllerHost, TemplateResult } from 
 import { t } from './i18n';
 import { isRecoverableConflict, renderErrorBanner } from './ui/banners';
 import type { BannerHooks } from './ui/banners';
+import { focusStranded } from './ui/dialog-focus';
 import { editorErrorText } from './ui/editor-error';
 import { HostState } from './ui/host-state';
 import { icon, ICON_SIZE } from './ui/icons';
@@ -48,6 +49,8 @@ export interface WorkspaceHooks {
   requestDelete: (detail: { itemId: string; name?: string }) => void;
   /** Whether this host opens items and the create form in sheets, which it does where it lays out for a phone. */
   drawsSheet: () => boolean;
+  /** Focus what the closed form was opened from: its row, or the add button for `'new'`. */
+  focusOpener: (from: string | 'new') => void;
 }
 
 type Checkout = { itemId: string; mode: 'check-out' | 'set-due-date'; anchor: DOMRect | null };
@@ -104,6 +107,8 @@ export class ItemWorkspace implements ReactiveController {
   private readonly notice = createRef<HVBanner>();
   /** Set when a notice is raised, so the update that draws it brings it into view. */
   private noticeRaised = false;
+  /** The form drawn by the last update, to see one close. */
+  private lastEditing: string | 'new' | null = null;
 
   constructor(
     host: ReactiveControllerHost & EventTarget,
@@ -177,6 +182,14 @@ export class ItemWorkspace implements ReactiveController {
 
   /** A notice raised in this update is on the page now, though the banners may have scrolled away. */
   hostUpdated(): void {
+    const closed = this.editing === null ? this.lastEditing : null;
+    this.lastEditing = this.editing;
+    if (closed !== null) {
+      // A frame later the form and a discard dialog over it are gone, and whether focus went with them shows.
+      requestAnimationFrame(() => {
+        if (this.editing === null && focusStranded()) this.hooks.focusOpener(closed);
+      });
+    }
     if (!this.noticeRaised) return;
     this.noticeRaised = false;
     // Optional: a test DOM without layout has no scrollIntoView.

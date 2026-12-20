@@ -308,6 +308,11 @@ export class HVFullAppBar extends LitElement {
     if (next !== this._barSteps) this._barSteps = next;
   }
 
+  /** Focus the add button, for a create form that closed. */
+  focusAdd(): void {
+    this.renderRoot.querySelector<HTMLElement>('.add')?.focus({ preventScroll: true });
+  }
+
   protected override willUpdate() {
     this._searchDraft = searchDraftFor(this._searchDraft, this._slices.state?.filters.q, this._emitSearch);
   }

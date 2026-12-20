@@ -4,6 +4,7 @@ import '../components/hv-diagnostics-panel';
 import '../components/hv-import-sheet';
 import '../components/hv-organize-dialog';
 import { mountComponent, settle } from '../test.utils';
+import { deepActiveElement, deepFocusables } from './dialog-focus';
 
 /** The five centred dialogs share one backdrop, centring layer, panel box and close rule. */
 const DIALOGS = [
@@ -46,6 +47,21 @@ describe('the modal chrome', () => {
       // A dialog with no accessible name is announced as an unnamed group.
       expect(panel.getAttribute('aria-label'), tag).toBeTruthy();
       expect(panel.dataset.testid, tag).toBeTruthy();
+      el.remove();
+    }
+  });
+
+  // Past the last control focus would land on the page behind, where Escape no longer closes the dialog.
+  it('keeps Tab inside the dialog at both ends', async () => {
+    for (const tag of DIALOGS) {
+      const el = await mount(tag);
+      const edges = el.shadowRoot?.querySelectorAll<HTMLElement>('[data-focus-edge]');
+      expect(edges, tag).toHaveLength(2);
+      const controls = deepFocusables(panelOf(el));
+      edges?.[1]?.focus();
+      expect(deepActiveElement(), tag).toBe(controls[0]);
+      edges?.[0]?.focus();
+      expect(deepActiveElement(), tag).toBe(controls.at(-1));
       el.remove();
     }
   });
@@ -108,6 +124,13 @@ describe('the modal chrome', () => {
     el.open = true;
     await settle(el);
     expect(z()).toBeGreaterThan(first);
+  });
+
+  it('keeps focus in the dialog when the backdrop is pressed, since the press may only raise a question', async () => {
+    const el = await mount('hv-diagnostics-panel', { open: true });
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    el.shadowRoot?.querySelector('.backdrop')?.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
   });
 
   it('puts focus in the dialog on open and hands it back on close', async () => {
