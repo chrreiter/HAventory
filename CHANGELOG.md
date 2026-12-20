@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.14.0](https://github.com/chrreiter/HAventory/compare/v0.13.0...v0.14.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* automations calling `haventory.item_move` with `new_location_id` / `new_area_id` / `new_container_id`, or `haventory.location_update` with `new_parent_id`, must drop the `new_` prefix. WS clients other than the card must use the renamed commands.
+
+### Bug Fixes
+
+* align API, error and logging conventions before 1.0 ([#1000](https://github.com/chrreiter/HAventory/issues/1000)) ([b38af8d](https://github.com/chrreiter/HAventory/commit/b38af8d2abcae2a8c37a9d741a3c712d6baaa0bb))
+* **card:** give each button and field role one shared definition ([#1002](https://github.com/chrreiter/HAventory/issues/1002)) ([824cc4c](https://github.com/chrreiter/HAventory/commit/824cc4c4a678556f2c89d345d166410c2dcf41b2))
+* **card:** put layout, type and chrome on shared tokens ([#1003](https://github.com/chrreiter/HAventory/issues/1003)) ([4b6ff44](https://github.com/chrreiter/HAventory/commit/4b6ff445f2676447a788232d3052cba8180712e9))
+
 ## [0.13.0](https://github.com/chrreiter/HAventory/compare/v0.12.0...v0.13.0) (2026-12-19)
 
 
