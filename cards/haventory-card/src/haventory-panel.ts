@@ -86,6 +86,11 @@ export class HAventoryPanel extends StoreHostElement {
         background: color-mix(in srgb, currentColor 16%, transparent);
       }
       @media (max-width: 700px) {
+        /* Touch sizes for the dialogs, which are drawn here beside the view that sets its own. */
+        :host {
+          --hv-tap-min: 44px;
+          --hv-input-font: 16px;
+        }
         .placeholder-bar {
           gap: 8px;
           min-height: 60px;
