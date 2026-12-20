@@ -525,7 +525,7 @@ OPS: dict[str, Op] = {
     "import_execute": _op_import_execute,
 }
 
-#: The subset a `haventory/items/bulk` row may name, as the contract enumerates.
+#: The subset a `haventory/item/bulk` row may name, as the contract enumerates.
 BULK_KINDS = frozenset(
     {
         "item_update",
@@ -572,7 +572,7 @@ async def commit_batch(
     *,
     refused: Callable[[int, Exception], None],
 ) -> list[Written | None]:
-    """Run a `haventory/items/bulk` batch: every row, one save, then the events.
+    """Run a `haventory/item/bulk` batch: every row, one save, then the events.
 
     A refused row goes to ``refused`` and reads None; it stops no other row. A batch with no success
     saves nothing. Any other exception, or a failed save, undoes the whole batch and raises.
