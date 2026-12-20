@@ -688,7 +688,7 @@ export class HVFullView extends LitElement {
               }
             </div>
             ${
-              this._workspace.editing !== null
+              this._workspace.editingInline !== null
                 ? html`<div class="editor-holder">
                   ${
                     this._workspace.editing !== 'new' &&
@@ -754,6 +754,7 @@ export class HVFullView extends LitElement {
           </div>
         </div>
 
+        ${this._workspace.renderAddSheet({ testid: 'full-editor' })}
         ${this._workspace.renderDetailSheet({ testid: 'full-detail-sheet', banners: this._bannerHooks })}
 
         ${this._workspace.renderCheckoutPopover({

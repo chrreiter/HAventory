@@ -52,6 +52,10 @@ export const sheetHead = css`
   .hv-sheet-head.filters {
     border-bottom: 1px solid var(--hv-row-divider);
   }
+  /* Under the bottom sheet's handle, which is its top inset. */
+  .hv-sheet-head.sheet-head {
+    padding-top: 6px;
+  }
   .hv-sheet-head .staged {
     font-size: var(--hv-font-meta);
     color: var(--hv-text-secondary);

@@ -192,10 +192,6 @@ export class HVCardShell extends LitElement {
       .sheet-footer .apply {
         flex: 1;
       }
-      /* Under the bottom sheet's handle, which is its top inset. */
-      .sheet-head {
-        padding-top: 6px;
-      }
     `,
   ];
 
@@ -518,7 +514,7 @@ export class HVCardShell extends LitElement {
         .editorEpoch=${this._editorEpoch}
         .editingItemId=${this._workspace.editing === 'new' ? null : this._workspace.editing}
         .pinnedItem=${this._workspace.pinnedItem}
-        .addingNew=${!mobile && this._workspace.editing === 'new'}
+        .addingNew=${this._workspace.editingInline === 'new'}
         .emptyKind=${emptyKindFor(this.st)}
         .emptyLocationName=${emptyPlaceFor(st).name}
         @near-end=${(e: HvEvent<'hv-list', 'near-end'>) => void this.store?.prefetchIfNeeded(e.detail.ratio)}
@@ -595,35 +591,7 @@ export class HVCardShell extends LitElement {
           : null
       }
 
-      ${
-        mobile
-          ? html`<hv-bottom-sheet
-            label=${t('hv.editor.heading.new')}
-            ?open=${this._workspace.editing === 'new'}
-            data-testid="add-sheet"
-            @cancel=${() => this._workspace.startEdit(null)}
-          >
-            <div class="hv-sheet-head filters sheet-head">
-              <span class="hv-sheet-title">${t('hv.editor.heading.new')}</span>
-              <button
-                class="hv-icon-button"
-                style="margin-left:auto"
-                data-testid="add-sheet-close"
-                aria-label=${t('hv.action.close')}
-                @click=${() => this._workspace.startEdit(null)}
-              >
-                ${icon('close', ICON_SIZE.close)}
-              </button>
-            </div>
-            ${
-              this._workspace.editing === 'new'
-                ? this._workspace.renderEditor({ testid: 'inline-editor', mobile, noHeader: true })
-                : null
-            }
-          </hv-bottom-sheet>`
-          : null
-      }
-
+      ${this._workspace.renderAddSheet({ testid: 'inline-editor' })}
       ${this._workspace.renderDetailSheet({ testid: 'card-detail-sheet', banners: this._bannerHooks })}
       ${this._workspace.renderCheckoutPopover({ testid: 'card-checkout', mobile })}
 

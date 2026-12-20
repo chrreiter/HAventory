@@ -21,6 +21,7 @@ import type { HVDetailSheet } from './components/hv-detail-sheet';
 import type { HVItemEditor } from './components/hv-item-editor';
 import type { HvEvent, RowEventDetail } from './events';
 import './components/hv-banner';
+import './components/hv-bottom-sheet';
 import './components/hv-checkout-popover';
 import './components/hv-detail-sheet';
 import './components/hv-item-editor';
@@ -45,7 +46,7 @@ export interface WorkspaceHooks {
   editItem: (itemId: string) => void;
   /** A delete was asked for, from a row menu, the open form or the read sheet. */
   requestDelete: (detail: { itemId: string; name?: string }) => void;
-  /** Whether this host draws the read sheet, which it does where it lays out for a phone. */
+  /** Whether this host opens items and the create form in sheets, which it does where it lays out for a phone. */
   drawsSheet: () => boolean;
 }
 
@@ -55,6 +56,8 @@ type Checkout = { itemId: string; mode: 'check-out' | 'set-due-date'; anchor: DO
 interface WorkspaceState {
   /** Row expanded into the editor, or `'new'` for the create form. */
   editing: string | 'new' | null;
+  /** The create form opened in the add sheet, where it stays: moving it on a rotation would drop its typing. */
+  addInSheet: boolean;
   /** The location the create form files its item in, when it was opened from one. */
   newLocationId: string | null;
   /** The area it files its item in directly, when it was opened from an area. */
@@ -112,6 +115,7 @@ export class ItemWorkspace implements ReactiveController {
     this.hooks = hooks;
     this.ui = new HostState<WorkspaceState>(host, {
       editing: null,
+      addInSheet: false,
       newLocationId: null,
       newAreaId: null,
       newContainer: null,
@@ -130,6 +134,11 @@ export class ItemWorkspace implements ReactiveController {
   /** Row expanded into the editor, or `'new'` for the create form. */
   get editing(): string | 'new' | null {
     return this.ui.value.editing;
+  }
+
+  /** The same, for a host's own inline form: null while the form is in the add sheet. */
+  get editingInline(): string | 'new' | null {
+    return this.ui.value.addInSheet ? null : this.editing;
   }
 
   get editorBusy(): boolean {
@@ -309,6 +318,7 @@ export class ItemWorkspace implements ReactiveController {
   ): void {
     this.ui.set({
       editing: next,
+      addInSheet: next === 'new' && this.hooks.drawsSheet(),
       newLocationId: next === 'new' ? newLocationId : null,
       newAreaId: next === 'new' ? newAreaId : null,
       newContainer: next === 'new' ? newContainer : null,
@@ -335,7 +345,7 @@ export class ItemWorkspace implements ReactiveController {
     if (!target) return;
     const { detailItemId } = this.ui.value;
     const from = detailItemId ? this.itemById(detailItemId) : undefined;
-    if (from && this.hooks.drawsSheet()) {
+    if (from) {
       this.ui.set({ detailItemId: target.id, detailBack: { id: from.id, name: from.name } });
       return;
     }
@@ -352,7 +362,7 @@ export class ItemWorkspace implements ReactiveController {
   startCreateInside(boxId: string): void {
     const box = this.itemById(boxId);
     if (!box) return;
-    if (this.hooks.drawsSheet()) this.closeDetail();
+    if (this.ui.value.detailItemId !== null) this.closeDetail();
     this.startEdit('new', null, null, containerPick(box));
   }
 
@@ -421,7 +431,7 @@ export class ItemWorkspace implements ReactiveController {
     const failed = queue.length > before;
     const latest = failed ? queue[queue.length - 1] : undefined;
     this.ui.set({ editorError: latest ? editorErrorText(latest) : null });
-    if (!failed) this.ui.set({ editing: null });
+    if (!failed) this.ui.set({ editing: null, addInSheet: false });
   };
 
   /** What a row's ⋮ entry means, the same wherever it was reached. */
@@ -563,7 +573,7 @@ export class ItemWorkspace implements ReactiveController {
   /** The item the read sheet is up on: drawn by the host, and only over a listed item. */
   private get sheetItemId(): string | null {
     const { detailItemId } = this.ui.value;
-    if (detailItemId === null || !this.hooks.drawsSheet()) return null;
+    if (detailItemId === null) return null;
     return this.itemById(detailItemId) ? detailItemId : null;
   }
 
@@ -576,11 +586,41 @@ export class ItemWorkspace implements ReactiveController {
     return itemId !== null && entry.itemId === itemId && isRecoverableConflict(entry);
   }
 
-  /** The phone read sheet; its footer carries the conflicts `drawsInSheet` takes from the host. */
+  /** The phone's create form in its sheet, which stays up at any width once opened. */
+  renderAddSheet(opts: Pick<SurfaceOptions, 'testid'>): TemplateResult | null {
+    const open = this.ui.value.addInSheet;
+    if (!open && !this.hooks.drawsSheet()) return null;
+    const close = () => this.startEdit(null);
+    return html`<hv-bottom-sheet
+      label=${t('hv.editor.heading.new')}
+      ?open=${open}
+      data-testid="add-sheet"
+      @cancel=${close}
+    >
+      <div class="hv-sheet-head filters sheet-head">
+        <span class="hv-sheet-title">${t('hv.editor.heading.new')}</span>
+        <button
+          class="hv-icon-button"
+          style="margin-left:auto"
+          data-testid="add-sheet-close"
+          aria-label=${t('hv.action.close')}
+          @click=${close}
+        >
+          ${icon('close', ICON_SIZE.close)}
+        </button>
+      </div>
+      ${open ? this.renderEditor({ testid: opts.testid, mobile: true, noHeader: true }) : null}
+    </hv-bottom-sheet>`;
+  }
+
+  /**
+   * The phone read sheet; its footer carries the conflicts `drawsInSheet` takes from the host. An open one stays
+   * up at any width: a rotated phone would otherwise drop what is typed in its form.
+   */
   renderDetailSheet(opts: Pick<SurfaceOptions, 'testid'> & { banners: BannerHooks }): TemplateResult | null {
-    if (!this.hooks.drawsSheet()) return null;
     const st = this.st;
     const { detailItemId } = this.ui.value;
+    if (detailItemId === null && !this.hooks.drawsSheet()) return null;
     const conflicts = (st?.errorQueue ?? []).filter((e) => this.drawsInSheet(e));
     return html`<hv-detail-sheet
       ${ref(this.sheet)}

@@ -1573,6 +1573,48 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
     });
   });
 
+  it('puts the create form in a sheet, not between the bar and the table', async () => {
+    await withViewport(true, async () => {
+      const { el, sr } = await mount({ items: [makeItem({ id: '1', name: 'Drill' })] });
+      (q(barOf(sr), '[data-testid="full-add-item"]') as HTMLButtonElement).click();
+      await settle(el);
+
+      expect(q(sr, '[data-testid="full-editor"]')?.closest('[data-testid="add-sheet"]')).toBeTruthy();
+      expect(q(sr, '.editor-holder')).toBe(null);
+    });
+  });
+
+  // A phone held sideways is wider than the phone breakpoint.
+  it.each(['create', 'edit'])('keeps the typing in the %s form when the phone is rotated', async (form) => {
+    await withViewport(true, async (viewport) => {
+      const { el, sr } = await mount({ items: [makeItem({ id: '1', name: 'Drill' })] });
+      if (form === 'create') {
+        (q(barOf(sr), '[data-testid="full-add-item"]') as HTMLButtonElement).click();
+        await settle(el);
+      } else {
+        await openRow(el, sr);
+        (sheet(sr)?.shadowRoot?.querySelector('[data-testid="sheet-edit"]') as HTMLButtonElement).click();
+        await sheet(sr)?.updateComplete;
+      }
+      const name = () =>
+        (form === 'create'
+          ? q<HTMLElement>(sr, '[data-testid="full-editor"]')
+          : sheet(sr)?.shadowRoot?.querySelector<HTMLElement>('[data-testid="sheet-editor"]')
+        )?.shadowRoot?.querySelector<HTMLInputElement>('[data-testid="editor-name"]');
+      const field = name()!;
+      field.value = 'Half typed';
+      field.dispatchEvent(new Event('input'));
+      await settle(el);
+
+      for (const narrow of [false, true]) {
+        viewport.announce(narrow);
+        await settle(el);
+        expect(name(), `narrow=${narrow}`).toBe(field);
+        expect(field.value, `narrow=${narrow}`).toBe('Half typed');
+      }
+    });
+  });
+
   it('saves through the surface that owns the store', async () => {
     await withViewport(true, async () => {
       const { el, store, sr } = await mount({ items: [makeItem({ id: '1', name: 'Old' })] });
