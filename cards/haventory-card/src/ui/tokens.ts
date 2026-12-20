@@ -139,9 +139,7 @@ export const tokens = css`
 `;
 
 /**
- * Shared primitives: one definition per control role, each with a small fixed
- * set of sizes. A component adds placement (margins, flex) and nothing that
- * changes how the control looks, so a role reads the same on every screen.
+ * Shared control styles, one class per role. Components add placement only.
  *
  * | role         | class                    | sizes                                    |
  * | ------------ | ------------------------ | ---------------------------------------- |
@@ -152,11 +150,9 @@ export const tokens = css`
  * | icon button  | .hv-icon-button          | .sm 28 (fixed), default 36, .lg 44       |
  * | field        | .hv-input, .hv-field     | default 36, 48 on a phone                |
  *
- * Every size is a desktop floor: where a host declares `--hv-tap-min` (44px on
- * a phone) a control grows to it, so unifying never shrinks a touch target.
- * `--hv-tap-min` and `--hv-input-font` are deliberately not in `tokens`, whose
- * per-`:host` redeclaration would stop one value on the card host inheriting
- * into every nested component.
+ * Each size is a floor that grows to `--hv-tap-min` (44px on a phone).
+ * `--hv-tap-min` and `--hv-input-font` stay out of `tokens`, whose per-host
+ * redeclaration would stop them inheriting into nested components.
  */
 export const base = css`
   :host {
@@ -169,8 +165,7 @@ export const base = css`
     cursor: pointer;
   }
 
-  /* -1px draws the ring on the control's own edge, so it is never clipped by a
-     scroller and never overlaps a neighbour. */
+  /* -1px keeps the ring inside the control, so a scroller never clips it. */
   button:focus-visible,
   input:focus-visible,
   select:focus-visible,
@@ -203,7 +198,6 @@ export const base = css`
     opacity: 0.5;
     cursor: default;
   }
-  /* A leading icon sits closer to the pill's rounded end than text does. */
   .hv-pill.lead {
     padding-left: 10px;
   }
@@ -218,7 +212,6 @@ export const base = css`
     background: var(--hv-hover-overlay);
     opacity: 1;
   }
-  /* An outlined toggle while it is on. */
   .hv-pill.outline.on {
     border-color: var(--hv-primary);
     background: var(--hv-primary-tint);
@@ -228,12 +221,10 @@ export const base = css`
   .hv-pill.danger {
     background: var(--hv-error);
   }
-  /* Filled on a primary-coloured bar: the ink and the fill trade places. */
   .hv-pill.inverse {
     background: var(--hv-text-on-primary);
     color: var(--hv-primary-strong);
   }
-  /* The filled action with its words dropped (a phone's header): a circle. */
   .hv-pill.round {
     width: max(36px, var(--hv-tap-min, 0px));
     height: max(36px, var(--hv-tap-min, 0px));
@@ -293,18 +284,15 @@ export const base = css`
   .hv-text-button.danger {
     color: var(--hv-error-soft);
   }
-  /* Stacked under .hv-pill.large on a phone sheet, at its height. */
   .hv-text-button.large {
     min-height: 48px;
     font-size: 14.5px;
   }
-  /* In line with text or a field's edge: the padding moves into the gutter, so
-     the words align with what is above and below. */
+  /* Padding moves into the gutter, so the text aligns with its column. */
   .hv-text-button.inline {
     padding: 0 8px;
     margin-inline: -8px;
   }
-  /* Inside a line of small text (a footer): no tap height of its own. */
   .hv-text-button.compact {
     min-height: 0;
     padding: 0;
@@ -330,13 +318,11 @@ export const base = css`
     padding: 0;
     flex: none;
   }
-  /* A row's own actions, which must not make the row taller: fixed, so a
-     touch layout that wants a finger target opts in with --hv-tap-min itself. */
+  /* Fixed, so it never makes a row taller. */
   .hv-icon-button.sm {
     width: 28px;
     height: 28px;
   }
-  /* A bar's close or back, sized to the bar. */
   .hv-icon-button.lg {
     width: 44px;
     height: 44px;
@@ -348,7 +334,6 @@ export const base = css`
     opacity: 0.4;
     cursor: default;
   }
-  /* Outlined beside an outlined pill, so it does not read as decoration. */
   .hv-icon-button.outline {
     border: 1px solid var(--hv-input-border);
   }
@@ -356,7 +341,6 @@ export const base = css`
     border-color: var(--hv-primary);
     color: var(--hv-primary-dark);
   }
-  /* An outlined toggle while it is on, as .hv-pill.outline.on. */
   .hv-icon-button.outline.on {
     border-color: var(--hv-primary);
     background: var(--hv-primary-tint);
@@ -393,9 +377,7 @@ export const base = css`
     color: var(--hv-text-secondary);
   }
 
-  /* Field: a text input or select (.hv-input), or a box that holds one beside
-     other content, such as chips or a drawn chevron (.hv-field). Both are 36px
-     at the desk and 48px on a phone. */
+  /* Field: an input or select (.hv-input), or a box holding one (.hv-field). */
   .hv-input,
   .hv-field {
     box-sizing: border-box;
@@ -425,7 +407,6 @@ export const base = css`
     border-color: var(--hv-primary);
     outline: none;
   }
-  /* The input inside a .hv-field: the box draws the border and takes the height. */
   .hv-field input {
     flex: 1;
     min-width: 0;

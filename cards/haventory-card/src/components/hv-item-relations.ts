@@ -123,7 +123,7 @@ export class HVItemRelations extends LitElement {
       :host([contentsonly]) .offer-actions {
         margin-bottom: 0;
       }
-      /* Each action's padding sits in the gutter (.inline), so its glyph lines up with the headings. */
+      /* .inline actions align their glyphs with the headings. */
       .offer-actions {
         display: flex;
         flex-wrap: wrap;

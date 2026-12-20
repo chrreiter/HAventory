@@ -56,8 +56,7 @@ export const chip = css`
    * letters so the chip never vanishes. It is a block box, since text-overflow
    * does not act on an inline-flex one.
    */
-  /* A chip that is itself the control, as in the filter panel: one size up,
-     and the tap minimum where the host declares one. */
+  /* A chip that is itself a control, as in the filter panel. */
   .hv-chip.lg {
     gap: 5px;
     padding: 5px 12px;

@@ -144,13 +144,11 @@ export class HVFilterPanel extends LitElement {
         font-size: 11px;
         color: var(--hv-text-tertiary);
       }
-      /* The chips' size, not the card's 16px input size: these hold a select
-         or a date, which no browser zooms into. */
+      /* Chip-sized: a select or date never triggers iOS zoom. */
       .field {
         font-size: 12.5px;
       }
-      /* On a desk a field sits in a row of chips, so it takes their height
-         rather than the 36px of a form; a phone keeps the 48px field. */
+      /* Chip height on a desk, where it shares a row with chips. */
       :host(:not([mobile])) .field {
         min-height: 0;
       }
@@ -221,7 +219,7 @@ export class HVFilterPanel extends LitElement {
         /* The select is what takes the tap, so it takes the field's height. */
         min-height: var(--hv-tap-min, auto);
       }
-      /* Where .hv-select draws its chevron, so a filter's and an editor's line up. */
+      /* Same offset as .hv-select's chevron. */
       .field .chevron {
         position: absolute;
         right: 12px;
