@@ -394,6 +394,10 @@ panel (the heading, how many filters are staged, and Clear all) and a footer of 
 which is why the head row exists on both surfaces. For the same reason the phone toolbar
 drops its column-picker button and leaves the ⋮ menu's Columns entry as the route there.
 
+Touch sizes (`--hv-tap-min`, `--hv-input-font`) are inherited properties that each host sets
+where it lays out for a phone. The panel sets them on its own element too, because the
+dialogs it draws sit beside `hv-full-view` rather than in it.
+
 In the other direction, `HostSurfaces` reads the viewport itself rather than taking the
 card's measurement. Fed the card's width, the organize dialog would take its full-bleed
 phone page on a desktop monitor whenever the card sits in a normal column.

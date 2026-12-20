@@ -137,7 +137,7 @@ export const organizeTab = css`
   }
   :host([mobile]) .control {
     min-height: 46px;
-    font-size: var(--hv-font-body-lg);
+    font-size: var(--hv-input-font, 14.5px);
   }
   .control.grow {
     flex: 1;

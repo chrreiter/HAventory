@@ -49,6 +49,13 @@ export class HVEditorRelated extends LitElement {
         color: inherit;
         display: inline-grid;
         place-items: center;
+        position: relative;
+      }
+      /* The 14px glyph's 24px target, as a tag chip's. */
+      .hv-chip button:not(.name)::after {
+        content: '';
+        position: absolute;
+        inset: -5px;
       }
     `,
   ];
