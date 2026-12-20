@@ -575,10 +575,10 @@
       "message": "{field} can be at most {max} characters long."
     },
     "quantity_negative": {
-      "message": "The quantity cannot be negative."
+      "message": "The quantity must be a whole number, 0 or more."
     },
     "low_stock_threshold_negative": {
-      "message": "The low-stock threshold cannot be negative."
+      "message": "The low-stock threshold must be a whole number, 0 or more."
     },
     "tag_too_long": {
       "message": "A tag can be at most {max} characters long."

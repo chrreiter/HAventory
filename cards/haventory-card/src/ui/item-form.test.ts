@@ -87,9 +87,9 @@ describe('validateForm', () => {
   });
 
   it('scopes each problem to its field', () => {
-    const errors = validateForm({ ...base(), name: '  ', quantity: -3, lowStock: -1 });
+    const errors = validateForm({ ...base(), name: '  ', quantity: -3, lowStock: 2.5 });
     expect(errors.map((e) => e.field)).toEqual(['name', 'quantity', 'lowStock']);
-    expect(errors[1]?.message).toBe("Quantity can't be negative.");
+    expect(errors[1]?.message).toBe('Quantity must be a whole number, 0 or more.');
   });
 
   it('enforces the backend name limit', () => {

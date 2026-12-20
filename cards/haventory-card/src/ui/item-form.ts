@@ -195,10 +195,10 @@ export function validateForm(model: ItemFormModel, original: Item | null = null)
       message: t('hv.form.error.categoryTooLong', { max: CATEGORY_MAX_LENGTH }),
     });
   }
-  if (!Number.isFinite(model.quantity) || !Number.isInteger(model.quantity) || model.quantity < 0) {
+  if (!Number.isInteger(model.quantity) || model.quantity < 0) {
     errors.push({ field: 'quantity', message: t('hv.form.error.quantityNegative') });
   }
-  if (model.lowStock !== null && (!Number.isFinite(model.lowStock) || model.lowStock < 0)) {
+  if (model.lowStock !== null && (!Number.isInteger(model.lowStock) || model.lowStock < 0)) {
     errors.push({ field: 'lowStock', message: t('hv.form.error.lowStockRange') });
   }
   // Counted after normalization, as the backend counts them.

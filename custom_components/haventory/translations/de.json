@@ -575,10 +575,10 @@
       "message": "{field} darf höchstens {max} Zeichen lang sein."
     },
     "quantity_negative": {
-      "message": "Die Menge darf nicht negativ sein."
+      "message": "Die Menge muss eine ganze Zahl ab 0 sein."
     },
     "low_stock_threshold_negative": {
-      "message": "Der Mindestbestand darf nicht negativ sein."
+      "message": "Der Mindestbestand muss eine ganze Zahl ab 0 sein."
     },
     "tag_too_long": {
       "message": "Ein Label darf höchstens {max} Zeichen lang sein."

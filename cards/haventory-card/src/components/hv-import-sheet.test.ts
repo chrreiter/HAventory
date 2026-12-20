@@ -456,7 +456,7 @@ describe('hv-import-sheet: invalid document', () => {
     const el = await mount({ preview: keyed });
 
     const rows = all(el, '[data-testid="import-error-row"]');
-    expect(rows[0]?.textContent).toContain('Die Menge darf nicht negativ sein.'); // codespell:ignore
+    expect(rows[0]?.textContent).toContain('Die Menge muss eine ganze Zahl ab 0 sein.');
     expect(rows[1]?.textContent).toContain('status icon must be one of');
   });
 
