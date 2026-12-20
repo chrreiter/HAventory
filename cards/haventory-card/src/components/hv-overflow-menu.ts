@@ -69,11 +69,12 @@ export class HVOverflowMenu extends LitElement {
       :host {
         display: inline-block;
       }
+      /* Inherits the bar's ink, which differs in selection mode. */
       .trigger.on-primary {
-        color: #fff;
+        color: inherit;
       }
       .trigger.on-primary:hover {
-        background: rgba(255, 255, 255, 0.16);
+        background: color-mix(in srgb, currentColor 16%, transparent);
       }
       .trigger[aria-expanded='true'] {
         background: var(--hv-primary-tint);
@@ -90,7 +91,7 @@ export class HVOverflowMenu extends LitElement {
         max-width: 80vw;
         background: var(--hv-surface);
         color: var(--hv-text);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         box-shadow: var(--hv-shadow-menu);
         overflow: hidden;
         padding: 6px 0;
@@ -105,7 +106,7 @@ export class HVOverflowMenu extends LitElement {
         border: none;
         background: none;
         text-align: left;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text);
       }
       .entry:hover:not([disabled]) {
@@ -130,13 +131,13 @@ export class HVOverflowMenu extends LitElement {
       .sub,
       .meta {
         display: block;
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
         margin-top: 1px;
       }
       .badge {
         flex: none;
-        font: 500 11px var(--hv-font);
+        font: 500 var(--hv-font-caption) var(--hv-font);
         color: var(--hv-warn);
         background: var(--hv-warn-bg);
         border-radius: var(--hv-radius-chip);
@@ -149,11 +150,11 @@ export class HVOverflowMenu extends LitElement {
       }
       .caption {
         padding: 6px 14px 3px;
-        font-size: 10.5px;
+        font-size: var(--hv-font-caption);
         font-weight: 500;
-        letter-spacing: 0.6px;
+        letter-spacing: 0.5px;
         text-transform: uppercase;
-        color: var(--hv-text-tertiary);
+        color: var(--hv-text-secondary);
       }
 
       .scrim {
@@ -186,7 +187,7 @@ export class HVOverflowMenu extends LitElement {
         .entry {
           min-height: 48px;
           padding: 10px 18px;
-          font-size: 15px;
+          font-size: var(--hv-font-body-lg);
         }
         .caption {
           padding: 8px 18px 4px;

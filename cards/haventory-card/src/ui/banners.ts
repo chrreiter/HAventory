@@ -1,7 +1,7 @@
 import { css, html } from 'lit';
 import type { TemplateResult } from 'lit';
 import { t } from '../i18n';
-import { icon } from './icons';
+import { icon, ICON_SIZE } from './icons';
 import type { Store } from '../store/store';
 import type { ErrorEntry, StoreState } from '../store/types';
 // Registers the element this file emits, so no host renders it unregistered.
@@ -19,12 +19,12 @@ export const bannerStack = css`
   .banners {
     display: grid;
     gap: 6px;
-    padding: 0 16px 10px;
+    padding: 0 var(--hv-gutter) 10px;
   }
   /* In a phone sheet's footer, under the divider the sheet draws. The sheet
      itself keeps clear of the home indicator. */
   .banners.in-sheet {
-    padding: 10px 16px;
+    padding: 10px var(--hv-gutter);
   }
 `;
 
@@ -185,7 +185,7 @@ export function renderErrorBanner(e: ErrorEntry, hooks: BannerHooks): TemplateRe
       aria-label=${t('hv.action.dismiss')}
       @click=${() => store?.dismissError(e.id)}
     >
-      ${icon('close', 16)}
+      ${icon('close', ICON_SIZE.close)}
     </button>
   </hv-banner>`;
 }

@@ -4,7 +4,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { editorFields } from '../ui/editor-fields';
 import { chip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { itemPathParts, pathLabel } from '../ui/location-path';
 import { emitter } from '../events';
 import type { RelationBindings } from '../ui/relations';
@@ -146,7 +146,7 @@ export class HVEditorRelated extends LitElement {
                   aria-label=${t('hv.relations.unlink', { name })}
                   @click=${() => this._remove(id)}
                 >
-                  ${icon('close', 14)}
+                  ${icon('close', ICON_SIZE.remove)}
                 </button>
               </span>`;
             })}
@@ -165,7 +165,7 @@ export class HVEditorRelated extends LitElement {
               onPick: this._onPick,
             })
           : html`<button type="button" class="hv-text-button inline open-link" data-testid="editor-related-open" @click=${() => void this._openSearch()}>
-            ${icon('plus', 16)}${t('hv.relations.linkAnother')}
+            ${icon('plus', ICON_SIZE.add)}${t('hv.relations.linkAnother')}
           </button>`
       }
     `;

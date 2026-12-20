@@ -26,24 +26,21 @@ export class HVConfirm extends LitElement {
     modalChrome,
     css`
       h2 {
-        margin: 0;
-        padding: 14px 18px 8px;
-        font-size: 15px;
-        font-weight: 500;
+        padding: 14px var(--hv-gutter) 8px;
       }
       .message {
-        padding: 0 18px 14px;
-        font-size: 13px;
+        padding: 0 var(--hv-gutter) 14px;
+        font-size: var(--hv-font-body);
         line-height: 1.5;
         color: var(--hv-text-secondary);
       }
       .warning {
-        padding: 0 18px 14px;
+        padding: 0 var(--hv-gutter) 14px;
       }
       fieldset {
         border: none;
         margin: 0;
-        padding: 0 18px 14px;
+        padding: 0 var(--hv-gutter) 14px;
         display: grid;
         gap: 2px;
       }
@@ -52,14 +49,14 @@ export class HVConfirm extends LitElement {
         align-items: center;
         gap: 10px;
         min-height: 40px;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
       }
       .actions {
         display: flex;
         justify-content: flex-end;
         align-items: center;
         gap: 8px;
-        padding: 0 14px 14px;
+        padding: 0 var(--hv-gutter) 14px;
       }
     `,
     modalSheet,
@@ -114,7 +111,7 @@ export class HVConfirm extends LitElement {
         onClose: this._cancel,
       },
       html`
-        <h2>${this.heading}</h2>
+        <h2 class="hv-sheet-title">${this.heading}</h2>
         ${this.message ? html`<div class="message" data-testid="confirm-message">${this.message}</div>` : null}
         ${
           this.warning

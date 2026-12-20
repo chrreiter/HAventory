@@ -196,7 +196,11 @@ describe('renderFilterHead', () => {
       }),
     );
 
-    expect([...(sheet.firstElementChild as HTMLElement).classList]).toEqual(['hv-sheet-head', 'sheet-head']);
+    expect([...(sheet.firstElementChild as HTMLElement).classList]).toEqual([
+      'hv-sheet-head',
+      'filters',
+      'sheet-head',
+    ]);
     expect(sheet.querySelector('[data-testid="full-panel-head"]')).toBe(null);
     expect(sheet.textContent).toContain('1 active');
     expect(panel.querySelector('[data-testid="full-panel-count"]')?.textContent).toBe('0 active');

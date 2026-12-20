@@ -5,7 +5,7 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { browseRow } from '../ui/browse-row';
 import { rovingTarget, syncRovingTabindex } from '../ui/roving-list';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { t } from '../i18n';
 import { defaultFilters, soleLocationId } from '../store/store';
 import { countLocations } from '../store/location-tree';
@@ -92,7 +92,7 @@ export class HVFullSidebar extends LitElement {
       .section-tally {
         flex: none;
         margin-left: auto;
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
       }
       /* Reserves the action's room so the tallies line up as one column. */
@@ -106,7 +106,7 @@ export class HVFullSidebar extends LitElement {
          empty note lines up with a row's name. */
       .section-empty {
         padding: 2px 16px 8px 38px;
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       /* The tree's own empty note takes the same indent. */
@@ -119,7 +119,7 @@ export class HVFullSidebar extends LitElement {
         border-radius: var(--hv-radius-input);
         background: var(--hv-warn-bg);
         color: var(--hv-warn-deep);
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
       }
       .new-location {
         display: flex;
@@ -248,7 +248,7 @@ export class HVFullSidebar extends LitElement {
   private _renderNewButton(testid: string, label: string, onClick: () => void) {
     return html`<span class="head-action">
       <button class="hv-icon-button" data-testid=${testid} aria-label=${label} title=${label} @click=${onClick}>
-        ${icon('plus', 20)}
+        ${icon('plus', ICON_SIZE.add)}
       </button>
     </span>`;
   }

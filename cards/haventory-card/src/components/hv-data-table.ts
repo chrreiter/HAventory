@@ -8,7 +8,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { onDayChange } from '../ui/day-clock';
 import { formatDate, relativeTime } from '../ui/relative-time';
 import { isReminderDue, reminderSummary } from '../ui/reminder';
@@ -71,7 +71,7 @@ export class HVDataTable extends LitElement {
         min-width: 0;
         /* The row's metrics, which the sticky offsets below are built from. */
         --hv-table-gap: 8px;
-        --hv-table-pad-x: 20px;
+        --hv-table-pad-x: var(--hv-gutter-page);
         --hv-table-pad-y: 10px;
         /* The one scroll container, in both axes. The column template has a hard
            minimum wider than a phone, and a sticky cell resolves against the
@@ -105,10 +105,10 @@ export class HVDataTable extends LitElement {
       }
       .head {
         --hv-table-pad-y: 7px;
-        border-bottom: 1px solid var(--hv-divider);
-        font-size: 11.5px;
+        border-bottom: 1px solid var(--hv-row-divider);
+        font-size: var(--hv-font-caption);
         font-weight: 500;
-        letter-spacing: 0.4px;
+        letter-spacing: 0.5px;
         text-transform: uppercase;
         color: var(--hv-text-secondary);
         flex: none;
@@ -140,7 +140,7 @@ export class HVDataTable extends LitElement {
         /* The containing block of the focus ring below. */
         position: relative;
         border-bottom: 1px solid var(--hv-row-divider);
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text);
         /* A role=row div is the target, and gets no pointer from the button rule. */
         cursor: pointer;
@@ -302,7 +302,7 @@ export class HVDataTable extends LitElement {
         font-weight: 500;
       }
       .cell.updated {
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       /* Chips wrap and the row grows, rather than cutting a chip in half. */
@@ -331,7 +331,7 @@ export class HVDataTable extends LitElement {
         border-radius: 3px;
         border: 1.5px solid var(--hv-text-tertiary);
         background: none;
-        color: #fff;
+        color: var(--hv-text-on-primary);
         padding: 0;
       }
       /* A touch-sized hit area around a checkbox-sized box. */
@@ -342,14 +342,14 @@ export class HVDataTable extends LitElement {
       }
       .box.on,
       .box.mixed {
-        background: var(--hv-primary-dark);
-        border-color: var(--hv-primary-dark);
+        background: var(--hv-primary);
+        border-color: var(--hv-primary);
       }
       .empty {
-        padding: 32px 20px;
+        padding: 32px var(--hv-gutter-page);
         text-align: center;
         color: var(--hv-text-secondary);
-        font-size: 13px;
+        font-size: var(--hv-font-body);
       }
     `,
   ];
@@ -713,7 +713,7 @@ export class HVDataTable extends LitElement {
                       item,
                       'edit',
                       t('hv.row.editNamed', { name: item.name }),
-                      icon('pencil', 18),
+                      icon('pencil', ICON_SIZE.row),
                       false,
                       '',
                     )}

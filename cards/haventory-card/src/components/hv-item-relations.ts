@@ -4,7 +4,7 @@ import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { checkedOutText, isLowStock } from '../ui/row-chrome';
 import { itemPathParts, pathLabel } from '../ui/location-path';
 import { isOrInside } from '../ui/relations';
@@ -38,7 +38,7 @@ export class HVItemRelations extends LitElement {
         display: block;
       }
       section {
-        padding: 4px 18px 12px;
+        padding: 4px var(--hv-gutter) 12px;
       }
       header {
         display: flex;
@@ -58,7 +58,7 @@ export class HVItemRelations extends LitElement {
         grid-template-columns: minmax(0, 1fr);
         gap: 1px;
         background: var(--hv-row-divider);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         overflow: hidden;
       }
       li > button {
@@ -72,7 +72,7 @@ export class HVItemRelations extends LitElement {
         background: var(--hv-surface);
         color: var(--hv-text);
         text-align: left;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
       }
       .text {
         flex: 1;
@@ -86,7 +86,7 @@ export class HVItemRelations extends LitElement {
         white-space: nowrap;
       }
       .path {
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-secondary);
       }
       /* A check-out's note can be long; the label shrinks and elides rather than push the name out. */
@@ -97,7 +97,7 @@ export class HVItemRelations extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-size: 13px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text-secondary);
       }
       .qty.low {
@@ -131,15 +131,10 @@ export class HVItemRelations extends LitElement {
         margin: 0 0 4px;
       }
       .hint {
-        display: flex;
         align-items: center;
-        gap: 8px;
-        margin: 0 14px 12px;
-        padding: 10px 12px;
-        border-radius: 10px;
+        margin: 0 var(--hv-gutter) 12px;
         background: var(--hv-warn-bg, var(--hv-surface-raised));
         color: var(--hv-text);
-        font-size: 13.5px;
       }
       .hint svg {
         color: var(--hv-warn);
@@ -307,7 +302,7 @@ export class HVItemRelations extends LitElement {
               ? t('hv.relations.left', { count: it.quantity })
               : it.quantity
         }</span>
-        ${icon('chevronRight', 16)}
+        ${icon('chevronRight', ICON_SIZE.chevron)}
       </button>
     </li>`;
   }
@@ -345,7 +340,7 @@ export class HVItemRelations extends LitElement {
     if (!this._addOpen) return null;
     return html`<div class="add-menu">
       <button type="button" class="hv-pill outline lead" data-testid="relation-add-new" @click=${() => this._emit('add-inside')}>
-        ${icon('plus', 16)}${t('hv.relations.newInside')}
+        ${icon('plus', ICON_SIZE.add)}${t('hv.relations.newInside')}
       </button>
       <button type="button" class="hv-pill outline lead" data-testid="relation-add-existing" @click=${() => void this._startSearch('put')}>
         ${icon('box', 16)}${t('hv.relations.putInside')}
@@ -408,7 +403,7 @@ export class HVItemRelations extends LitElement {
           aria-expanded=${String(this._addOpen)}
           @click=${() => this._toggleAddMenu()}
         >
-          ${icon('plus', 16)}${t('hv.relations.add')}
+          ${icon('plus', ICON_SIZE.add)}${t('hv.relations.add')}
         </button>
       </header>
       ${this._renderAddMenu()} ${this._searching === 'put' ? this._renderSearch(item) : null}
@@ -424,7 +419,7 @@ export class HVItemRelations extends LitElement {
       <header>
         <h3 class="hv-label">${t('hv.relations.related')}</h3>
         <button type="button" class="hv-text-button inline" data-testid="relation-link" @click=${() => void this._startSearch('link')}>
-          ${icon('plus', 16)}${t('hv.relations.link')}
+          ${icon('plus', ICON_SIZE.add)}${t('hv.relations.link')}
         </button>
       </header>
       ${this._searching === 'link' ? this._renderSearch(item) : null}
@@ -441,7 +436,7 @@ export class HVItemRelations extends LitElement {
     return html`
       ${
         out
-          ? html`<p class="hint" data-testid="relation-out-with">
+          ? html`<p class="hv-notice hint" data-testid="relation-out-with">
             ${icon('alert', 18)}${
               out.checkout_note
                 ? t('hv.relations.outWithNote', { name: out.name, note: out.checkout_note })

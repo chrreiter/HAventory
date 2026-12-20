@@ -6,7 +6,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { Modal, modalChrome } from '../ui/modal';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import type { Store } from '../store/store';
 import './hv-organize-locations';
 import './hv-organize-statuses';
@@ -54,29 +54,16 @@ export class HVOrganizeDialog extends LitElement {
         border-radius: 0;
         box-shadow: none;
       }
-      .head {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 15px 20px 12px;
-      }
       :host([mobile]) .head {
-        padding: 6px 8px 6px 4px;
-        border-bottom: 1px solid var(--hv-divider);
+        border-bottom: 1px solid var(--hv-row-divider);
       }
       .head h2 {
-        margin: 0;
         flex: 1;
-        font-size: 18px;
-        font-weight: 500;
-      }
-      :host([mobile]) .head h2 {
-        font-size: 17px;
       }
       .tabs {
         display: flex;
-        border-bottom: 1px solid var(--hv-divider);
-        padding: 0 20px;
+        border-bottom: 1px solid var(--hv-row-divider);
+        padding: 0 var(--hv-gutter);
       }
       :host([mobile]) .tabs {
         padding: 0;
@@ -85,7 +72,7 @@ export class HVOrganizeDialog extends LitElement {
         border: none;
         background: none;
         padding: 8px 16px 10px;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text-secondary);
         border-bottom: 2px solid transparent;
       }
@@ -164,7 +151,7 @@ export class HVOrganizeDialog extends LitElement {
       ${this._modal.render(
         { label: t('hv.organize.title'), testid: 'organize-dialog', onClose: this._close },
         html`
-          <div class="head">
+          <div class="hv-sheet-head ${this.mobile ? 'bar' : ''} head">
             ${
               this.mobile
                 ? html`<button
@@ -173,11 +160,11 @@ export class HVOrganizeDialog extends LitElement {
                   aria-label=${t('hv.action.back')}
                   @click=${this._close}
                 >
-                  ${icon('arrowLeft', 21)}
+                  ${icon('arrowLeft', ICON_SIZE.close)}
                 </button>`
                 : null
             }
-            <h2>${t('hv.organize.title')}</h2>
+            <h2 class="hv-sheet-title">${t('hv.organize.title')}</h2>
             ${
               this.mobile
                 ? null
@@ -187,7 +174,7 @@ export class HVOrganizeDialog extends LitElement {
                   aria-label=${t('hv.action.close')}
                   @click=${this._close}
                 >
-                  ${icon('close', 20)}
+                  ${icon('close', ICON_SIZE.close)}
                 </button>`
             }
           </div>

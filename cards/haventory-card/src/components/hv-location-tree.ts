@@ -7,7 +7,7 @@ import type { TemplateResult } from 'lit';
 import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
 import { browseRow } from '../ui/browse-row';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import type { IconName } from '../ui/icons';
 import { groupRootsByArea, itemAreaIds, locationMatches } from '../store/location-tree';
 import { renderAreaChip } from '../ui/location-path';
@@ -39,7 +39,7 @@ function toggledSet(set: Set<string>, key: string): Set<string> {
 
 /** The leading slot of a row with nothing to disclose, holding the column. */
 const placeholderTwisty = () =>
-  html`<span class="twisty hv-browse-row-lead placeholder">${icon('chevronRight', 17)}</span>`;
+  html`<span class="twisty hv-browse-row-lead placeholder">${icon('chevronRight', ICON_SIZE.chevron)}</span>`;
 
 /** The desktop manage actions: testid, event, accessible name, title, glyph. */
 const MANAGE_ACTIONS: [
@@ -113,7 +113,7 @@ export class HVLocationTree extends LitElement {
       }
       .count {
         flex: none;
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
       }
       .row.selected .count {
@@ -124,7 +124,7 @@ export class HVLocationTree extends LitElement {
         border: none;
         background: none;
         padding: 0 2px;
-        font: 400 12px var(--hv-font);
+        font: 400 var(--hv-font-meta) var(--hv-font);
         color: var(--hv-primary-dark);
         /* WCAG 2.2's 24px pointer target. */
         display: inline-flex;
@@ -202,7 +202,7 @@ export class HVLocationTree extends LitElement {
       /* A host whose empty lists sit deeper than 12px sets --hv-tree-empty-indent. */
       .empty {
         padding: 10px 12px 10px var(--hv-tree-empty-indent, 12px);
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       /* The empty tree's offer to create a first location. */
@@ -506,7 +506,7 @@ export class HVLocationTree extends LitElement {
                     this._emit('more-location', { locationId: node.id, node });
                   }}
                 >
-                  ${icon('dotsVertical', 17)}
+                  ${icon('dotsVertical', ICON_SIZE.row)}
                 </button>
               </span>`
               : null
@@ -726,7 +726,7 @@ export class HVLocationTree extends LitElement {
           this._openCreate(target);
         }}
       >
-        ${icon('plus', 16)}
+        ${icon('plus', ICON_SIZE.add)}
       </button>
     </span>`;
   }
@@ -736,7 +736,7 @@ export class HVLocationTree extends LitElement {
     if (this._creating?.key !== TOP_TARGET.key) {
       return html`<div class="create">
         <button class="hv-dashed" data-testid="tree-create" @click=${() => this._openCreate(TOP_TARGET)}>
-          ${icon('plus', 15)} ${t('hv.tree.newLocation')}
+          ${icon('plus', ICON_SIZE.add)} ${t('hv.tree.newLocation')}
         </button>
       </div>`;
     }

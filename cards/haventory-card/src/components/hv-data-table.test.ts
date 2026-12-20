@@ -1165,7 +1165,7 @@ describe('hv-data-table: selection mode', () => {
     const css = componentCss('hv-data-table');
     expect(css).toMatch(/\.head button\.sort \{[^}]*border: none/);
     expect(css).toMatch(/\.box \{[^}]*border: 1\.5px solid var\(--hv-text-tertiary\)/);
-    expect(css).toMatch(/\.box\.on, \.box\.mixed \{[^}]*background: var\(--hv-primary-dark\)/);
+    expect(css).toMatch(/\.box\.on, \.box\.mixed \{[^}]*background: var\(--hv-primary\)/);
 
     const el = await mount([{ id: '1' }], { selectable: true });
     for (const b of all(el, '[data-testid="table-sort"]')) expect(b.classList.contains('sort')).toBe(true);

@@ -24,18 +24,18 @@ export const loadFailureStyles = css`
     text-align: center;
   }
   .load-failed-headline {
-    font-size: 14px;
+    font-size: var(--hv-font-body-lg);
     font-weight: 500;
   }
   .load-failed-reload {
     min-height: 36px;
     padding: 7px 14px;
     border: none;
-    border-radius: 999px;
+    border-radius: var(--hv-radius-chip);
     background: var(--hv-primary);
     color: var(--hv-text-on-primary);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--hv-font-body);
     font-weight: 500;
     cursor: pointer;
   }

@@ -4,7 +4,7 @@ import { ref } from 'lit/directives/ref.js';
 import { t } from '../i18n';
 import { describeFailure } from '../components/hv-bulk-bar';
 import type { BulkFailure } from '../store/types';
-import { icon } from './icons';
+import { icon, ICON_SIZE } from './icons';
 import type { IconName } from './icons';
 import { counted } from './plural';
 
@@ -12,7 +12,7 @@ import { counted } from './plural';
  * The chevron `.hv-select` draws over a `select.control`, the size the picker
  * triggers beside it draw. It goes after the select in the wrapper.
  */
-export const selectChevron = () => html`<span class="chevron">${icon('chevronDown', 15)}</span>`;
+export const selectChevron = () => html`<span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}</span>`;
 
 /**
  * What the organize dialog's three tab elements share: the toolbar, the
@@ -38,7 +38,7 @@ export const organizeTab = css`
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 14px 20px 10px;
+    padding: 14px var(--hv-gutter) 10px;
   }
   .hv-search {
     background: var(--hv-input-bg);
@@ -51,7 +51,7 @@ export const organizeTab = css`
   .toolbar-count {
     flex: none;
     white-space: nowrap;
-    font-size: 12.5px;
+    font-size: var(--hv-font-meta);
     color: var(--hv-text-secondary);
   }
   /* A phone row is too narrow for three parts: the field takes a row. */
@@ -84,7 +84,7 @@ export const organizeTab = css`
     border: none;
     background: none;
     color: var(--hv-primary-dark);
-    font: 400 12px var(--hv-font);
+    font: 400 var(--hv-font-meta) var(--hv-font);
     padding: 0;
     white-space: nowrap;
     flex: none;
@@ -119,7 +119,7 @@ export const organizeTab = css`
   .expander {
     background: var(--hv-row-hover);
     border-left: 3px solid var(--hv-primary);
-    border-radius: 0 10px 10px 0;
+    border-radius: 0 var(--hv-radius-box) var(--hv-radius-box) 0;
     padding: 12px 14px 14px;
     margin: 0 0 6px 8px;
     display: grid;
@@ -133,7 +133,7 @@ export const organizeTab = css`
     border: 1px solid var(--hv-input-border);
     border-radius: var(--hv-radius-input);
     padding: 9px 11px;
-    font: 400 13.5px var(--hv-font);
+    font: 400 var(--hv-font-body) var(--hv-font);
     color: var(--hv-text);
     text-align: left;
     display: flex;
@@ -142,7 +142,7 @@ export const organizeTab = css`
   }
   :host([mobile]) .control {
     min-height: 46px;
-    font-size: 15px;
+    font-size: var(--hv-font-body-lg);
   }
   .control.grow {
     flex: 1;
@@ -207,7 +207,7 @@ export const organizeTab = css`
     border-radius: var(--hv-radius-input);
     background: var(--hv-warn-bg);
     color: var(--hv-warn-deep);
-    font-size: 12.5px;
+    font-size: var(--hv-font-meta);
     line-height: 1.5;
   }
   .guard-mark {
@@ -216,7 +216,7 @@ export const organizeTab = css`
   }
   .track {
     height: 6px;
-    border-radius: 999px;
+    border-radius: var(--hv-radius-chip);
     background: var(--hv-divider);
     overflow: hidden;
   }
@@ -232,10 +232,10 @@ export const organizeTab = css`
     border-radius: var(--hv-radius-input);
     background: var(--hv-error-bg);
     color: var(--hv-error-deep);
-    font-size: 12.5px;
+    font-size: var(--hv-font-meta);
   }
   .note {
-    font-size: 11.5px;
+    font-size: var(--hv-font-caption);
     color: var(--hv-text-tertiary);
     line-height: 1.5;
   }
@@ -251,7 +251,7 @@ export const organizeTab = css`
     background: none;
     color: var(--hv-text);
     padding: 13px 4px;
-    font: 400 14.5px var(--hv-font);
+    font: 400 var(--hv-font-body-lg) var(--hv-font);
     text-align: left;
   }
   .sheet-actions button.danger {
@@ -308,7 +308,7 @@ export function renderToolbar(opts: {
     }
     <span class="toolbar-count" data-testid=${opts.countTestid}>${opts.count}</span>
     <button class="hv-pill" data-testid=${opts.newTestid} @click=${opts.onNew}>
-      ${icon('plus', 15)}${opts.newLabel}
+      ${icon('plus', ICON_SIZE.add)}${opts.newLabel}
     </button>
   </div>`;
 }

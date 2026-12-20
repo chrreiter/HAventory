@@ -9,7 +9,7 @@ import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { chip, tagLabel } from '../ui/chip';
 import { locationPathParts, pathLabel } from '../ui/location-path';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { LocationPicker } from '../ui/location-picker';
 import { counted } from '../ui/plural';
 import { activeFilterCount, defaultFilters } from '../store/store';
@@ -118,7 +118,7 @@ export class HVFilterPanel extends LitElement {
         background: transparent;
         border: none;
         border-radius: 0;
-        padding: 14px 16px;
+        padding: 14px var(--hv-gutter);
         gap: 16px;
       }
       .group {
@@ -141,12 +141,12 @@ export class HVFilterPanel extends LitElement {
         border-style: dashed;
       }
       .hint {
-        font-size: 11px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
       }
       /* Chip-sized: a select or date never triggers iOS zoom. */
       .field {
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
       }
       /* Chip height on a desk, where it shares a row with chips. */
       :host(:not([mobile])) .field {
@@ -154,7 +154,7 @@ export class HVFilterPanel extends LitElement {
       }
       :host([mobile]) .field {
         width: 100%;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
       }
       /* Except a free-text box: 16px stops iOS zooming the page on focus. */
       :host([mobile]) .field input[type='search'] {
@@ -272,9 +272,9 @@ export class HVFilterPanel extends LitElement {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        border-top: 1px solid var(--hv-divider);
+        border-top: 1px solid var(--hv-row-divider);
         padding-top: 10px;
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
       }
       .tree-holder {
@@ -427,7 +427,7 @@ export class HVFilterPanel extends LitElement {
             triggerClass: `hv-chip toggle lg chip ${f.locationIds.length ? 'on' : ''}`,
             testid: 'filter-location',
             holderId: LOCATION_TREE_ID,
-            trigger: html`${icon('mapMarker', 14)}${label}${icon('chevronDown', 14)}`,
+            trigger: html`${icon('mapMarker', 14)}${label}${icon('chevronDown', ICON_SIZE.chevron)}`,
           })}
           <label class="hv-field field select-field ${f.areaId ? 'on' : ''}" data-testid="filter-area">
             <span class="hv-sr-only">${t('hv.filter.area')}</span>
@@ -440,7 +440,7 @@ export class HVFilterPanel extends LitElement {
                 (a) => html`<option value=${a.id} ?selected=${f.areaId === a.id}>${a.name}</option>`,
               )}
             </select>
-            <span class="chevron">${icon('chevronDown', 14)}</span>
+            <span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}</span>
           </label>
           ${this._renderCheckbox(
             t('hv.filter.includeSubtree'),
@@ -731,7 +731,7 @@ export class HVFilterPanel extends LitElement {
                 </option>`,
               )}
             </select>
-            <span class="chevron">${icon('chevronDown', 14)}</span>
+            <span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}</span>
           </label>
           <span class="hv-segmented" role="radiogroup" aria-label=${t('hv.filter.sortDirection')}>
             ${(['desc', 'asc'] as const).map(

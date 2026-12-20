@@ -10,7 +10,7 @@ import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
 import { searchBox } from '../ui/filter-chrome';
 import { LocationPicker } from '../ui/location-picker';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { counted } from '../ui/plural';
 import { AREAS_NOT_LOADED, areaChangePreview, areaNameById } from '../ui/area';
 import type { AreaChangePreview } from '../ui/area';
@@ -443,7 +443,7 @@ export class HVOrganizeLocations extends LitElement {
                 holderId: LOC_PARENT_TREE_ID,
                 trigger: html`${icon('mapMarker', 15)}<span class="value"
                     >${this._parentLabel(parent, areas)}</span
-                  >${icon('chevronDown', 15)}`,
+                  >${icon('chevronDown', ICON_SIZE.chevron)}`,
               },
               () => html`<hv-location-tree
                 data-testid="location-parent-tree"
@@ -581,7 +581,7 @@ export class HVOrganizeLocations extends LitElement {
           holderId: MERGE_TARGET_TREE_ID,
           trigger: html`${icon(picked?.kind === 'area' ? 'home' : 'mapMarker', 15)}<span class="value"
               >${targetName ?? t('hv.organize.mergeIntoPlaceholder')}</span
-            >${icon('chevronDown', 15)}`,
+            >${icon('chevronDown', ICON_SIZE.chevron)}`,
         })}
       </div>
       ${this._mergePicker.renderHolder(

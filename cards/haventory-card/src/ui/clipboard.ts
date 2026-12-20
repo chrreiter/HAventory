@@ -119,7 +119,7 @@ export const idRow = css`
   .id-row code {
     min-width: 0;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11.5px;
+    font-size: var(--hv-font-caption);
     color: var(--hv-text-secondary);
     overflow-wrap: anywhere;
     -webkit-user-select: all;

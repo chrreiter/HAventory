@@ -7,7 +7,7 @@ import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { editorFields, selectChevron } from '../ui/editor-fields';
 import { chip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { isOverdue, relativeTime } from '../ui/relative-time';
 import { checkedOutText } from '../ui/row-chrome';
 import { onDayChange } from '../ui/day-clock';
@@ -89,10 +89,10 @@ export class HVItemEditor extends LitElement {
         display: flex;
         align-items: center;
         gap: 10px;
-        padding: 12px 18px 4px;
+        padding: 12px var(--hv-gutter) 4px;
       }
       .head .name {
-        font-size: 15px;
+        font-size: var(--hv-font-body-lg);
         font-weight: 500;
         color: var(--hv-primary-darker);
         overflow: hidden;
@@ -110,12 +110,12 @@ export class HVItemEditor extends LitElement {
         display: grid;
         grid-template-columns: minmax(0, 1fr) 140px 160px;
         gap: 12px;
-        padding: 8px 18px 14px;
+        padding: 8px var(--hv-gutter) 14px;
       }
       :host([mobile]) .grid {
         grid-template-columns: 1fr;
         gap: 14px;
-        padding: 14px 16px;
+        padding-top: 14px;
       }
       /* Two sections that keep the grid's own gap between them. */
       .attachments {
@@ -182,13 +182,13 @@ export class HVItemEditor extends LitElement {
         border: none;
         background: none;
         padding: 9px 0;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text);
       }
       .switch {
         width: 34px;
         height: 18px;
-        border-radius: 999px;
+        border-radius: var(--hv-radius-chip);
         background: var(--hv-divider);
         position: relative;
         flex: none;
@@ -212,7 +212,7 @@ export class HVItemEditor extends LitElement {
         transform: translateX(16px);
       }
       .custom {
-        border-top: 1px solid var(--hv-divider);
+        border-top: 1px solid var(--hv-row-divider);
         padding-top: 12px;
         display: grid;
         gap: 8px;
@@ -315,13 +315,9 @@ export class HVItemEditor extends LitElement {
         bottom: -14px;
         z-index: 1;
         background: var(--hv-surface);
-        margin: 0 -18px;
-        padding: 10px 18px 14px;
+        margin: 0 calc(-1 * var(--hv-gutter));
+        padding: 10px var(--hv-gutter) 14px;
         border-top: 1px solid var(--hv-row-divider);
-      }
-      :host([mobile]) .actions-cell {
-        margin: 0 -16px;
-        padding: 10px 16px 14px;
       }
       /* On a spacer, not the hint, which a phone drops. */
       .actions .spacer {
@@ -347,7 +343,7 @@ export class HVItemEditor extends LitElement {
         background: var(--hv-primary);
         color: var(--hv-text-on-primary);
         padding: 8px 20px;
-        font: 500 13px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
       }
       .save[disabled] {
         opacity: 0.5;
@@ -697,7 +693,7 @@ export class HVItemEditor extends LitElement {
               title=${t('hv.editor.removeField')}
               @click=${() => this._patch({ customFields: rows.filter((r) => r.id !== row.id) })}
             >
-              ${icon('close', 16)}
+              ${icon('close', ICON_SIZE.remove)}
             </button>
             ${error ? html`<span class="field-error" data-testid="editor-cf-error">${error}</span>` : null}
           </div>`;
@@ -707,7 +703,7 @@ export class HVItemEditor extends LitElement {
           data-testid="editor-cf-add"
           @click=${() => this._patch({ customFields: [...rows, newCustomFieldRow()] })}
         >
-          ${icon('plus', 15)}${t('hv.editor.addField')}
+          ${icon('plus', ICON_SIZE.add)}${t('hv.editor.addField')}
         </button>
         ${
           unusedKeys.length
@@ -832,7 +828,7 @@ export class HVItemEditor extends LitElement {
           this.noHeader
             ? null
             : html`<div class="head">
-              ${icon('chevronDown', 18)}
+              ${icon('chevronDown', ICON_SIZE.chevron)}
               <span class="name" data-testid="editor-heading">
                 ${
                   creating
@@ -871,7 +867,7 @@ export class HVItemEditor extends LitElement {
                 aria-label=${t('hv.editor.close')}
                 @click=${this._requestCancel}
               >
-                ${icon('close', 18)}
+                ${icon('close', ICON_SIZE.close)}
               </button>
             </div>`
         }

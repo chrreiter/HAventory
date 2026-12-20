@@ -8,7 +8,7 @@ import { isRecoverableConflict, renderErrorBanner } from './ui/banners';
 import type { BannerHooks } from './ui/banners';
 import { editorErrorText } from './ui/editor-error';
 import { HostState } from './ui/host-state';
-import { icon } from './ui/icons';
+import { icon, ICON_SIZE } from './ui/icons';
 import type { ConfirmDiscard } from './ui/discard';
 import type { MediaBindings } from './ui/media';
 import type { RelationBindings } from './ui/relations';
@@ -588,7 +588,7 @@ export class ItemWorkspace implements ReactiveController {
           aria-label=${t('hv.action.dismiss')}
           @click=${() => this.ui.set({ deletedElsewhere: null })}
         >
-          ${icon('close', 16)}
+          ${icon('close', ICON_SIZE.close)}
         </button>
       </hv-banner>
     </div>`;

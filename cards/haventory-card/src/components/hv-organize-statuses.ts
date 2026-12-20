@@ -7,7 +7,7 @@ import { ref } from 'lit/directives/ref.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { counted } from '../ui/plural';
 import {
   DEFAULT_STATUS,
@@ -98,7 +98,7 @@ export class HVOrganizeStatuses extends LitElement {
       }
       /* The stored slug, muted; a title attribute carries one that elides. */
       .status-slug {
-        font: 400 12px var(--hv-font);
+        font: 400 var(--hv-font-meta) var(--hv-font);
         color: var(--hv-text-tertiary);
         white-space: nowrap;
         min-width: 0;
@@ -147,7 +147,7 @@ export class HVOrganizeStatuses extends LitElement {
       }
       /* Stands in for a glyph this bundle does not carry. */
       .swatch .letters {
-        font: 600 12px var(--hv-font);
+        font: 600 var(--hv-font-meta) var(--hv-font);
       }
       .glyph {
         display: inline-grid;
@@ -232,13 +232,8 @@ export class HVOrganizeStatuses extends LitElement {
       }
       /* A step softer than .failure: the household may go ahead regardless. */
       .hint {
-        display: flex;
-        gap: 8px;
-        padding: 9px 11px;
-        border-radius: var(--hv-radius-input);
         background: var(--hv-warn-bg);
         color: var(--hv-warn-deep);
-        font-size: 12.5px;
       }
     `,
   ];
@@ -446,7 +441,7 @@ export class HVOrganizeStatuses extends LitElement {
                   title=${t('hv.action.edit')}
                   @click=${() => this._startStatusEdit(d.slug)}
                 >
-                  ${icon('pencil', 16)}
+                  ${icon('pencil', ICON_SIZE.row)}
                 </button>
                 ${
                   isDefault
@@ -520,7 +515,7 @@ export class HVOrganizeStatuses extends LitElement {
         </label>
         ${
           duplicate
-            ? html`<div class="hint" data-testid="status-duplicate-hint">
+            ? html`<div class="hv-notice hint" data-testid="status-duplicate-hint">
               ${t('hv.organize.statusDuplicate', { label: duplicate })}
             </div>`
             : null
@@ -561,7 +556,7 @@ export class HVOrganizeStatuses extends LitElement {
         </div>
         ${
           custom
-            ? html`<div class="hint" data-testid="status-color-custom-hint">
+            ? html`<div class="hv-notice hint" data-testid="status-color-custom-hint">
               ${t('hv.organize.customColourHint', { hex: custom })}
             </div>`
             : null

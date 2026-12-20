@@ -3,7 +3,7 @@ import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { t } from '../i18n';
 import { showingCount } from '../ui/plural';
 import { ResponsiveController } from '../ui/responsive';
@@ -91,21 +91,18 @@ export class HVCardShell extends LitElement {
         display: flex;
         align-items: center;
         gap: 10px;
-        padding: 14px 16px 10px;
+        padding: 14px var(--hv-gutter) 10px;
       }
       .title {
         /* Keeps the actions right-aligned before the badges load. */
         flex: 1;
         min-width: 0;
-        font-size: 20px;
+        font-size: var(--hv-font-heading);
         font-weight: 400;
         margin: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-      }
-      :host([mobile]) .title {
-        font-size: 19px;
       }
       .badges {
         display: flex;
@@ -130,13 +127,13 @@ export class HVCardShell extends LitElement {
       :host([mobile]) .badge {
         min-height: var(--hv-tap-min, auto);
         padding: 0 14px;
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
       }
       .search-row {
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 4px 16px 10px;
+        padding: 4px var(--hv-gutter) 10px;
       }
       /* ui/filter-chrome gives the box its shape; this is the card's fill and ink. */
       .search {
@@ -172,7 +169,7 @@ export class HVCardShell extends LitElement {
         border: 1.5px solid var(--hv-surface);
       }
       .chips-row {
-        padding: 0 16px 10px;
+        padding: 0 var(--hv-gutter) 10px;
       }
       /* The open panel and the list split the room the frame leaves, the panel
          taking no more than its own height, and each scrolls inside its share,
@@ -190,21 +187,22 @@ export class HVCardShell extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 9px 16px;
+        padding: 9px var(--hv-gutter);
         border-top: 1px solid var(--hv-row-divider);
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       .sheet-footer {
         display: flex;
         gap: 10px;
-        padding: 12px 16px 18px;
+        padding: 12px var(--hv-gutter) 18px;
       }
       .sheet-footer .apply {
         flex: 1;
       }
+      /* Under the bottom sheet's handle, which is its top inset. */
       .sheet-head {
-        padding: 6px 16px 10px;
+        padding-top: 6px;
       }
     `,
   ];
@@ -467,7 +465,7 @@ export class HVCardShell extends LitElement {
           title=${t('hv.card.addItem')}
           @click=${this._addItem}
         >
-          ${icon('plus', 16)}${mobile ? null : t('hv.card.addShort')}
+          ${icon('plus', ICON_SIZE.add)}${mobile ? null : t('hv.card.addShort')}
         </button>
         <hv-overflow-menu
           .entries=${this.cardMenuEntries}
@@ -617,8 +615,8 @@ export class HVCardShell extends LitElement {
             data-testid="add-sheet"
             @cancel=${() => this._workspace.startEdit(null)}
           >
-            <div class="hv-sheet-head sheet-head">
-              <span class="heading">${t('hv.editor.heading.new')}</span>
+            <div class="hv-sheet-head filters sheet-head">
+              <span class="hv-sheet-title">${t('hv.editor.heading.new')}</span>
               <button
                 class="hv-icon-button"
                 style="margin-left:auto"
@@ -626,7 +624,7 @@ export class HVCardShell extends LitElement {
                 aria-label=${t('hv.action.close')}
                 @click=${() => this._workspace.startEdit(null)}
               >
-                ${icon('close', 18)}
+                ${icon('close', ICON_SIZE.close)}
               </button>
             </div>
             ${

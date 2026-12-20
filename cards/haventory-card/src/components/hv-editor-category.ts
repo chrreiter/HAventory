@@ -36,8 +36,8 @@ export class HVEditorCategory extends LitElement {
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        width: 26px;
-        height: 26px;
+        width: 28px;
+        height: 28px;
         border: none;
         border-radius: 50%;
         background: none;
@@ -60,7 +60,7 @@ export class HVEditorCategory extends LitElement {
         border: none;
         background: none;
         text-align: left;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text);
         padding: 7px 12px;
         border-radius: var(--hv-radius-input);

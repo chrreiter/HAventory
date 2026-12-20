@@ -72,7 +72,7 @@ export class HVFullView extends LitElement {
       .backdrop {
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.4);
+        background: var(--hv-scrim);
       }
       .shell {
         position: fixed;
@@ -113,9 +113,9 @@ export class HVFullView extends LitElement {
         padding-bottom: 0;
       }
       .honesty {
-        padding: 10px 20px;
+        padding: 10px var(--hv-gutter-page);
         border-bottom: 1px solid var(--hv-row-divider);
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       .spacer {
@@ -141,15 +141,9 @@ export class HVFullView extends LitElement {
           --hv-tap-min: 44px;
           --hv-input-font: 16px;
         }
-        /*
-         * The panel pads its own sides by 16px when mobile, on top of the
-         * holder's 20px, which left its content 16px right of the heading and
-         * the divider above it. The scroll box reaches back over that 16px, so
-         * the content starts at the heading's edge and the applied chip's ring
-         * (it draws 3px outside its box) still has room inside the box.
-         */
+        /* Undoes the mobile panel's own gutter, so its content aligns with the heading. */
         .panel-scroll {
-          margin-inline: -16px;
+          margin-inline: calc(-1 * var(--hv-gutter));
         }
       }
       .main {
@@ -162,7 +156,7 @@ export class HVFullView extends LitElement {
         display: flex;
         align-items: center;
         gap: 10px;
-        padding: 12px 20px;
+        padding: 12px var(--hv-gutter-page);
         flex-wrap: wrap;
       }
       .context-actions {
@@ -173,7 +167,7 @@ export class HVFullView extends LitElement {
         margin-left: auto;
       }
       .crumb {
-        font-size: 13px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text-secondary);
         min-width: 0;
       }
@@ -190,13 +184,13 @@ export class HVFullView extends LitElement {
         display: grid;
         justify-items: center;
         gap: 10px;
-        padding: 12px 16px 24px;
+        padding: 12px var(--hv-gutter) 24px;
         text-align: center;
         color: var(--hv-text-secondary);
-        font-size: 13px;
+        font-size: var(--hv-font-body);
       }
       .empty .headline {
-        font-size: 14px;
+        font-size: var(--hv-font-body-lg);
         font-weight: 500;
         color: var(--hv-text);
       }
@@ -212,7 +206,7 @@ export class HVFullView extends LitElement {
        * column, leaving the context bar and footer (116px) their room.
        */
       .panel-holder {
-        padding: 0 20px 12px;
+        padding: 0 var(--hv-gutter-page) 12px;
         display: flex;
         flex-direction: column;
         flex: none;
@@ -252,9 +246,9 @@ export class HVFullView extends LitElement {
         white-space: nowrap;
       }
       .footer {
-        padding: 10px 20px;
+        padding: 10px var(--hv-gutter-page);
         border-top: 1px solid var(--hv-row-divider);
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       .sentinel {
@@ -277,8 +271,8 @@ export class HVFullView extends LitElement {
       /* The form stays open on a row that no longer matches the filter. */
       .pinned-hint {
         margin: 0;
-        padding: 6px 16px;
-        font-size: 12px;
+        padding: 6px var(--hv-gutter);
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
       }
     `,

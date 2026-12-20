@@ -5,8 +5,8 @@ import { hostTokens } from './host-tokens';
  * Design tokens. Each binds the HA theme variable first, with a fallback; those
  * with no HA equivalent carry a `light-dark()` pair, resolved by the
  * `color-scheme` the host publishes (`ui/theme.ts`), not by the OS preference.
- * The surface, text, divider, primary, the ink on it, card radius and font are
- * `hostTokens`.
+ * The surface, text, divider, primary, the ink on it, card radius, font, type
+ * scale and gutters are `hostTokens`.
  *
  * Usage: `static styles = [tokens, css\`...\`]`; it only declares `:host` properties.
  */
@@ -22,7 +22,7 @@ export const tokens = css`
     --hv-text-secondary: var(--secondary-text-color, light-dark(#727272, #9b9b9b));
     --hv-text-tertiary: light-dark(#9e9e9e, #7d7d7d);
 
-    /* Lines */
+    /* --hv-divider: control outlines and surface edges. --hv-row-divider: lines within a surface. */
     --hv-row-divider: light-dark(#ededed, #2e2e2e);
 
     /* Primary / accent */
@@ -30,6 +30,7 @@ export const tokens = css`
     --hv-primary-darker: light-dark(#0277bd, #4fc3f7);
     /* The same in both themes, because it carries white ink: the app bar is primary-coloured in both. */
     --hv-primary-strong: #0277bd;
+    --hv-on-primary-strong: #fff;
     --hv-primary-tint: light-dark(#e3f4fd, rgba(3, 169, 244, 0.16));
     /* Ink on --hv-primary-tint: --hv-primary-darker reaches only 4.26:1 there. */
     --hv-on-primary-tint: light-dark(#01579b, #4fc3f7);
@@ -103,8 +104,10 @@ export const tokens = css`
     --hv-radius-panel: 12px;
     --hv-radius-dialog: 14px;
     --hv-radius-input: 8px;
+    /* An inset box: a grouped list, a menu, a hint. */
+    --hv-radius-box: 10px;
     --hv-radius-chip: 999px;
-    --hv-chip-font-size: 11.5px;
+    --hv-chip-font-size: var(--hv-font-caption);
     --hv-chip-padding: 2px 8px;
     --hv-radius-sheet: 20px;
     /* Roughly HA's own more-info dialog. */
@@ -186,7 +189,7 @@ export const base = css`
     border-radius: var(--hv-radius-chip);
     border: 1px solid transparent;
     padding: 0 14px;
-    font: 500 13px var(--hv-font);
+    font: 500 var(--hv-font-body) var(--hv-font);
     white-space: nowrap;
     background: var(--hv-primary);
     color: var(--hv-text-on-primary);
@@ -236,7 +239,7 @@ export const base = css`
   .hv-pill.large {
     min-height: 48px;
     padding: 0 20px;
-    font-size: 14.5px;
+    font-size: var(--hv-font-body-lg);
   }
 
   /* Dashed: adds something optional that is not there yet. */
@@ -252,7 +255,7 @@ export const base = css`
     color: var(--hv-primary-dark);
     border-radius: var(--hv-radius-input);
     padding: 0 12px;
-    font: 500 12.5px var(--hv-font);
+    font: 500 var(--hv-font-meta) var(--hv-font);
   }
   .hv-dashed:hover {
     background: var(--hv-hover-overlay);
@@ -269,7 +272,7 @@ export const base = css`
     background: none;
     border: none;
     color: var(--hv-primary-dark);
-    font: 500 13.5px var(--hv-font);
+    font: 500 var(--hv-font-body) var(--hv-font);
     padding: 0 12px;
     border-radius: var(--hv-radius-input);
     white-space: nowrap;
@@ -286,7 +289,7 @@ export const base = css`
   }
   .hv-text-button.large {
     min-height: 48px;
-    font-size: 14.5px;
+    font-size: var(--hv-font-body-lg);
   }
   /* Padding moves into the gutter, so the text aligns with its column. */
   .hv-text-button.inline {
@@ -297,7 +300,7 @@ export const base = css`
     min-height: 0;
     padding: 0;
     gap: 4px;
-    font-size: 12.5px;
+    font-size: var(--hv-font-meta);
   }
   .hv-text-button.compact:hover {
     background: none;
@@ -360,7 +363,7 @@ export const base = css`
     background: none;
     color: var(--hv-chip-text);
     padding: 4px 12px;
-    font: 400 11.5px var(--hv-font);
+    font: 400 var(--hv-font-caption) var(--hv-font);
     min-height: var(--hv-tap-min, auto);
   }
   .hv-segmented button.on {
@@ -370,11 +373,46 @@ export const base = css`
   }
 
   .hv-label {
-    font-size: 11px;
+    font-size: var(--hv-font-caption);
     font-weight: 500;
     letter-spacing: 0.5px;
     text-transform: uppercase;
     color: var(--hv-text-secondary);
+  }
+
+  /* Notice: a hint or warning box; the host sets its tone. */
+  .hv-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--hv-radius-box);
+    font-size: var(--hv-font-meta);
+    line-height: 1.5;
+  }
+
+  /* Sheet header: a sheet's, dialog's or panel's title row. */
+  .hv-sheet-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px var(--hv-gutter) 10px;
+  }
+  /* Title over a line of explanation. */
+  .hv-sheet-head.stack {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+  }
+  /* Led by a back or close button, whose box is the inset. */
+  .hv-sheet-head.bar {
+    padding: 6px 8px 6px 4px;
+  }
+  .hv-sheet-title {
+    margin: 0;
+    min-width: 0;
+    font: 500 var(--hv-font-title) var(--hv-font);
+    color: var(--hv-text);
   }
 
   /* Field: an input or select (.hv-input), or a box holding one (.hv-field). */
@@ -421,7 +459,7 @@ export const base = css`
   /* A facet's count, dimmed by opacity so it keeps the ink around it, a status tone included. */
   .hv-tally {
     flex: none;
-    font-size: 11.5px;
+    font-size: var(--hv-font-caption);
     opacity: 0.65;
   }
 

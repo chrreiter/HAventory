@@ -10,7 +10,7 @@ import { tokens, base } from '../ui/tokens';
 import { chip, tagLabel } from '../ui/chip';
 import { searchBox } from '../ui/filter-chrome';
 import { Picker } from '../ui/picker';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { counted } from '../ui/plural';
 import { closestMatch } from '../ui/fuzzy';
 import { describeRewrite, filterForValue, rewriteOps } from '../ui/value-rewrite';
@@ -56,7 +56,7 @@ export class HVOrganizeValues extends LitElement {
     organizeTab,
     css`
       .draft-note {
-        font: 400 12px var(--hv-font);
+        font: 400 var(--hv-font-meta) var(--hv-font);
         color: var(--hv-text-tertiary);
         font-style: italic;
       }
@@ -73,14 +73,14 @@ export class HVOrganizeValues extends LitElement {
         border: none;
         background: none;
         text-align: left;
-        font: 400 13.5px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text);
         padding: 7px 12px;
         border-radius: var(--hv-radius-input);
       }
       :host([mobile]) .option {
         min-height: var(--hv-tap-min, 44px);
-        font-size: 15px;
+        font-size: var(--hv-font-body-lg);
       }
       .option .label {
         flex: 1;
@@ -99,14 +99,14 @@ export class HVOrganizeValues extends LitElement {
       }
       .option-empty {
         padding: 8px 12px;
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       .empty {
-        padding: 24px 10px;
+        padding: 32px var(--hv-gutter);
         text-align: center;
-        color: var(--hv-text-tertiary);
-        font-size: 13px;
+        color: var(--hv-text-secondary);
+        font-size: var(--hv-font-body);
       }
     `,
   ];
@@ -273,7 +273,7 @@ export class HVOrganizeValues extends LitElement {
       holderId: MERGE_VALUE_LIST_ID,
       trigger: html`<span class="value"
           >${picked ? this._valueText(picked) : t('hv.organize.mergeIntoPlaceholder')}</span
-        >${icon('chevronDown', 15)}`,
+        >${icon('chevronDown', ICON_SIZE.chevron)}`,
     });
   }
 
@@ -560,7 +560,7 @@ export class HVOrganizeValues extends LitElement {
                             this._sheetValue = v.value;
                           }}
                         >
-                          ${icon('dotsVertical', 17)}
+                          ${icon('dotsVertical', ICON_SIZE.row)}
                         </button>`
                           : html`
                           <button
@@ -570,7 +570,7 @@ export class HVOrganizeValues extends LitElement {
                             title=${t('hv.action.rename')}
                             @click=${() => this._startValueEdit(v.value, 'rename')}
                           >
-                            ${icon('pencil', 16)}
+                            ${icon('pencil', ICON_SIZE.row)}
                           </button>
                           <button
                             class="hv-icon-button sm"

@@ -5,7 +5,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { onDayChange } from '../ui/day-clock';
 import { formatDate, relativeTime } from '../ui/relative-time';
 import { customFieldLabel } from '../ui/field-label';
@@ -89,19 +89,13 @@ export class HVDetailSheet extends LitElement {
       :host {
         display: block;
       }
-      .bar {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 8px 6px 4px;
-      }
       .bar.edit {
         border-bottom: 1px solid var(--hv-row-divider);
       }
       .bar .crumb {
         flex: 1;
         min-width: 0;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text-secondary);
         overflow: hidden;
       }
@@ -113,8 +107,6 @@ export class HVDetailSheet extends LitElement {
       }
       .bar .heading {
         flex: 1;
-        font-size: 16px;
-        font-weight: 500;
       }
       .bar .back {
         display: inline-flex;
@@ -129,11 +121,11 @@ export class HVDetailSheet extends LitElement {
         white-space: nowrap;
       }
       .title {
-        padding: 2px 18px 10px;
+        padding: 2px var(--hv-gutter) 10px;
       }
       .title h2 {
         margin: 0;
-        font-size: 22px;
+        font-size: var(--hv-font-heading);
         font-weight: 500;
         line-height: 1.25;
       }
@@ -151,7 +143,7 @@ export class HVDetailSheet extends LitElement {
       .hero {
         margin: 0 14px 14px;
         background: var(--hv-surface-raised);
-        border-radius: 14px;
+        border-radius: var(--hv-radius-dialog);
         padding: 16px;
         display: flex;
         align-items: center;
@@ -165,7 +157,7 @@ export class HVDetailSheet extends LitElement {
         flex: 0 0 100%;
         margin: 0;
         text-align: center;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
         line-height: 1.4;
         color: var(--hv-text-secondary);
       }
@@ -197,7 +189,7 @@ export class HVDetailSheet extends LitElement {
       }
       .hero .qty {
         /* The item name's size: the biggest number without out-shouting it. */
-        font-size: 22px;
+        font-size: var(--hv-font-heading);
         font-weight: 500;
         line-height: 1;
       }
@@ -205,8 +197,8 @@ export class HVDetailSheet extends LitElement {
         color: var(--hv-warn);
       }
       .description {
-        padding: 0 18px 12px;
-        font-size: 13.5px;
+        padding: 0 var(--hv-gutter) 12px;
+        font-size: var(--hv-font-body);
         line-height: 1.55;
         color: var(--hv-text-secondary);
       }
@@ -222,9 +214,9 @@ export class HVDetailSheet extends LitElement {
         align-items: center;
         gap: 10px;
         min-height: 48px;
-        padding: 8px 18px;
+        padding: 8px var(--hv-gutter);
         background: var(--hv-surface);
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text-secondary);
       }
       /* The note takes a line of its own under the fact, cut off rather than wrapped. */
@@ -238,7 +230,7 @@ export class HVDetailSheet extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
       }
       .fact .value {
@@ -282,7 +274,7 @@ export class HVDetailSheet extends LitElement {
          when HA over plain http:// has no clipboard API. */
       .fact .value.id {
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         overflow-wrap: anywhere;
         -webkit-user-select: all;
         user-select: all;
@@ -290,7 +282,7 @@ export class HVDetailSheet extends LitElement {
       .actions {
         display: grid;
         gap: 9px;
-        padding: 12px 14px 16px;
+        padding: 12px var(--hv-gutter) 16px;
       }
       /* Equal halves while both labels fit; a longer label takes what it needs
          rather than wrapping inside a 48px pill. */
@@ -307,7 +299,7 @@ export class HVDetailSheet extends LitElement {
         display: flex;
         gap: 8px;
         overflow-x: auto;
-        padding: 0 14px 14px;
+        padding: 0 var(--hv-gutter) 14px;
         margin: 0;
         scroll-snap-type: x mandatory;
       }
@@ -321,7 +313,7 @@ export class HVDetailSheet extends LitElement {
         padding: 0;
         border: none;
         background: none;
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         overflow: hidden;
       }
       .gallery img {
@@ -340,20 +332,15 @@ export class HVDetailSheet extends LitElement {
         width: 116px;
         height: 116px;
         border: 1px dashed var(--hv-divider);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         background: var(--hv-surface-raised);
         color: var(--hv-text-tertiary);
       }
       .documents {
-        padding: 0 18px 14px;
+        padding: 0 var(--hv-gutter) 14px;
       }
       .documents h3 {
         margin: 0 0 6px;
-        font-size: 12px;
-        font-weight: 500;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        color: var(--hv-text-secondary);
       }
       .documents ul {
         list-style: none;
@@ -365,7 +352,7 @@ export class HVDetailSheet extends LitElement {
         grid-template-columns: minmax(0, 1fr);
         gap: 1px;
         background: var(--hv-row-divider);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         overflow: hidden;
       }
       .documents li {
@@ -383,7 +370,7 @@ export class HVDetailSheet extends LitElement {
       }
       .documents .doc-title {
         display: block;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
         color: var(--hv-text);
         overflow: hidden;
         text-overflow: ellipsis;
@@ -391,7 +378,7 @@ export class HVDetailSheet extends LitElement {
       }
       .documents .doc-meta {
         display: block;
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-secondary);
         overflow: hidden;
         text-overflow: ellipsis;
@@ -407,7 +394,7 @@ export class HVDetailSheet extends LitElement {
         border-radius: var(--hv-radius-chip);
         color: var(--hv-primary-dark);
         text-decoration: none;
-        font: 500 13px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
       }
       .documents li.missing .doc-title {
         color: var(--hv-text-secondary);
@@ -632,7 +619,7 @@ export class HVDetailSheet extends LitElement {
     const docs = manuals(item.attachments);
     if (!docs.length) return null;
     return html`<div class="documents" data-testid="sheet-documents">
-      <h3>${t('hv.field.documents')}</h3>
+      <h3 class="hv-label">${t('hv.field.documents')}</h3>
       <ul>
         ${docs.map((doc) => {
           const src = this._urls.get(item.id, doc.id, attachmentNameToken(doc));
@@ -694,7 +681,7 @@ export class HVDetailSheet extends LitElement {
       aria-label=${t('hv.action.close')}
       @click=${() => this._leaveEdit('close')}
     >
-      ${icon('close', 22)}
+      ${icon('close', ICON_SIZE.close)}
     </button>`;
   }
 
@@ -704,7 +691,7 @@ export class HVDetailSheet extends LitElement {
     const customEntries = Object.entries(item.custom_fields ?? {});
 
     return html`
-      <div class="bar">
+      <div class="hv-sheet-head bar">
         ${this._renderCloseOrBack()}
         <span class="crumb hv-chip-line" data-testid="sheet-path" title=${pathTitle(parts)}
           >${renderAreaChip(areaMarkName(parts.areaName, parts.path))}<span class="hv-chip-line-text"
@@ -910,7 +897,7 @@ export class HVDetailSheet extends LitElement {
 
       ${
         this._checkoutOpen
-          ? html`<div style="padding: 0 14px 14px">
+          ? html`<div style="padding: 0 var(--hv-gutter) 14px">
             <hv-checkout-popover
               inline
               touch
@@ -966,16 +953,16 @@ export class HVDetailSheet extends LitElement {
 
   private _renderEdit(item: Item) {
     return html`
-      <div class="bar edit">
+      <div class="hv-sheet-head bar edit">
         <button
           class="hv-icon-button lg"
           data-testid="sheet-back"
           aria-label=${t('hv.action.back')}
           @click=${() => this._leaveEdit('read')}
         >
-          ${icon('arrowLeft', 21)}
+          ${icon('arrowLeft', ICON_SIZE.close)}
         </button>
-        <span class="heading">${t('hv.action.editItem')}</span>
+        <span class="hv-sheet-title heading">${t('hv.action.editItem')}</span>
       </div>
       <!-- Keyed by item id and generation: a different item, or a moved generation, is a new form. -->
       ${keyed(

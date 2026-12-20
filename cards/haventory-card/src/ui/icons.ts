@@ -81,6 +81,18 @@ export const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
+/** Glyph size per role. Steppers and the lightbox size their own. */
+export const ICON_SIZE = {
+  /** Close or back. */
+  close: 20,
+  /** The × that removes one value. */
+  remove: 14,
+  chevron: 15,
+  add: 16,
+  /** A row's edit or ⋮. */
+  row: 18,
+} as const;
+
 /**
  * Render an MDI glyph as an inline SVG sized `size` px, inheriting the current
  * text colour. Decorative by default — pass a `label` only when the icon is the

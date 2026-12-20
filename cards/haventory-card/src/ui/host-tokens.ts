@@ -3,7 +3,7 @@ import { css } from 'lit';
 /**
  * The tokens a host's placeholder paints with, declared once for it and for
  * `tokens`, so the placeholder and the tree that replaces it bind the same
- * surface, ink, line, accent, ink on the accent, corner and type.
+ * surface, ink, line, accent, ink on the accent, corner, type and gutter.
  *
  * A host imports this, so it is in the eager core that every Home Assistant page
  * loads; it holds only what a placeholder draws.
@@ -17,5 +17,17 @@ export const hostTokens = css`
     --hv-text-on-primary: var(--text-primary-color, #fff);
     --hv-radius-card: var(--ha-card-border-radius, 12px);
     --hv-font: var(--ha-card-font-family, var(--paper-font-body1_-_font-family, Roboto, sans-serif));
+
+    /* Content inset of a sheet, dialog or panel; the full view's page is wider. */
+    --hv-gutter: 16px;
+    --hv-gutter-page: 20px;
+
+    /* Type scale. */
+    --hv-font-caption: 11px;
+    --hv-font-meta: 12.5px;
+    --hv-font-body: 13.5px;
+    --hv-font-body-lg: 14.5px;
+    --hv-font-title: 17px;
+    --hv-font-heading: 20px;
   }
 `;

@@ -39,7 +39,7 @@ export class HVCheckoutPopover extends LitElement {
       /* Anchored, the scrim only catches the dismissing click. Centred, it dims
          like the confirm dialog it stands beside. */
       .scrim.dim {
-        background: rgba(0, 0, 0, 0.35);
+        background: var(--hv-scrim);
       }
       .card {
         position: fixed;
@@ -49,7 +49,7 @@ export class HVCheckoutPopover extends LitElement {
         background: var(--hv-surface);
         color: var(--hv-text);
         border-radius: var(--hv-radius-panel);
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+        box-shadow: var(--hv-shadow-dialog);
         overflow: hidden;
       }
       :host([inline]) .card {
@@ -61,27 +61,20 @@ export class HVCheckoutPopover extends LitElement {
         /* Clears the editor's pinned Save bar when the step scrolls itself into view. */
         scroll-margin-bottom: 80px;
       }
-      .head {
-        padding: 14px 16px 10px;
-      }
-      .head .title {
-        font: 500 15px var(--hv-font);
-      }
       .head .sub {
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
-        margin-top: 3px;
         line-height: 1.45;
       }
       .body {
-        padding: 0 16px 12px;
+        padding: 0 var(--hv-gutter) 12px;
         display: grid;
         gap: 8px;
       }
       :host([touch]) .offset {
         min-height: 40px;
         padding: 0 15px;
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
       }
       :host([touch]) .day-box input {
         min-height: 44px;
@@ -95,7 +88,7 @@ export class HVCheckoutPopover extends LitElement {
         padding: 10px 12px;
         border: 1px solid var(--hv-primary);
         border-radius: var(--hv-radius-input);
-        font-size: 13.5px;
+        font-size: var(--hv-font-body);
       }
       :host([touch]) .date {
         min-height: 48px;
@@ -149,12 +142,12 @@ export class HVCheckoutPopover extends LitElement {
         border-radius: var(--hv-radius-chip);
         background: var(--hv-primary);
         color: var(--hv-text-on-primary);
-        padding: 8px 16px;
-        font: 500 13px var(--hv-font);
+        padding: 8px var(--hv-gutter);
+        font: 500 var(--hv-font-body) var(--hv-font);
       }
       :host([touch]) .confirm {
         min-height: 50px;
-        font-size: 15px;
+        font-size: var(--hv-font-body-lg);
       }
       :host([touch]) .none-button {
         min-height: 48px;
@@ -162,7 +155,7 @@ export class HVCheckoutPopover extends LitElement {
         background: none;
         color: var(--hv-chip-text);
         border-radius: var(--hv-radius-chip);
-        font: 400 14px var(--hv-font);
+        font: 400 var(--hv-font-body-lg) var(--hv-font);
       }
     `,
   ];
@@ -263,8 +256,8 @@ export class HVCheckoutPopover extends LitElement {
         style=${this.inline ? '' : `z-index:${z + 1}; ${this._position}`}
         @keydown=${onEscape(() => this._cancel())}
       >
-        <div class="head">
-          <div class="title" data-testid="checkout-title">
+        <div class="hv-sheet-head stack head">
+          <div class="hv-sheet-title" data-testid="checkout-title">
             ${settingOnly ? t('hv.checkout.setADueDate') : t('hv.checkout.checkOutNamed', { name: subject })}
           </div>
           <div class="sub">${t('hv.checkout.sub')}</div>

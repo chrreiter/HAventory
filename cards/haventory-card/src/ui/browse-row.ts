@@ -20,7 +20,7 @@ export const browseRow = css`
     border: none;
     background: none;
     text-align: left;
-    font: 400 13.5px var(--hv-font);
+    font: 400 var(--hv-font-body) var(--hv-font);
     color: var(--hv-text);
     /* Only the organize dialog declares this, to match its other tabs' rows. */
     padding: var(--hv-organize-row-pad, 7px) 12px;

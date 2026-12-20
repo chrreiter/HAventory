@@ -7,7 +7,7 @@ import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { editorFields } from '../ui/editor-fields';
 import { chip } from '../ui/chip';
-import { icon } from '../ui/icons';
+import { icon, ICON_SIZE } from '../ui/icons';
 import { ViewportNarrow } from '../ui/responsive';
 import { focusStranded } from '../ui/dialog-focus';
 import {
@@ -183,7 +183,7 @@ export class HVEditorAttachments extends LitElement {
         border: 1px dashed var(--hv-input-border);
         border-radius: 8px;
         color: var(--hv-text-secondary);
-        font-size: 11px;
+        font-size: var(--hv-font-caption);
         text-align: center;
         cursor: pointer;
       }
@@ -227,8 +227,9 @@ export class HVEditorAttachments extends LitElement {
         flex: none;
         display: inline-grid;
         place-items: center;
-        width: 30px;
-        height: 30px;
+        /* Row-action size; grows to the tap minimum. */
+        width: max(28px, var(--hv-tap-min, 0px));
+        height: max(28px, var(--hv-tap-min, 0px));
         padding: 0;
         border: none;
         background: none;
@@ -306,7 +307,7 @@ export class HVEditorAttachments extends LitElement {
         position: relative;
         overflow: hidden;
         height: 3px;
-        border-radius: 999px;
+        border-radius: var(--hv-radius-chip);
         background: var(--hv-divider);
       }
       .progress .fill {
@@ -555,7 +556,7 @@ export class HVEditorAttachments extends LitElement {
         ?disabled=${index === total - 1}
         @click=${move(1)}
       >
-        ${icon('chevronRight', 15)}
+        ${icon('chevronRight', ICON_SIZE.chevron)}
       </button>
     </div>`;
   }
@@ -609,7 +610,7 @@ export class HVEditorAttachments extends LitElement {
                   this._confirmRemove = { id: picture.id, kind: 'picture' };
                 }}
               >
-                ${icon('close', 15)}
+                ${icon('close', ICON_SIZE.remove)}
               </button>
               ${shots.length > 1 ? this._renderPhotoControls(picture.id, index, shots.length) : null}`,
           );
@@ -750,7 +751,7 @@ export class HVEditorAttachments extends LitElement {
                 this._confirmRemove = { id: doc.id, kind: 'manual' };
               }}
             >
-              ${icon('close', 15)}
+              ${icon('close', ICON_SIZE.remove)}
             </button>`,
           ),
         )}
@@ -810,7 +811,7 @@ export class HVEditorAttachments extends LitElement {
                     this._uploads = this._uploads.filter((u) => u.id !== entry.id);
                   }}
                 >
-                  ${icon('close', 13)}
+                  ${icon('close', ICON_SIZE.remove)}
                 </button>`
               : html`<span
                 class="progress"

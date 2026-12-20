@@ -36,23 +36,16 @@ export class HVDiagnosticsPanel extends LitElement {
         flex-direction: column;
       }
       .head {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        padding: 15px 20px 12px;
         border-bottom: 1px solid var(--hv-row-divider);
       }
       .head h2 {
-        margin: 0;
         flex: 1;
-        font-size: 17px;
-        font-weight: 500;
       }
       .body {
         flex: 1;
         min-height: 0;
         overflow-y: auto;
-        padding: 14px 20px;
+        padding: 14px var(--hv-gutter);
         display: grid;
         gap: 14px;
       }
@@ -62,7 +55,7 @@ export class HVDiagnosticsPanel extends LitElement {
         gap: 9px;
         padding: 11px 13px;
         border-radius: var(--hv-radius-input);
-        font-size: 13px;
+        font-size: var(--hv-font-body);
         line-height: 1.45;
       }
       .status.ok {
@@ -87,11 +80,11 @@ export class HVDiagnosticsPanel extends LitElement {
       }
       .tile {
         border: 1px solid var(--hv-divider);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         padding: 11px 13px;
       }
       .tile .value {
-        font-size: 21px;
+        font-size: var(--hv-font-heading);
         font-weight: 500;
       }
       .tile .value.bad {
@@ -101,7 +94,7 @@ export class HVDiagnosticsPanel extends LitElement {
         color: var(--hv-warn);
       }
       .tile .label {
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-secondary);
       }
       .facts {
@@ -116,7 +109,7 @@ export class HVDiagnosticsPanel extends LitElement {
         display: flex;
         padding: 9px 12px;
         background: var(--hv-surface);
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
       }
       .fact .value {
@@ -132,7 +125,7 @@ export class HVDiagnosticsPanel extends LitElement {
         font-weight: 500;
       }
       .note {
-        font-size: 11.5px;
+        font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
         line-height: 1.5;
       }
@@ -140,7 +133,7 @@ export class HVDiagnosticsPanel extends LitElement {
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 0 16px 16px;
+        padding: 0 var(--hv-gutter) 16px;
       }
       .foot .spacer {
         margin-left: auto;
@@ -195,11 +188,11 @@ export class HVDiagnosticsPanel extends LitElement {
         onClose: this._close,
       },
       html`
-        <div class="head">
+        <div class="hv-sheet-head head">
           <span style="color: var(--hv-${live ? 'success' : 'warn'})">
             ${icon(live ? 'checkCircle' : 'alert', 20)}
           </span>
-          <h2>${t('hv.diagnostics.title')}</h2>
+          <h2 class="hv-sheet-title">${t('hv.diagnostics.title')}</h2>
           <button
             class="hv-pill outline"
             data-testid="health-refresh"

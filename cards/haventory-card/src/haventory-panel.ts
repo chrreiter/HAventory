@@ -63,12 +63,12 @@ export class HAventoryPanel extends StoreHostElement {
         min-height: 56px;
         padding: 10px 16px;
         background: var(--hv-primary);
-        color: #fff;
+        color: var(--hv-text-on-primary);
       }
       .placeholder-title {
         min-width: 0;
         margin: 0;
-        font-size: 18px;
+        font-size: var(--hv-font-title);
         font-weight: 500;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -88,7 +88,7 @@ export class HAventoryPanel extends StoreHostElement {
         cursor: pointer;
       }
       .placeholder-menu:hover {
-        background: rgba(255, 255, 255, 0.16);
+        background: color-mix(in srgb, currentColor 16%, transparent);
       }
       @media (max-width: 700px) {
         .placeholder-bar {
@@ -97,7 +97,7 @@ export class HAventoryPanel extends StoreHostElement {
           padding: 8px 12px;
         }
         .placeholder-title {
-          font-size: 17px;
+          font-size: var(--hv-font-title);
         }
         .placeholder-menu {
           width: 44px;

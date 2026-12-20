@@ -109,24 +109,19 @@ export class HVImportSheet extends LitElement {
         flex-direction: column;
       }
       .head {
-        padding: 16px 20px 12px;
         border-bottom: 1px solid var(--hv-row-divider);
       }
       .head .row {
         display: flex;
         align-items: center;
-        gap: 9px;
+        gap: 8px;
       }
       .head h2 {
-        margin: 0;
         flex: 1;
-        font-size: 17px;
-        font-weight: 500;
       }
       .head .sub {
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
-        margin-top: 3px;
       }
       .head .sub .policy-name {
         color: var(--hv-text);
@@ -135,7 +130,7 @@ export class HVImportSheet extends LitElement {
         flex: 1;
         min-height: 0;
         overflow-y: auto;
-        padding: 16px 20px;
+        padding: 16px var(--hv-gutter);
         display: grid;
         gap: 14px;
       }
@@ -147,7 +142,7 @@ export class HVImportSheet extends LitElement {
         border: none;
         background: none;
         padding: 0 4px 7px;
-        font: 400 13px var(--hv-font);
+        font: 400 var(--hv-font-body) var(--hv-font);
         color: var(--hv-text-secondary);
         border-bottom: 2px solid transparent;
       }
@@ -200,10 +195,10 @@ export class HVImportSheet extends LitElement {
         background: var(--hv-surface);
       }
       .policy .title {
-        font: 500 13.5px var(--hv-font);
+        font: 500 var(--hv-font-body) var(--hv-font);
       }
       .policy .desc {
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
         line-height: 1.45;
       }
@@ -214,15 +209,15 @@ export class HVImportSheet extends LitElement {
       }
       .table {
         border: 1px solid var(--hv-divider);
-        border-radius: 10px;
+        border-radius: var(--hv-radius-box);
         overflow: hidden;
       }
       .table .caption {
         padding: 8px 12px;
         background: var(--hv-input-bg);
-        font-size: 11px;
+        font-size: var(--hv-font-caption);
         font-weight: 500;
-        letter-spacing: 0.4px;
+        letter-spacing: 0.5px;
         text-transform: uppercase;
         color: var(--hv-text-secondary);
       }
@@ -235,7 +230,7 @@ export class HVImportSheet extends LitElement {
         display: flex;
         padding: 8px 12px;
         background: var(--hv-surface);
-        font-size: 13px;
+        font-size: var(--hv-font-body);
       }
       .table .r span:last-child {
         margin-left: auto;
@@ -261,7 +256,7 @@ export class HVImportSheet extends LitElement {
         gap: 9px;
         padding: 11px 13px;
         border-radius: var(--hv-radius-input);
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         line-height: 1.5;
       }
       .alert.warn {
@@ -281,7 +276,7 @@ export class HVImportSheet extends LitElement {
         padding-inline-start: 18px;
       }
       .fine {
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
         line-height: 1.5;
       }
@@ -298,11 +293,11 @@ export class HVImportSheet extends LitElement {
         background: var(--hv-surface);
       }
       .error .path {
-        font: 400 11.5px ui-monospace, Menlo, monospace;
+        font: 400 var(--hv-font-caption) ui-monospace, Menlo, monospace;
         color: var(--hv-primary-darker);
       }
       .error .msg {
-        font-size: 12.5px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-error);
         line-height: 1.45;
       }
@@ -310,10 +305,10 @@ export class HVImportSheet extends LitElement {
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 0 16px 16px;
+        padding: 0 var(--hv-gutter) 16px;
       }
       .foot .hint {
-        font-size: 12px;
+        font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
         margin-right: auto;
       }
@@ -427,8 +422,8 @@ export class HVImportSheet extends LitElement {
 
   private _renderInput() {
     return html`
-      <div class="head">
-        <div class="row"><h2>${t('hv.import.title')}</h2></div>
+      <div class="hv-sheet-head stack head">
+        <div class="row"><h2 class="hv-sheet-title">${t('hv.import.title')}</h2></div>
         <div class="sub">${t('hv.import.step1')}</div>
       </div>
       <div class="body">
@@ -542,10 +537,10 @@ export class HVImportSheet extends LitElement {
 
   private _renderInvalid(preview: ImportPreview) {
     return html`
-      <div class="head">
+      <div class="hv-sheet-head stack head">
         <div class="row">
           <span style="color:var(--hv-error)">${icon('alertCircle', 20)}</span>
-          <h2>${t('hv.import.invalidTitle')}</h2>
+          <h2 class="hv-sheet-title">${t('hv.import.invalidTitle')}</h2>
         </div>
         <div class="sub">
           ${t('hv.import.invalidSub', { problems: counted(preview.errors.length, 'problem') })}
@@ -599,8 +594,8 @@ export class HVImportSheet extends LitElement {
     const files = preview.attachments ?? { referenced: 0, missing: 0 };
 
     return html`
-      <div class="head">
-        <div class="row"><h2>${t('hv.import.previewTitle')}</h2></div>
+      <div class="hv-sheet-head stack head">
+        <div class="row"><h2 class="hv-sheet-title">${t('hv.import.previewTitle')}</h2></div>
         <div class="sub">
           ${t('hv.import.step2')}
           <strong class="policy-name">${policyTitle(preview.policy)}</strong>
@@ -688,10 +683,10 @@ export class HVImportSheet extends LitElement {
 
   private _renderSummary(summary: ImportSummary) {
     return html`
-      <div class="head">
+      <div class="hv-sheet-head stack head">
         <div class="row">
           <span style="color:var(--hv-success)">${icon('checkCircle', 20)}</span>
-          <h2>${t('hv.import.completeTitle')}</h2>
+          <h2 class="hv-sheet-title">${t('hv.import.completeTitle')}</h2>
         </div>
       </div>
       <div class="body">
