@@ -42,3 +42,8 @@ pytest-homeassistant-custom-component
 # what the HA release above asks for; `tests/integration/test_frontend.py`
 # compares the two and fails when they drift.
 home-assistant-frontend==20260624.3
+
+# What HA's `bluetooth` manifest pins for the release above. Unpinned, it resolves
+# through `home-assistant-bluetooth` (`>=4.0`) to a release whose API the phacc
+# fixtures no longer match, and every test errors at setup.
+habluetooth==6.25.1
