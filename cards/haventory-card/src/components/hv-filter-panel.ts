@@ -8,9 +8,13 @@ import { emitter } from '../events';
 import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { chip, tagLabel } from '../ui/chip';
-import { locationPathParts, pathLabel } from '../ui/location-path';
+import { locationPathParts, pathLabel, renderAreaChip } from '../ui/location-path';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { LocationPicker } from '../ui/location-picker';
+import { Picker } from '../ui/picker';
+import { browseRow } from '../ui/browse-row';
+import { areaNameById } from '../ui/area';
+import { areaTally } from '../store/location-tree';
 import { counted } from '../ui/plural';
 import { activeFilterCount, defaultFilters } from '../store/store';
 import { DEFAULT_STATUS, statusCount, statusLabel, statusList, statusTone } from '../ui/status';
@@ -65,6 +69,9 @@ const cutChips = (
 /** What the location chip discloses; the holder stays in the tree so `aria-controls` resolves. */
 const LOCATION_TREE_ID = 'filter-location-tree-holder';
 
+/** What the area chip discloses. */
+const AREA_LIST_ID = 'filter-area-list-holder';
+
 /** `list` with `value` added, or taken out if it was there. */
 const toggled = (list: string[], value: string) =>
   list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
@@ -99,6 +106,7 @@ export class HVFilterPanel extends LitElement {
     tokens,
     base,
     chip,
+    browseRow,
     css`
       :host {
         display: block;
@@ -274,6 +282,22 @@ export class HVFilterPanel extends LitElement {
         font-size: var(--hv-font-meta);
         color: var(--hv-text-secondary);
       }
+      /* The area list's rows, counted like the location tree's. */
+      .area-row {
+        cursor: pointer;
+      }
+      .area-row .count {
+        flex: none;
+        font-size: var(--hv-font-caption);
+        color: var(--hv-text-tertiary);
+      }
+      .area-row.selected .count {
+        color: inherit;
+      }
+      /* The chip is the row's label, so it is not set smaller than the "Any area" row. */
+      .area-row .hv-area-chip {
+        font-size: inherit;
+      }
       .tree-holder {
         border: 1px solid var(--hv-divider);
         border-radius: var(--hv-radius-input);
@@ -316,6 +340,7 @@ export class HVFilterPanel extends LitElement {
 
   /** The Where chip's tree, which stays open while a set of locations is picked. */
   private readonly _location = new LocationPicker(this, { keepOpenOnSelect: true });
+  private readonly _area = new Picker(this);
 
   /** The filter set the controls are bound to. */
   get working(): StoreFilters {
@@ -435,19 +460,14 @@ export class HVFilterPanel extends LitElement {
             holderId: LOCATION_TREE_ID,
             trigger: html`${icon('mapMarker', 14)}${label}${icon('chevronDown', ICON_SIZE.chevron)}`,
           })}
-          <label class="hv-field field select-field ${f.areaId ? 'on' : ''}" data-testid="filter-area">
-            <span class="hv-sr-only">${t('hv.filter.area')}</span>
-            <select
-              .value=${f.areaId ?? ''}
-              @change=${(e: Event) => this._patch({ areaId: (e.target as HTMLSelectElement).value || null })}
-            >
-              <option value="">${t('hv.filter.areaAny')}</option>
-              ${this._areasInUse(f.areaId).map(
-                (a) => html`<option value=${a.id} ?selected=${f.areaId === a.id}>${a.name}</option>`,
-              )}
-            </select>
-            <span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}</span>
-          </label>
+          ${this._area.renderTrigger({
+            triggerClass: `hv-chip toggle lg chip ${f.areaId ? 'on' : ''}`,
+            testid: 'filter-area',
+            holderId: AREA_LIST_ID,
+            trigger: html`${icon('home', 14)}<span class="hv-sr-only">${t('hv.filter.area')}</span>${
+              areaNameById(this.areas, f.areaId) ?? t('hv.filter.anyArea')
+            }${icon('chevronDown', ICON_SIZE.chevron)}`,
+          })}
           ${this._renderCheckbox(
             t('hv.filter.includeSubtree'),
             f.includeSubtree,
@@ -472,7 +492,45 @@ export class HVFilterPanel extends LitElement {
             }}
           ></hv-location-tree>`,
         )}
+        ${this._area.renderHolder({ holderId: AREA_LIST_ID }, () => this._renderAreaList(f.areaId))}
       </div>
+    `;
+  }
+
+  /** The area chip's list, drawn like the location tree's rows so the two pickers read alike. */
+  private _renderAreaList(picked: string | null) {
+    const pick = (areaId: string | null) => {
+      this._patch({ areaId });
+      this._area.close();
+    };
+    const row = (areaId: string | null, glyph: unknown, label: unknown, count: unknown) =>
+      html`<button
+        class="area-row hv-browse-row ${picked === areaId ? 'selected' : ''}"
+        data-testid="filter-area-option"
+        data-value=${areaId ?? ''}
+        aria-pressed=${String(picked === areaId)}
+        @click=${() => pick(areaId)}
+      >
+        <span class="hv-browse-row-lead ${glyph === null ? 'placeholder' : ''}">${glyph}</span>
+        <span class="hv-browse-row-label">${label}</span>
+        ${count}
+      </button>`;
+    const tally = (areaId: string) => {
+      if (this.areaItemCounts === null) return null;
+      const { total, matching } = areaTally(
+        this.locationTree.filter((n) => n.area_id === areaId),
+        this.areaItemCounts.find((c) => c.area_id === areaId),
+      );
+      return html`<span class="count">${matching === null ? total : `${matching} / ${total}`}</span>`;
+    };
+    return html`
+      ${row(
+        null,
+        icon('home', 18),
+        t('hv.filter.anyArea'),
+        this.grandTotal === null ? null : html`<span class="count">${this.grandTotal}</span>`,
+      )}
+      ${this._areasInUse(picked).map((a) => row(a.id, null, renderAreaChip(a.name), tally(a.id)))}
     `;
   }
 

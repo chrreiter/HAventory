@@ -39,6 +39,26 @@ export function itemAreaIds(counts: readonly AreaItemCount[], keepAreaId: string
   return ids;
 }
 
+/**
+ * An area's item tally: every root it covers, filtered out or not, and the items standing in it directly.
+ * `matching` is null while no filter is on.
+ */
+export function areaTally(
+  roots: readonly LocationTreeNode[],
+  direct: AreaItemCount | undefined,
+): { total: number; matching: number | null } {
+  const total =
+    roots.reduce((sum, r) => sum + (r.subtree_item_count ?? r.direct_item_count ?? 0), 0) +
+    (direct?.direct_item_count ?? 0);
+  const counted = roots.filter((r) => r.matching_subtree_count !== undefined);
+  const matching =
+    counted.length || direct?.matching_direct_count !== undefined
+      ? counted.reduce((sum, r) => sum + (r.matching_subtree_count ?? 0), 0) +
+        (direct?.matching_direct_count ?? 0)
+      : null;
+  return { total, matching };
+}
+
 /** Top-level locations that share one HA area, in the order they should render. */
 export interface AreaGroup {
   id: string;

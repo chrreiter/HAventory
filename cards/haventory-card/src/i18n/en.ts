@@ -565,7 +565,7 @@ export const en = {
   'hv.filter.where': 'Where',
   'hv.filter.anyLocation': 'Any location',
   'hv.filter.area': 'Area',
-  'hv.filter.areaAny': 'Area: Any',
+  'hv.filter.anyArea': 'Any area',
   'hv.filter.includeSubtree': 'Include sub-locations',
   'hv.filter.more': 'More…',
   'hv.filter.categoryHint': 'Any of the picked categories',
