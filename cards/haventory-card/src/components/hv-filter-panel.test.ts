@@ -738,6 +738,37 @@ describe('hv-filter-panel: dates and location', () => {
     expect(label(el, 'filter-location')).not.toContain('Area:');
   });
 
+  describe('area select', () => {
+    const areas = [
+      { id: 'area-garage', name: 'Garage' },
+      { id: 'area-hall', name: 'Hall' },
+      { id: 'area-attic', name: 'Attic' },
+      { id: 'area-empty', name: 'Empty' },
+    ];
+    const options = (el: HVFilterPanel) =>
+      all(el, '[data-testid="filter-area"] option').map((o) => (o as HTMLOptionElement).value);
+
+    it('lists only areas holding a location or an item, and keeps the picked one', async () => {
+      const el = await mount(
+        { areaId: 'area-attic' },
+        {
+          areas,
+          locations: nestedLocations('area-garage'),
+          areaItemCounts: [
+            { area_id: 'area-hall', direct_item_count: 2 },
+            { area_id: 'area-empty', direct_item_count: 0 },
+          ],
+        },
+      );
+      expect(options(el)).toEqual(['', 'area-garage', 'area-hall', 'area-attic']);
+    });
+
+    it('lists every area until the locations and area counts have loaded', async () => {
+      const el = await mount({}, { areas, locations: null, areaItemCounts: [] });
+      expect(options(el)).toEqual(['', ...areas.map((a) => a.id)]);
+    });
+  });
+
   it('says nothing about an area while no location is picked', async () => {
     const el = await mount({}, { locations: nestedLocations('area-garage') });
     expect(label(el, 'filter-location')).toContain('Any location');

@@ -293,8 +293,8 @@ export class HVFilterPanel extends LitElement {
   @property({ attribute: false }) areas: { id: string; name: string }[] = [];
   @property({ attribute: false }) locations: Location[] | null = null;
   @property({ attribute: false }) locationTree: LocationTreeNode[] = [];
-  /** Items placed directly in each area, which the location tree bands and counts. */
-  @property({ attribute: false }) areaItemCounts: AreaItemCount[] = [];
+  /** Items placed directly in each area, which the location tree bands and counts; null until loaded. */
+  @property({ attribute: false }) areaItemCounts: AreaItemCount[] | null = null;
   /** Total matches for the applied filter, shown in the footer. */
   @property({ type: Number }) total: number | null = null;
   /** Global item count, for the "N of M match" footer. */
@@ -398,6 +398,18 @@ export class HVFilterPanel extends LitElement {
     </button>`;
   }
 
+  /**
+   * Areas holding a location or an item placed directly in them, plus the picked one so the select
+   * never loses its value. Every area until both lists have loaded.
+   */
+  private _areasInUse(picked: string | null) {
+    if (this.locations === null || this.areaItemCounts === null) return this.areas;
+    const used = new Set<string | null>([picked]);
+    for (const loc of this.locations) used.add(loc.area_id ?? null);
+    for (const c of this.areaItemCounts) if (c.direct_item_count > 0) used.add(c.area_id);
+    return this.areas.filter((a) => used.has(a.id));
+  }
+
   private _renderLocationGroup() {
     const f = this.working;
     const locations = this.locations ?? [];
@@ -430,7 +442,7 @@ export class HVFilterPanel extends LitElement {
               @change=${(e: Event) => this._patch({ areaId: (e.target as HTMLSelectElement).value || null })}
             >
               <option value="">${t('hv.filter.areaAny')}</option>
-              ${this.areas.map(
+              ${this._areasInUse(f.areaId).map(
                 (a) => html`<option value=${a.id} ?selected=${f.areaId === a.id}>${a.name}</option>`,
               )}
             </select>
@@ -448,7 +460,7 @@ export class HVFilterPanel extends LitElement {
           () => html`<hv-location-tree
             data-testid="filter-location-tree"
             .nodes=${this.locationTree}
-            .areaItemCounts=${this.areaItemCounts}
+            .areaItemCounts=${this.areaItemCounts ?? []}
             .areas=${this.areas}
             .selectedIds=${f.locationIds}
             showAll

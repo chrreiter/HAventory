@@ -163,7 +163,7 @@ export function renderFilterPanel(st: StoreState | null, opts: FilterPanelOption
     .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
     .locations=${st?.locationsFlatCache ?? null}
     .locationTree=${st?.locationTreeCache ?? []}
-    .areaItemCounts=${st?.areaItemCountsCache ?? []}
+    .areaItemCounts=${st?.areaItemCountsCache ?? null}
     .total=${st?.total ?? null}
     .grandTotal=${st?.statsCounts?.items_total ?? null}
     .counts=${st?.statsCounts ?? null}
