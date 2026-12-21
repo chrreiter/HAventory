@@ -204,7 +204,6 @@ export const en = {
   'hv.term.low': 'Low',
   'hv.term.lowStock': 'Low stock',
   'hv.term.lowStockFirst': 'Low stock first',
-  'hv.term.notSet': 'Not set',
   'hv.term.yes': 'Yes',
   'hv.term.no': 'No',
   'hv.term.fileMissing': 'File missing',
