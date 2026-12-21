@@ -4,8 +4,10 @@ import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
-import { editorFields, selectChevron } from '../ui/editor-fields';
-import { icon } from '../ui/icons';
+import { editorFields } from '../ui/editor-fields';
+import { selectChevron } from '../ui/select';
+import { pickerChrome } from '../ui/picker';
+import { browseRow, renderCheckLead } from '../ui/browse-row';
 
 /** The holder `aria-controls` names, so it can point at it while closed. */
 const CATEGORY_LIST_ID = 'editor-category-list';
@@ -24,6 +26,8 @@ export class HVEditorCategory extends LitElement {
     tokens,
     base,
     editorFields,
+    browseRow,
+    pickerChrome,
     css`
       /* The toggle is the hit area over the glyph .hv-select draws; only the target size is set here. */
       .combo-arrow {
@@ -46,43 +50,9 @@ export class HVEditorCategory extends LitElement {
         width: var(--hv-tap-min, 32px);
         height: var(--hv-tap-min, 32px);
       }
-      .option {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        width: 100%;
-        box-sizing: border-box;
-        border: none;
-        background: none;
-        text-align: left;
-        font: 400 var(--hv-font-body) var(--hv-font);
-        color: var(--hv-text);
-        padding: 7px 12px;
-        border-radius: var(--hv-radius-input);
-      }
-      .option .label {
-        flex: 1;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .option:hover,
-      .option.active {
-        background: var(--hv-hover-overlay);
-      }
-      .option.selected {
-        background: var(--hv-primary-tint);
-        color: var(--hv-on-primary-tint);
-        font-weight: 500;
-      }
-      .option.active {
+      /* The keyboard's cursor in the list; focus stays in the box. */
+      .hv-browse-row.active {
         box-shadow: inset 0 0 0 1px var(--hv-primary);
-      }
-      .option-empty {
-        padding: 8px 12px;
-        font-size: var(--hv-editor-note);
-        color: var(--hv-text-tertiary);
       }
     `,
   ];
@@ -223,7 +193,7 @@ export class HVEditorCategory extends LitElement {
         }
       </div>
       <div
-        class="list-holder"
+        class="hv-holder"
         role="listbox"
         id=${CATEGORY_LIST_ID}
         aria-labelledby=${CATEGORY_LABEL_ID}
@@ -236,7 +206,7 @@ export class HVEditorCategory extends LitElement {
                 options.length
                   ? options.map(
                       (c, i) => html`<button
-                    class="option ${i === this._index ? 'active' : ''} ${sameText(c, typed) ? 'selected' : ''}"
+                    class="hv-browse-row ${i === this._index ? 'active' : ''} ${sameText(c, typed) ? 'selected' : ''}"
                     id=${`editor-category-option-${i}`}
                     role="option"
                     aria-selected=${String(sameText(c, typed))}
@@ -245,11 +215,11 @@ export class HVEditorCategory extends LitElement {
                     @mousedown=${(e: Event) => e.preventDefault()}
                     @click=${() => this._choose(c)}
                   >
-                    <span class="label">${c}</span>
-                    ${sameText(c, typed) ? icon('check', 15) : null}
+                    ${renderCheckLead(sameText(c, typed))}
+                    <span class="hv-browse-row-label">${c}</span>
                   </button>`,
                     )
-                  : html`<div class="option-empty" data-testid="editor-category-empty">
+                  : html`<div class="hv-browse-row-empty" data-testid="editor-category-empty">
                   ${t('hv.editor.categoryEmpty', { typed })}
                 </div>`
               }`

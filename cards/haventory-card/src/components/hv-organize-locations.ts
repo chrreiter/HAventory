@@ -7,6 +7,8 @@ import { ref } from 'lit/directives/ref.js';
 import { emitter } from '../events';
 import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
+import { selectChevron } from '../ui/select';
+import { pickerChrome } from '../ui/picker';
 import { chip } from '../ui/chip';
 import { searchBox } from '../ui/filter-chrome';
 import { LocationPicker } from '../ui/location-picker';
@@ -28,7 +30,6 @@ import {
   renderToolbar,
   reveal,
   rewriteState,
-  selectChevron,
 } from '../ui/organize-tab';
 import { SliceWatch } from '../ui/slice-watch';
 import type { RewriteState } from '../ui/organize-tab';
@@ -56,6 +57,7 @@ export class HVOrganizeLocations extends LitElement {
     idRow,
     searchBox,
     organizeTab,
+    pickerChrome,
     css`
       .grid2 {
         display: grid;
@@ -367,7 +369,7 @@ export class HVOrganizeLocations extends LitElement {
             <label class="hv-label" for="org-loc-name">${t('hv.field.name')}</label>
             <input
               id="org-loc-name"
-              class="control"
+              class="hv-input"
               data-testid="location-name"
               .value=${this._locName}
               @input=${(e: Event) => {
@@ -383,7 +385,7 @@ export class HVOrganizeLocations extends LitElement {
                   <span class="hv-select">
                     <select
                       id="org-loc-area"
-                      class="control"
+                      class="hv-input"
                       data-testid="location-area"
                       @change=${(e: Event) => {
                         this._locArea = (e.target as HTMLSelectElement).value || null;
@@ -420,7 +422,7 @@ export class HVOrganizeLocations extends LitElement {
             </span>
             ${this._parentPicker.render(
               {
-                triggerClass: 'control',
+                triggerClass: 'hv-field',
                 testid: 'location-parent',
                 holderId: LOC_PARENT_TREE_ID,
                 trigger: html`${icon('mapMarker', 15)}<span class="value"
@@ -558,7 +560,7 @@ export class HVOrganizeLocations extends LitElement {
         <span class="hv-chip" style="text-decoration: line-through">${source.name}</span>
         ${icon('arrowRight', 18)}
         ${this._mergePicker.renderTrigger({
-          triggerClass: 'control grow',
+          triggerClass: 'hv-field grow',
           testid: 'merge-target',
           holderId: MERGE_TARGET_TREE_ID,
           trigger: html`${icon(picked?.kind === 'area' ? 'home' : 'mapMarker', 15)}<span class="value"

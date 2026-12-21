@@ -20,7 +20,7 @@ function mount(opts: PickerOptions = {}, chrome: { disabled?: boolean } = {}) {
     render(
       picker.render(
         {
-          triggerClass: 'control grow',
+          triggerClass: 'hv-field grow',
           testid: 'target',
           holderId: 'target-holder',
           disabled: chrome.disabled,

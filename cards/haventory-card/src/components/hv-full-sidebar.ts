@@ -3,7 +3,7 @@ import { createLocationInline } from '../ui/location-picker';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
-import { browseRow } from '../ui/browse-row';
+import { browseRow, renderCheckLead, renderTally } from '../ui/browse-row';
 import { rovingTarget, syncRovingTabindex } from '../ui/roving-list';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { t } from '../i18n';
@@ -287,13 +287,9 @@ export class HVFullSidebar extends LitElement {
                   this.store?.setFilters({ status: on ? null : s });
                 }}
               >
-                <span class="hv-browse-row-lead ${on ? '' : 'placeholder'}">${icon('check', 15)}</span>
+                ${renderCheckLead(on)}
                 <span class="label hv-browse-row-label">${statusLabel(s, st?.statuses)}</span>
-                ${
-                  tally === null
-                    ? null
-                    : html`<span class="hv-tally">${matching === null ? tally : `${matching} / ${tally}`}</span>`
-                }
+                ${tally === null ? null : renderTally(tally, matching)}
               </button>`;
               })
             : null
@@ -345,15 +341,11 @@ export class HVFullSidebar extends LitElement {
                     onPick(v.value);
                   }}
                 >
-                  <span class="hv-browse-row-lead ${isOn(v.value) ? '' : 'placeholder'}"
-                    >${icon('check', 15)}</span
-                  >
+                  ${renderCheckLead(isOn(v.value))}
                   <!-- The title is the only place a clipped value reads in full. -->
                   <span class="label hv-browse-row-label" title=${v.value}>${v.value}</span>
                   <!-- With a filter on, matches over total, as the location rows read. -->
-                  <span class="hv-tally"
-                    >${v.matching_count === undefined ? v.count : `${v.matching_count} / ${v.count}`}</span
-                  >
+                  ${renderTally(v.count, v.matching_count)}
                 </button>`,
                 )
               : html`<div class="section-empty" data-testid=${`sidebar-${section}-empty`}>

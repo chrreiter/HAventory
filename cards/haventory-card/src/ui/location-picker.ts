@@ -34,7 +34,7 @@ export class LocationPicker extends Picker {
    */
   override renderHolder(holder: PickerHolder, tree: () => unknown): TemplateResult {
     return html`<div
-      class=${holder.holderClass ?? 'tree-holder'}
+      class="hv-holder"
       id=${holder.holderId}
       ?hidden=${!this.open}
       @select=${this._onSelect}
