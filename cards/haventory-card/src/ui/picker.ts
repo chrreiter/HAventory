@@ -44,6 +44,8 @@ export const pickerChrome = css`
 `;
 
 export interface PickerOptions {
+  /** Run when the box opens, for a host that lets one of several be open at a time. */
+  onOpen?: () => void;
   /** Run when the box shuts, for a host that discards state kept inside it. */
   onClose?: () => void;
 }
@@ -92,7 +94,8 @@ export class Picker {
   protected _set(open: boolean) {
     if (this._open === open) return;
     this._open = open;
-    if (!open) this._pickerOpts.onClose?.();
+    if (open) this._pickerOpts.onOpen?.();
+    else this._pickerOpts.onClose?.();
     this._host.requestUpdate();
   }
 

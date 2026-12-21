@@ -12,7 +12,7 @@ import { locationPathParts, pathLabel, renderAreaChip } from '../ui/location-pat
 import { icon, ICON_SIZE } from '../ui/icons';
 import { LocationPicker } from '../ui/location-picker';
 import { Picker, pickerChrome } from '../ui/picker';
-import { browseRow, renderTally } from '../ui/browse-row';
+import { browseRow, renderCheckLead, renderTally } from '../ui/browse-row';
 import { areaNameById } from '../ui/area';
 import { areaTally } from '../store/location-tree';
 import { counted } from '../ui/plural';
@@ -69,8 +69,9 @@ const cutChips = (
 /** What the location chip discloses; the holder stays in the tree so `aria-controls` resolves. */
 const LOCATION_TREE_ID = 'filter-location-tree-holder';
 
-/** What the area chip discloses. */
+/** What the area and sort chips disclose. */
 const AREA_LIST_ID = 'filter-area-list-holder';
+const SORT_LIST_ID = 'filter-sort-list-holder';
 
 /** `list` with `value` added, or taken out if it was there. */
 const toggled = (list: string[], value: string) =>
@@ -142,7 +143,7 @@ export class HVFilterPanel extends LitElement {
         gap: 7px;
         align-items: center;
       }
-      /* Form values, sized like the selects and date fields beside them. */
+      /* Form values, sized like the date fields beside them. */
       .chip.more {
         border-style: dashed;
       }
@@ -150,7 +151,7 @@ export class HVFilterPanel extends LitElement {
         font-size: var(--hv-font-caption);
         color: var(--hv-text-tertiary);
       }
-      /* Chip-sized: a select or date never triggers iOS zoom. */
+      /* Chip-sized: a date never triggers iOS zoom. */
       .field {
         font-size: var(--hv-font-meta);
       }
@@ -171,16 +172,6 @@ export class HVFilterPanel extends LitElement {
       }
       .field.muted {
         color: var(--hv-text-tertiary);
-      }
-      /* The field draws its own chevron, so drop the browser's. */
-      .field select {
-        appearance: none;
-        background: none;
-        border: none;
-        padding: 0;
-        margin: 0;
-        color: inherit;
-        font: inherit;
       }
       .field input[type='date'] {
         background: none;
@@ -214,27 +205,6 @@ export class HVFilterPanel extends LitElement {
         border-color: var(--hv-primary);
         color: var(--hv-primary-dark);
       }
-      /* The select fills the field, so the drawn chevron on top of it is clickable. */
-      .field.select-field {
-        position: relative;
-        padding-right: 34px;
-      }
-      .field.select-field select {
-        flex: 1;
-        min-width: 0;
-        /* The select is what takes the tap, so it takes the field's height. */
-        min-height: var(--hv-tap-min, auto);
-      }
-      /* Same offset as .hv-select's chevron. */
-      .field .chevron {
-        position: absolute;
-        right: 12px;
-        top: 50%;
-        transform: translateY(-50%);
-        display: inline-flex;
-        color: var(--hv-text-secondary);
-        pointer-events: none;
-      }
       /* A "Show only" row is a full-width chip, so the stacked column has one right edge. */
       :host([mobile]) .check {
         box-sizing: border-box;
@@ -255,13 +225,6 @@ export class HVFilterPanel extends LitElement {
          the far edge; the chip form sits right after the label. */
       .hv-tally.tally-right {
         margin-left: auto;
-      }
-      select {
-        font: inherit;
-        color: inherit;
-        background: transparent;
-        border: none;
-        outline: none;
       }
       input[type='date'],
       input[type='search'] {
@@ -320,8 +283,13 @@ export class HVFilterPanel extends LitElement {
   };
 
   /** The Where chip's tree, which stays open while a set of locations is picked. */
-  private readonly _location = new LocationPicker(this, { keepOpenOnSelect: true });
-  private readonly _area = new Picker(this);
+  private readonly _location = new LocationPicker(this, {
+    keepOpenOnSelect: true,
+    onOpen: () => this._area.close(),
+  });
+  /** Shares the Where row with the tree, so opening either shuts the other. */
+  private readonly _area = new Picker(this, { onOpen: () => this._location.close() });
+  private readonly _sort = new Picker(this);
 
   /** The filter set the controls are bound to. */
   get working(): StoreFilters {
@@ -405,8 +373,8 @@ export class HVFilterPanel extends LitElement {
   }
 
   /**
-   * Areas holding a location or an item placed directly in them, plus the picked one so the select
-   * never loses its value. Every area until both lists have loaded.
+   * Areas holding a location or an item placed directly in them, plus the picked one so the list
+   * always shows it. Every area until both lists have loaded.
    */
   private _areasInUse(picked: string | null) {
     if (this.locations === null || this.areaItemCounts === null) return this.areas;
@@ -478,24 +446,49 @@ export class HVFilterPanel extends LitElement {
     `;
   }
 
+  /** One row of a chip's list. A pick applies `patch`, shuts the list and hands focus back to the chip. */
+  private _renderChoice(
+    picker: Picker,
+    holderId: string,
+    row: {
+      testid: string;
+      value: string;
+      on: boolean;
+      patch: Partial<StoreFilters>;
+      lead: unknown;
+      label: unknown;
+      count?: unknown;
+    },
+  ) {
+    return html`<button
+      class="hv-browse-row ${row.on ? 'selected' : ''}"
+      data-testid=${row.testid}
+      data-value=${row.value}
+      aria-pressed=${String(row.on)}
+      @click=${() => {
+        this._patch(row.patch);
+        picker.close();
+        this.renderRoot.querySelector<HTMLElement>(`[aria-controls="${holderId}"]`)?.focus();
+      }}
+    >
+      ${row.lead}
+      <span class="hv-browse-row-label">${row.label}</span>
+      ${row.count ?? null}
+    </button>`;
+  }
+
   /** The area chip's list, drawn like the location tree's rows so the two pickers read alike. */
   private _renderAreaList(picked: string | null) {
-    const pick = (areaId: string | null) => {
-      this._patch({ areaId });
-      this._area.close();
-    };
     const row = (areaId: string | null, glyph: unknown, label: unknown, count: unknown) =>
-      html`<button
-        class="hv-browse-row ${picked === areaId ? 'selected' : ''}"
-        data-testid="filter-area-option"
-        data-value=${areaId ?? ''}
-        aria-pressed=${String(picked === areaId)}
-        @click=${() => pick(areaId)}
-      >
-        <span class="hv-browse-row-lead ${glyph === null ? 'placeholder' : ''}">${glyph}</span>
-        <span class="hv-browse-row-label">${label}</span>
-        ${count}
-      </button>`;
+      this._renderChoice(this._area, AREA_LIST_ID, {
+        testid: 'filter-area-option',
+        value: areaId ?? '',
+        on: picked === areaId,
+        patch: { areaId },
+        lead: html`<span class="hv-browse-row-lead">${glyph}</span>`,
+        label,
+        count,
+      });
     const tally = (areaId: string) => {
       if (this.areaItemCounts === null) return null;
       const { total, matching } = areaTally(
@@ -756,22 +749,14 @@ export class HVFilterPanel extends LitElement {
       <div class="group">
         <span class="hv-label">${t('hv.filter.sort')}</span>
         <div class="chips">
-          <label class="hv-field field select-field" data-testid="filter-sort-field">
-            <span class="hv-sr-only">${t('hv.filter.sortBy')}</span>
-            <select
-              @change=${(e: Event) =>
-                this._patch({
-                  sort: { field: (e.target as HTMLSelectElement).value as SortField, order: f.sort.order },
-                })}
-            >
-              ${SORT_FIELDS.map(
-                (field) => html`<option value=${field} ?selected=${f.sort.field === field}>
-                  ${t(`hv.field.${field}`)}
-                </option>`,
-              )}
-            </select>
-            <span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}</span>
-          </label>
+          ${this._sort.renderTrigger({
+            triggerClass: 'hv-chip toggle lg chip',
+            testid: 'filter-sort-field',
+            holderId: SORT_LIST_ID,
+            trigger: html`<span class="hv-sr-only">${t('hv.filter.sortBy')}</span>${t(
+              `hv.field.${f.sort.field}`,
+            )}${icon('chevronDown', ICON_SIZE.chevron)}`,
+          })}
           <span class="hv-segmented" role="radiogroup" aria-label=${t('hv.filter.sortDirection')}>
             ${(['desc', 'asc'] as const).map(
               (order) => html`<button
@@ -793,6 +778,18 @@ export class HVFilterPanel extends LitElement {
             { testid: 'filter-low-stock-first' },
           )}
         </div>
+        ${this._sort.renderHolder({ holderId: SORT_LIST_ID }, () =>
+          SORT_FIELDS.map((field) =>
+            this._renderChoice(this._sort, SORT_LIST_ID, {
+              testid: 'filter-sort-option',
+              value: field,
+              on: f.sort.field === field,
+              patch: { sort: { field, order: f.sort.order } },
+              lead: renderCheckLead(f.sort.field === field),
+              label: t(`hv.field.${field}`),
+            }),
+          ),
+        )}
         <span class="hint">${t('hv.filter.sortHint')}</span>
       </div>
     `;

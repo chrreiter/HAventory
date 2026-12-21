@@ -565,12 +565,25 @@ describe('hv-filter-panel: show only vs sort', () => {
     expect(q(el, '[data-testid="filter-orphans"]')!.textContent).toContain('2');
   });
 
+  it('sorts by the field picked from the list, keeps the direction and returns to the chip', async () => {
+    const el = await mount({ sort: { field: 'updated_at', order: 'asc' } });
+    const seen = changes(el);
+    const chip = q(el, '[data-testid="filter-sort-field"]')!;
+    chip.click();
+    await el.updateComplete;
+    q(el, '[data-testid="filter-sort-option"][data-value="name"]')!.click();
+    await el.updateComplete;
+
+    expect(seen.at(-1)?.sort).toEqual({ field: 'name', order: 'asc' });
+    expect(chip.getAttribute('aria-expanded')).toBe('false');
+    expect(el.shadowRoot?.activeElement).toBe(chip);
+  });
+
   it('offers every sort field the backend supports', async () => {
     const el = await mount();
-    const options = [...q(el, '[data-testid="filter-sort-field"]')!.querySelectorAll('option')].map(
-      (o) => o.value,
-    );
-    expect(options).toEqual([
+    q(el, '[data-testid="filter-sort-field"]')!.click();
+    await el.updateComplete;
+    expect(shownValues(el, 'filter-sort-option')).toEqual([
       'updated_at',
       'created_at',
       'name',
@@ -738,7 +751,20 @@ describe('hv-filter-panel: dates and location', () => {
     expect(label(el, 'filter-location')).not.toContain('Area:');
   });
 
-  describe('area select', () => {
+  it('has one of the two Where lists open at a time', async () => {
+    const el = await mount();
+    const open = () =>
+      ['filter-location', 'filter-area'].filter(
+        (id) => q(el, `[data-testid="${id}"]`)!.getAttribute('aria-expanded') === 'true',
+      );
+    for (const id of ['filter-location', 'filter-area', 'filter-location']) {
+      q(el, `[data-testid="${id}"]`)!.click();
+      await el.updateComplete;
+      expect(open()).toEqual([id]);
+    }
+  });
+
+  describe('area list', () => {
     const areas = [
       { id: 'area-garage', name: 'Garage' },
       { id: 'area-hall', name: 'Hall' },
@@ -880,20 +906,6 @@ describe('hv-filter-panel: footer and staging', () => {
   });
 });
 
-describe('hv-filter-panel: native control affordances', () => {
-  // The select fills the field, so clicking the drawn chevron opens it.
-  it('lets the select own the whole field, chevron included', async () => {
-    const el = await mount();
-    const field = q(el, '[data-testid="filter-sort-field"]')!;
-    expect(field.classList.contains('select-field')).toBe(true);
-    expect(field.querySelector('.chevron')).not.toBe(null);
-
-    const cssText = componentCss('hv-filter-panel');
-    const chevronRule = cssText.slice(cssText.indexOf('.field .chevron'));
-    expect(chevronRule).toContain('pointer-events: none');
-  });
-});
-
 describe('hv-filter-panel: changed', () => {
   // The two date inputs carry visible labels.
   it('labels each date filter visibly, not only for screen readers', async () => {
@@ -984,8 +996,10 @@ describe('hv-filter-panel: inspection due', () => {
   // so it has to carry the same forward-looking wording as the editor.
   it('names the inspection sort field for the date it holds', async () => {
     const el = await mount();
-    const labels = [...q(el, '[data-testid="filter-sort-field"]')!.querySelectorAll('option')].map((o) =>
-      o.textContent?.trim(),
+    q(el, '[data-testid="filter-sort-field"]')!.click();
+    await el.updateComplete;
+    const labels = all(el, '[data-testid="filter-sort-option"]').map((o) =>
+      o.querySelector('.hv-browse-row-label')?.textContent?.trim(),
     );
     expect(labels).toContain('Next inspection');
     expect(labels).not.toContain('Inspection date');
@@ -1075,7 +1089,13 @@ describe('hv-filter-panel: pressed state', () => {
       // Every toggle in the panel paints itself, rows included: a row is a chip
       // in another shape, not a checkbox that paints a box inside it.
       const painted = (b: HTMLElement) => b.classList.contains('on');
-      const skip = ['filter-location', 'filter-area', 'filter-category-more', 'filter-tag-more'];
+      const skip = [
+        'filter-location',
+        'filter-area',
+        'filter-sort-field',
+        'filter-category-more',
+        'filter-tag-more',
+      ];
       const toggles = all(el, 'button.chip, button.check').filter(
         (b) => !skip.includes(b.dataset.testid ?? ''),
       );
