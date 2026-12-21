@@ -9,7 +9,7 @@ import { chip } from '../ui/chip';
 import { browseRow } from '../ui/browse-row';
 import { icon, ICON_SIZE } from '../ui/icons';
 import type { IconName } from '../ui/icons';
-import { groupRootsByArea, itemAreaIds, locationMatches } from '../store/location-tree';
+import { areaTally, groupRootsByArea, itemAreaIds, locationMatches } from '../store/location-tree';
 import { renderAreaChip } from '../ui/location-path';
 import { rovingTarget, syncRovingTabindex } from '../ui/roving-list';
 import { counted } from '../ui/plural';
@@ -545,18 +545,10 @@ export class HVLocationTree extends LitElement {
     >`;
   }
 
-  /** An area band's tally: every root it covers, filtered out or not, and the items standing in it directly. */
+  /** An area band's tally. */
   private _renderAreaCount(roots: LocationTreeNode[], areaId: string | null) {
     const direct = areaId === null ? undefined : this.areaItemCounts.find((c) => c.area_id === areaId);
-    const total =
-      roots.reduce((sum, r) => sum + (r.subtree_item_count ?? r.direct_item_count ?? 0), 0) +
-      (direct?.direct_item_count ?? 0);
-    const counted = roots.filter((r) => r.matching_subtree_count !== undefined);
-    const matching =
-      counted.length || direct?.matching_direct_count !== undefined
-        ? counted.reduce((sum, r) => sum + (r.matching_subtree_count ?? 0), 0) +
-          (direct?.matching_direct_count ?? 0)
-        : null;
+    const { total, matching } = areaTally(roots, direct);
     return this._pairedCount(total, matching, 'tree-area-count');
   }
 

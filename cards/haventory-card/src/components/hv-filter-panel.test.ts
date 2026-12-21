@@ -745,8 +745,11 @@ describe('hv-filter-panel: dates and location', () => {
       { id: 'area-attic', name: 'Attic' },
       { id: 'area-empty', name: 'Empty' },
     ];
-    const options = (el: HVFilterPanel) =>
-      all(el, '[data-testid="filter-area"] option').map((o) => (o as HTMLOptionElement).value);
+    const options = async (el: HVFilterPanel) => {
+      q(el, '[data-testid="filter-area"]')!.click();
+      await el.updateComplete;
+      return shownValues(el, 'filter-area-option');
+    };
 
     it('lists only areas holding a location or an item, and keeps the picked one', async () => {
       const el = await mount(
@@ -760,12 +763,24 @@ describe('hv-filter-panel: dates and location', () => {
           ],
         },
       );
-      expect(options(el)).toEqual(['', 'area-garage', 'area-hall', 'area-attic']);
+      expect(await options(el)).toEqual(['', 'area-garage', 'area-hall', 'area-attic']);
+    });
+
+    it('opens a list like the location picker, and a pick filters and closes it', async () => {
+      const el = await mount({}, { areas, locations: nestedLocations('area-garage'), areaItemCounts: [] });
+      const seen = changes(el);
+      expect(label(el, 'filter-area')).toContain('Any area');
+      expect(await options(el)).toEqual(['', 'area-garage']);
+
+      q(el, '[data-testid="filter-area-option"][data-value="area-garage"]')!.click();
+      await el.updateComplete;
+      expect(seen.at(-1)?.areaId).toBe('area-garage');
+      expect(q(el, '[data-testid="filter-area"]')!.getAttribute('aria-expanded')).toBe('false');
     });
 
     it('lists every area until the locations and area counts have loaded', async () => {
       const el = await mount({}, { areas, locations: null, areaItemCounts: [] });
-      expect(options(el)).toEqual(['', ...areas.map((a) => a.id)]);
+      expect(await options(el)).toEqual(['', ...areas.map((a) => a.id)]);
     });
   });
 
@@ -869,11 +884,9 @@ describe('hv-filter-panel: native control affordances', () => {
   // The select fills the field, so clicking the drawn chevron opens it.
   it('lets the select own the whole field, chevron included', async () => {
     const el = await mount();
-    for (const testid of ['filter-sort-field', 'filter-area']) {
-      const field = q(el, `[data-testid="${testid}"]`)!;
-      expect(field.classList.contains('select-field')).toBe(true);
-      expect(field.querySelector('.chevron')).not.toBe(null);
-    }
+    const field = q(el, '[data-testid="filter-sort-field"]')!;
+    expect(field.classList.contains('select-field')).toBe(true);
+    expect(field.querySelector('.chevron')).not.toBe(null);
 
     const cssText = componentCss('hv-filter-panel');
     const chevronRule = cssText.slice(cssText.indexOf('.field .chevron'));
@@ -1062,7 +1075,7 @@ describe('hv-filter-panel: pressed state', () => {
       // Every toggle in the panel paints itself, rows included: a row is a chip
       // in another shape, not a checkbox that paints a box inside it.
       const painted = (b: HTMLElement) => b.classList.contains('on');
-      const skip = ['filter-location', 'filter-category-more', 'filter-tag-more'];
+      const skip = ['filter-location', 'filter-area', 'filter-category-more', 'filter-tag-more'];
       const toggles = all(el, 'button.chip, button.check').filter(
         (b) => !skip.includes(b.dataset.testid ?? ''),
       );

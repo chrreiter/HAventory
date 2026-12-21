@@ -520,7 +520,7 @@ export const de: CompleteDictionary = {
   'hv.filter.where': 'Wo',
   'hv.filter.anyLocation': 'Beliebiger Ort',
   'hv.filter.area': 'Bereich',
-  'hv.filter.areaAny': 'Bereich: beliebig',
+  'hv.filter.anyArea': 'Beliebiger Bereich',
   'hv.filter.includeSubtree': 'Unterorte einbeziehen',
   'hv.filter.more': 'Mehr …',
   'hv.filter.categoryHint': 'Eine der gewählten Kategorien',
