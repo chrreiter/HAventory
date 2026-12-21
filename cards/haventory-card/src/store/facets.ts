@@ -89,8 +89,9 @@ export class Facets {
     // A draft is priced in the same shape as the rows beside it.
     const draft = (value: string): DistinctValue =>
       this.serverDistinctPriced ? { value, count: 0, matching_count: 0 } : { value, count: 0 };
+    // Sorted here even without a draft: the server's order files "Ü" after "Z".
     const merge = (list: DistinctValue[], drafts: string[]): DistinctValue[] =>
-      drafts.length ? [...list, ...drafts.map(draft)].sort((a, b) => compareText(a.value, b.value)) : list;
+      [...list, ...drafts.map(draft)].sort((a, b) => compareText(a.value, b.value));
     this.slice.set({
       distinctValuesCache: {
         ...server,

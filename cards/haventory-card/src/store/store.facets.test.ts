@@ -55,6 +55,19 @@ describe('Store', () => {
     ]);
   });
 
+  // The server sorts by code point, which files an umlaut behind every plain letter.
+  it('sorts the values the reader’s way, draft or not', async () => {
+    const items = ['Zange', 'Überraschung', 'Tools'].map((category, i) =>
+      makeItem({ id: String(i), category }),
+    );
+    const { store } = await mountStore({ items });
+    const listed = () => store.state.value.distinctValuesCache?.categories.map((c) => c.value);
+
+    expect(listed()).toEqual(['Tools', 'Überraschung', 'Zange']);
+    store.addDraftValue('category', 'Verbrauch');
+    expect(listed()).toEqual(['Tools', 'Überraschung', 'Verbrauch', 'Zange']);
+  });
+
   it('normalizes a new tag the way the backend would', async () => {
     const { store } = await mountStore({ items: [] });
 
