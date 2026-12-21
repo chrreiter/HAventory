@@ -478,6 +478,23 @@ describe('hv-organize-values: disclosures come into view', () => {
     expect(sr.activeElement).toBe(q(sr, '[data-testid="value-target"]'));
   });
 
+  // Unfocused, the first letters typed go to Home Assistant's own shortcuts.
+  it('puts the caret in the new-value field, and Escape there shuts only the form', async () => {
+    const { el, sr } = await mount({ items, kind: 'tag' });
+    const behind = vi.fn();
+    el.addEventListener('keydown', behind);
+    (q(sr, '[data-testid="organize-new-value"]') as HTMLButtonElement).click();
+    await settle(el);
+
+    const name = q(sr, '[data-testid="new-value-name"]') as HTMLInputElement;
+    expect(sr.activeElement).toBe(name);
+    name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    await settle(el);
+
+    expect(q(sr, '[data-testid="value-create"]')).toBe(null);
+    expect(behind).not.toHaveBeenCalled();
+  });
+
   // The mode is half a value editor's identity: switching a row from rename to
   // merge swaps the form under one element, and it is a different question.
   it('reveals the value editor again when the same row switches mode', async () => {

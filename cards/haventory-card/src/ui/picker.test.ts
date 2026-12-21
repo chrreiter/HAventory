@@ -46,6 +46,21 @@ afterEach(() => {
 });
 
 describe('Picker', () => {
+  // Left on a row that is gone, the keys that follow go to the page behind.
+  it('takes focus back to the trigger from inside the box, but not from elsewhere', () => {
+    const { picker, trigger, option } = mount();
+    trigger().click();
+    (option() as HTMLElement).focus();
+    picker.close();
+    expect(document.activeElement).toBe(trigger());
+
+    const other = document.body.appendChild(document.createElement('input'));
+    trigger().click();
+    other.focus();
+    picker.close();
+    expect(document.activeElement).toBe(other);
+  });
+
   // aria-expanded on its own says only that something opened; which element it
   // opened is what aria-controls answers, and it has to resolve in both states.
   it('names the holder it discloses, open or shut', () => {

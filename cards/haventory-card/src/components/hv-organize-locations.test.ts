@@ -758,8 +758,6 @@ describe('hv-organize-locations: disclosures come into view', () => {
 
   const scrolled = () => scrolls.map((s) => s.el);
 
-  // This one renders after the whole tree rather than beside its row, so it is
-  // below the fold for any tree taller than the panel.
   it('brings the location delete guard into view', async () => {
     const { el, sr, tree } = await mountTree({ items, locations });
     await clickTree({ el, tree }, '[data-testid="tree-delete"][data-id="garage"]');
@@ -792,6 +790,66 @@ describe('hv-organize-locations: disclosures come into view', () => {
     await settle(el);
 
     expect(scrolls).toHaveLength(1);
+  });
+
+  // Slotted there, not appended: below a long tree nothing says which row it is about.
+  it('opens each disclosure under the row it belongs to', async () => {
+    for (const [mobile, control, testid] of [
+      [true, 'tree-more', 'location-sheet'],
+      [false, 'tree-edit', 'location-editor'],
+      [false, 'tree-merge', 'location-merge'],
+      [false, 'tree-delete', 'location-guard'],
+    ] as const) {
+      const { el, sr, tree } = await mountTree({ items, locations, mobile });
+      await clickTree({ el, tree }, rowControl(control, 'garage'));
+
+      const disclosure = q(sr, `[data-testid="${testid}"]`);
+      const slot = disclosure?.parentElement?.assignedSlot;
+      expect(slot?.previousElementSibling?.getAttribute('data-id'), testid).toBe('garage');
+      expect(scrolled(), testid).toEqual([disclosure]);
+      el.remove();
+      scrolls = [];
+    }
+  });
+
+  it('keeps a pick or a text selection inside the form from browsing the list', async () => {
+    const { el, sr, tree, store } = await mountTree({ locations: [...locations, loc('attic', 'Attic')] });
+    let browsed = 0;
+    el.addEventListener('browse', () => (browsed += 1));
+    await clickTree({ el, tree }, rowControl('tree-edit', 'garage'));
+
+    q(sr, '[data-testid="location-name"]')?.dispatchEvent(new Event('select', { bubbles: true }));
+    (q(sr, '[data-testid="location-parent"]') as HTMLButtonElement).click();
+    await settle(el);
+    const parents = q(sr, '[data-testid="location-parent-tree"]') as HTMLElement;
+    await clickTree({ el, tree: parents }, '[data-testid="tree-row"][data-id="attic"]');
+
+    expect(q(sr, '[data-testid="location-parent"]')?.textContent).toContain('Attic');
+    expect(store.state.value.filters.locationIds).toEqual([]);
+    expect(browsed).toBe(0);
+  });
+
+  it('takes back an open parent list on Escape first, then the form, never the dialog', async () => {
+    const { el, sr, tree } = await mountTree({ locations });
+    const behind = vi.fn();
+    el.addEventListener('keydown', behind);
+    await clickTree({ el, tree }, rowControl('tree-edit', 'garage'));
+    const parent = q(sr, '[data-testid="location-parent"]') as HTMLButtonElement;
+    parent.focus();
+    parent.click();
+    await settle(el);
+    const escape = async () => {
+      parent.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+      await settle(el);
+    };
+
+    await escape();
+    expect(parent.getAttribute('aria-expanded')).toBe('false');
+    expect(sr.activeElement).toBe(parent);
+
+    await escape();
+    expect(q(sr, '[data-testid="location-editor"]')).toBe(null);
+    expect(behind).not.toHaveBeenCalled();
   });
 
   it('scrolls again when a second row opens the same kind of disclosure', async () => {
