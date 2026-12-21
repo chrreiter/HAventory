@@ -7,6 +7,7 @@ import { emitter } from '../events';
 import type { HvEvent } from '../events';
 import { serverErrorText } from '../store/server-error';
 import type { TranslationKey } from '../i18n';
+import { onEnter } from '../ui/keyboard';
 import { counted } from '../ui/plural';
 import { isOrInside } from '../ui/relations';
 import type { IconName } from '../ui/icons';
@@ -256,16 +257,19 @@ export class HVBulkBar extends LitElement {
   @state() private _tags: string[] = [];
   @state() private _draft = '';
 
-  private _open(active: BulkAction | null) {
+  private async _open(active: BulkAction | null) {
     this._active = active;
     this._tags = [];
     this._draft = '';
+    if (!active) return;
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>('.picker input, .picker hv-chip-input')?.focus();
   }
 
   private readonly _emit = emitter<'hv-bulk-bar'>(this);
 
   private _run(detail: BulkRunDetail) {
-    this._open(null);
+    void this._open(null);
     this._emit('run', detail);
   }
 
@@ -344,7 +348,8 @@ export class HVBulkBar extends LitElement {
           </div>
         </div>`;
       }
-      case 'set-category':
+      case 'set-category': {
+        const setCategory = () => this._run({ action: 'set-category', category: this._draft.trim() || null });
         return html`<div class="picker" data-testid="bulk-picker" data-picker="set-category">
           ${this._label('hv.bulk.setCategoryOn')}
           <div class="row">
@@ -355,6 +360,10 @@ export class HVBulkBar extends LitElement {
               placeholder=${t('hv.bulk.categoryPlaceholder')}
               .value=${this._draft}
               @input=${this._onDraft}
+              @keydown=${onEnter(() => {
+                // Blank clears the category everywhere, which takes the button.
+                if (this._draft.trim()) setCategory();
+              })}
             />
             <datalist id="hv-bulk-categories">
               ${(this.distinct?.categories ?? []).map((c) => html`<option value=${c.value}></option>`)}
@@ -363,14 +372,17 @@ export class HVBulkBar extends LitElement {
             <button
               class="hv-pill"
               data-testid="bulk-picker-apply"
-              @click=${() => this._run({ action: 'set-category', category: this._draft.trim() || null })}
+              @click=${setCategory}
             >
               ${t('hv.action.set')}
             </button>
           </div>
         </div>`;
+      }
       case 'adjust-qty': {
         const delta = Number(this._draft);
+        const valid = Number.isFinite(delta) && delta !== 0;
+        const adjust = () => this._run({ action: 'adjust-qty', delta });
         return html`<div class="picker" data-testid="bulk-picker" data-picker="adjust-qty">
           ${this._label('hv.bulk.adjustQtyOf')}
           <div class="row">
@@ -381,13 +393,16 @@ export class HVBulkBar extends LitElement {
               placeholder=${t('hv.bulk.deltaPlaceholder')}
               .value=${this._draft}
               @input=${this._onDraft}
+              @keydown=${onEnter(() => {
+                if (valid) adjust();
+              })}
             />
             ${this._cancelPicker()}
             <button
               class="hv-pill"
               data-testid="bulk-picker-apply"
-              ?disabled=${!Number.isFinite(delta) || this._draft.trim() === '' || delta === 0}
-              @click=${() => this._run({ action: 'adjust-qty', delta })}
+              ?disabled=${!valid}
+              @click=${adjust}
             >
               ${t('hv.action.apply')}
             </button>
@@ -517,7 +532,7 @@ export class HVBulkBar extends LitElement {
             data-action=${action.id}
             @click=${() =>
               action.picker
-                ? this._open(this._active === action.id ? null : action.id)
+                ? void this._open(this._active === action.id ? null : action.id)
                 : // No due date: the host's popover asks for check-out's.
                   this._run({ action: action.id })}
           >

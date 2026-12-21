@@ -2,7 +2,7 @@ import { t } from '../i18n';
 import { includesText, normalizeTag, normalizeTags, sameList } from '../utils/text';
 import { emitter } from '../events';
 import { LitElement, css, html } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, tagLabel } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
@@ -76,6 +76,12 @@ export class HVChipInput extends LitElement {
   @property({ type: String }) placeholder = t('hv.chipInput.placeholder');
 
   @state() private _draft = '';
+
+  @query('input') private _input!: HTMLInputElement | null;
+
+  override focus(): void {
+    this._input?.focus();
+  }
 
   private readonly _send = emitter<'hv-chip-input'>(this);
 
