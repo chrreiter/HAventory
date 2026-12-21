@@ -122,6 +122,12 @@ describe('validateForm', () => {
     );
   });
 
+  it('asks for the name of a custom field that has a value', () => {
+    const nameless = { ...base(), name: 'A', customFields: [newCustomFieldRow({ value: 'SN-1' })] };
+    expect(validateForm(nameless)[0]?.message).toContain('Name this field');
+    expect(isDirty({ ...nameless, name: '' }, null)).toBe(true);
+  });
+
   it('ignores a row that has not been given a key yet', () => {
     const rows = [newCustomFieldRow({ key: '  ', type: 'number', value: '' })];
     expect(validateForm({ ...base(), name: 'A', customFields: rows })).toEqual([]);
