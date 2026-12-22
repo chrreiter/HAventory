@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from operator import attrgetter
 from types import MappingProxyType
+from typing import NamedTuple
 
 from .logs import context_logger
 from .models import Item, ReminderInterval
@@ -57,6 +58,14 @@ class _Wording:
     area_names: Mapping[str, str]
 
 
+class _Occurrence(NamedTuple):
+    """One day an item's date falls on, before any text is made for it."""
+
+    kind: str
+    day: date
+    recurring: bool = False
+
+
 @dataclass(frozen=True, slots=True)
 class ProjectedEvent:
     """One all-day occurrence. `end` is exclusive, and `uid` is stable across reads."""
@@ -89,8 +98,14 @@ def build_events(
 ) -> list[ProjectedEvent]:
     """Every occurrence inside the half-open `[start, end)`, ordered for display."""
 
+    wording = _Wording(summaries, area_names)
     return sorted(
-        _iter_events(items, start, end, wording=_Wording(summaries, area_names)), key=_order
+        (
+            _event(item, occurrence, wording=wording)
+            for item in items
+            for occurrence in _item_occurrences(item, start, end)
+        ),
+        key=_order,
     )
 
 
@@ -103,31 +118,24 @@ def next_event(
 ) -> ProjectedEvent | None:
     """The earliest occurrence on or after `on_or_after` (today counts), or none."""
 
-    return min(
-        _iter_events(
-            items, on_or_after, date.max, limit=1, wording=_Wording(summaries, area_names)
-        ),
-        key=_order,
-        default=None,
-    )
+    # Every write runs this over the whole inventory, so only the earliest day's events are built.
+    earliest: date | None = None
+    tied: list[tuple[Item, _Occurrence]] = []
+    for item in items:
+        for occurrence in _item_occurrences(item, on_or_after, date.max, limit=1):
+            if earliest is None or occurrence.day < earliest:
+                earliest = occurrence.day
+                tied = [(item, occurrence)]
+            elif occurrence.day == earliest:
+                tied.append((item, occurrence))
+    wording = _Wording(summaries, area_names)
+    return min((_event(item, o, wording=wording) for item, o in tied), key=_order, default=None)
 
 
 def next_occurrence_after(anchor: date, interval: ReminderInterval, after: date) -> date:
     """Where a recurring reminder lands once it has been done."""
 
     return _occurrence(anchor, interval, _first_step_after(anchor, interval, after))
-
-
-def _iter_events(
-    items: Iterable[Item],
-    start: date,
-    end: date,
-    *,
-    limit: int = MAX_REMINDER_OCCURRENCES,
-    wording: _Wording,
-) -> Iterator[ProjectedEvent]:
-    for item in items:
-        yield from _item_events(item, start, end, limit=limit, wording=wording)
 
 
 _NOTE_OF_KIND: Mapping[str, Callable[[Item], str | None]] = MappingProxyType(
@@ -149,9 +157,9 @@ def _summary(wording: _Wording, kind: str, item: Item) -> str:
     return _PLACEHOLDER.sub(lambda match: values[match.group()], pattern)
 
 
-def _item_events(
-    item: Item, start: date, end: date, *, limit: int, wording: _Wording
-) -> Iterator[ProjectedEvent]:
+def _item_occurrences(
+    item: Item, start: date, end: date, *, limit: int = MAX_REMINDER_OCCURRENCES
+) -> Iterator[_Occurrence]:
     for kind, stored in (
         (KIND_DUE, item.due_date),
         (KIND_INSPECTION, item.inspection_date),
@@ -159,54 +167,42 @@ def _item_events(
         if stored is None:
             continue
         day = _stored_date(item, f"{kind}_date", stored)
-        if day is None or not (start <= day < end):
-            continue
-        yield _event(item, kind, day, uid=f"{item.id}:{kind}", wording=wording)
+        if day is not None and start <= day < end:
+            yield _Occurrence(kind, day)
 
-    yield from _reminder_events(item, start, end, limit=limit, wording=wording)
+    if item.reminder_date is not None:
+        yield from _reminder_occurrences(item, item.reminder_date, start, end, limit=limit)
 
 
-def _reminder_events(
-    item: Item, start: date, end: date, *, limit: int, wording: _Wording
-) -> Iterator[ProjectedEvent]:
+def _reminder_occurrences(
+    item: Item, reminder_date: str, start: date, end: date, *, limit: int
+) -> Iterator[_Occurrence]:
     """Every occurrence of the item's reminder inside `[start, end)`.
 
     Without an interval `reminder_date` is a one-off; with one, the series is measured from
     `reminder_anchor` and starts at `reminder_date`.
     """
 
-    if item.reminder_date is None:
-        return
-    occurrence = _stored_date(item, "reminder_date", item.reminder_date)
-    if occurrence is None:
+    first = _stored_date(item, "reminder_date", reminder_date)
+    if first is None:
         return
     interval = item.reminder_interval
 
     if interval is None:
-        if start <= occurrence < end:
-            yield _event(
-                item, KIND_REMINDER, occurrence, uid=f"{item.id}:{KIND_REMINDER}", wording=wording
-            )
+        if start <= first < end:
+            yield _Occurrence(KIND_REMINDER, first)
         return
 
-    anchor = _stored_date(item, "reminder_anchor", item.reminder_anchor or item.reminder_date)
+    anchor = _stored_date(item, "reminder_anchor", item.reminder_anchor or reminder_date)
     if anchor is None:
         return
     # Nothing before the stored occurrence: those are already marked done.
-    step = _first_step_on_or_after(anchor, interval, max(start, occurrence))
+    step = _first_step_on_or_after(anchor, interval, max(start, first))
     for _ in range(limit):
         day = _occurrence(anchor, interval, step)
         if day >= end:
             return
-        # Each occurrence carries its own date in the uid, so every one is
-        # named the same way on every read.
-        yield _event(
-            item,
-            KIND_REMINDER,
-            day,
-            uid=f"{item.id}:{KIND_REMINDER}:{day.isoformat()}",
-            wording=wording,
-        )
+        yield _Occurrence(KIND_REMINDER, day, recurring=True)
         step += 1
 
 
@@ -282,7 +278,12 @@ def _add_months(day: date, months: int) -> date:
     return date(year, month, min(day.day, monthrange(year, month)[1]))
 
 
-def _event(item: Item, kind: str, day: date, *, uid: str, wording: _Wording) -> ProjectedEvent:
+def _event(item: Item, occurrence: _Occurrence, *, wording: _Wording) -> ProjectedEvent:
+    kind, day, recurring = occurrence
+    uid = f"{item.id}:{kind}"
+    if recurring:
+        # Its own date in the uid names each occurrence the same way on every read.
+        uid = f"{uid}:{day.isoformat()}"
     return ProjectedEvent(
         uid=uid,
         summary=_summary(wording, kind, item),
