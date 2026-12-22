@@ -387,16 +387,18 @@ describe('hv-organize-statuses: the tab', () => {
   });
 
   // Duplicate labels are refused, since the slug is hidden.
-  it('warns when a label collides with one already in use, without blocking it', async () => {
-    const { el, sr } = await mount();
+  it('refuses a label already in use, by button and by Enter', async () => {
+    const { el, sr, hass } = await mount();
     await openNew({ el, sr });
 
     typeLabel(sr, '  missing ');
     await settle(el);
 
     expect(q(sr, '[data-testid="status-duplicate-hint"]')?.textContent).toContain('Missing');
-    // A warning, not a refusal: creating anyway stays available.
-    expect((q(sr, '[data-testid="status-save"]') as HTMLButtonElement).disabled).toBe(false);
+    expect((q(sr, '[data-testid="status-save"]') as HTMLButtonElement).disabled).toBe(true);
+    q(sr, '[data-testid="status-label"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await settle(el);
+    expect(hass.__messages.filter((m) => m.type === 'haventory/status/create')).toEqual([]);
     // The slug dedupe stays as the backstop the backend needs.
     expect(q(sr, '[data-testid="status-slug-preview"]')?.textContent?.trim()).toBe('missing_2');
   });

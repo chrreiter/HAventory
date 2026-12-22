@@ -53,6 +53,7 @@ from .models import (
 )
 from .repository_load import load_into
 from .repository_reads import RepositoryReads
+from .text import category_key
 from .validation import (
     CHECKOUTS_MAX_COUNT,
     CONTAINER_MAX_DEPTH,
@@ -385,6 +386,16 @@ class Repository(RepositoryReads):
             updated = bumped(other, related_ids=sorted_ids(links))
             self._index.replace_item(other, updated)
 
+    def _joining_its_category(self, item: Item, previous: str | None) -> Item:
+        """``item`` in the spelling its category already has, unless ``previous`` was in it too:
+        "tools" joins "Tools", while an item already in it may respell its own.
+        """
+
+        key = category_key(item.category)
+        if not key or key == category_key(previous):
+            return item
+        return replace(item, category=self._index.category_spelling(key) or item.category)
+
     def create_item(self, payload: ItemCreate) -> Item:
         links = self._requested_links(payload.get("related_ids"), "related_ids", None)
         self._check_link_room(None, links, set())
@@ -398,6 +409,7 @@ class Repository(RepositoryReads):
             self._check_container(None, str(item.container_id))
         if links:
             item = replace(item, related_ids=sorted_ids(uuid.UUID(k) for k in links))
+        item = self._joining_its_category(item, None)
         item = derive_containment(item, self._index.items_by_id)
         self._index.index_item(item)
         self._relink(str(item.id), added=links, removed=())
@@ -443,6 +455,7 @@ class Repository(RepositoryReads):
             self._check_container(key, str(updated.container_id))
         if links != before:
             updated = replace(updated, related_ids=sorted_ids(uuid.UUID(k) for k in links))
+        updated = self._joining_its_category(updated, current.category)
         updated = derive_containment(updated, self._index.items_by_id)
         self._index.replace_item(current, updated)
         self._relink(key, added=links - before, removed=before - links)

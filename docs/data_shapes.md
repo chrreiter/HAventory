@@ -218,7 +218,8 @@ unreadable or later than its date loads as the date.
 - `related_ids?: uuid-v4[]`: items to link this one to (`related_not_found`,
   `related_too_many`)
 - `tags?: string[]` (trimmed, casefolded, de-duplicated)
-- `category?: string|null`
+- `category?: string|null` (an item joining a category other items are in takes their casing;
+  one already in it may change its own)
 - `low_stock_threshold?: integer >= 0|null`
 - `custom_fields?: { [k: string]: ScalarValue }`
 

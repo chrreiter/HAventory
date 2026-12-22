@@ -10,6 +10,11 @@ export function normalizeTags(tags: readonly string[]): string[] {
   return [...new Set(tags.map(normalizeTag).filter(Boolean))];
 }
 
+/** The tags in typed or pasted text: split at commas and semicolons, the `#` a chip shows left off. */
+export function splitTags(text: string): string[] {
+  return normalizeTags(text.split(/[,;]/).map((tag) => tag.trim().replace(/^#+/, '')));
+}
+
 /** Whether two values are one category or tag, case aside. */
 export function sameText(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();

@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { includesText, normalizeTag, normalizeTags, sameList } from '../utils/text';
+import { includesText, normalizeTag, normalizeTags, sameList, splitTags } from '../utils/text';
 import { emitter } from '../events';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
@@ -89,20 +89,23 @@ export class HVChipInput extends LitElement {
     this._send('change', { values });
   }
 
-  private _add(raw: string) {
-    const next = normalizeTags([...this.values, raw]);
+  private _add(tags: readonly string[]) {
+    const next = normalizeTags([...this.values, ...tags]);
     this._draft = '';
     if (!sameList(next, this.values)) this._emit(next);
   }
+
+  private _addDraft = () => this._add(splitTags(this._draft));
 
   private _remove(tag: string) {
     this._emit(this.values.filter((t) => t !== tag));
   }
 
   private get _visibleSuggestions(): string[] {
+    const typed = splitTags(this._draft)[0] ?? '';
     return this.suggestions
       .filter((s) => !this.values.includes(normalizeTag(s)))
-      .filter((s) => includesText(s, this._draft))
+      .filter((s) => includesText(s, typed))
       .slice(0, 3);
   }
 
@@ -134,9 +137,9 @@ export class HVChipInput extends LitElement {
             this._draft = (e.target as HTMLInputElement).value;
           }}
           @keydown=${(e: KeyboardEvent) => {
-            if (e.key === 'Enter' || e.key === ',') {
+            if (e.key === 'Enter' || e.key === ',' || e.key === ';') {
               e.preventDefault();
-              this._add(this._draft);
+              this._addDraft();
             } else if (e.key === 'Backspace' && !this._draft) {
               const last = this.values[this.values.length - 1];
               if (last === undefined) return;
@@ -144,7 +147,7 @@ export class HVChipInput extends LitElement {
               this._remove(last);
             }
           }}
-          @blur=${() => this._add(this._draft)}
+          @blur=${this._addDraft}
         />
       </div>
       ${
@@ -156,7 +159,7 @@ export class HVChipInput extends LitElement {
                 data-testid="chip-suggestion"
                 data-value=${s}
                 @mousedown=${(e: Event) => e.preventDefault()}
-                @click=${() => this._add(s)}
+                @click=${() => this._add([s])}
               >
                 ${s}
               </button>`,

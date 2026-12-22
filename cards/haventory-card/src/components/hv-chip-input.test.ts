@@ -73,11 +73,18 @@ describe('hv-chip-input', () => {
     expect(seen).toEqual([['battery']]);
   });
 
-  it('accepts a comma as a separator too', async () => {
+  it.each([',', ';'])('accepts %s as a separator too', async (key) => {
     const el = await mount();
     const seen = changes(el);
-    commit(el, 'metric', ',');
+    commit(el, 'metric', key);
     expect(seen).toEqual([['metric']]);
+  });
+
+  it('splits a pasted list, and drops the # a tag is shown with', async () => {
+    const el = await mount();
+    const seen = changes(el);
+    commit(el, 'garden, #Winter ;tools;');
+    expect(seen).toEqual([['garden', 'winter', 'tools']]);
   });
 
   it('ignores a duplicate and an empty commit', async () => {
@@ -105,7 +112,7 @@ describe('hv-chip-input', () => {
     expect(all(el, '[data-testid="chip-suggestion"]').map((s) => s.dataset.value)).toEqual(['m4', 'wood']);
 
     const input = q(el, '[data-testid="chip-input"]') as HTMLInputElement;
-    input.value = 'wo';
+    input.value = '#wo';
     input.dispatchEvent(new Event('input'));
     await el.updateComplete;
     expect(all(el, '[data-testid="chip-suggestion"]').map((s) => s.dataset.value)).toEqual(['wood']);

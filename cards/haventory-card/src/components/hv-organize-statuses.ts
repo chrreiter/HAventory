@@ -224,7 +224,7 @@ export class HVOrganizeStatuses extends LitElement {
         flex: 1 1 auto;
         min-width: 140px;
       }
-      /* A step softer than .failure: the household may go ahead regardless. */
+      /* A step softer than .failure: nothing was refused yet. */
       .hint {
         background: var(--hv-warn-bg);
         color: var(--hv-warn-deep);
@@ -276,6 +276,12 @@ export class HVOrganizeStatuses extends LitElement {
     return clash ? displayLabel(clash) : null;
   }
 
+  /** Whether a save would give a second status that name; one left as it was may stay. */
+  private get _labelTaken(): boolean {
+    const stored = this._statusDefs.find((d) => d.slug === this._editingStatus)?.label;
+    return this._duplicateLabel !== null && this._statusLabel.trim() !== stored;
+  }
+
   private _startStatusEdit(slug: string | 'new') {
     const existing = slug === 'new' ? undefined : this._statusDefs.find((d) => d.slug === slug);
     this._editingStatus = slug;
@@ -301,6 +307,7 @@ export class HVOrganizeStatuses extends LitElement {
     const label = this._statusLabel.trim();
     if (!label) return;
     const editing = this._editingStatus;
+    if (this._labelTaken) return;
     try {
       if (editing === 'new') {
         await this.store?.createStatus({
@@ -577,7 +584,7 @@ export class HVOrganizeStatuses extends LitElement {
           onCancel: this._cancelStatusEdit,
           testid: 'status-save',
           label: creating ? t('hv.action.create') : t('hv.action.save'),
-          disabled: !this._statusLabel.trim(),
+          disabled: !this._statusLabel.trim() || this._labelTaken,
           onCommit: () => void this._saveStatus(),
         })}
       </div>`,
