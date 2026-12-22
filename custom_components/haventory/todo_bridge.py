@@ -47,11 +47,12 @@ MULTIPLICATION_SIGN = "\u00d7"
 
 
 def summary_for(name: str, quantity: int, threshold: int) -> str:
-    """The line text: name and shortfall, floored at 1 (a threshold of 0 would otherwise ask for
-    none).
+    """The line text: the name and how many to buy.
+
+    An item at its threshold is still low, so the amount lifts it one above.
     """
 
-    return f"{name} {MULTIPLICATION_SIGN}{max(threshold - quantity, 1)}"
+    return f"{name} {MULTIPLICATION_SIGN}{threshold - quantity + 1}"
 
 
 def clean_todo_entity_id(value: Any) -> str:

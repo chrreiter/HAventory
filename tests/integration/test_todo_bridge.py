@@ -185,7 +185,7 @@ async def test_a_service_mutation_puts_a_line_on_the_list(
 
     item_id = await create_low_item()
 
-    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
     assert todo_list._attr_todo_items[0].status == TodoItemStatus.NEEDS_ACTION
 
     # Restocking takes the line off again, matched by its summary alone: the
@@ -204,7 +204,7 @@ async def test_a_second_mutation_does_not_duplicate_the_line(
     await create_low_item()
     await create_low_item("Rope")
 
-    assert sorted(todo_list.summaries) == [f"Peanut butter {TIMES}2", f"Rope {TIMES}2"]
+    assert sorted(todo_list.summaries) == [f"Peanut butter {TIMES}3", f"Rope {TIMES}3"]
 
 
 async def test_a_deeper_shortfall_restates_the_existing_line(
@@ -214,27 +214,33 @@ async def test_a_deeper_shortfall_restates_the_existing_line(
 
     await setup_entry({CONF_TODO_ENTITY_ID: LIST_ENTITY_ID})
     item_id = await create_low_item()
-    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
     uid = todo_list._attr_todo_items[0].uid
 
     await set_quantity(hass, call_service, item_id, 0)
 
-    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}4"]
     # Restated in place rather than replaced, so anything the household added to
     # the line, a note or a position in the list, survives.
     assert todo_list._attr_todo_items[0].uid == uid
 
 
-async def test_the_shortfall_never_reads_zero(
+async def test_buying_the_amount_on_the_line_clears_it(
     hass: HomeAssistant, todo_list: _TestTodoList, setup_entry, call_service
 ) -> None:
-    """An item low at a threshold of 0 still asks for one to be bought."""
+    """An item at its threshold is still low, so the amount reaches one above it."""
 
     await setup_entry({CONF_TODO_ENTITY_ID: LIST_ENTITY_ID})
-    await call_service("item_create", name="Salt", quantity=0, low_stock_threshold=0)
-    await hass.async_block_till_done()
+    for quantity, threshold, to_buy in ((0, 0, 1), (THRESHOLD, THRESHOLD, 1), (0, THRESHOLD, 4)):
+        created = await call_service(
+            "item_create", name="Salt", quantity=quantity, low_stock_threshold=threshold
+        )
+        await hass.async_block_till_done()
+        assert todo_list.summaries == [f"Salt {TIMES}{to_buy}"]
 
-    assert todo_list.summaries == [f"Salt {TIMES}1"]
+        await set_quantity(hass, call_service, created["item"]["id"], quantity + to_buy)
+        assert todo_list.summaries == []
+
     # The sign itself, pinned once: every expectation here builds on the same
     # constant, so only this line can catch a swapped glyph.
     assert todo_bridge.MULTIPLICATION_SIGN == "\u00d7"
@@ -277,7 +283,7 @@ async def test_an_unavailable_list_gets_no_line_until_it_answers(
 
     todo_list.async_write_ha_state()
     await create_low_item("Rope")
-    assert sorted(todo_list.summaries) == [f"Peanut butter {TIMES}2", f"Rope {TIMES}2"]
+    assert sorted(todo_list.summaries) == [f"Peanut butter {TIMES}3", f"Rope {TIMES}3"]
 
 
 async def test_the_first_pass_after_a_restart_is_silent(
@@ -292,7 +298,7 @@ async def test_the_first_pass_after_a_restart_is_silent(
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
     assert todo_list.creates == 1
 
 
@@ -313,7 +319,7 @@ async def test_a_refused_add_leaves_the_item_unlinked_so_the_next_pass_retries(
     todo_list.refuse.clear()
     await set_quantity(hass, call_service, item_id, LOW_QUANTITY + 1)
 
-    assert todo_list.summaries == [f"Peanut butter {TIMES}1"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
 
 
 async def test_a_refused_removal_gives_up_the_link(
@@ -335,7 +341,7 @@ async def test_a_refused_removal_gives_up_the_link(
     assert find_runtime(hass).repository.get_item(item_id).quantity == THRESHOLD + 1
 
     await set_quantity(hass, call_service, item_id, LOW_QUANTITY)
-    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
 
 
 async def test_a_line_deleted_by_hand_stays_deleted_and_is_no_warning(  # noqa: PLR0913, PLR0917 - one fixture per step
@@ -373,7 +379,7 @@ async def test_a_refused_restatement_keeps_the_link_on_the_text_already_there(
 
     todo_list.refuse.add("update")
     await set_quantity(hass, call_service, item_id, 0)
-    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
     todo_list.refuse.clear()
 
     # The link still names the old text, so the restock finds the line.
@@ -393,7 +399,7 @@ async def test_clearing_the_option_stops_writing_without_retracting(
     await hass.async_block_till_done()
     await create_low_item("Rope")
 
-    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
 
 
 async def test_changing_the_list_moves_the_lines_across(
@@ -412,7 +418,7 @@ async def test_changing_the_list_moves_the_lines_across(
     await hass.async_block_till_done()
 
     assert todo_list.summaries == []
-    assert household_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert household_list.summaries == [f"Peanut butter {TIMES}3"]
 
 
 async def test_a_stored_row_missing_half_of_itself_is_dropped_on_load(
@@ -434,7 +440,7 @@ async def test_a_stored_row_missing_half_of_itself_is_dropped_on_load(
         )
         for name in ("Kept", "No summary", "No entity", "Not a row")
     }
-    kept_line = f"Kept {TIMES}2"
+    kept_line = f"Kept {TIMES}3"
     hass_storage[TODO_LINKS_STORAGE_KEY] = {
         "version": TODO_LINKS_STORAGE_VERSION,
         "key": TODO_LINKS_STORAGE_KEY,
@@ -442,8 +448,8 @@ async def test_a_stored_row_missing_half_of_itself_is_dropped_on_load(
             "links": {
                 ids["Kept"]: {"entity_id": LIST_ENTITY_ID, "summary": kept_line},
                 ids["No summary"]: {"entity_id": LIST_ENTITY_ID},
-                ids["No entity"]: {"summary": f"No entity {TIMES}2"},
-                ids["Not a row"]: f"Not a row {TIMES}2",
+                ids["No entity"]: {"summary": f"No entity {TIMES}3"},
+                ids["Not a row"]: f"Not a row {TIMES}3",
             }
         },
     }
@@ -453,7 +459,7 @@ async def test_a_stored_row_missing_half_of_itself_is_dropped_on_load(
     await setup_entry({CONF_TODO_ENTITY_ID: LIST_ENTITY_ID}, stored=repo)
 
     assert sorted(todo_list.summaries) == sorted(
-        [kept_line, f"No summary {TIMES}2", f"No entity {TIMES}2", f"Not a row {TIMES}2"]
+        [kept_line, f"No summary {TIMES}3", f"No entity {TIMES}3", f"Not a row {TIMES}3"]
     )
 
 
@@ -464,7 +470,7 @@ async def test_unloading_the_entry_stops_the_bridge_listening(
 
     entry = await setup_entry({CONF_TODO_ENTITY_ID: LIST_ENTITY_ID})
     await create_low_item()
-    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
@@ -473,7 +479,7 @@ async def test_unloading_the_entry_stops_the_bridge_listening(
     assert find_runtime(hass) is None
     # The list keeps what it had: an unloaded entry gives up its own runtime,
     # not the household's shopping list.
-    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
 
 
 def _started_listeners(hass: HomeAssistant) -> int:
@@ -503,7 +509,7 @@ async def test_the_boot_time_start_listener_is_gone_once_it_has_fired(
 
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
     await hass.async_block_till_done()
-    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
     # Fewer, not `before`: Home Assistant's own one-time listeners for this event
     # go with the same firing, so the count after it is not the count before it.
     assert _started_listeners(hass) < before + 1
@@ -578,10 +584,10 @@ async def test_a_list_that_cannot_delete_keeps_one_line_rather_than_stacking_the
     todo_list.async_write_ha_state()
     await setup_entry({CONF_TODO_ENTITY_ID: LIST_ENTITY_ID})
     item_id = await create_low_item()
-    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
 
     for _cycle in range(3):
         await set_quantity(hass, call_service, item_id, THRESHOLD + 1)
         await set_quantity(hass, call_service, item_id, LOW_QUANTITY)
 
-    assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
+    assert todo_list.summaries == [f"Peanut butter {TIMES}3"]
