@@ -42,6 +42,10 @@ CUSTOM_FIELD_KEY_MAX_LENGTH = 64
 CUSTOM_FIELD_VALUE_MAX_LENGTH = 1_000
 #: Items one item may be linked to as related.
 RELATED_MAX_COUNT = 50
+#: Check-outs, inspections and reminders one item may have at a time.
+CHECKOUTS_MAX_COUNT = 20
+INSPECTIONS_MAX_COUNT = 10
+REMINDERS_MAX_COUNT = 10
 #: Containers an item may sit inside, counted from the item outwards: a bit in
 #: a pouch in a toolbox is two levels deep. Bounds every walk up a container chain.
 CONTAINER_MAX_DEPTH = 5

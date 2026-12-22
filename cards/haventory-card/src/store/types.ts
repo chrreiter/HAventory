@@ -82,22 +82,50 @@ export interface ReminderInterval {
   count: number;
 }
 
+/** Part of an item's quantity that is out. */
+export interface Checkout {
+  id: string;
+  quantity: number;
+  due_date: string | null;
+  note: string | null;
+}
+
+export interface Inspection {
+  id: string;
+  date: string;
+  note: string | null;
+}
+
+/** `date` alone is a one-off; with an interval it is the next occurrence. `anchor` is backend-written only. */
+export interface Reminder {
+  id: string;
+  date: string;
+  anchor: string;
+  interval: ReminderInterval | null;
+  note: string | null;
+}
+
+/** An entry as a client writes it: without an `id` it is a new one. */
+export type CheckoutWrite = Partial<Checkout>;
+export type InspectionWrite = Partial<Inspection> & Pick<Inspection, 'date'>;
+export type ReminderWrite = Partial<Omit<Reminder, 'anchor'>> & Pick<Reminder, 'date'>;
+
 export interface Item {
   id: string;
   name: string;
   description: string | null;
   quantity: number;
   status: ItemStatus;
+  /** Each soonest first. The flat fields below summarise entry 0; `quantity` counts what is out too. */
+  checkouts: Checkout[];
+  inspections: Inspection[];
+  reminders: Reminder[];
   checked_out: boolean;
   due_date: string | null;
   /** One line each, present only while the function is in use (checked out, a date set). */
   checkout_note: string | null;
   inspection_date: string | null;
   inspection_note: string | null;
-  /**
-   * `reminder_date` alone is a one-off; with an interval it is the next occurrence. `reminder_anchor` is
-   * backend-written only.
-   */
   reminder_date: string | null;
   reminder_anchor: string | null;
   reminder_interval: ReminderInterval | null;
@@ -139,6 +167,10 @@ export interface ItemCreate {
   description?: string | null;
   quantity?: number;
   status?: ItemStatus;
+  /** The whole list; naming one beside its flat fields is refused. */
+  checkouts?: CheckoutWrite[] | null;
+  inspections?: InspectionWrite[] | null;
+  reminders?: ReminderWrite[] | null;
   checked_out?: boolean;
   due_date?: string | null;
   checkout_note?: string | null;
@@ -164,6 +196,10 @@ export interface ItemUpdate {
   quantity?: number;
   /** Non-nullable: `ok` is how a flagged state clears, never `null`. */
   status?: ItemStatus;
+  /** The whole list, `null` clearing it; naming one beside its flat fields is refused. */
+  checkouts?: CheckoutWrite[] | null;
+  inspections?: InspectionWrite[] | null;
+  reminders?: ReminderWrite[] | null;
   checked_out?: boolean;
   due_date?: string | null;
   checkout_note?: string | null;

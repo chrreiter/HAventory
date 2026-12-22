@@ -32,6 +32,19 @@ from typing import Any, Literal
 
 from .const import INTEGRATION_VERSION
 from .exceptions import ValidationError, translation_fields
+from .item_functions import (
+    checkouts_in_order,
+    dated_in_order,
+    parse_checkout,
+    parse_exported_reminder,
+    parse_inspection,
+    require_distinct_ids,
+    serialize_checkout,
+    serialize_inspection,
+    serialize_reminder,
+    validate_reminder_interval,
+    validate_reminder_rules,
+)
 from .location_paths import build_location_path_from_map
 from .models import (
     DEFAULT_ITEM_STATUS,
@@ -43,8 +56,6 @@ from .models import (
     serialize_status_definition,
     serialize_status_definitions,
     validate_attachment_meta,
-    validate_reminder_interval,
-    validate_reminder_rules,
     validate_status_definition,
 )
 from .query import ItemFilter
@@ -80,15 +91,9 @@ _ITEM_SOURCE_FIELDS: tuple[str, ...] = (
     "description",
     "quantity",
     "status",
-    "checked_out",
-    "due_date",
-    "checkout_note",
-    "inspection_date",
-    "inspection_note",
-    "reminder_date",
-    "reminder_anchor",
-    "reminder_interval",
-    "reminder_note",
+    "checkouts",
+    "inspections",
+    "reminders",
     "location_id",
     "area_id",
     "container_id",
@@ -102,13 +107,14 @@ _ITEM_SOURCE_FIELDS: tuple[str, ...] = (
     "version",
     "attachments",
 )
+# A document from before schema 6 names the one check-out, inspection and reminder in flat fields.
 # Each note, and the key whose value says the function it belongs to is in use.
 _NOTE_FUNCTIONS: tuple[tuple[str, str], ...] = (
     ("checkout_note", "checked_out"),
     ("inspection_note", "inspection_date"),
     ("reminder_note", "reminder_date"),
 )
-_NOTE_KEYS: frozenset[str] = frozenset(note for note, _ in _NOTE_FUNCTIONS)
+_FUNCTION_LISTS: tuple[str, ...] = ("checkouts", "inspections", "reminders")
 _LOCATION_SOURCE_FIELDS: tuple[str, ...] = ("name", "parent_id", "area_id")
 # What every write moves on its own; a merge compares the content without them.
 _BOOKKEEPING_FIELDS: frozenset[str] = frozenset({"created_at", "updated_at", "version"})
@@ -387,41 +393,148 @@ def _validate_item_doc(
                     f"{ts_field} must be an ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ)",
                 )
             )
-    _collect(
-        errors,
-        f"{base}.due_date",
-        validate_due_date_rules,
-        checked_out=bool(doc.get("checked_out", False)),
-        due_date=doc.get("due_date"),
-    )
-    _collect(
-        errors,
-        f"{base}.inspection_date",
-        validate_optional_date,
-        doc.get("inspection_date"),
-        field_name="inspection_date",
-    )
-    _validate_reminder_doc(base, doc, errors)
-    _validate_notes_doc(base, doc, errors)
+    _validate_functions_doc(base, doc, errors)
     return iid
 
 
-def _validate_notes_doc(base: str, doc: dict[str, Any], errors: list[dict[str, Any]]) -> None:
-    """Hold an imported note to the rule a write enforces: one line, and only while
-    its function is in use."""
+def _validate_functions_doc(base: str, doc: dict[str, Any], errors: list[dict[str, Any]]) -> None:
+    """Hold each check-out, inspection and reminder to the rules of a write, from the lists or,
+    in an older document, from the flat fields. A list wins over the flat fields beside it.
+    """
 
-    for note_field, function_key in _NOTE_FUNCTIONS:
-        note = _collect(
+    for name in _FUNCTION_LISTS:
+        if name not in doc:
+            continue
+        raw = doc[name]
+        if not isinstance(raw, list):
+            errors.append(_err(f"{base}.{name}", f"{name} must be an array of objects"))
+            continue
+        parse = _PARSE_ENTRY[name]
+        entries = [
+            _collect(errors, f"{base}.{name}[{idx}]", parse, entry) for idx, entry in enumerate(raw)
+        ]
+        read = [entry for entry in entries if entry is not None]
+        _collect(errors, f"{base}.{name}", require_distinct_ids, read, field=name)
+
+    if "checkouts" not in doc:
+        _collect(
             errors,
-            f"{base}.{note_field}",
-            validate_note,
-            doc.get(note_field),
-            field_name=note_field,
+            f"{base}.due_date",
+            validate_due_date_rules,
+            checked_out=bool(doc.get("checked_out", False)),
+            due_date=doc.get("due_date"),
         )
-        if note is not None and not doc.get(function_key):
-            errors.append(
-                _err(f"{base}.{note_field}", f"{note_field} needs its function to be in use")
-            )
+        _validate_note_doc(base, doc, errors, *_NOTE_FUNCTIONS[0])
+    if "inspections" not in doc:
+        _collect(
+            errors,
+            f"{base}.inspection_date",
+            validate_optional_date,
+            doc.get("inspection_date"),
+            field_name="inspection_date",
+        )
+        _validate_note_doc(base, doc, errors, *_NOTE_FUNCTIONS[1])
+    if "reminders" not in doc:
+        _validate_reminder_doc(base, doc, errors)
+        _validate_note_doc(base, doc, errors, *_NOTE_FUNCTIONS[2])
+
+
+_PARSE_ENTRY: dict[str, Callable[[object], Any]] = {
+    "checkouts": parse_checkout,
+    "inspections": parse_inspection,
+    "reminders": parse_exported_reminder,
+}
+
+
+def _parsed_functions(name: str, entries: list[Any]) -> list[dict[str, Any]]:
+    """Validated entries of one list as they are stored: trimmed, in order, each with its id."""
+
+    if name == "checkouts":
+        return [serialize_checkout(c) for c in checkouts_in_order(map(parse_checkout, entries))]
+    if name == "inspections":
+        return [serialize_inspection(i) for i in dated_in_order(map(parse_inspection, entries))]
+    return [serialize_reminder(r) for r in dated_in_order(map(parse_exported_reminder, entries))]
+
+
+def _flat_entry(
+    name: str, doc: dict[str, Any], stored: dict[str, Any], item_quantity: int
+) -> dict[str, Any] | None:
+    """The one entry a validated older document describes in flat fields, or ``None`` for none.
+
+    ``stored`` is the item's own entry when it has exactly one: that keeps its id, and what the
+    document does not mention.
+    """
+
+    entry_id = stored.get("id", doc["id"])
+    if name == "checkouts":
+        if not doc.get("checked_out"):
+            return None
+        return {
+            "id": entry_id,
+            "quantity": max(1, int(doc.get("quantity", item_quantity))),
+            "due_date": doc.get("due_date", stored.get("due_date")),
+            "note": doc.get("checkout_note", stored.get("note")),
+        }
+    function = name.removesuffix("s")
+    date = doc.get(f"{function}_date")
+    if date is None:
+        return None
+    entry = {"id": entry_id, "date": date, "note": doc.get(f"{function}_note", stored.get("note"))}
+    if name == "reminders":
+        entry["interval"] = doc.get("reminder_interval", stored.get("interval"))
+        entry["anchor"] = doc.get("reminder_anchor") or (
+            stored.get("anchor") if stored.get("date") == date else None
+        )
+    return entry
+
+
+def _function_list(
+    name: str, doc: dict[str, Any], existing: dict[str, Any] | None = None
+) -> list[dict[str, Any]] | None:
+    """The document's list, read from the flat fields when it has none; ``None`` when the document
+    says nothing about it. ``existing`` is the stored row a merge writes over.
+    """
+
+    if name in doc:
+        return list(doc[name])
+    in_use_key = "checked_out" if name == "checkouts" else f"{name.removesuffix('s')}_date"
+    if in_use_key not in doc:
+        return None
+    row = existing or {}
+    stored = row.get(name) or []
+    entry = _flat_entry(
+        name, doc, stored[0] if len(stored) == 1 else {}, int(row.get("quantity", 1))
+    )
+    return [] if entry is None else _parsed_functions(name, [entry])
+
+
+def _with_parsed_lists(doc: dict[str, Any]) -> dict[str, Any]:
+    """A validated row with its lists as they are stored; one with none is left as it is."""
+
+    return {
+        **doc,
+        **{name: _parsed_functions(name, doc[name]) for name in _FUNCTION_LISTS if name in doc},
+    }
+
+
+def _with_function_lists(row: dict[str, Any]) -> dict[str, Any]:
+    """A planned row with all three lists, read from an older document's flat fields."""
+
+    return {**row, **{name: _function_list(name, row) or [] for name in _FUNCTION_LISTS}}
+
+
+def _validate_note_doc(
+    base: str, doc: dict[str, Any], errors: list[dict[str, Any]], note_field: str, function_key: str
+) -> None:
+    """Hold a flat note to the rule a write enforces: one line, and only while its function is in
+    use.
+    """
+
+    note = _collect(
+        errors, f"{base}.{note_field}", validate_note, doc.get(note_field), field_name=note_field
+    )
+    if note is not None and not doc.get(function_key):
+        errors.append(_err(f"{base}.{note_field}", f"{note_field} needs its function to be in use"))
 
 
 def _validate_reminder_doc(base: str, doc: dict[str, Any], errors: list[dict[str, Any]]) -> None:
@@ -479,22 +592,6 @@ def _validate_reminder_doc(base: str, doc: dict[str, Any], errors: list[dict[str
     )
 
 
-def _drop_notes_of_unused_functions(row: dict[str, Any]) -> None:
-    """A note goes with its function, as it does on a write."""
-
-    for note_field, function_key in _NOTE_FUNCTIONS:
-        if not row.get(function_key):
-            row[note_field] = None
-
-
-def _with_trimmed_notes(doc: dict[str, Any]) -> dict[str, Any]:
-    row = dict(doc)
-    for note_field in _NOTE_KEYS:
-        if isinstance(row.get(note_field), str):
-            row[note_field] = row[note_field].strip() or None
-    return row
-
-
 def _canonical_item(doc: dict[str, Any]) -> dict[str, Any]:
     """An item document's source-of-truth fields, absent ones read as a load would."""
 
@@ -504,16 +601,13 @@ def _canonical_item(doc: dict[str, Any]) -> dict[str, Any]:
             out[f] = normalize_tags(doc.get("tags") or [])
         elif f == "custom_fields":
             out[f] = dict(doc.get("custom_fields") or {})
-        elif f == "reminder_anchor":
-            out[f] = doc.get("reminder_anchor") or doc.get("reminder_date")
+        elif f in _FUNCTION_LISTS:
+            out[f] = _function_list(f, doc) or []
         elif f == "area_id":
             area = doc.get("area_id")
             out[f] = area.strip() if isinstance(area, str) else area
         elif f == "status":
             out[f] = doc.get("status", DEFAULT_ITEM_STATUS)
-        elif f in _NOTE_KEYS:
-            note = doc.get(f)
-            out[f] = (note.strip() or None) if isinstance(note, str) else note
         elif f == "attachments":
             out[f] = [dict(a) for a in (doc.get("attachments") or []) if isinstance(a, dict)]
         elif f == "related_ids":
@@ -532,6 +626,18 @@ def _canonical_location(doc: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _merged_attachments(existing: dict[str, Any], incoming: dict[str, Any]) -> list[dict[str, Any]]:
+    """Unioned by id: dropping one would orphan its file on the next sweep."""
+
+    attachments = [dict(a) for a in (existing.get("attachments") or []) if isinstance(a, dict)]
+    seen = {str(a.get("id")) for a in attachments}
+    for entry in incoming.get("attachments") or []:
+        if isinstance(entry, dict) and str(entry.get("id")) not in seen:
+            attachments.append(dict(entry))
+            seen.add(str(entry.get("id")))
+    return attachments
+
+
 def _merge_item(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
     """Overlay ``incoming`` onto ``existing`` for the ``merge`` policy."""
 
@@ -543,35 +649,26 @@ def _merge_item(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str,
         if f in _PLACEMENT_FIELDS:
             if placed_by_incoming:
                 merged[f] = incoming.get(f)
+        elif f in _FUNCTION_LISTS:
+            named = _function_list(f, incoming, existing)
+            if named is not None:
+                merged[f] = named
         elif f == "related_ids":
             merged[f] = sorted(
                 {str(r) for r in [*(existing.get(f) or []), *(incoming.get(f) or [])]}
             )
         elif f == "tags":
-            union: list[str] = list(existing.get("tags") or [])
-            for t in normalize_tags(incoming.get("tags") or []):
-                if t not in union:
-                    union.append(t)
-            merged["tags"] = union
+            incoming_tags = normalize_tags(incoming.get("tags") or [])
+            merged["tags"] = list(dict.fromkeys([*(existing.get("tags") or []), *incoming_tags]))
         elif f == "custom_fields":
             merged["custom_fields"] = {
                 **(existing.get("custom_fields") or {}),
                 **(incoming.get("custom_fields") or {}),
             }
         elif f == "attachments":
-            # Unioned by id: dropping one would orphan its file on the next sweep.
-            attachments: list[dict[str, Any]] = [
-                dict(a) for a in (existing.get("attachments") or []) if isinstance(a, dict)
-            ]
-            seen = {str(a.get("id")) for a in attachments}
-            for entry in incoming.get("attachments") or []:
-                if isinstance(entry, dict) and str(entry.get("id")) not in seen:
-                    attachments.append(dict(entry))
-                    seen.add(str(entry.get("id")))
-            merged["attachments"] = attachments
+            merged["attachments"] = _merged_attachments(existing, incoming)
         elif f in incoming:
             merged[f] = incoming[f]
-    _drop_notes_of_unused_functions(merged)
     merged["id"] = existing["id"]
     # A merge that changes the item is a write to the stored item: the backup's
     # older version would let an editor still holding it save over the result.
@@ -865,8 +962,7 @@ def plan_import(
 
     if errors:
         return report, None
-    # A note is stored trimmed, and a load drops one that is not.
-    items_in = [_with_trimmed_notes(d) for d in items_in]
+    items_in = [_with_parsed_lists(d) for d in items_in]
 
     existing = repo.export_state()
     # A stored row leaves out keys at their defaults; a document compared or
@@ -897,6 +993,8 @@ def plan_import(
         canonical=_canonical_item,
         merge=_merge_item,
     )
+
+    target_items = {iid: _with_function_lists(d) for iid, d in target_items.items()}
 
     # After planning, which decides what lands in `add`, and before the paths
     # are recomputed, so a warning quotes the paths this inventory has now.

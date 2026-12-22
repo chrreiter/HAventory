@@ -462,6 +462,26 @@ export const de: CompleteDictionary = {
   'hv.serverError.due_date_not_checked_out':
     'Ein Rückgabedatum kann nur bei einem ausgeliehenen Gegenstand gesetzt werden.',
   'hv.serverError.note_line_break': '{field} muss aus einer einzigen Zeile bestehen.',
+  'hv.serverError.checkout_none_left':
+    'Von diesem Gegenstand ist schon alles ausgeliehen (insgesamt {out}). Vor dem nächsten Ausleihen zuerst zurückgeben.',
+  'hv.serverError.checkout_no_stock':
+    'Die Menge dieses Gegenstands ist 0, es gibt also nichts auszuleihen. Zuerst die Menge erhöhen.',
+  'hv.serverError.checkout_over_stock':
+    '{wanted} auszuleihen geht nicht: Es sind nur noch {left} von {quantity} da.',
+  'hv.serverError.checkouts_over_stock': 'Es wären {out} ausgeliehen, vorhanden sind aber nur {quantity}.',
+  'hv.serverError.quantity_below_checked_out':
+    'Zurzeit ausgeliehen: {out}. Die Menge kann nicht kleiner sein, also zuerst zurückgeben.',
+  'hv.serverError.checkout_quantity_too_small': 'Eine Ausleihe braucht eine ganze Zahl ab 1.',
+  'hv.serverError.checkouts_too_many': 'Ein Gegenstand kann höchstens {max} Ausleihen gleichzeitig haben.',
+  'hv.serverError.checkout_not_found':
+    'Diese Ausleihe gibt es nicht mehr. Vielleicht hat sie jemand zurückgegeben.',
+  'hv.serverError.inspections_too_many': 'Ein Gegenstand kann höchstens {max} Prüfungen haben.',
+  'hv.serverError.reminders_too_many': 'Ein Gegenstand kann höchstens {max} Erinnerungen haben.',
+  'hv.serverError.reminder_not_found':
+    'Diese Erinnerung gibt es nicht mehr. Vielleicht hat sie jemand entfernt.',
+  'hv.serverError.entry_date_required': '{field} braucht ein Datum.',
+  'hv.serverError.function_has_several':
+    'Dieser Gegenstand hat unter {field} mehrere Einträge, ein einzelner Wert wäre nicht eindeutig. Stattdessen die ganze Liste {field} angeben.',
   'hv.serverError.checkout_note_not_checked_out':
     'Eine Notiz zur Ausleihe kann nur bei einem ausgeliehenen Gegenstand gesetzt werden.',
   'hv.serverError.inspection_note_without_date': 'Eine Notiz zur Prüfung braucht ein Prüfdatum.',

@@ -249,32 +249,32 @@ async def test_a_schema_3_store_loads_with_no_containers_or_links_and_saves_none
     assert not {"container_id", "related_ids"} & set(data["items"][ITEM_ID])
 
 
-async def test_a_schema_4_store_loads_with_no_notes_and_is_stamped_5(
-    hass_storage: dict, setup_entry, ws_connect
+@pytest.mark.parametrize("stamp", [4, 5])
+async def test_a_flat_check_out_loads_as_a_list_and_is_saved_as_one(
+    hass_storage: dict, setup_entry, ws_connect, stamp: int
 ) -> None:
-    """Schema 5 adds the three function notes, omitted while unset; the stamp keeps schema-4
-    builds out.
-    """
+    """Schema 6 stores the lists; the stamp keeps older builds out."""
 
-    assert CURRENT_SCHEMA_VERSION == 5  # noqa: PLR2004 - the stamp the notes introduced
     hass_storage[STORAGE_KEY] = stored_payload(
         {
-            **_store_data(4),
-            "items": {ITEM_ID: {"id": ITEM_ID, "name": "Hammer", "checked_out": True}},
+            **_store_data(stamp),
+            "items": {
+                ITEM_ID: {"id": ITEM_ID, "name": "Hammer", "quantity": 3, "checked_out": True}
+            },
         }
     )
 
     await setup_entry()
     ws = await ws_connect()
 
-    listed = (await ws.send("haventory/item/list"))["result"]["items"]
-    assert [(i["checkout_note"], i["inspection_note"], i["reminder_note"]) for i in listed] == [
-        (None, None, None)
-    ]
-    await ws.send("haventory/item/update", item_id=ITEM_ID, quantity=2)
+    (listed,) = (await ws.send("haventory/item/list"))["result"]["items"]
+    entry = {"id": ITEM_ID, "quantity": 3, "due_date": None, "note": None}
+    assert (listed["checkouts"], listed["checked_out"]) == ([entry], True)
+    await ws.send("haventory/item/update", item_id=ITEM_ID, name="Mallet")
     data = hass_storage[STORAGE_KEY]["data"]
     assert data["schema_version"] == CURRENT_SCHEMA_VERSION
-    assert not {"checkout_note", "inspection_note", "reminder_note"} & set(data["items"][ITEM_ID])
+    assert data["items"][ITEM_ID]["checkouts"] == [entry]
+    assert "checked_out" not in data["items"][ITEM_ID]
 
 
 async def test_a_store_written_before_the_status_field_reads_every_item_as_ok(

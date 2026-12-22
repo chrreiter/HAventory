@@ -53,14 +53,15 @@ async def test_a_service_call_reaches_a_bus_listener(hass: HomeAssistant, setup_
     assert len(captured) == 1
     payload = _data(captured)[0]
     assert set(payload) == {
-        "action", "item_id", "name", "quantity", "location_id", "location_path",
-        "effective_area_id", "version", "ts",
+        "action", "item_id", "name", "quantity", "checked_out_quantity", "location_id",
+        "location_path", "effective_area_id", "version", "ts",
     }  # fmt: skip
     assert payload["location_id"] == garage["id"]
     assert payload["location_path"] == "Garage"
     assert payload["action"] == "created"
     assert payload["name"] == "Torch"
     assert payload["quantity"] == CREATED_QUANTITY
+    assert payload["checked_out_quantity"] == 0
     assert payload["version"] == 1
     assert payload["ts"].endswith("Z")
 

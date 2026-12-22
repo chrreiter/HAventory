@@ -26,8 +26,8 @@ def effective_area_id_for_item(hass: HomeAssistant, item: Item) -> str | None:
 
 
 def serialize_item(hass: HomeAssistant, item: Item) -> dict[str, Any]:
-    """The wire body: the full saved row plus ``location_path``, ``container_path``,
-    ``content_count`` and ``effective_area_id``.
+    """The wire body: the full saved row plus the flat function fields, ``location_path``,
+    ``container_path``, ``content_count`` and ``effective_area_id``.
 
     Nested values are shared with the record's cache; do not mutate, and copy before handing to
     outside code.
@@ -35,6 +35,7 @@ def serialize_item(hass: HomeAssistant, item: Item) -> dict[str, Any]:
 
     runtime = find_runtime(hass)
     body = full_item_row(item.stored_form())
+    body.update(item.flat_functions())
     body["location_path"] = item.location_path.wire_form()
     body["container_path"] = [{"id": str(ref.id), "name": ref.name} for ref in item.container_path]
     body["content_count"] = runtime.repository.content_count(item.id) if runtime is not None else 0

@@ -511,6 +511,23 @@ export const en = {
   'hv.serverError.date_invalid': '{field} is not a real calendar date.',
   'hv.serverError.due_date_not_checked_out': 'A due date can only be set on an item that is checked out.',
   'hv.serverError.note_line_break': '{field} must be a single line.',
+  'hv.serverError.checkout_none_left':
+    'All of this item is already checked out ({out} in total). Check it in before checking it out again.',
+  'hv.serverError.checkout_no_stock':
+    'The quantity of this item is 0, so there is nothing to check out. Raise the quantity first.',
+  'hv.serverError.checkout_over_stock': '{wanted} cannot be checked out: only {left} of {quantity} left.',
+  'hv.serverError.checkouts_over_stock': '{out} would be checked out, but there are only {quantity}.',
+  'hv.serverError.quantity_below_checked_out':
+    'Checked out at the moment: {out}. The quantity cannot be lower than that, so check in first.',
+  'hv.serverError.checkout_quantity_too_small': 'A check-out needs a whole number of at least 1.',
+  'hv.serverError.checkouts_too_many': 'An item can have at most {max} check-outs at a time.',
+  'hv.serverError.checkout_not_found': 'This check-out no longer exists. Someone may have checked it in.',
+  'hv.serverError.inspections_too_many': 'An item can have at most {max} inspections.',
+  'hv.serverError.reminders_too_many': 'An item can have at most {max} reminders.',
+  'hv.serverError.reminder_not_found': 'This reminder no longer exists. Someone may have removed it.',
+  'hv.serverError.entry_date_required': '{field} needs a date.',
+  'hv.serverError.function_has_several':
+    'This item has several entries under {field}, so a single value could mean any of them. Set the whole {field} list instead.',
   'hv.serverError.checkout_note_not_checked_out':
     'A check-out note can only be set on an item that is checked out.',
   'hv.serverError.inspection_note_without_date': 'An inspection note needs an inspection date.',

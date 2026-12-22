@@ -259,6 +259,8 @@ Every event carries `{domain: "haventory", topic, action, ts}` plus a payload:
   `status/delete` with `reassign_to`. Key on the presence of `item`, not on the action name.
   Subscription filters are not applied to a payload-less event; every open `items`
   subscription receives it.
+- **`checked_out` and `checked_in`** name the command that ran. After `checked_in` the item
+  can still have other check-outs, so read `item.checkouts`.
 - **`deleted`** carries the item or location as it stood before the delete.
 - **Locations `moved`** covers both ways a subtree is re-anchored: a new parent, and a new
   area. Either rewrites `effective_area_id` for everything under it, and neither emits item
@@ -334,8 +336,8 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
 | `haventory/item/delete` | `contents?: "release"\|"delete"` | `deleted` |
 | `haventory/item/adjust_quantity` | `delta: number` | `quantity_changed` |
 | `haventory/item/set_quantity` | `quantity: number` | `quantity_changed` |
-| `haventory/item/check_out` | `due_date?: YYYY-MM-DD\|null`, `checkout_note?: string\|null` | `checked_out` |
-| `haventory/item/check_in` | none | `checked_in` |
+| `haventory/item/check_out` | `quantity?: integer >= 1`, `due_date?: YYYY-MM-DD\|null`, `checkout_note?: string\|null` | `checked_out` |
+| `haventory/item/check_in` | `checkout_id?: string` | `checked_in` |
 | `haventory/item/move` | `location_id?: string\|null`, `area_id?: string\|null`, `container_id?: string\|null` | `moved` |
 | `haventory/item/add_tags` | `tags: string[]` | `updated` |
 | `haventory/item/remove_tags` | `tags: string[]` | `updated` |
@@ -381,14 +383,33 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
   whatever it holds in turn and emits `moved`; `"delete"` deletes everything inside it, at
   any depth, in the same write, each with its own `deleted` event and its files freed. The
   service `haventory.item_delete` takes the same `contents`.
-- `item/check_out` takes an optional `due_date`: omitting it (or sending `null`) checks the
-  item out with none. The `haventory.item_check_out` service reads it the same way.
-- `item/check_out` also takes an optional `checkout_note` (`data_shapes.md` → "Notes"). The
-  command names the whole check-out, so an omitted or `null` note means none, also on an item
-  that is already out. A bulk `item_check_out` row names it per row. `item/check_in` clears
-  the note.
 - `add_tags` / `remove_tags` normalize the tags (trimmed, casefolded, deduped) before
   comparing.
+
+#### Check-outs and inspections
+
+An item holds lists of `checkouts`, `inspections` and `reminders`, and the flat fields
+(`checked_out`, `due_date`, `inspection_date` and the rest) read the soonest entry of each
+(`data_shapes.md` → "Check-outs, inspections and reminders").
+
+- `item/create` and `item/update` take the three lists, or the flat fields for an item with
+  at most one entry. The write rules are in `data_shapes.md` → "Input shapes". A write
+  through them is announced as `created`, `updated` or `moved`, never `checked_out` or
+  `checked_in`. Inspections have no commands of their own.
+- `item/check_out` **adds** a check-out. Without `quantity` it takes everything not yet out.
+  `due_date` and `checkout_note` belong to the new check-out, and omitting one (or sending
+  `null`) leaves it empty. It does not change an earlier check-out.
+  - Refusals, all `validation_error`: `checkout_none_left` when all of it is out,
+    `checkout_no_stock` when the quantity is 0, `checkout_over_stock` when `quantity` is more than is left, `checkout_quantity_too_small`
+    below 1, and `checkouts_too_many` at 20 check-outs.
+- `item/check_in` ends the check-out named by `checkout_id`, or every check-out without one.
+  An unknown id is `not_found` (`checkout_not_found`). With no `checkout_id`, an item with
+  nothing out succeeds unchanged apart from its `version`.
+- `item/set_quantity`, `item/adjust_quantity` and `item/update` refuse a quantity below what
+  is checked out (`quantity_below_checked_out`).
+
+The `haventory.item_check_out` and `haventory.item_check_in` services and the bulk rows of
+the same kinds read the same fields.
 
 #### Reminders
 
@@ -397,27 +418,35 @@ stale. Unless a command says otherwise it answers the updated `<Item>` and emits
   - Result: `<Item>`; emits `items/updated` and `stats/counts`.
   - The command names the **whole** reminder, so an omitted `reminder_interval` means "no
     recurrence" and clears a stored one; an omitted `reminder_note` likewise means no note.
-  - `reminder_date`, `reminder_interval` and `reminder_note` are also writable through `item/update`, which
-    is how the card's editor saves them. These commands serve callers with no form.
+  - It follows the flat write rule: on an item with several reminders, anything but the
+    soonest one's own values is `validation_error` `function_has_several`.
+  - `reminders`, or `reminder_date`, `reminder_interval` and `reminder_note`, are also
+    writable through `item/update`, which is how the card's editor saves them. These commands
+    serve callers with no form.
 
 - `haventory/reminder/clear`
-  - Payload: `{item_id, expected_version?}`
-  - Result: `<Item>`; emits `items/updated` and `stats/counts`. An item with no reminder
-    succeeds unchanged apart from its `version`.
+  - Payload: `{item_id, reminder_id?: string, expected_version?}`
+  - Result: `<Item>`; emits `items/updated` and `stats/counts`. Removes the named reminder, or
+    every reminder without `reminder_id`; an item with none then succeeds unchanged apart
+    from its `version`.
+  - An unknown `reminder_id` is `not_found` (`reminder_not_found`).
 
 - `haventory/reminder/bump`
-  - Payload: `{item_id, expected_version?}`
+  - Payload: `{item_id, reminder_id?: string, expected_version?}`
   - Result: `<Item>`; emits `items/updated` and `stats/counts`.
-  - Moves `reminder_date` to the series' next occurrence and **leaves `reminder_anchor`
-    where it is**, the only write that does (see `data_shapes.md` → "Item"). A series on
-    the 31st therefore lands on the 31st in every month that has one, however often it is
-    bumped through a short one: bumped in February it lands on the 28th, and the next one
-    is 31 March.
-  - Counted from the later of the stored `reminder_date` and today, so a reminder bumped on
-    the day it came round advances by one interval, and one nobody bumped for a year lands
-    on its next *future* occurrence. Today is the instance's local day.
-  - `validation_error` when the item has no reminder, when the reminder has no interval (a
-    one-off has no next occurrence; `reminder/clear` ends it), or when the stored dates
+  - Bumps the named reminder, or the soonest without `reminder_id`. The list is re-sorted, so
+    another reminder can be the soonest afterwards.
+  - Moves the reminder's date to the series' next occurrence and **leaves its anchor where it
+    is**, the only write that does (see `data_shapes.md` → "Reminders"). A series on the 31st
+    therefore lands on the 31st in every month that has one, however often it is bumped
+    through a short one: bumped in February it lands on the 28th, and the next one is
+    31 March.
+  - Counted from the later of the stored date and today, so a reminder bumped on the day it
+    came round advances by one interval, and one nobody bumped for a year lands on its next
+    *future* occurrence. Today is the instance's local day.
+  - `not_found` (`reminder_not_found`) for an unknown `reminder_id`. `validation_error` when
+    no `reminder_id` is given and the item has no reminder, when the reminder has no interval
+    (a one-off has no next occurrence; `reminder/clear` ends it), or when the stored dates
     cannot be read, which only a hand-edited store produces.
 
 #### Attachments
@@ -661,6 +690,10 @@ checked as text and against the one-placement rule, but not against Home Assista
 since a document may come from another install. A nested location's `area_id` is ignored:
 only a root holds one.
 
+A document with no `checkouts`, `inspections` or `reminders` on a row, as one stamped 5 or
+lower has none, is read from the flat fields. Neither the list caps nor the rule that no more
+is checked out than is owned applies to an import.
+
 - `haventory/export`
   - Payload: `{filter?: <ItemFilter>}` (a non-object `filter`, or one with an unknown key, is
     `validation_error`)
@@ -708,7 +741,9 @@ only a root holds one.
     such name as a `name_collision`.
   - Policies, for ids already present: `skip` keeps the stored entity; `replace` overwrites
     it; `merge` overlays incoming onto stored (scalar fields from incoming, `tags` unioned,
-    `attachments` unioned by id, `custom_fields` merged with incoming winning per key). For
+    `attachments` unioned by id, `custom_fields` merged with incoming winning per key,
+    `checkouts`, `inspections` and `reminders` each replaced whole when the document names
+    them). For
     locations `merge` behaves as `replace`.
   - **Status definitions are a vocabulary, not an entity the policies act on.** The
     document's `statuses` overlay the stored ones, and a slug the resulting items reference

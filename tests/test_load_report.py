@@ -21,6 +21,7 @@ from custom_components.haventory.validation import NAME_MAX_LENGTH
 from repository_invariants import internal_indexes
 
 EDITED_QUANTITY = 2
+_ENTRY = str(uuid.uuid4())
 
 
 def _loc(
@@ -521,3 +522,30 @@ def test_a_stored_name_over_the_cap_still_loads() -> None:
 
     assert repo.last_load_report == LoadReport()
     assert repo.get_item(item_id).name == long_name
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"checkouts": [{"id": _ENTRY, "quantity": 1}] * 2},
+        {"checkouts": [{"id": _ENTRY, "quantity": 0}]},
+        {"checkouts": [{"quantity": 1}]},
+        {"checkouts": "Tom"},
+        {"inspections": [{"id": _ENTRY}]},
+        {"reminders": [{"id": "r1", "date": "2027-01-01"}]},
+    ],
+    ids=["duplicate_id", "quantity", "no_id", "not_a_list", "no_date", "bad_id"],
+)
+def test_an_item_with_an_unreadable_list_is_dropped_and_reported(
+    overrides: dict[str, object],
+) -> None:
+    item_id = str(uuid.uuid4())
+    row = {"id": item_id, "name": "Drill", "quantity": 2, **overrides}
+
+    repo = Repository.from_state(
+        {"schema_version": CURRENT_SCHEMA_VERSION, "locations": {}, "items": {item_id: row}}
+    )
+
+    assert repo.get_counts()["items_total"] == 0
+    assert repo.last_load_report.dropped_item_ids == (item_id,)
+    assert repo.last_load_report.has_corruption

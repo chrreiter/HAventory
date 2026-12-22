@@ -256,6 +256,7 @@ def _op_item_check_out(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     repo = _repo(hass)
     updated = repo.check_out(
         _payload_item_id(payload),
+        quantity=payload.get("quantity"),
         due_date=payload.get("due_date"),
         checkout_note=payload.get("checkout_note"),
         expected_version=payload.get("expected_version"),
@@ -266,7 +267,11 @@ def _op_item_check_out(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
 def _op_item_check_in(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
     repo = _repo(hass)
     item_id = _payload_item_id(payload)
-    updated = repo.check_in(item_id, expected_version=payload.get("expected_version"))
+    updated = repo.check_in(
+        item_id,
+        checkout_id=payload.get("checkout_id"),
+        expected_version=payload.get("expected_version"),
+    )
     return _item(hass, updated, "checked_in")
 
 
@@ -311,17 +316,10 @@ def _op_reminder_bump(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
         _payload_item_id(payload),
         # The instance's local day, or an evening bump west of UTC would skip tomorrow's occurrence.
         today=today_local_date(),
+        reminder_id=payload.get("reminder_id"),
         expected_version=payload.get("expected_version"),
     )
     return _item(hass, updated)
-
-
-def _reminder_update(hass: HomeAssistant, payload: dict[str, Any], update: ItemUpdate) -> Written:
-    # An ordinary item edit: it bumps `version` and answers `conflict` like one.
-    item = _repo(hass).update_item(
-        payload["item_id"], update, expected_version=payload.get("expected_version")
-    )
-    return _item(hass, item)
 
 
 def _op_reminder_set(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
@@ -335,12 +333,19 @@ def _op_reminder_set(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
             "reminder_note": payload.get("reminder_note"),
         },
     )
-    return _reminder_update(hass, payload, update)
+    updated = _repo(hass).update_item(
+        payload["item_id"], update, expected_version=payload.get("expected_version")
+    )
+    return _item(hass, updated)
 
 
 def _op_reminder_clear(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
-    update = cast("ItemUpdate", {"reminder_date": None, "reminder_interval": None})
-    return _reminder_update(hass, payload, update)
+    updated = _repo(hass).clear_reminder(
+        payload["item_id"],
+        reminder_id=payload.get("reminder_id"),
+        expected_version=payload.get("expected_version"),
+    )
+    return _item(hass, updated)
 
 
 def _op_item_attachment_add(hass: HomeAssistant, payload: dict[str, Any]) -> Written:

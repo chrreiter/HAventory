@@ -109,7 +109,24 @@ def _collect_item_issues(item_id: str, item: Item, idx: InternalIndexes) -> list
     elif item_id in low_stock_item_ids:
         issues.append("non_low_stock_item_present_in_index")
 
+    issues.extend(_collect_item_list_issues(item))
     issues.extend(_collect_item_memo_issues(item))
+    return issues
+
+
+def _collect_item_list_issues(item: Item) -> list[str]:
+    """Entry 0 is what the flat fields, filters and sorts read, so each list stays in order."""
+
+    issues: list[str] = []
+    dues = [(c.due_date is None, c.due_date or "") for c in item.checkouts]
+    if dues != sorted(dues):
+        issues.append("checkouts_out_of_order")
+    for entries in (item.inspections, item.reminders):
+        if [e.date for e in entries] != sorted(e.date for e in entries):
+            issues.append("dated_entries_out_of_order")
+    for entries_of_one_kind in (item.checkouts, item.inspections, item.reminders):
+        if len({e.id for e in entries_of_one_kind}) != len(entries_of_one_kind):
+            issues.append("two_entries_with_one_id")
     return issues
 
 

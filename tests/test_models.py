@@ -12,6 +12,11 @@ from custom_components.haventory.const import (
     STATUS_COLORS,
 )
 from custom_components.haventory.exceptions import ValidationError
+from custom_components.haventory.item_functions import (
+    ReminderInterval,
+    load_reminders,
+    serialize_reminder_interval,
+)
 from custom_components.haventory.item_writes import (
     ItemCreate,
     ItemUpdate,
@@ -28,12 +33,9 @@ from custom_components.haventory.models import (
     Item,
     Location,
     LocationPath,
-    ReminderInterval,
     load_attachments,
-    load_reminder_interval,
     seed_status_definitions,
     serialize_attachment_meta,
-    serialize_reminder_interval,
     serialize_status_definition,
     validate_attachment_meta,
     validate_status_definition,
@@ -657,17 +659,26 @@ def test_an_update_naming_neither_half_leaves_the_reminder_alone() -> None:
     assert updated.reminder_interval == ReminderInterval(unit="months", count=3)
 
 
+def _loaded_reminders(interval: object) -> tuple:
+    row = {"reminder_date": "2026-09-01", "reminder_interval": interval}
+    return load_reminders(row, item_id=uuid.uuid4())
+
+
 @pytest.mark.parametrize(
     "stored", [None, {}, {"unit": "months"}, {"unit": "aeons", "count": 1}, "monthly", 3]
 )
 def test_an_unreadable_stored_interval_loads_as_none(stored: object) -> None:
     """An unreadable recurrence loses only the recurrence on load; the item and anchor stay."""
 
-    assert load_reminder_interval(stored) is None
+    (reminder,) = _loaded_reminders(stored)
+
+    assert (reminder.date, reminder.interval) == ("2026-09-01", None)
 
 
 def test_a_readable_stored_interval_loads_intact() -> None:
-    assert load_reminder_interval({"unit": "weeks", "count": 2}) == ReminderInterval("weeks", 2)
+    (reminder,) = _loaded_reminders({"unit": "weeks", "count": 2})
+
+    assert reminder.interval == ReminderInterval("weeks", 2)
 
 
 @pytest.mark.parametrize(

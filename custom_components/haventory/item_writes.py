@@ -13,6 +13,16 @@ from dataclasses import dataclass, replace
 from typing import Any, Final, NotRequired, TypedDict
 
 from .exceptions import ValidationError
+from .item_functions import (
+    Checkout,
+    Inspection,
+    Reminder,
+    parse_checkouts,
+    parse_inspections,
+    parse_reminders,
+    quantity_out,
+    validate_reminder_rules,
+)
 from .location_paths import build_location_path_from_map
 from .models import (
     EMPTY_LOCATION_PATH,
@@ -21,10 +31,8 @@ from .models import (
     ItemStatus,
     Location,
     LocationPath,
-    ReminderInterval,
     new_uuid4,
     validate_item_status,
-    validate_reminder_rules,
 )
 from .timestamps import iso_utc_now, monotonic_timestamp_after
 from .validation import (
@@ -56,6 +64,10 @@ class ItemCreate(TypedDict, total=False):
     description: str | None
     quantity: int
     status: ItemStatus
+    # The whole lists. The flat fields below write the same thing for an item with one entry.
+    checkouts: list[dict[str, Any]] | None
+    inspections: list[dict[str, Any]] | None
+    reminders: list[dict[str, Any]] | None
     checked_out: bool
     due_date: str | None
     checkout_note: str | None
@@ -81,6 +93,10 @@ class ItemUpdate(TypedDict, total=False):
     description: str | None
     quantity: int
     status: ItemStatus
+    # The whole lists. The flat fields below write the same thing for an item with one entry.
+    checkouts: list[dict[str, Any]] | None
+    inspections: list[dict[str, Any]] | None
+    reminders: list[dict[str, Any]] | None
     checked_out: bool
     due_date: str | None
     checkout_note: str | None
@@ -111,15 +127,9 @@ class _ItemDraft:
     description: str | None
     quantity: int
     status: ItemStatus
-    checked_out: bool
-    due_date: str | None
-    checkout_note: str | None
-    inspection_date: str | None
-    inspection_note: str | None
-    reminder_date: str | None
-    reminder_anchor: str | None
-    reminder_interval: ReminderInterval | None
-    reminder_note: str | None
+    checkouts: tuple[Checkout, ...]
+    inspections: tuple[Inspection, ...]
+    reminders: tuple[Reminder, ...]
     location_id: uuid.UUID | None
     area_id: str | None
     container_id: uuid.UUID | None
@@ -136,15 +146,9 @@ class _ItemDraft:
             description=item.description,
             quantity=item.quantity,
             status=item.status,
-            checked_out=item.checked_out,
-            due_date=item.due_date,
-            checkout_note=item.checkout_note,
-            inspection_date=item.inspection_date,
-            inspection_note=item.inspection_note,
-            reminder_date=item.reminder_date,
-            reminder_anchor=item.reminder_anchor,
-            reminder_interval=item.reminder_interval,
-            reminder_note=item.reminder_note,
+            checkouts=item.checkouts,
+            inspections=item.inspections,
+            reminders=item.reminders,
             location_id=item.location_id,
             area_id=item.area_id,
             container_id=item.container_id,
@@ -164,15 +168,9 @@ class _ItemDraft:
             description=self.description,
             quantity=self.quantity,
             status=self.status,
-            checked_out=self.checked_out,
-            due_date=self.due_date,
-            checkout_note=self.checkout_note,
-            inspection_date=self.inspection_date,
-            inspection_note=self.inspection_note,
-            reminder_date=self.reminder_date,
-            reminder_anchor=self.reminder_anchor,
-            reminder_interval=self.reminder_interval,
-            reminder_note=self.reminder_note,
+            checkouts=self.checkouts,
+            inspections=self.inspections,
+            reminders=self.reminders,
             location_id=self.location_id,
             area_id=self.area_id,
             container_id=self.container_id,
@@ -188,9 +186,10 @@ class _ItemDraft:
 
 @dataclass(frozen=True, slots=True)
 class _ItemWrite:
-    """One item write in progress: ``draft`` starts as the field defaults on a
-    create and as the stored item's fields on an update, and the rules fill it in."""
+    """One item write in progress: ``draft`` starts as the fields of ``base``, the defaults on a
+    create and the stored item on an update, and the rules fill it in."""
 
+    base: Item
     draft: _ItemDraft
     payload: Mapping[str, Any]
     creating: bool
@@ -241,92 +240,207 @@ def _write_status(write: _ItemWrite) -> None:
         )
 
 
-def _write_checkout(write: _ItemWrite) -> None:
-    """The checkout flag and its due date, judged on what the write leaves behind."""
-
-    draft = write.draft
-    if "checked_out" in write.payload:
-        draft.checked_out = bool(write.payload["checked_out"])
-    if "due_date" in write.payload:
-        draft.due_date = write.payload["due_date"]
-    draft.due_date = validate_due_date_rules(checked_out=draft.checked_out, due_date=draft.due_date)
+#: Each list, and the flat fields that write the same thing.
+_CHECKOUT_FIELDS: Final = ("checked_out", "due_date", "checkout_note")
+_INSPECTION_FIELDS: Final = ("inspection_date", "inspection_note")
+_REMINDER_FIELDS: Final = ("reminder_date", "reminder_interval", "reminder_note")
 
 
-def _write_inspection_date(write: _ItemWrite) -> None:
-    if "inspection_date" in write.payload:
-        write.draft.inspection_date = validate_optional_date(
-            write.payload["inspection_date"], field_name="inspection_date"
+def _names_list(payload: Mapping[str, Any], field: str, flat_fields: tuple[str, ...]) -> bool:
+    """Whether the write names the whole list, refusing one that also names a flat field of it."""
+
+    if field not in payload:
+        return False
+    if any(flat in payload for flat in flat_fields):
+        raise ValidationError(f"name either {field} or {', '.join(flat_fields)}, not both")
+    return True
+
+
+def _flat_write(
+    payload: Mapping[str, Any], base: Item, field: str, flat_fields: tuple[str, ...]
+) -> bool:
+    """Whether the flat fields a write names ask for a change.
+
+    They describe one entry, so on an item with several a change is refused rather than guessed at.
+    """
+
+    stored = base.flat_functions()
+    # An empty note is no note.
+    named = {
+        flat: None if flat.endswith("_note") and payload[flat] == "" else payload[flat]
+        for flat in flat_fields
+        if flat in payload
+    }
+    if all(value == stored[flat] for flat, value in named.items()):
+        return False
+    if len(getattr(base, field)) > 1:
+        raise ValidationError(
+            f"the item has several {field}; name the whole {field} list instead",
+            key="function_has_several",
+            placeholders={"field": field},
         )
+    return True
 
 
-def _write_reminder(write: _ItemWrite) -> None:
-    """Apply either half of the reminder against the other.
+def _write_checkouts(write: _ItemWrite) -> None:
+    payload, draft = write.payload, write.draft
+    if _names_list(payload, "checkouts", _CHECKOUT_FIELDS):
+        draft.checkouts = parse_checkouts(payload["checkouts"], stored=draft.checkouts)
+    elif _checks_everything_in(payload):
+        draft.checkouts = ()
+    elif _flat_write(payload, write.base, "checkouts", _CHECKOUT_FIELDS):
+        draft.checkouts = _flat_checkout(write)
+    _require_stock_for_checkouts(write)
 
-    Only a different date re-anchors the series; a resent stored date must not, or a month-end
+
+def _checks_everything_in(payload: Mapping[str, Any]) -> bool:
+    """``checked_out: false`` with nothing beside it that only an item that is out can have."""
+
+    return (
+        "checked_out" in payload
+        and not payload["checked_out"]
+        and payload.get("due_date") is None
+        and payload.get("checkout_note") is None
+    )
+
+
+def _flat_checkout(write: _ItemWrite) -> tuple[Checkout, ...]:
+    """The one check-out the flat fields describe. A new one takes the whole quantity."""
+
+    payload, base = write.payload, write.base
+    out = bool(payload.get("checked_out", base.checked_out))
+    due_date = validate_due_date_rules(
+        checked_out=out, due_date=payload.get("due_date", base.due_date)
+    )
+    note = validate_note(
+        payload.get("checkout_note", base.checkout_note), field_name="checkout_note"
+    )
+    if not out:
+        if note is not None:
+            raise ValidationError(
+                "checkout_note needs the item to be checked out",
+                key="checkout_note_not_checked_out",
+            )
+        return ()
+    if base.checkouts:
+        return (replace(base.checkouts[0], due_date=due_date, note=note),)
+    if write.draft.quantity < 1:
+        raise nothing_to_check_out(out=0)
+    # The item's own id, as an item loaded from before the lists has.
+    return (Checkout(base.id, write.draft.quantity, due_date, note),)
+
+
+def nothing_to_check_out(*, out: int) -> ValidationError:
+    """The refusal when nothing is left: all of it is out, or there was none to begin with."""
+
+    if out == 0:
+        return ValidationError(
+            "the item's quantity is 0, so there is nothing to check out; raise the quantity first",
+            key="checkout_no_stock",
+        )
+    return ValidationError(
+        f"all of the item is already checked out ({out} in total); check it in first, or use "
+        "item_update to change the due date or note",
+        key="checkout_none_left",
+        placeholders={"out": out},
+    )
+
+
+def _require_stock_for_checkouts(write: _ItemWrite) -> None:
+    """No more may be out than there is. An item already past that (an older store could hold a
+    checked-out item with none in stock) stays editable while the gap does not grow.
+    """
+
+    draft, base = write.draft, write.base
+    out, was_out = quantity_out(draft.checkouts), quantity_out(base.checkouts)
+    if out <= draft.quantity or (out <= was_out and draft.quantity >= base.quantity):
+        return
+    if out > was_out:
+        raise ValidationError(
+            f"{out} would be checked out of {draft.quantity} in stock",
+            key="checkouts_over_stock",
+            placeholders={"out": out, "quantity": draft.quantity},
+        )
+    raise ValidationError(
+        f"checked out now: {out}; the quantity cannot be {draft.quantity}, check in first",
+        key="quantity_below_checked_out",
+        placeholders={"out": out},
+    )
+
+
+def _write_inspections(write: _ItemWrite) -> None:
+    payload, base = write.payload, write.base
+    if _names_list(payload, "inspections", _INSPECTION_FIELDS):
+        write.draft.inspections = parse_inspections(payload["inspections"], stored=base.inspections)
+        return
+    if not _flat_write(payload, base, "inspections", _INSPECTION_FIELDS):
+        return
+    date = validate_optional_date(
+        payload.get("inspection_date", base.inspection_date), field_name="inspection_date"
+    )
+    note = _flat_note(
+        payload,
+        "inspection_note",
+        base.inspection_note,
+        date=date,
+        without_date=ValidationError(
+            "inspection_note needs an inspection_date", key="inspection_note_without_date"
+        ),
+    )
+    entry_id = base.inspections[0].id if base.inspections else base.id
+    write.draft.inspections = () if date is None else (Inspection(entry_id, date, note),)
+
+
+def _write_reminders(write: _ItemWrite) -> None:
+    """Only a different date re-anchors the series; a resent stored date must not, or a month-end
     series drifts.
     """
 
-    payload = write.payload
-    draft = write.draft
-    if "reminder_date" not in payload and "reminder_interval" not in payload:
+    payload, base = write.payload, write.base
+    if _names_list(payload, "reminders", _REMINDER_FIELDS):
+        write.draft.reminders = parse_reminders(payload["reminders"], stored=base.reminders)
         return
-    previous_reminder_date = draft.reminder_date
-    date_value = payload["reminder_date"] if "reminder_date" in payload else draft.reminder_date
-    interval_value = (
-        payload["reminder_interval"] if "reminder_interval" in payload else draft.reminder_interval
+    if not _flat_write(payload, base, "reminders", _REMINDER_FIELDS):
+        return
+    date, interval = validate_reminder_rules(
+        reminder_date=payload.get("reminder_date", base.reminder_date),
+        reminder_interval=payload.get("reminder_interval", base.reminder_interval),
     )
-    draft.reminder_date, draft.reminder_interval = validate_reminder_rules(
-        reminder_date=date_value, reminder_interval=interval_value
-    )
-    if "reminder_date" in payload and draft.reminder_date != previous_reminder_date:
-        draft.reminder_anchor = draft.reminder_date
-    elif draft.reminder_date is None:
-        draft.reminder_anchor = None
-
-
-#: Each note, a factory for the refusal of one left on an unused function, and
-#: whether the drafted item uses that function.
-_NOTE_RULES: Final[
-    tuple[tuple[str, Callable[[], ValidationError], Callable[[_ItemDraft], bool]], ...]
-] = (
-    (
-        "checkout_note",
-        lambda: ValidationError(
-            "checkout_note needs the item to be checked out", key="checkout_note_not_checked_out"
-        ),
-        lambda draft: draft.checked_out,
-    ),
-    (
-        "inspection_note",
-        lambda: ValidationError(
-            "inspection_note needs an inspection_date", key="inspection_note_without_date"
-        ),
-        lambda draft: draft.inspection_date is not None,
-    ),
-    (
+    note = _flat_note(
+        payload,
         "reminder_note",
-        lambda: ValidationError(
+        base.reminder_note,
+        date=date,
+        without_date=ValidationError(
             "reminder_note needs a reminder_date", key="reminder_note_without_date"
         ),
-        lambda draft: draft.reminder_date is not None,
-    ),
-)
+    )
+    if date is None:
+        write.draft.reminders = ()
+        return
+    entry_id = base.reminders[0].id if base.reminders else base.id
+    anchor = base.reminder_anchor if date == base.reminder_date else None
+    write.draft.reminders = (Reminder(entry_id, date, anchor or date, interval, note),)
 
 
-def _write_notes(write: _ItemWrite) -> None:
-    """The three notes, judged on the draft's functions after those rules ran. An unnamed note
-    goes with its function; one named on an unused function is refused.
+def _flat_note(
+    payload: Mapping[str, Any],
+    name: str,
+    stored: str | None,
+    *,
+    date: str | None,
+    without_date: ValidationError,
+) -> str | None:
+    """A flat note, which goes with its date: an unnamed one is dropped with it, and one named
+    without a date is refused as ``without_date``.
     """
 
-    draft = write.draft
-    for name, refusal, in_use in _NOTE_RULES:
-        used = in_use(draft)
-        if name in write.payload:
-            setattr(draft, name, validate_note(write.payload[name], field_name=name))
-        elif not used:
-            setattr(draft, name, None)
-        if getattr(draft, name) is not None and not used:
-            raise refusal()
+    if name not in payload:
+        return stored if date is not None else None
+    note = validate_note(payload[name], field_name=name)
+    if note is not None and date is None:
+        raise without_date
+    return note
 
 
 def _write_location(write: _ItemWrite) -> None:
@@ -435,10 +549,9 @@ _ITEM_FIELD_RULES: Final[tuple[Callable[[_ItemWrite], None], ...]] = (
     _write_description,
     _write_quantity,
     _write_status,
-    _write_checkout,
-    _write_inspection_date,
-    _write_reminder,
-    _write_notes,
+    _write_checkouts,
+    _write_inspections,
+    _write_reminders,
     _write_location,
     _write_tags,
     _write_category,
@@ -460,7 +573,7 @@ def create_item_from_create(
     created_ts = iso_utc_now()
     defaults = Item(id=new_uuid4(), name="", created_at=created_ts, updated_at=created_ts)
     draft = _ItemDraft.of(defaults)
-    write = _ItemWrite(draft, payload, True, locations_by_id, known_statuses, items_by_id)
+    write = _ItemWrite(defaults, draft, payload, True, locations_by_id, known_statuses, items_by_id)
     for rule in _ITEM_FIELD_RULES:
         rule(write)
     return draft.build(defaults, updated_at=created_ts, version=defaults.version)
@@ -477,7 +590,7 @@ def apply_item_update(
     """Apply an update payload to an Item and return a new updated instance."""
 
     draft = _ItemDraft.of(item)
-    write = _ItemWrite(draft, update, False, locations_by_id, known_statuses, items_by_id)
+    write = _ItemWrite(item, draft, update, False, locations_by_id, known_statuses, items_by_id)
     for rule in _ITEM_FIELD_RULES:
         rule(write)
     return draft.build(

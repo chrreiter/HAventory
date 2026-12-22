@@ -29,6 +29,20 @@ from .const import (
     STATUS_ICONS,
 )
 from .exceptions import ValidationError
+from .item_functions import (
+    Checkout,
+    Inspection,
+    Reminder,
+    ReminderInterval,
+    load_checkouts,
+    load_inspections,
+    load_reminders,
+    quantity_out,
+    serialize_checkout,
+    serialize_inspection,
+    serialize_reminder,
+    serialize_reminder_interval,
+)
 from .text import normalize_text_for_sort
 from .timestamps import (
     is_canonical_utc_timestamp,
@@ -37,12 +51,8 @@ from .timestamps import (
 from .validation import (
     ATTACHMENT_TITLE_MAX_LENGTH,
     NAME_MAX_LENGTH,
-    REMINDER_COUNT_MAX,
-    REMINDER_UNITS,
     ScalarValue,
     parse_uuid4,
-    validate_note,
-    validate_optional_date,
     validate_required_name,
     validate_status_color,
     validate_status_slug,
@@ -217,14 +227,6 @@ class AttachmentMeta:
     order: int = 0
 
 
-@dataclass(frozen=True, slots=True)
-class ReminderInterval:
-    """How far apart a reminder's occurrences fall. Frozen, so items can share one."""
-
-    unit: str
-    count: int
-
-
 # Slotted, with memos declared as fields: attributes added after construction slow every read, which
 # costs more than the memos save at 10k items.
 @dataclass(frozen=True, slots=True)
@@ -236,19 +238,10 @@ class Item:
     description: str | None = None
     quantity: int = 1
     status: ItemStatus = DEFAULT_ITEM_STATUS
-    checked_out: bool = False
-    due_date: str | None = None  # YYYY-MM-DD
-    # One line each, and only while the function they belong to is in use
-    # (checked out, an inspection date, a reminder date).
-    checkout_note: str | None = None
-    inspection_date: str | None = None  # YYYY-MM-DD
-    inspection_note: str | None = None
-    # `reminder_date` is the next unmarked occurrence and moves on a bump; `reminder_anchor` stays,
-    # so a 31st series returns to the 31st. Both or neither.
-    reminder_date: str | None = None  # YYYY-MM-DD
-    reminder_anchor: str | None = None  # YYYY-MM-DD
-    reminder_interval: ReminderInterval | None = None
-    reminder_note: str | None = None
+    # Each soonest first; the flat fields (`due_date` and the rest) read entry 0.
+    checkouts: tuple[Checkout, ...] = ()
+    inspections: tuple[Inspection, ...] = ()
+    reminders: tuple[Reminder, ...] = ()
     location_id: uuid.UUID | None = None
     # One placement at a time: location, area, container or none. In a location the area comes from
     # the tree, so this is None.
@@ -292,6 +285,63 @@ class Item:
         object.__setattr__(moved, "_search_text", None)
         object.__setattr__(moved, "_name_sort_key", self._name_sort_key)
         return moved
+
+    @property
+    def checked_out(self) -> bool:
+        """Whether any of the item is out."""
+
+        return bool(self.checkouts)
+
+    @property
+    def quantity_out(self) -> int:
+        return quantity_out(self.checkouts)
+
+    @property
+    def due_date(self) -> str | None:
+        return self.checkouts[0].due_date if self.checkouts else None
+
+    @property
+    def checkout_note(self) -> str | None:
+        return self.checkouts[0].note if self.checkouts else None
+
+    @property
+    def inspection_date(self) -> str | None:
+        return self.inspections[0].date if self.inspections else None
+
+    @property
+    def inspection_note(self) -> str | None:
+        return self.inspections[0].note if self.inspections else None
+
+    @property
+    def reminder_date(self) -> str | None:
+        return self.reminders[0].date if self.reminders else None
+
+    @property
+    def reminder_anchor(self) -> str | None:
+        return self.reminders[0].anchor if self.reminders else None
+
+    @property
+    def reminder_interval(self) -> ReminderInterval | None:
+        return self.reminders[0].interval if self.reminders else None
+
+    @property
+    def reminder_note(self) -> str | None:
+        return self.reminders[0].note if self.reminders else None
+
+    def flat_functions(self) -> dict[str, Any]:
+        """What the API answers beside the three lists: the soonest entry of each."""
+
+        return {
+            "checked_out": self.checked_out,
+            "due_date": self.due_date,
+            "checkout_note": self.checkout_note,
+            "inspection_date": self.inspection_date,
+            "inspection_note": self.inspection_note,
+            "reminder_date": self.reminder_date,
+            "reminder_anchor": self.reminder_anchor,
+            "reminder_interval": serialize_reminder_interval(self.reminder_interval),
+            "reminder_note": self.reminder_note,
+        }
 
     @property
     def placed_location_id(self) -> uuid.UUID | None:
@@ -351,9 +401,9 @@ class Item:
                         self.location_path.display_path or "",
                         " ".join(ref.name for ref in self.container_path),
                         " ".join(self.tags),
-                        self.checkout_note or "",
-                        self.inspection_note or "",
-                        self.reminder_note or "",
+                        *(entry.note or "" for entry in self.checkouts),
+                        *(entry.note or "" for entry in self.inspections),
+                        *(entry.note or "" for entry in self.reminders),
                     ]
                 )
             )
@@ -388,15 +438,9 @@ class Item:
             "description": self.description,
             "quantity": int(self.quantity),
             "status": self.status,
-            "checked_out": bool(self.checked_out),
-            "due_date": self.due_date,
-            "checkout_note": self.checkout_note,
-            "inspection_date": self.inspection_date,
-            "inspection_note": self.inspection_note,
-            "reminder_date": self.reminder_date,
-            "reminder_anchor": self.reminder_anchor,
-            "reminder_interval": serialize_reminder_interval(self.reminder_interval),
-            "reminder_note": self.reminder_note,
+            "checkouts": [serialize_checkout(entry) for entry in self.checkouts],
+            "inspections": [serialize_inspection(entry) for entry in self.inspections],
+            "reminders": [serialize_reminder(entry) for entry in self.reminders],
             "location_id": str(self.location_id) if self.location_id is not None else None,
             "area_id": self.area_id,
             "container_id": str(self.container_id) if self.container_id is not None else None,
@@ -459,30 +503,19 @@ class Item:
         if sum(v is not None for v in (location_id, raw_area_id, container_id)) > 1:
             raise ValidationError("item has more than one of location_id, area_id and container_id")
         created_at = _coerce_canonical_ts(data.get("created_at"))
-        checked_out = bool(data.get("checked_out", False))
+        item_id = parse_uuid4(str(data.get("id", fallback_id)), field_name="item.id")
+        quantity = int(data.get("quantity", 1))
         return cls(
-            id=parse_uuid4(str(data.get("id", fallback_id)), field_name="item.id"),
+            id=item_id,
             name=validate_required_name(data.get("name")),
             description=data.get("description"),
-            quantity=int(data.get("quantity", 1)),
+            quantity=quantity,
             status=validate_item_status(
                 data.get("status"), known_statuses=known_statuses, default=DEFAULT_ITEM_STATUS
             ),
-            checked_out=checked_out,
-            due_date=data.get("due_date"),
-            checkout_note=load_note(data.get("checkout_note"), in_use=checked_out),
-            inspection_date=data.get("inspection_date"),
-            inspection_note=load_note(
-                data.get("inspection_note"), in_use=data.get("inspection_date") is not None
-            ),
-            reminder_date=data.get("reminder_date"),
-            reminder_anchor=load_reminder_anchor(
-                data.get("reminder_anchor"), reminder_date=data.get("reminder_date")
-            ),
-            reminder_interval=load_reminder_interval(data.get("reminder_interval")),
-            reminder_note=load_note(
-                data.get("reminder_note"), in_use=data.get("reminder_date") is not None
-            ),
+            checkouts=load_checkouts(data, item_id=item_id, item_quantity=quantity),
+            inspections=load_inspections(data, item_id=item_id),
+            reminders=load_reminders(data, item_id=item_id),
             location_id=location_id,
             area_id=raw_area_id,
             container_id=container_id,
@@ -509,15 +542,9 @@ ITEM_ROW_TEMPLATE: Final[Mapping[str, Any]] = MappingProxyType(
         "description": None,
         "quantity": 1,
         "status": DEFAULT_ITEM_STATUS,
-        "checked_out": False,
-        "due_date": None,
-        "checkout_note": None,
-        "inspection_date": None,
-        "inspection_note": None,
-        "reminder_date": None,
-        "reminder_anchor": None,
-        "reminder_interval": None,
-        "reminder_note": None,
+        "checkouts": [],
+        "inspections": [],
+        "reminders": [],
         "location_id": None,
         "area_id": None,
         "container_id": None,
@@ -538,6 +565,7 @@ _OMITTED_AT_DEFAULT: Final = tuple(
 )
 # A plain dict merges faster than the read-only view of it.
 _FULL_ROW_TEMPLATE: Final = dict(ITEM_ROW_TEMPLATE)
+_LIST_KEYS: Final = tuple(key for key, default in ITEM_ROW_TEMPLATE.items() if default == [])
 
 
 def full_item_row(stored: Mapping[str, Any]) -> dict[str, Any]:
@@ -546,14 +574,11 @@ def full_item_row(stored: Mapping[str, Any]) -> dict[str, Any]:
     """
 
     row = {**_FULL_ROW_TEMPLATE, **stored}
-    if "tags" not in stored:
-        row["tags"] = []
+    for key in _LIST_KEYS:
+        if key not in stored:
+            row[key] = []
     if "custom_fields" not in stored:
         row["custom_fields"] = {}
-    if "related_ids" not in stored:
-        row["related_ids"] = []
-    if "attachments" not in stored:
-        row["attachments"] = []
     return row
 
 
@@ -741,95 +766,6 @@ def load_attachments(value: object) -> tuple[AttachmentMeta, ...]:
     if not isinstance(value, list):
         return ()
     return tuple(validate_attachment_meta(entry) for entry in value)
-
-
-def validate_reminder_interval(value: object) -> ReminderInterval | None:
-    """Validate `{unit, count}` into a `ReminderInterval`, or none. Count must be at least 1."""
-
-    if value is None:
-        return None
-    if isinstance(value, ReminderInterval):
-        interval = value
-    elif isinstance(value, Mapping):
-        # `count` is left unchecked here so the guards below can name it.
-        interval = ReminderInterval(unit=str(value.get("unit", "")), count=value.get("count", 0))
-    else:
-        raise ValidationError("reminder_interval must be an object with 'unit' and 'count'")
-
-    if interval.unit not in REMINDER_UNITS:
-        raise ValidationError(
-            f"reminder_interval.unit must be one of {', '.join(REMINDER_UNITS)}",
-            key="reminder_unit_invalid",
-            placeholders={"units": ", ".join(REMINDER_UNITS)},
-        )
-    if not _is_int_not_bool(interval.count) or interval.count < 1:
-        raise ValidationError(
-            "reminder_interval.count must be an integer >= 1", key="reminder_count_too_small"
-        )
-    if interval.count > REMINDER_COUNT_MAX:
-        raise ValidationError(
-            f"reminder_interval.count must be <= {REMINDER_COUNT_MAX}",
-            key="reminder_count_too_large",
-            placeholders={"max": REMINDER_COUNT_MAX},
-        )
-    return ReminderInterval(unit=interval.unit, count=int(interval.count))
-
-
-def validate_reminder_rules(
-    *, reminder_date: str | None, reminder_interval: object
-) -> tuple[str | None, ReminderInterval | None]:
-    """Validate the pair: an interval with no date has nothing to count from."""
-
-    normalized_date = validate_optional_date(reminder_date, field_name="reminder_date")
-    interval = validate_reminder_interval(reminder_interval)
-    if interval is not None and normalized_date is None:
-        raise ValidationError(
-            "reminder_interval requires a reminder_date to count from",
-            key="reminder_interval_without_date",
-        )
-    return normalized_date, interval
-
-
-def load_reminder_anchor(value: object, *, reminder_date: str | None) -> str | None:
-    """Read a stored anchor; an absent, unreadable or later one reads as the date."""
-
-    if reminder_date is None:
-        return None
-    if not isinstance(value, str) or not value or value > reminder_date:
-        return reminder_date
-    try:
-        return validate_optional_date(value, field_name="reminder_anchor")
-    except ValidationError:
-        return reminder_date
-
-
-def load_note(value: object, *, in_use: bool) -> str | None:
-    """Read a stored note; a note on an unused function reads as none rather than dropping the
-    row.
-    """
-
-    if not in_use:
-        return None
-    try:
-        note = validate_note(value, field_name="note")
-    except ValidationError:
-        return None
-    return note if note == value else None
-
-
-def serialize_reminder_interval(interval: ReminderInterval | None) -> dict[str, Any] | None:
-    if interval is None:
-        return None
-    return {"unit": interval.unit, "count": interval.count}
-
-
-def load_reminder_interval(value: object) -> ReminderInterval | None:
-    """Read a stored interval, treating anything unreadable as none."""
-
-    try:
-        return validate_reminder_interval(value)
-    except ValidationError:
-        return None
 
 
 def _is_int_not_bool(value: object) -> TypeIs[int]:

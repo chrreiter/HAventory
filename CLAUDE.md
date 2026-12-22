@@ -35,11 +35,13 @@ Each module documents its own traps. This is the map to which file to open.
   opt-in the corrupt-store fix sets.
 - `runtime.py`: `HAventoryRuntime`, plus the two lookups whose difference decides whether
   teardown works at all, `loaded_runtime` against `find_runtime`.
-- `models.py`: the persisted shapes (`Item`, `Location`, statuses, attachments, reminders)
+- `models.py`: the persisted shapes (`Item`, `Location`, statuses, attachments)
   and the readers that refuse a stored row no write could have written. Free of I/O.
 - `validation.py`: the field checks and caps every surface refuses through, so one value is
   refused for one reason everywhere. Knows no entity shape, so it imports nothing from
   `models.py`.
+- `item_functions.py`: an item's lists of check-outs, inspections and reminders: the records,
+  the parsers for a client's write and the readers for a stored row. Free of I/O.
 - `item_writes.py`: `ItemCreate` / `ItemUpdate` and the one rule table a create and an
   update both walk.
 - `query.py`: `ItemFilter` / `Sort`, their validation, and the filter and sort engines.

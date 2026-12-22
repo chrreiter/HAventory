@@ -6,18 +6,33 @@
       "description": "18V, two batteries",
       "quantity": 2,
       "status": "lent_out",
-      "checked_out": true,
-      "due_date": "2026-09-01",
-      "checkout_note": "Lent to Tom",
-      "inspection_date": "2026-12-24",
-      "inspection_note": "DGUV V3",
-      "reminder_date": "2026-10-31",
-      "reminder_anchor": "2026-10-31",
-      "reminder_interval": {
-        "unit": "months",
-        "count": 6
-      },
-      "reminder_note": "Yearly maintenance",
+      "checkouts": [
+        {
+          "id": "aaaaaaaa-0000-4000-8000-000000000001",
+          "quantity": 2,
+          "due_date": "2026-09-01",
+          "note": "Lent to Tom"
+        }
+      ],
+      "inspections": [
+        {
+          "id": "aaaaaaaa-0000-4000-8000-000000000001",
+          "date": "2026-12-24",
+          "note": "DGUV V3"
+        }
+      ],
+      "reminders": [
+        {
+          "id": "aaaaaaaa-0000-4000-8000-000000000001",
+          "date": "2026-10-31",
+          "anchor": "2026-10-31",
+          "interval": {
+            "unit": "months",
+            "count": 6
+          },
+          "note": "Yearly maintenance"
+        }
+      ],
       "location_id": "aaaaaaaa-0000-4000-8000-000000000003",
       "tags": [
         "power",

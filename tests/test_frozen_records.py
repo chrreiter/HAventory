@@ -63,6 +63,9 @@ def test_the_collections_inside_a_record_cannot_be_edited() -> None:
 
     assert isinstance(item.tags, tuple)
     assert isinstance(item.attachments, tuple)
+    assert isinstance(item.checkouts, tuple)
+    assert isinstance(item.inspections, tuple)
+    assert isinstance(item.reminders, tuple)
     assert isinstance(item.location_path.id_path, tuple)
     assert isinstance(item.location_path.name_path, tuple)
     assert isinstance(loc.path.id_path, tuple)

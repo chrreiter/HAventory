@@ -27,6 +27,21 @@ item_create:
             - "ok"
             - "missing"
             - "needs_repair"
+    checkouts:
+      required: false
+      example: '[{"quantity": 1, "due_date": "2025-01-01", "note": "lent to Tom"}]'
+      selector:
+        object:
+    inspections:
+      required: false
+      example: '[{"date": "2025-06-01", "note": "DGUV V3"}]'
+      selector:
+        object:
+    reminders:
+      required: false
+      example: '[{"date": "2025-09-01", "interval": {"unit": "months", "count": 3}}]'
+      selector:
+        object:
     checked_out:
       required: false
       example: false
@@ -150,6 +165,21 @@ item_update:
             - "ok"
             - "missing"
             - "needs_repair"
+    checkouts:
+      required: false
+      example: '[{"quantity": 1, "due_date": "2025-01-01", "note": "lent to Tom"}]'
+      selector:
+        object:
+    inspections:
+      required: false
+      example: '[{"date": "2025-06-01", "note": "DGUV V3"}]'
+      selector:
+        object:
+    reminders:
+      required: false
+      example: '[{"date": "2025-09-01", "interval": {"unit": "months", "count": 3}}]'
+      selector:
+        object:
     checked_out:
       required: false
       example: false
@@ -334,6 +364,11 @@ item_check_out:
       example: "uuid-of-item"
       selector:
         text:
+    quantity:
+      required: false
+      example: 1
+      selector:
+        number:
     due_date:
       required: false
       example: "2025-01-01"
@@ -357,6 +392,11 @@ item_check_in:
       example: "uuid-of-item"
       selector:
         text:
+    checkout_id:
+      required: false
+      example: "uuid-of-checkout"
+      selector:
+        text:
     expected_version:
       required: false
       example: 2
@@ -368,6 +408,11 @@ reminder_bump:
     item_id:
       required: true
       example: "uuid-of-item"
+      selector:
+        text:
+    reminder_id:
+      required: false
+      example: "uuid-of-reminder"
       selector:
         text:
     expected_version:
