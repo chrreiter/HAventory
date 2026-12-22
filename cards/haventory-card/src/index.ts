@@ -34,7 +34,7 @@ export class HAventoryCard extends StoreHostElement {
    * MASONRY_ROWS height.
    *
    * The host is a size container only while waiting, since it would capture the real tree's `position: fixed`
-   * surfaces. These notes live here because css`` ships as written in the entry every HA page loads.
+   * surfaces.
    */
   static override styles = [
     hostTokens,

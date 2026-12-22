@@ -25,8 +25,7 @@ export const MENU_ICON_PATH = 'M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z';
  */
 export class HAventoryPanel extends StoreHostElement {
   /**
-   * The placeholder bar matches hv-full-app-bar's first row at both widths, so the swap moves nothing. No
-   * comments inside css``, which ships in the core chunk.
+   * The placeholder bar matches hv-full-app-bar's first row at both widths, so the swap moves nothing.
    */
   static override styles = [
     hostTokens,
