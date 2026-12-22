@@ -9,7 +9,7 @@ import { DEFAULT_CUSTOM_DAYS, addDays, formatDate } from '../ui/relative-time';
 import { dayOffsets, renderDayOffsets } from '../ui/day-offsets';
 import { OverlayLayer } from '../ui/modal';
 import { emitter } from '../events';
-import { NOTE_MAX_LENGTH } from '../ui/item-form';
+import { NOTE_MAX_LENGTH, hasFullYear } from '../ui/item-form';
 import { checkoutLine } from '../ui/row-chrome';
 import { checkoutsOf, quantityLeft } from '../store/item-functions';
 import type { Item } from '../store/types';
@@ -509,7 +509,7 @@ export class HVCheckoutPopover extends LitElement {
           <button
             class="confirm"
             data-testid="checkout-confirm"
-            ?disabled=${!this._due || !this._quantityValid}
+            ?disabled=${!this._due || !hasFullYear(this._due) || !this._quantityValid}
             @click=${() => this._commit(this._due)}
           >
             ${this._due ? t('hv.checkout.confirmWithDate', { action, date: formatDate(this._due) }) : action}

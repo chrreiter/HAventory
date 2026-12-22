@@ -149,11 +149,18 @@ describe('hv-checkout-popover: check-out', () => {
     });
 
     const input = q(el, '[data-testid="checkout-date"]')?.querySelector('input') as HTMLInputElement;
-    input.value = '2030-03-04';
-    input.dispatchEvent(new Event('input'));
-    await el.updateComplete;
+    const confirm = q(el, '[data-testid="checkout-confirm"]') as HTMLButtonElement;
+    const type = async (date: string) => {
+      input.value = date;
+      input.dispatchEvent(new Event('input'));
+      await el.updateComplete;
+    };
+    // "26" typed as the year.
+    await type('0026-03-04');
+    expect(confirm.disabled).toBe(true);
 
-    (q(el, '[data-testid="checkout-confirm"]') as HTMLButtonElement).click();
+    await type('2030-03-04');
+    confirm.click();
     expect(detail.dueDate).toBe('2030-03-04');
   });
 

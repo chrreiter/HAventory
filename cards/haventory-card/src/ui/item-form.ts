@@ -113,6 +113,9 @@ export interface FieldError {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** A browser's date field takes "26" as the year 0026. */
+export const hasFullYear = (date: string): boolean => !date.startsWith('0');
+
 /**
  * The backend's input caps, held equal by `tests/test_item_form_caps.py`. A cap refuses growth past the stored
  * item only.
@@ -280,6 +283,16 @@ export function validateForm(model: ItemFormModel, original: Item | null = null)
       });
     }
   }
+  const dated: [string, string, { key: string; date: string }[]][] = [
+    ['due', t('hv.field.due_date'), model.checkouts.map((r) => ({ key: r.key, date: r.dueDate }))],
+    ['inspection', t('hv.field.inspection_date'), model.inspections],
+    ['reminder', t('hv.field.reminder_date'), model.reminders],
+  ];
+  for (const [kind, key, rows] of dated) {
+    for (const row of rows.filter(({ date }) => !hasFullYear(date))) {
+      errors.push({ field: `${kind}:${row.key}`, message: t('hv.form.error.dateYear', { key }) });
+    }
+  }
   for (const row of model.reminders) {
     // Only while a date is set: without one the row is no reminder.
     if (!row.date || row.count === null) continue;
@@ -315,6 +328,8 @@ export function validateForm(model: ItemFormModel, original: Item | null = null)
     }
     if (row.type === 'date' && row.value.trim() !== '' && !DATE_RE.test(row.value.trim())) {
       errors.push({ field: `custom:${row.id}`, message: t('hv.form.error.customFieldNotDate', { key }) });
+    } else if (row.type === 'date' && !hasFullYear(row.value.trim())) {
+      errors.push({ field: `custom:${row.id}`, message: t('hv.form.error.dateYear', { key }) });
     }
     const storedValue = storedFields[key];
     const storedValueLength = typeof storedValue === 'string' ? storedValue.length : 0;

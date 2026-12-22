@@ -72,6 +72,8 @@ describe('formatDate', () => {
     // January; the stored string is the honest answer.
     expect(formatDate('2026-13-01', NOW)).toBe('2026-13-01');
     expect(formatDate('2026-02-30', NOW)).toBe('2026-02-30');
+    // `new Date(26, …)` is 1926.
+    expect(formatDate('0026-12-24', NOW)).toBe('0026-12-24');
   });
 });
 

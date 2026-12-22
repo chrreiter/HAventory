@@ -140,6 +140,7 @@ export const de: CompleteDictionary = {
   'hv.form.error.customFieldKeyTooLong': 'Feldnamen dürfen höchstens {max} Zeichen lang sein.',
   'hv.form.error.customFieldNotNumber': '„{key}“ muss eine Zahl sein.',
   'hv.form.error.customFieldNotDate': '„{key}“ muss ein Datum sein.',
+  'hv.form.error.dateYear': '„{key}“ braucht eine vierstellige Jahreszahl.',
   'hv.form.error.customFieldValueTooLong': '„{key}“ darf höchstens {max} Zeichen lang sein.',
   'hv.form.error.tooManyCustomFields': 'Ein Gegenstand kann höchstens {max} eigene Felder tragen.',
 
