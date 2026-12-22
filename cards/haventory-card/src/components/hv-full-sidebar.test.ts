@@ -212,6 +212,7 @@ describe('hv-full-sidebar: locations', () => {
     const behind = vi.fn();
     el.parentElement?.addEventListener('keydown', behind);
     const input = q(sr, '[data-testid="sidebar-new-location-name"]') as HTMLInputElement;
+    expect(sr.activeElement).toBe(input);
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
     await settle(el);
 

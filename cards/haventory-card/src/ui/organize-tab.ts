@@ -6,6 +6,9 @@ import { describeFailure } from '../components/hv-bulk-bar';
 import type { BulkFailure } from '../store/types';
 import { icon, ICON_SIZE } from './icons';
 import type { IconName } from './icons';
+import { focusPanel } from './dialog-focus';
+import { onEscape } from './keyboard';
+import type { Picker } from './picker';
 import { counted } from './plural';
 
 /**
@@ -207,6 +210,25 @@ export function reveal(el: Element | undefined, held: boolean): void {
   });
 }
 
+/** Hand focus to the dialog around a form that is about to go, so the dialog still hears Escape. */
+function leaveForm(e: Event): void {
+  const root = (e.currentTarget as Element).getRootNode();
+  if (root instanceof ShadowRoot) focusPanel(root.host.closest<HTMLElement>('.panel'));
+}
+
+/** Escape inside an open form: shuts its open `picker`, else cancels the form, and never the dialog. */
+export function formEscape(cancel: () => void, picker?: Picker): (e: KeyboardEvent) => boolean {
+  return (e) =>
+    onEscape(() => {
+      if (picker?.open) {
+        picker.close();
+        return;
+      }
+      leaveForm(e);
+      cancel();
+    })(e);
+}
+
 /** A tab's head row: its filter (statuses have none), its count and its create button. */
 export function renderToolbar(opts: {
   search?: { label: string; placeholder: string; value: string; onInput: (value: string) => void };
@@ -253,7 +275,14 @@ export function renderFooter(opts: {
   return html`<div class="actions">
     ${opts.lead ?? null}
     <span class="spacer"></span>
-    <button class="hv-text-button" data-testid=${opts.cancelTestid} @click=${opts.onCancel}>
+    <button
+      class="hv-text-button"
+      data-testid=${opts.cancelTestid}
+      @click=${(e: Event) => {
+        leaveForm(e);
+        opts.onCancel();
+      }}
+    >
       ${t('hv.action.cancel')}
     </button>
     <button

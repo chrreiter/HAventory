@@ -24,7 +24,15 @@ import {
   statusLabel,
   statusList,
 } from '../ui/status';
-import { errorText, organizeTab, renderFailure, renderFooter, renderToolbar, reveal } from '../ui/organize-tab';
+import {
+  errorText,
+  formEscape,
+  organizeTab,
+  renderFailure,
+  renderFooter,
+  renderToolbar,
+  reveal,
+} from '../ui/organize-tab';
 import { SliceWatch } from '../ui/slice-watch';
 import type { Store } from '../store/store';
 import type { StatusColorValue, StatusDefinition, StoreState } from '../store/types';
@@ -280,10 +288,14 @@ export class HVOrganizeStatuses extends LitElement {
     this._statusGuard = null;
   }
 
-  private _cancelStatusEdit() {
+  private _cancelStatusEdit = () => {
     this._editingStatus = null;
     this._statusError = null;
-  }
+  };
+
+  private _cancelStatusGuard = () => {
+    this._statusGuard = null;
+  };
 
   private async _saveStatus() {
     const label = this._statusLabel.trim();
@@ -462,7 +474,13 @@ export class HVOrganizeStatuses extends LitElement {
     const printsAs = stored && this._statusLabel === stored.label && shown !== stored.label ? shown : null;
     return keyed(
       slug,
-      html`<div class="expander" data-testid="status-editor" data-field="#org-status-label" ${ref(this._reveal)}>
+      html`<div
+        class="expander"
+        data-testid="status-editor"
+        data-field="#org-status-label"
+        ${ref(this._reveal)}
+        @keydown=${formEscape(this._cancelStatusEdit)}
+      >
         <label class="status-name">
           <span class="hv-sr-only">${t('hv.organize.statusName')}</span>
           <input
@@ -556,7 +574,7 @@ export class HVOrganizeStatuses extends LitElement {
         ${renderFailure('status-editor-error', this._statusError)}
         ${renderFooter({
           cancelTestid: 'status-cancel',
-          onCancel: () => this._cancelStatusEdit(),
+          onCancel: this._cancelStatusEdit,
           testid: 'status-save',
           label: creating ? t('hv.action.create') : t('hv.action.save'),
           disabled: !this._statusLabel.trim(),
@@ -577,6 +595,7 @@ export class HVOrganizeStatuses extends LitElement {
         data-testid="status-guard"
         role="alert"
         ${ref(this._reveal)}
+        @keydown=${formEscape(this._cancelStatusGuard)}
       >
         <span class="guard-message" data-testid="status-guard-message"
           >${
@@ -607,9 +626,7 @@ export class HVOrganizeStatuses extends LitElement {
         }
         ${renderFooter({
           cancelTestid: 'status-guard-cancel',
-          onCancel: () => {
-            this._statusGuard = null;
-          },
+          onCancel: this._cancelStatusGuard,
           testid: 'status-guard-confirm',
           label: inUse ? t('hv.organize.reassignAndDelete') : t('hv.action.delete'),
           danger: true,

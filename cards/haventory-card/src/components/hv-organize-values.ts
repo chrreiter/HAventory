@@ -17,6 +17,7 @@ import { closestMatch } from '../ui/fuzzy';
 import { describeRewrite, filterForValue, rewriteOps } from '../ui/value-rewrite';
 import type { ValueKind } from '../ui/value-rewrite';
 import {
+  formEscape,
   organizeTab,
   renderActionSheet,
   renderFailure,
@@ -284,6 +285,15 @@ export class HVOrganizeValues extends LitElement {
     );
   }
 
+  private _cancelValueEdit = () => {
+    this._editingValue = null;
+  };
+
+  private _cancelValueCreate = () => {
+    this._creatingValue = false;
+    this._newValueError = null;
+  };
+
   private _renderValueEditor(value: string, count: number) {
     const editing = this._editingValue!;
     const merging = editing.mode === 'merge';
@@ -302,6 +312,7 @@ export class HVOrganizeValues extends LitElement {
         data-mode=${editing.mode}
         data-field=${merging ? 'button[aria-controls]' : '#org-value-target'}
         ${ref(this._reveal)}
+        @keydown=${formEscape(this._cancelValueEdit, this._valuePicker)}
       >
         <div style="display:flex;align-items:center;gap:11px;flex-wrap:wrap">
           ${this._valueChip(value, { style: merging ? 'text-decoration: line-through' : undefined })}
@@ -330,16 +341,14 @@ export class HVOrganizeValues extends LitElement {
           ${
             merging && !others.length
               ? t('hv.organize.mergeNoOther', { values: this._plural })
-              : target
+              : !unchanged
                 ? describeRewrite(this.kind, count, value, target)
                 : t('hv.organize.pickNameToContinue')
           }
         </span>
         ${renderFooter({
           cancelTestid: 'value-cancel',
-          onCancel: () => {
-            this._editingValue = null;
-          },
+          onCancel: this._cancelValueEdit,
           testid: 'value-apply',
           label: merging ? t('hv.action.merge') : t('hv.action.rename'),
           disabled: unchanged,
@@ -350,7 +359,13 @@ export class HVOrganizeValues extends LitElement {
   }
 
   private _renderValueCreator() {
-    return html`<div class="expander" data-testid="value-create">
+    return html`<div
+      class="expander"
+      data-testid="value-create"
+      data-field="input"
+      ${ref(this._reveal)}
+      @keydown=${formEscape(this._cancelValueCreate)}
+    >
       <label style="display:flex;align-items:center;gap:8px">
         <span class="hv-sr-only">${t('hv.organize.newValue', { noun: this._noun })}</span>
         <input
@@ -369,10 +384,7 @@ export class HVOrganizeValues extends LitElement {
       <span class="note">${t('hv.organize.draftNote', { noun: this._noun })}</span>
       ${renderFooter({
         cancelTestid: 'new-value-cancel',
-        onCancel: () => {
-          this._creatingValue = false;
-          this._newValueError = null;
-        },
+        onCancel: this._cancelValueCreate,
         testid: 'new-value-create',
         label: t('hv.action.create'),
         disabled: !this._newValue.trim(),

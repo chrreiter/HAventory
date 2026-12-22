@@ -158,6 +158,7 @@ export const en = {
   'hv.form.error.tooManyTags': 'An item can carry at most {max} tags.',
   'hv.form.error.tagTooLong': 'Each tag is limited to {max} characters.',
   'hv.form.error.reminderRange': 'Repeat every 1 to {max}, or leave it empty for a one-off.',
+  'hv.form.error.customFieldNoName': 'Name this field, or remove it.',
   'hv.form.error.customFieldDuplicate': '"{key}" is used twice.',
   'hv.form.error.customFieldKeyTooLong': 'Field names are limited to {max} characters.',
   'hv.form.error.customFieldNotNumber': '"{key}" must be a number.',

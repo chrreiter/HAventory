@@ -1,6 +1,7 @@
 import { css, html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import type { ReactiveControllerHost, TemplateResult } from 'lit';
+import { focusStranded } from './dialog-focus';
 
 /**
  * A trigger, the holder it opens, and the `aria-expanded` / `aria-controls` pair, drawn into the host's
@@ -76,6 +77,7 @@ export class Picker {
   private readonly _host: ReactiveControllerHost;
   private readonly _pickerOpts: PickerOptions;
   private _open = false;
+  private _trigger: HTMLElement | null = null;
 
   constructor(host: ReactiveControllerHost, opts: PickerOptions = {}) {
     this._host = host;
@@ -94,9 +96,19 @@ export class Picker {
   protected _set(open: boolean) {
     if (this._open === open) return;
     this._open = open;
+    if (!open) this._returnFocus();
     if (open) this._pickerOpts.onOpen?.();
     else this._pickerOpts.onClose?.();
     this._host.requestUpdate();
+  }
+
+  /** Focus on what was picked goes with the box: back to the trigger, unless the user is elsewhere by now. */
+  private _returnFocus() {
+    const root = this._trigger?.getRootNode() as Document | ShadowRoot | undefined;
+    const holder = root?.getElementById?.(this._trigger?.getAttribute('aria-controls') ?? '');
+    if (holder?.contains(root?.activeElement ?? null) || focusStranded()) {
+      this._trigger?.focus({ preventScroll: true });
+    }
   }
 
   /** The trigger on its own, for a host that puts the holder somewhere else. */
@@ -108,7 +120,10 @@ export class Picker {
       ?disabled=${chrome.disabled ?? false}
       aria-expanded=${String(this._open)}
       aria-controls=${chrome.holderId}
-      @click=${() => this._set(!this._open)}
+      @click=${(e: Event) => {
+        this._trigger = e.currentTarget as HTMLElement;
+        this._set(!this._open);
+      }}
     >
       ${chrome.trigger}
     </button>`;

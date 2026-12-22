@@ -110,6 +110,10 @@ export class HVFullAppBar extends LitElement {
       .appbar .search input {
         color: var(--hv-bar-ink);
       }
+      /* The browser draws its clear button dark, which the bar swallows. */
+      .appbar .search input::-webkit-search-cancel-button {
+        filter: brightness(0) invert(1);
+      }
       .appbar .search input::placeholder {
         color: color-mix(in srgb, var(--hv-bar-ink) 85%, transparent);
       }

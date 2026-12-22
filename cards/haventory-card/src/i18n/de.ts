@@ -135,6 +135,7 @@ export const de: CompleteDictionary = {
   'hv.form.error.tooManyTags': 'Ein Gegenstand kann höchstens {max} Labels tragen.',
   'hv.form.error.tagTooLong': 'Jedes Label darf höchstens {max} Zeichen lang sein.',
   'hv.form.error.reminderRange': 'Wiederholung von 1 bis {max}, oder leer lassen für einen einmaligen Termin.',
+  'hv.form.error.customFieldNoName': 'Feld benennen oder entfernen.',
   'hv.form.error.customFieldDuplicate': '„{key}“ kommt zweimal vor.',
   'hv.form.error.customFieldKeyTooLong': 'Feldnamen dürfen höchstens {max} Zeichen lang sein.',
   'hv.form.error.customFieldNotNumber': '„{key}“ muss eine Zahl sein.',

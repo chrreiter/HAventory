@@ -230,7 +230,11 @@ export function validateForm(model: ItemFormModel, original: Item | null = null)
   const seen = new Set<string>();
   for (const row of model.customFields) {
     const key = row.key.trim();
-    if (!key) continue;
+    if (!key) {
+      if (holdsValue(row))
+        errors.push({ field: `custom:${row.id}`, message: t('hv.form.error.customFieldNoName') });
+      continue;
+    }
     if (seen.has(key)) {
       errors.push({ field: `custom:${row.id}`, message: t('hv.form.error.customFieldDuplicate', { key }) });
       continue;
@@ -272,6 +276,10 @@ export function validateForm(model: ItemFormModel, original: Item | null = null)
   }
   return errors;
 }
+
+/** Whether a row carries something to lose; a switch left off does not. */
+const holdsValue = (row: CustomFieldRow): boolean =>
+  row.type === 'boolean' ? row.value === 'true' : row.value.trim() !== '';
 
 /** The custom-field map: a blank key is an unfinished row; a blank value unsets the field. */
 export function customFieldsFrom(model: ItemFormModel): Record<string, ScalarValue> {
@@ -415,5 +423,6 @@ export function isDirty(
     return true;
   }
   if (!sameList(normalizeTags(model.tags), normalizeTags(baseline.tags))) return true;
+  if (model.customFields.some((row) => !row.key.trim() && holdsValue(row))) return true;
   return JSON.stringify(customFieldsFrom(model)) !== JSON.stringify(customFieldsFrom(baseline));
 }

@@ -5,8 +5,9 @@
  * Every event is `bubbles: true, composed: true`.
  *
  * `cancel`, `change`, `select` and `close` are also native names, but native ones are not composed and no
- * `hv-*` element has a native control in its light DOM, so they do not reach these listeners. Bind on the
- * `hv-*` element, not a plain wrapper.
+ * `hv-*` element has a native control in its light DOM, so they do not reach these listeners. The one
+ * exception, the forms `hv-organize-locations` slots into its tree, stops `select` itself. Bind on the `hv-*`
+ * element, not a plain wrapper.
  */
 import type { HAventoryCardConfig } from './haventory-card-editor';
 import type { FilterChipKey } from './components/hv-filter-chips';

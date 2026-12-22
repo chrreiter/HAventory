@@ -449,7 +449,6 @@ export class HVFilterPanel extends LitElement {
   /** One row of a chip's list. A pick applies `patch`, shuts the list and hands focus back to the chip. */
   private _renderChoice(
     picker: Picker,
-    holderId: string,
     row: {
       testid: string;
       value: string;
@@ -468,7 +467,6 @@ export class HVFilterPanel extends LitElement {
       @click=${() => {
         this._patch(row.patch);
         picker.close();
-        this.renderRoot.querySelector<HTMLElement>(`[aria-controls="${holderId}"]`)?.focus();
       }}
     >
       ${row.lead}
@@ -480,7 +478,7 @@ export class HVFilterPanel extends LitElement {
   /** The area chip's list, drawn like the location tree's rows so the two pickers read alike. */
   private _renderAreaList(picked: string | null) {
     const row = (areaId: string | null, glyph: unknown, label: unknown, count: unknown) =>
-      this._renderChoice(this._area, AREA_LIST_ID, {
+      this._renderChoice(this._area, {
         testid: 'filter-area-option',
         value: areaId ?? '',
         on: picked === areaId,
@@ -780,7 +778,7 @@ export class HVFilterPanel extends LitElement {
         </div>
         ${this._sort.renderHolder({ holderId: SORT_LIST_ID }, () =>
           SORT_FIELDS.map((field) =>
-            this._renderChoice(this._sort, SORT_LIST_ID, {
+            this._renderChoice(this._sort, {
               testid: 'filter-sort-option',
               value: field,
               on: f.sort.field === field,

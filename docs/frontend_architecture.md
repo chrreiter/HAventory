@@ -707,7 +707,7 @@ the type checker, and `set` is the only way to change it, so no write can skip t
 | `keyboard.ts` | `onEscape()` for the surfaces where Escape means exactly "close", and the platform-correct save-shortcut label. |
 | `roving-list.ts` | A long list of rows as one tab stop: which row holds `tabindex="0"` after a redraw (`syncRovingTabindex`), and which row an Arrow, Home or End press moves to (`rovingTarget`). Used by the sidebar's three facet lists and by `hv-location-tree`, which also passes a `Disclosure` so Right and Left work the twisties and step out to a parent. |
 | `day-offsets.ts` | The quick jumps a forward date is set by: three presets, the "+X days" box, and the rule that an empty box means no date rather than the last one. Drawn by the check-out popover and the editor's inspection field. |
-| `picker.ts` | A trigger and the box it opens, drawn into the host's own template: the `aria-expanded` / `aria-controls` pair, the holder that stays in the tree while its contents come and go, a `disabled` trigger for a box with nothing in it, an `onClose` hook for a host keeping a filter inside, and an `onOpen` one for a host that shuts one box as another opens. `pickerChrome` draws the trigger as a field and the box under it. |
+| `picker.ts` | A trigger and the box it opens, drawn into the host's own template: the `aria-expanded` / `aria-controls` pair, the holder that stays in the tree while its contents come and go, focus back on the trigger when the box shuts under it, a `disabled` trigger for a box with nothing in it, an `onClose` hook for a host keeping a filter inside, and an `onOpen` one for a host that shuts one box as another opens. `pickerChrome` draws the trigger as a field and the box under it. |
 | `location-picker.ts` | `Picker` around `hv-location-tree`: the same trigger and holder, plus closing on a pick, with `keepOpenOnSelect` for a surface that picks a set. |
 | `attachments.ts` | The photo figure, the document row and the lightbox host the item editor and the detail sheet share, in particular the one answer both give to a reference whose file the backend does not have. |
 | `plural.ts` | Count agreement for every count string in the card. |
@@ -723,7 +723,7 @@ the type checker, and `set` is the only way to change it, so no write can skip t
 | `select.ts` | `selectChevron()`, the chevron drawn over a native select in `base`'s `.hv-select` wrapper. |
 | `discard.ts` | `discardPrompt()`, the one question asked before typed edits are thrown away. |
 | `editor-error.ts` | What an open editor says about a save that did not land. |
-| `organize-tab.ts` | What the organize dialog's three tab elements share: the toolbar, row, inline disclosure and its commit row, guard, rewrite progress and touch sheet, and their styles. |
+| `organize-tab.ts` | What the organize dialog's three tab elements share: the toolbar, row, inline disclosure and its commit row, what Escape takes back inside one (`formEscape`), guard, rewrite progress and touch sheet, and their styles. A disclosure opens under its own row: the locations tab reaches that place through `hv-location-tree`'s `after-<id>` slot. |
 | `slice-watch.ts` | `SliceWatch`, which re-renders a container element only for the store slices it reads, for as long as it is connected. |
 | `reminder.ts` | Reading a reminder off an item: whether it has one, and whether it has come round. |
 | `field-label.ts` | A custom field's key written for reading (`purchase_price` → `Purchase price`); editing surfaces keep the key as typed. |

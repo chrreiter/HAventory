@@ -22,6 +22,7 @@ import { countLocations } from '../store/location-tree';
 import { CopyFlash, idRow } from '../ui/clipboard';
 import {
   errorText,
+  formEscape,
   organizeTab,
   renderActionSheet,
   renderFailure,
@@ -348,6 +349,22 @@ export class HVOrganizeLocations extends LitElement {
     return areaName ? t('hv.organize.topLevelIn', { area: areaName }) : t('hv.organize.topLevel');
   }
 
+  private _cancelLocationEdit = () => {
+    this._editingLocation = null;
+  };
+
+  private _cancelLocationMerge = () => {
+    this._mergingLocation = null;
+  };
+
+  /**
+   * What a row opened, in the tree's slot under that row. A `select` inside it, a picker tree's or a text
+   * field's native one, stops here: the tree around it listens for its own.
+   */
+  private _underRow(id: string, disclosure: unknown) {
+    return html`<div slot=${`after-${id}`} @select=${(e: Event) => e.stopPropagation()}>${disclosure}</div>`;
+  }
+
   private _renderLocationEditor(nodeId: string | 'new') {
     const tree = this.st?.locationTreeCache ?? [];
     const node = nodeId === 'new' ? null : this._findNode(tree, nodeId);
@@ -363,7 +380,13 @@ export class HVOrganizeLocations extends LitElement {
 
     return keyed(
       nodeId,
-      html`<div class="expander" data-testid="location-editor" data-field="#org-loc-name" ${ref(this._reveal)}>
+      html`<div
+        class="expander"
+        data-testid="location-editor"
+        data-field="#org-loc-name"
+        ${ref(this._reveal)}
+        @keydown=${formEscape(this._cancelLocationEdit, this._parentPicker)}
+      >
         <div class="grid2">
           <div class="cell ${areas.length ? '' : 'wide'}">
             <label class="hv-label" for="org-loc-name">${t('hv.field.name')}</label>
@@ -483,9 +506,7 @@ export class HVOrganizeLocations extends LitElement {
               </button>`
             : null,
           cancelTestid: 'location-cancel',
-          onCancel: () => {
-            this._editingLocation = null;
-          },
+          onCancel: this._cancelLocationEdit,
           testid: 'location-save',
           label: t('hv.action.save'),
           onCommit: () => void this._saveLocation(),
@@ -555,63 +576,70 @@ export class HVOrganizeLocations extends LitElement {
     const parts = [counted(items, 'item')];
     if (children) parts.push(counted(children, 'subLocation'));
 
-    return html`<div class="expander" data-testid="location-merge">
-      <div style="display:flex;align-items:center;gap:11px;flex-wrap:wrap">
-        <span class="hv-chip" style="text-decoration: line-through">${source.name}</span>
-        ${icon('arrowRight', 18)}
-        ${this._mergePicker.renderTrigger({
-          triggerClass: 'hv-field grow',
-          testid: 'merge-target',
-          holderId: MERGE_TARGET_TREE_ID,
-          trigger: html`${icon(picked?.kind === 'area' ? 'home' : 'mapMarker', 15)}<span class="value"
-              >${targetName ?? t('hv.organize.mergeIntoPlaceholder')}</span
-            >${icon('chevronDown', ICON_SIZE.chevron)}`,
+    return keyed(
+      source.id,
+      html`<div
+        class="expander"
+        data-testid="location-merge"
+        data-field="button[aria-controls]"
+        ${ref(this._reveal)}
+        @keydown=${formEscape(this._cancelLocationMerge, this._mergePicker)}
+      >
+        <div style="display:flex;align-items:center;gap:11px;flex-wrap:wrap">
+          <span class="hv-chip" style="text-decoration: line-through">${source.name}</span>
+          ${icon('arrowRight', 18)}
+          ${this._mergePicker.renderTrigger({
+            triggerClass: 'hv-field grow',
+            testid: 'merge-target',
+            holderId: MERGE_TARGET_TREE_ID,
+            trigger: html`${icon(picked?.kind === 'area' ? 'home' : 'mapMarker', 15)}<span class="value"
+                >${targetName ?? t('hv.organize.mergeIntoPlaceholder')}</span
+              >${icon('chevronDown', ICON_SIZE.chevron)}`,
+          })}
+        </div>
+        ${this._mergePicker.renderHolder(
+          { holderId: MERGE_TARGET_TREE_ID },
+          () => html`<hv-location-tree
+            data-testid="merge-target-tree"
+            .nodes=${tree}
+            .areas=${areas}
+            .selectedId=${picked?.kind === 'location' ? picked.id : null}
+            .selectedAreaId=${picked?.kind === 'area' ? picked.id : null}
+            .excludeSubtreeOf=${source.id}
+            areaSelectable
+            showEmptyAreas
+            @select=${(e: HvEvent<'hv-location-tree', 'select'>) => {
+              const id = e.detail.locationId;
+              this._mergeTarget = id ? { kind: 'location', id } : null;
+            }}
+            @select-area=${(e: HvEvent<'hv-location-tree', 'select-area'>) => {
+              this._mergeTarget = { kind: 'area', id: e.detail.areaId };
+            }}
+          ></hv-location-tree>`,
+        )}
+        <span class="note" data-testid="merge-effect">
+          ${
+            targetName !== null
+              ? t('hv.organize.mergeEffect', {
+                  contents: parts.join(t('hv.import.and')),
+                  target: targetName,
+                  source: source.name,
+                })
+              : t('hv.organize.mergePickTarget')
+          }
+        </span>
+        ${renderFooter({
+          cancelTestid: 'merge-cancel',
+          onCancel: this._cancelLocationMerge,
+          testid: 'merge-apply',
+          label: t('hv.action.merge'),
+          disabled: !picked,
+          onCommit: () => {
+            if (picked) void this._runLocationMerge(source, picked);
+          },
         })}
-      </div>
-      ${this._mergePicker.renderHolder(
-        { holderId: MERGE_TARGET_TREE_ID },
-        () => html`<hv-location-tree
-          data-testid="merge-target-tree"
-          .nodes=${tree}
-          .areas=${areas}
-          .selectedId=${picked?.kind === 'location' ? picked.id : null}
-          .selectedAreaId=${picked?.kind === 'area' ? picked.id : null}
-          .excludeSubtreeOf=${source.id}
-          areaSelectable
-          showEmptyAreas
-          @select=${(e: HvEvent<'hv-location-tree', 'select'>) => {
-            const id = e.detail.locationId;
-            this._mergeTarget = id ? { kind: 'location', id } : null;
-          }}
-          @select-area=${(e: HvEvent<'hv-location-tree', 'select-area'>) => {
-            this._mergeTarget = { kind: 'area', id: e.detail.areaId };
-          }}
-        ></hv-location-tree>`,
-      )}
-      <span class="note" data-testid="merge-effect">
-        ${
-          targetName !== null
-            ? t('hv.organize.mergeEffect', {
-                contents: parts.join(t('hv.import.and')),
-                target: targetName,
-                source: source.name,
-              })
-            : t('hv.organize.mergePickTarget')
-        }
-      </span>
-      ${renderFooter({
-        cancelTestid: 'merge-cancel',
-        onCancel: () => {
-          this._mergingLocation = null;
-        },
-        testid: 'merge-apply',
-        label: t('hv.action.merge'),
-        disabled: !picked,
-        onCommit: () => {
-          if (picked) void this._runLocationMerge(source, picked);
-        },
-      })}
-    </div>`;
+      </div>`,
+    );
   }
 
   override render() {
@@ -667,25 +695,29 @@ export class HVOrganizeLocations extends LitElement {
           @delete-location=${(e: HvEvent<'hv-location-tree', 'delete-location'>) => {
             void this._deleteLocation(e.detail.node);
           }}
-        ></hv-location-tree>
-        ${sheeted ? this._renderLocationSheet(sheeted) : null}
-        ${merging ? this._renderLocationMerge(merging) : null}
-        ${
-          this._editingLocation && this._editingLocation !== 'new'
-            ? this._renderLocationEditor(this._editingLocation)
-            : null
-        }
-        ${
-          this._guard
-            ? keyed(
-                this._guard.locationId,
-                html`<div class="guard" role="alert" data-testid="location-guard" ${ref(this._reveal)}>
-                <span class="guard-mark">${icon('alert', 17)}</span>
-                <span>${this._guard.message}</span>
-              </div>`,
-              )
-            : null
-        }
+        >
+          ${sheeted ? this._underRow(sheeted.id, this._renderLocationSheet(sheeted)) : null}
+          ${merging ? this._underRow(merging.id, this._renderLocationMerge(merging)) : null}
+          ${
+            this._editingLocation && this._editingLocation !== 'new'
+              ? this._underRow(this._editingLocation, this._renderLocationEditor(this._editingLocation))
+              : null
+          }
+          ${
+            this._guard
+              ? this._underRow(
+                  this._guard.locationId,
+                  keyed(
+                    this._guard.locationId,
+                    html`<div class="guard" role="alert" data-testid="location-guard" ${ref(this._reveal)}>
+                  <span class="guard-mark">${icon('alert', 17)}</span>
+                  <span>${this._guard.message}</span>
+                </div>`,
+                  ),
+                )
+              : null
+          }
+        </hv-location-tree>
       </div>
     `;
   }

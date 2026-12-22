@@ -139,6 +139,7 @@ export class HVFullSidebar extends LitElement {
   private readonly _emit = emitter<'hv-full-sidebar'>(this);
 
   @state() private _creatingLocation = false;
+  private _focusNewLocation = false;
   @state() private _locationError: string | null = null;
   /** Which row holds each facet list's one tab stop (`facetRowKey`); null until `updated` resolves it. */
   @state() private _facetStop: Record<FacetSection, string | null> = {
@@ -159,6 +160,11 @@ export class HVFullSidebar extends LitElement {
 
   protected override updated(): void {
     for (const section of FACET_SECTIONS) this._syncFacetStop(section);
+    // A shut section opens a render later, and a hidden field refuses focus.
+    if (this._focusNewLocation && this.sections.locations) {
+      this._focusNewLocation = false;
+      this._newLocationInput?.focus();
+    }
   }
 
   /** The rows of one facet list, in the order they are drawn. */
@@ -371,6 +377,7 @@ export class HVFullSidebar extends LitElement {
         </span>
         ${this._renderNewButton('sidebar-new-location', t('hv.fullView.newLocation'), () => {
           this._creatingLocation = !this._creatingLocation;
+          this._focusNewLocation = this._creatingLocation;
           this._locationError = null;
           // Nowhere to put the field if the section is shut.
           if (this._creatingLocation) this._emit('toggle-section', { section: 'locations', open: true });

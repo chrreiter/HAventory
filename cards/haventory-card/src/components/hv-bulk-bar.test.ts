@@ -139,6 +139,25 @@ describe('hv-bulk-bar: inline pickers', () => {
     expect(seen).toEqual([{ action: 'set-category', category: null }]);
   });
 
+  it('puts the caret in the category field, and Enter sets a typed one but never clears', async () => {
+    const el = await mount();
+    const seen = runs(el);
+    await pressAction(el, 'set-category');
+    await el.updateComplete;
+    const input = q(el, '[data-testid="bulk-category"]') as HTMLInputElement;
+    expect(el.shadowRoot?.activeElement).toBe(input);
+    const enter = () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    enter();
+    expect(seen).toEqual([]);
+
+    input.value = 'Hardware';
+    input.dispatchEvent(new Event('input'));
+    await el.updateComplete;
+    enter();
+    expect(seen).toEqual([{ action: 'set-category', category: 'Hardware' }]);
+  });
+
   it('requires a non-zero delta before adjusting quantity', async () => {
     const el = await mount();
     const seen = runs(el);
