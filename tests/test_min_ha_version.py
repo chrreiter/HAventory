@@ -1,9 +1,9 @@
 """The minimum Home Assistant version agrees everywhere.
 
 ``hacs.json`` is the source of truth; the copies are listed explicitly, since a version grep matches
-unrelated pins. ``requirements-integration.txt`` pins the tests to the floor so CI defends it, which
-is also why there is one floor: a lower one could not be pinned. The README is held to a single
-version by shape.
+unrelated pins. ``requirements-integration.txt`` is the one number that may sit lower: the tests
+need a phacc build, which follows a Home Assistant release by weeks. The README is held to a
+single version by shape.
 """
 
 from __future__ import annotations
@@ -23,7 +23,6 @@ VERSION = r"\d+\.\d+\.\d+"
 # (path, pattern, expected number of occurrences). Every capture group must
 # equal the hacs.json floor.
 DECLARATION_SITES: tuple[tuple[str, str, int], ...] = (
-    ("requirements-integration.txt", rf"^homeassistant==({VERSION})$", 1),
     ("README.md", rf"Minimum Home Assistant (?:version: )?\*\*({VERSION})\*\*", 2),
     (".github/ISSUE_TEMPLATE/bug_report.yml", rf"Minimum supported is ({VERSION})\.", 1),
     (
@@ -57,10 +56,23 @@ def declared_floor() -> str:
     return json.loads((REPO_ROOT / "hacs.json").read_text(encoding="utf-8"))["homeassistant"]
 
 
-def test_floor_is_on_the_python_314_side_of_the_split() -> None:
-    """The floor is at least 2026.3, where HA moved to the interpreter PEP 758 syntax needs."""
-    year, month, _ = (int(part) for part in declared_floor().split("."))
-    assert (year, month) >= (2026, 3)
+def as_tuple(version: str) -> tuple[int, ...]:
+    """A version in the shape that compares."""
+    return tuple(int(part) for part in version.split("."))
+
+
+def test_the_test_pin_does_not_pass_the_floor() -> None:
+    """Tests on a newer release than the floor would pass on an API the floor does not have."""
+    text = (REPO_ROOT / "requirements-integration.txt").read_text(encoding="utf-8")
+    pins = re.findall(rf"^homeassistant==({VERSION})$", text, flags=re.MULTILINE)
+
+    assert len(pins) == 1
+    assert as_tuple(pins[0]) <= as_tuple(declared_floor())
+
+
+def test_floor_is_a_release_that_has_the_marketplace() -> None:
+    """The install steps go through the Marketplace, which Home Assistant ships since 2026.11."""
+    assert as_tuple(declared_floor())[:2] >= (2026, 11)
 
 
 @pytest.mark.parametrize(("relative_path", "pattern", "occurrences"), DECLARATION_SITES)

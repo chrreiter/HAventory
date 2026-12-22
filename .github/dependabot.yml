@@ -52,17 +52,21 @@ updates:
     cooldown:
       default-days: 3
     ignore:
-      # `requirements-integration.txt` pins HA to the floor `hacs.json` declares and
-      # the frontend wheel to that release's own manifest
-      # (tests/test_min_ha_version.py, tests/integration/test_frontend.py); both
-      # move by hand with the floor. Also set on `pip` below because this updater
-      # reads that file too. Version updates only, so security updates still open.
+      # `requirements-integration.txt` pins HA to what phacc builds for, and the
+      # other two to that release's own manifests, so the three move by hand and
+      # together. Also set on `pip` below because this updater reads that file too.
+      # Version updates only, so security updates still open.
       - dependency-name: "homeassistant"
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
           - "version-update:semver-patch"
       - dependency-name: "home-assistant-frontend"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
+      - dependency-name: "habluetooth"
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
@@ -96,6 +100,11 @@ updates:
           - "version-update:semver-minor"
           - "version-update:semver-patch"
       - dependency-name: "home-assistant-frontend"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
+      - dependency-name: "habluetooth"
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"

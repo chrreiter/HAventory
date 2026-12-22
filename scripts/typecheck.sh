@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Type-check the integration against the real Home Assistant at the declared floor.
+# Type-check the integration against the real Home Assistant the test environment pins.
 #
 # mypy runs from the locked dev environment, and `python_executable` in
 # pyproject.toml points its import resolution at .venv-integration, which holds

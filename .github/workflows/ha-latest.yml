@@ -40,8 +40,8 @@ jobs:
         working-directory: cards/haventory-card
       - name: Create integration environment (newest phacc, newest HA core)
         # phacc alone, unpinned: each release pins one exact HA, so naming
-        # `homeassistant` or using `requirements-integration.txt` (the floor)
-        # would turn this into a second floor run.
+        # `homeassistant` or using `requirements-integration.txt` would repeat
+        # the backend job in `ci.yml`.
         run: |
           uv venv --python 3.14 .venv-integration
           uv pip install --python .venv-integration/bin/python pytest-homeassistant-custom-component
@@ -67,7 +67,7 @@ jobs:
             echo "### Integration suite against current Home Assistant"
             echo
             echo "- Home Assistant \`${version}\` (phacc \`${harness}\`)"
-            echo "- The declared floor is tested separately, by the backend job in \`ci.yml\`."
+            echo "- Newer than the pin in \`requirements-integration.txt\`? Then the pin can move up, to the floor in \`hacs.json\` at most."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Integration tests (newest Home Assistant)
         run: >
@@ -107,7 +107,7 @@ jobs:
             # printf: an indented multi-line string would render as a code block.
             body=$(printf '%s\n\n%s\n' \
               "The scheduled integration run against current Home Assistant (\`${version}\`) failed: ${RUN_URL}" \
-              "This is drift against a newer Home Assistant, not a regression in whatever pull request is open today. The floor run in \`ci.yml\` is unaffected.")
+              "This is drift against a newer Home Assistant, not a regression in whatever pull request is open today. The backend job in \`ci.yml\` is unaffected.")
             if [ -n "${existing}" ]; then
               gh issue comment "${existing}" --body "${body}"
             else

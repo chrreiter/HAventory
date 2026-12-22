@@ -76,16 +76,6 @@ def _rfc5987_filename(disposition: str) -> str:
     return unquote(disposition.split(marker, 1)[1])
 
 
-@pytest.fixture(autouse=True)
-def clean_media_root(hass: HomeAssistant):
-    """Start and end every test with no attachment files; the config directory is shared."""
-
-    root = media.media_root(hass)
-    shutil.rmtree(root, ignore_errors=True)
-    yield
-    shutil.rmtree(root, ignore_errors=True)
-
-
 @pytest.fixture
 def upload_teardowns(monkeypatch) -> list[tuple[int, Path]]:
     """Record every temp-directory teardown as (thread id, directory).

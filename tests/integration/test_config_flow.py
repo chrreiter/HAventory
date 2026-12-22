@@ -6,8 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import probatio as vol
 import pytest
-import voluptuous as vol
 from custom_components.haventory.const import (
     CONF_CARD_TITLE,
     CONF_QUICK_FILTERS,

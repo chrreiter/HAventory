@@ -35,9 +35,9 @@ Run every Python tool through uv (`uv run <tool>`) so it uses the locked environ
   `.pre-commit-config.yaml` must name the same version (`tests/test_toolchain_pins.py`),
   because two ruff releases can format the same file differently.
 - **mypy** checks the whole of `custom_components/haventory` in strict mode, against the
-  real Home Assistant at the declared floor. It runs from `.venv`, and `python_executable` in
+  real Home Assistant the tests use. It runs from `.venv`, and `python_executable` in
   `pyproject.toml` points its import resolution at `.venv-integration`, so Home Assistant,
-  aiohttp and voluptuous are the versions that release pins. `scripts/typecheck.sh` builds
+  aiohttp and probatio are the versions that release pins. `scripts/typecheck.sh` builds
   that environment and runs it.
 - **The card** is Lit, TypeScript, Vite and Vitest with jsdom, formatted by Prettier
   (`cards/haventory-card/.prettierrc.yaml`) and linted by ESLint's flat config
@@ -56,8 +56,8 @@ gate in one go, with coverage, and stops at the first failing step.
 
 What to test, and how much, is [CONTRIBUTING.md](../CONTRIBUTING.md#tests-earn-their-place)
 → "Tests earn their place"; the command is the gate's. Every backend test runs in one pytest
-process on a genuine Home Assistant core: the release `requirements-integration.txt` pins to
-the declared floor, loaded through
+process on a genuine Home Assistant core: the release `requirements-integration.txt` pins,
+loaded through
 [`pytest-homeassistant-custom-component`](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component),
 which brings Home Assistant's own pytest stack.
 
@@ -222,24 +222,26 @@ Assistant contact surface, the phone breakpoints and the known gaps) is
 ## CI and repository automation
 
 - **CI** (`.github/workflows/ci.yml`) runs the backend gate, tests with coverage and the type
-  check against the declared Home Assistant floor, in one `backend` job, the card gate on every Node major `engines` names, `actionlint` (through its pre-commit
-  hook), hassfest and HACS validation. CodeQL, dependency review and the
+  check against the pinned Home Assistant, in one `backend` job, the card gate on every Node
+  major `engines` names, `actionlint` (through its pre-commit hook), hassfest and HACS
+  validation. CodeQL, dependency review and the
   Conventional-Commit PR-title check run as their own workflows.
 - **Action pinning.** Third-party actions, `docker://` images included, name an immutable
   revision (a commit SHA or an image digest), because a tag can be repointed by whoever owns
   it. GitHub's own `actions/*` are pinned by major tag.
 - **`ha-latest`** runs `tests/integration/` against the newest Home Assistant on the 8th of
   each month and on demand. **`card-smoke`**, on the same schedule, boots Home Assistant
-  `stable` and `beta`, onboards them over REST (`scripts/ci_provision_ha.py`), installs the
-  integration and the built card, and runs the live-update smoke against each. Both catch
-  drift against a newer Home Assistant rather than a regression in an open pull request, so
+  `stable`, `beta` and the release `hacs.json` declares as the minimum, onboards them over REST
+  (`scripts/ci_provision_ha.py`), installs the integration and the built card, and runs the
+  live-update smoke against each. Both catch
+  drift against another Home Assistant rather than a regression in an open pull request, so
   neither reports a check on a pull request: each opens or updates one issue (labelled
   `ci:ha-latest` / `ci:card-smoke`) and closes it again on a later passing run.
 - **Dependabot** groups updates for `github-actions`, `npm`, `uv`, `pip`
   (`requirements-integration.txt`) and `pre-commit`. The `uv` and `pre-commit` blocks share
-  one group, so a ruff bump moves the pin and the hook rev in one pull request. The declared Home Assistant floor and the
-  frontend wheel it asks for are ignored for version updates, because they are floors, not
-  dependencies to keep current.
+  one group, so a ruff bump moves the pin and the hook rev in one pull request. The
+  pinned Home Assistant and the two libraries its own manifests pin are ignored for version updates, because the three
+  only move together ([CONTRIBUTING.md](../CONTRIBUTING.md#development-setup)).
 - **`main` is protected** by the checked-in ruleset `.github/rulesets/main.json`: a pull
   request and the CI, CodeQL, dependency-review and PR-title checks are required, and
   force-push and deletion are blocked. The required check names must match the job names in

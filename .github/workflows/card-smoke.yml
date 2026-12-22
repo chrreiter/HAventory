@@ -1,7 +1,8 @@
 name: card-smoke
 
 # The card driven in a real browser against a real Home Assistant, once a month,
-# on `stable` (what users have) and `beta` (what they get in a few weeks).
+# on `stable` (what users have), `beta` (what they get in a few weeks) and `floor`
+# (the minimum `hacs.json` declares, which the test harness may not cover yet).
 #
 # Scheduled only, like `ha-latest.yml`: it can never become a gate a pull request
 # waits on.
@@ -20,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        channel: [stable, beta]
+        channel: [stable, beta, floor]
     steps:
       - uses: actions/checkout@v7
       - name: Set up uv
@@ -45,10 +46,14 @@ jobs:
         run: npx playwright install --with-deps chromium
         working-directory: cards/haventory-card
       - name: Boot Home Assistant (${{ matrix.channel }})
+        env:
+          CHANNEL: ${{ matrix.channel }}
         run: |
+          tag="${CHANNEL}"
+          if [ "${tag}" = "floor" ]; then tag=$(jq -r .homeassistant hacs.json); fi
           docker run -d --name ha-smoke -e TZ=UTC -p 8123:8123 \
             -v "${{ github.workspace }}/custom_components/haventory:/config/custom_components/haventory:ro" \
-            "ghcr.io/home-assistant/home-assistant:${{ matrix.channel }}"
+            "ghcr.io/home-assistant/home-assistant:${tag}"
       - name: Onboard it and put the card on a dashboard
         id: provision
         # A blank instance needs an owner, a token and a view holding the card.
@@ -111,7 +116,7 @@ jobs:
             # printf: an indented multi-line string would render as a code block.
             body=$(printf '%s\n\n%s\n' \
               "The scheduled card smoke failed: ${RUN_URL}" \
-              "The run page says which channel — a \`beta\` failure is a warning about the next release, a \`stable\` one is affecting users now. The step summary of each leg names the Home Assistant version it drove.")
+              "The run page says which channel — a \`beta\` failure is a warning about the next release, a \`stable\` or \`floor\` one is affecting users now. The step summary of each leg names the Home Assistant version it drove.")
             if [ -n "${existing}" ]; then
               gh issue comment "${existing}" --body "${body}"
             else
@@ -122,6 +127,6 @@ jobs:
             fi
           elif [ -n "${existing}" ]; then
             gh issue comment "${existing}" \
-              --body "The scheduled card smoke passes again on both channels: ${RUN_URL}"
+              --body "The scheduled card smoke passes again on every channel: ${RUN_URL}"
             gh issue close "${existing}" --reason completed
           fi

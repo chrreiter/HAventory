@@ -13,8 +13,9 @@ The released version lives in `custom_components/haventory/manifest.json` and
 `scripts/check_version_consistency.py` plus `tests/test_release_version_consistency.py` hold
 the two together. Never hand-edit either.
 
-**Platform floors** are declared once each: Home Assistant in `hacs.json` (what HACS enforces,
-and what `requirements-integration.txt` pins the tests to), Python as
+**Platform floors** are declared once each: Home Assistant in `hacs.json` (what is enforced
+at install; `requirements-integration.txt` pins the tests to the newest release the harness
+covers, up to that floor), Python as
 `requires-python` in `pyproject.toml`, Node as `engines` in the card's `package.json`.
 `tests/test_min_ha_version.py` and `tests/test_toolchain_pins.py` enumerate every copy, fail
 when one drifts, and sweep the tree so a copy in a file they do not list fails too. **Add a
@@ -112,7 +113,7 @@ disagrees with an issue is stale.
 
 Backend at the repo root, frontend in `cards/haventory-card`. The gate, both halves, green
 before every commit, is written out once in [`CONTRIBUTING.md`](CONTRIBUTING.md) → "The
-gate", audit level included; its backend tests run on the real Home Assistant at the floor.
+gate", audit level included; its backend tests run on a real Home Assistant core.
 [`docs/developing.md`](docs/developing.md) carries the bootstrap, the test layout and its
 traps, the helper scripts and the live-update browser smoke.
 

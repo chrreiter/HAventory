@@ -5,7 +5,7 @@ description = "Home Assistant custom integration for household inventory trackin
 readme = "README.md"
 license = "Apache-2.0"
 authors = [{ name = "chrreiter" }]
-# Matches the declared HA runtime (min HA 2026.7.0 => Python 3.14.2), patch level
+# Matches the declared HA runtime (min HA 2026.12.2 => Python 3.14.2), patch level
 # included: that is the floor Home Assistant's own metadata states, so an
 # interpreter this project accepts can install it. uv provisions the interpreter
 # automatically (`uv sync` / `uv python install 3.14`); dev environments must
@@ -93,10 +93,9 @@ namespace_packages = true
 explicit_package_bases = true
 mypy_path = "custom_components"
 # Imports resolve against the test environment, so the integration
-# is checked against the real Home Assistant at the declared floor, with the
-# aiohttp and voluptuous that release pins. `requirements-integration.txt` pins
-# that environment to the hacs.json floor and nothing here repeats the number;
-# `scripts/typecheck.sh` builds the environment and runs this.
+# is checked against the real Home Assistant `requirements-integration.txt` pins,
+# with the aiohttp and probatio that release asks for. Nothing here repeats the
+# number; `scripts/typecheck.sh` builds the environment and runs this.
 python_executable = ".venv-integration/bin/python"
 strict = true
 

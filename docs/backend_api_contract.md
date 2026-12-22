@@ -76,7 +76,7 @@ Every `haventory/*` command runs inside the same guard (`ws_guard`):
   up, so it answers `validation_error` even when the id names nothing.
 
 Home Assistant itself can answer two more codes before a handler runs: `invalid_format`
-(the frame failed the command's voluptuous schema) and `unknown_command` (the integration
+(the frame failed the command's schema) and `unknown_command` (the integration
 is not loaded, or the `type` is unknown).
 
 #### `validation_error` or `invalid_format`

@@ -91,7 +91,7 @@ It is probably not what you want if you need:
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=chrreiter&repository=HAventory&category=integration)
 
-Minimum Home Assistant **2026.7.0**, with [HACS](https://hacs.xyz/) installed. HAventory is
+Minimum Home Assistant **2026.12.2**, with [HACS](https://hacs.xyz/) installed. HAventory is
 not in the HACS default store yet, so it goes in as a custom repository. The button above
 opens your own Home Assistant and does steps 1 and 2 for you.
 
@@ -161,8 +161,7 @@ to reverse one is a discussion rather than a bug.
 - **One minimum Home Assistant version.** The release under [Install](#install) is the only
   one stated, with no lower "also runs on" number beside it. Two numbers leave you to guess
   which applies to you, and the lower one would point at releases with known security
-  problems. Minimum Home Assistant version: **2026.7.0**. Older releases that also run
-  HAventory are recorded in [#235](https://github.com/chrreiter/HAventory/issues/235).
+  problems. Minimum Home Assistant version: **2026.12.2**.
 - **Reminders are worked out, not scheduled.** A repeating reminder is a rule, and its dates
   are computed from it each time they are needed. Nothing is queued and no upcoming date is
   stored, so a restart cannot lose one, and editing the rule moves every future date at

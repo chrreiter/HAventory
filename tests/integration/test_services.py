@@ -12,8 +12,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+import probatio as vol
 import pytest
-import voluptuous as vol
 import yaml
 from custom_components.haventory import services as services_mod
 from custom_components.haventory.const import DOMAIN, EVENT_ITEM_CHANGED

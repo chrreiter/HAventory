@@ -42,6 +42,12 @@ def _auto_enable_custom_integrations(enable_custom_integrations):
 
 
 @pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """A config directory per test, so attachment files never leak into another test's sweep."""
+    return hass_tmp_config_dir
+
+
+@pytest.fixture
 def setup_entry(hass: HomeAssistant, hass_storage: dict[str, Any]) -> SetupEntry:
     """Set up the integration through ``hass.config_entries``, as Home Assistant does.
 
