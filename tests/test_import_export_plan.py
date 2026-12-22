@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from custom_components.haventory import import_export as ie
+from custom_components.haventory.import_warnings import COLLISION_LABELS_SHOWN
 from custom_components.haventory.models import validate_attachment_meta
 from custom_components.haventory.repository import Repository
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION
@@ -1001,8 +1002,8 @@ def test_a_collision_message_stays_one_line_however_many_entries_collide() -> No
     warning = report["warnings"][0]
     assert len(warning["existing_ids"]) == colliding
     # The subject plus the quoted stored paths, and no more.
-    assert warning["message"].count("Drawer 1") == ie.COLLISION_LABELS_SHOWN + 1
-    assert f"and {colliding - ie.COLLISION_LABELS_SHOWN} more" in warning["message"]
+    assert warning["message"].count("Drawer 1") == COLLISION_LABELS_SHOWN + 1
+    assert f"and {colliding - COLLISION_LABELS_SHOWN} more" in warning["message"]
 
 
 def test_a_collision_message_does_not_repeat_the_sheet_lead() -> None:

@@ -99,7 +99,8 @@ In `custom_components/haventory/`. Each file's docstring states its own constrai
 | `text.py`, `timestamps.py`, `location_paths.py` | Case folding, dates, and the path derived from the tree |
 | `storage.py`, `migrations.py` | Home Assistant's `Store` and the save path; migrations go forward only and can run twice |
 | `media.py` | Attachment files and the view that serves them. The type comes from the file's own bytes |
-| `import_export.py` | The backup document. An item is recognised by its id, never its name |
+| `import_export.py` | The backup document, and planning what an import would change. An item is recognised by its id, never its name |
+| `import_validation.py`, `import_warnings.py` | Reading a document and collecting what is wrong with it; the same-name warnings |
 | `sensor.py`, `calendar.py`, `calendar_projection.py` | Entities, redrawn on a write and at local midnight |
 | `todo_bridge.py` | Low-stock items on a to-do list. It never undoes the write that ran first |
 | `config_flow.py`, `repair_issues.py`, `repairs.py`, `diagnostics.py` | Setup and options, repair issues, their fix (which Home Assistant imports by name), the diagnostics file |
