@@ -1,6 +1,6 @@
 /** Banners: conflicts and their ways out, and a connection that is lost or paused. */
 import type { Store } from '../store/store';
-import { defined, makeItem, settle } from '../test.utils';
+import { all, defined, makeItem, settle } from '../test.utils';
 import type { MockHass } from '../test.utils';
 import { mountShell } from '../test.card-shell';
 import type { HVCardShell } from './hv-card-shell';
@@ -181,8 +181,21 @@ describe("hv-card-shell: a conflict's ways out, in the open form", () => {
     await settle(el);
   };
 
+  /** Wherever banners are drawn: on the page or in the sheet's footer, then in the inline form. */
+  const drawn = (sr: ShadowRoot, testid: string) =>
+    [sr, list(sr)].flatMap((root) => all(root, `[data-testid="${testid}"]`));
+  const press = (sr: ShadowRoot, testid: string) => defined(drawn(sr, testid)[0]).click();
+
+  /** The conflict is said once, by the banner with its ways out, and not again in the form's own line. */
+  const expectSaidOnce = (sr: ShadowRoot, form: HTMLElement | null) => {
+    const entries = drawn(sr, 'banner-entry');
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.shadowRoot?.textContent).toContain('Someone else changed this item');
+    expect(field(form, 'editor-error')).toBe(null);
+  };
+
   const viewLatest = async (el: HVCardShell, sr: ShadowRoot) => {
-    (sr.querySelector('[data-testid="banner-view-latest"]') as HTMLButtonElement).click();
+    press(sr, 'banner-view-latest');
     await settle(el);
     await settle(el);
   };
@@ -196,7 +209,7 @@ describe("hv-card-shell: a conflict's ways out, in the open form", () => {
     await typeName(el, form(sr), 'Mine');
     hass.__setConflict(true);
     await save(el, form(sr));
-    expect(field(form(sr), 'editor-error')?.textContent).toContain('Someone else changed this item');
+    expectSaidOnce(sr, form(sr));
 
     // What the other member saved, which reached the server but not this card.
     hass.__setConflict(false);
@@ -243,10 +256,36 @@ describe("hv-card-shell: a conflict's ways out, in the open form", () => {
   });
 
   const reapply = async (el: HVCardShell, sr: ShadowRoot) => {
-    (sr.querySelector('[data-testid="banner-reapply"]') as HTMLButtonElement).click();
+    press(sr, 'banner-reapply');
     await settle(el);
     await settle(el);
   };
+
+  it.each(hosts)('says one conflict in $host however often Save is pressed', async ({ mobile, open, form }) => {
+    const { el, hass, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'Old' })], mobile });
+    await open(el, sr);
+    await typeName(el, form(sr), 'Mine');
+    hass.__setConflict(true);
+    await save(el, form(sr));
+    await save(el, form(sr));
+
+    expectSaidOnce(sr, form(sr));
+  });
+
+  it.each(hosts)('leaves nothing in $host once the conflict is dismissed', async ({ mobile, open, form }) => {
+    const { el, hass, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'Old' })], mobile });
+    await open(el, sr);
+    await typeName(el, form(sr), 'Mine');
+    hass.__setConflict(true);
+    await save(el, form(sr));
+
+    press(sr, 'banner-dismiss');
+    await settle(el);
+
+    expect(drawn(sr, 'banner-entry')).toHaveLength(0);
+    expect(field(form(sr), 'editor-error')).toBe(null);
+    expect(field(form(sr), 'editor-name')?.value).toBe('Mine');
+  });
 
   it.each(hosts)(
     'drops the refusal in $host once Re-apply lands, and only then',

@@ -61,7 +61,7 @@ const customFieldTypes = (): { value: CustomFieldType; label: string }[] => [
 
 /**
  * The one edit surface for the inline expander, full view and mobile sheet. The location tree opens inside the
- * form; mobile stacks one column.
+ * form; mobile stacks one column. Slot `conflicts`: the host's conflict banners, beside Save.
  */
 @customElement('hv-item-editor')
 export class HVItemEditor extends LitElement {
@@ -352,6 +352,11 @@ export class HVItemEditor extends LitElement {
         background: var(--hv-error-bg);
         color: var(--hv-error-deep);
         font-size: var(--hv-editor-note);
+      }
+      slot[name='conflicts']::slotted(*) {
+        display: grid;
+        gap: 6px;
+        margin-bottom: 6px;
       }
       .attach-hint {
         font-size: var(--hv-editor-note);
@@ -943,6 +948,7 @@ export class HVItemEditor extends LitElement {
                 ? html`<div class="banner" role="alert" data-testid="editor-error">${refusal}</div>`
                 : null
             }
+            <slot name="conflicts"></slot>
             <div class="actions">
               ${
                 this.item

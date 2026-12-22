@@ -284,6 +284,7 @@ export class HVCardShell extends LitElement {
       this._workspace.media,
       this._workspace.editorBusy,
       this._workspace.editorError,
+      st?.errorQueue,
       this._workspace.formResets,
     ];
     if (next.some((value, i) => value !== this._editorInputs[i])) {
@@ -347,7 +348,8 @@ export class HVCardShell extends LitElement {
   }
 
   /** The expander `hv-list` draws in the row order, on the workspace's `editing` row. */
-  private _renderEditor = () => this._workspace.renderEditor({ testid: 'inline-editor', mobile: this.mobile });
+  private _renderEditor = () =>
+    this._workspace.renderEditor({ testid: 'inline-editor', mobile: this.mobile, banners: this._bannerHooks });
 
   // ---------- Overflow menu ----------
   /** The card's own ⋮: the full-view menu minus "Columns…", which only the table uses. */
@@ -612,8 +614,8 @@ export class HVCardShell extends LitElement {
       store: this.store,
       onRefresh: () => void this.surfaces.refresh(),
       onLatestShown: (itemId) => this._workspace.showLatest(itemId),
-      onReapplied: (itemId) => this._workspace.reapplied(itemId),
-      drawnElsewhere: (entry) => this._workspace.drawsInSheet(entry),
+      onRefusalSettled: (itemId) => this._workspace.refusalSettled(itemId),
+      drawnElsewhere: (entry) => this._workspace.drawsConflict(entry),
     };
   }
 

@@ -1,5 +1,6 @@
 import './hv-full-view';
 import {
+  all,
   componentCss,
   defined,
   discardAsker,
@@ -816,9 +817,7 @@ describe('hv-full-view: editing', () => {
       ).toBe('Save');
     });
 
-    // Version numbers say nothing to someone looking at a form, and the two
-    // hosts of the editor share the sentence rather than each writing one.
-    it('says a conflict in the same words the card does', async () => {
+    it('draws a conflict, with its ways out, inside the form alone', async () => {
       const { el, store, sr } = await mount({ items: [makeItem({ id: '1', name: 'Old' })] });
       store['ws'].updateItem = async () => {
         throw { code: 'conflict', message: 'version conflict: expected 1, actual 2' };
@@ -827,7 +826,9 @@ describe('hv-full-view: editing', () => {
       await openEditor(el, sr);
       await save(el, sr);
 
-      expect(errorText(sr)).toContain('Someone else changed this item');
+      expect(errorText(sr)).toBe(undefined);
+      expect(q(sr, '[data-testid="full-editor"] [data-testid="banner-reapply"]')).toBeTruthy();
+      expect(all(sr, '[data-testid="banner-entry"]')).toHaveLength(1);
     });
 
     it('clears once the save lands', async () => {
@@ -1388,7 +1389,7 @@ describe('hv-full-view: failures are visible here too', () => {
     (form()?.querySelector('[data-testid="editor-save"]') as HTMLButtonElement).click();
     await settle(el);
     await settle(el);
-    expect(form()?.querySelector('[data-testid="editor-error"]')).toBeTruthy();
+    expect(q(sr, `[data-testid="full-editor"] [data-testid="${button}"]`)).toBeTruthy();
 
     hass.__setConflict(false);
     hass.__setItems([makeItem({ id: '1', name: 'Theirs', version: 5 })]);
@@ -1422,8 +1423,6 @@ describe('hv-full-view: failures are visible here too', () => {
     expect(banner(sr, 'banner-entry')?.shadowRoot?.textContent).toContain('disk full');
   });
 
-  // Two ways of saying a save failed would be one too many. The sentence in the
-  // form is the save's; the queue carries everything with nowhere else to be.
   it('leaves the open form to speak for a refused save', async () => {
     const { el, store, sr } = await mount({ items: [makeItem({ id: '1', name: 'Old' })] });
     store['ws'].updateItem = async () => {
@@ -1440,8 +1439,7 @@ describe('hv-full-view: failures are visible here too', () => {
         '[data-testid="editor-error"]',
       )?.textContent,
     ).toContain('the store is read-only');
-    // And the queue still holds it, so dismissing the form does not lose it.
-    expect(banner(sr, 'banner-entry')).toBeTruthy();
+    expect(banner(sr, 'banner-entry')).toBe(null);
   });
 });
 

@@ -398,7 +398,8 @@ export class Store {
   }
 
   // ---------- Optimistic writes ----------
-  async createItem(input: ItemCreate) {
+  /** True once the item is saved; a refusal is queued instead. */
+  async createItem(input: ItemCreate): Promise<boolean> {
     return this.list.createItem(input);
   }
 

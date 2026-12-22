@@ -8,8 +8,8 @@ import type { ErrorEntry, StoreState } from '../store/types';
 import '../components/hv-banner';
 
 /**
- * The two problem stacks: connection, and refused operations. The phone read sheet draws conflicts about its
- * own item, since its scrim covers the stack.
+ * The two problem stacks: connection, and refused operations. An open form and the phone read sheet draw the
+ * conflicts about their own item.
  */
 
 /** Layout for the two stacks. Hosts add this to their own styles. */
@@ -38,11 +38,11 @@ export interface BannerHooks {
    */
   onLatestShown: (itemId: string) => void;
   /**
-   * "Re-apply" saved the refused changes: a form on the item keeps its typing and drops the refusal. Not called
-   * if refused again.
+   * The refusal was dismissed, or "Re-apply" saved its changes: a form on the item keeps its typing and drops
+   * the refusal. Not called if refused again.
    */
-  onReapplied: (itemId: string) => void;
-  /** An entry another surface draws instead (the phone read sheet's own conflicts), so the stack omits it. */
+  onRefusalSettled: (itemId: string) => void;
+  /** An entry an open form or the read sheet draws instead, so the stack omits it. */
   drawnElsewhere: (entry: ErrorEntry) => boolean;
 }
 
@@ -120,7 +120,7 @@ export function renderErrorBanners(st: StoreState | null, hooks: BannerHooks): T
   `;
 }
 
-/** One refused operation, the same in the host's stack and in the phone read sheet. */
+/** One refused operation, the same in the host's stack, an open form and the phone read sheet. */
 export function renderErrorBanner(e: ErrorEntry, hooks: BannerHooks): TemplateResult {
   const store = hooks.store;
   const conflict = e.kind === 'conflict';
@@ -158,7 +158,7 @@ export function renderErrorBanner(e: ErrorEntry, hooks: BannerHooks): TemplateRe
                 @click=${() => {
                   const itemId = e.itemId!;
                   void store?.updateItem(itemId, e.changes!).then((landed) => {
-                    if (landed) hooks.onReapplied(itemId);
+                    if (landed) hooks.onRefusalSettled(itemId);
                   });
                   store?.dismissError(e.id);
                 }}
@@ -175,7 +175,10 @@ export function renderErrorBanner(e: ErrorEntry, hooks: BannerHooks): TemplateRe
       class="hv-icon-button"
       data-testid="banner-dismiss"
       aria-label=${t('hv.action.dismiss')}
-      @click=${() => store?.dismissError(e.id)}
+      @click=${() => {
+        store?.dismissError(e.id);
+        if (e.itemId) hooks.onRefusalSettled(e.itemId);
+      }}
     >
       ${icon('close', ICON_SIZE.close)}
     </button>

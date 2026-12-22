@@ -10,6 +10,7 @@ import { focusStranded } from './ui/dialog-focus';
 import { editorErrorText } from './ui/editor-error';
 import { HostState } from './ui/host-state';
 import { icon, ICON_SIZE } from './ui/icons';
+import { TRANSPORT_ERROR_CODE } from './store/error-queue';
 import type { ConfirmDiscard } from './ui/discard';
 import type { MediaBindings } from './ui/media';
 import type { RelationBindings } from './ui/relations';
@@ -73,7 +74,7 @@ interface WorkspaceState {
   /** The container it files its item in, when it was opened from one. */
   newContainer: ContainerPick | null;
   editorBusy: boolean;
-  /** A refused save, shown inside the form, since a tall form can scroll the banners out of sight. */
+  /** A refused save, said inside the form only: a tall form can scroll the banners out of sight. */
   editorError: string | null;
   /**
    * Why a form or read sheet just closed: another member's delete took its item. `unsaved` if it held typing,
@@ -398,10 +399,10 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /**
-   * "Re-apply" saved the refused changes on `itemId`: a form on it keeps its typing and drops the refused
-   * message; its `item` is now the saved copy.
+   * The refusal on `itemId` is dismissed, or "Re-apply" saved its changes: a form on it keeps its typing and
+   * drops the message.
    */
-  reapplied(itemId: string): void {
+  refusalSettled(itemId: string): void {
     const { editing, detailItemId } = this.ui.value;
     if (editing !== itemId && detailItemId !== itemId) return;
     this.ui.set({ editorError: null });
@@ -432,24 +433,33 @@ export class ItemWorkspace implements ReactiveController {
     e: HvEvent<'hv-item-editor', 'save'> | HvEvent<'hv-detail-sheet', 'save'>,
   ): Promise<void> => {
     const detail = e.detail;
+    const store = this.getStore();
     this.ui.set({ editorBusy: true, editorError: null });
-    const before = this.st?.errorQueue.length ?? 0;
+    // This save answers what the last one left in the form.
+    for (const entry of this.conflictsOn(detail.itemId ?? null)) store?.dismissError(entry.id);
+    const before = new Set(this.st?.errorQueue.map((entry) => entry.id));
+    let landed: boolean | undefined;
     try {
       if (detail.itemId && detail.changes) {
-        await this.getStore()?.updateItem(detail.itemId, detail.changes, detail.expectedVersion);
+        landed = await store?.updateItem(detail.itemId, detail.changes, detail.expectedVersion);
       } else if (detail.create) {
-        await this.getStore()?.createItem(detail.create);
+        landed = await store?.createItem(detail.create);
       }
     } finally {
       this.ui.set({ editorBusy: false });
     }
-    // A new error-queue entry means the save was refused and the form stays. `busy` and the message settle in
-    // one run, since the read sheet reads `busy` falling with no message as a landed save.
+    if (landed !== false) {
+      this.ui.set({ editing: null, addInSheet: false });
+      return;
+    }
+    // `busy` and the message settle in one run, since the read sheet reads `busy` falling with no message as a
+    // landed save.
     const queue = this.st?.errorQueue ?? [];
-    const failed = queue.length > before;
-    const latest = failed ? queue[queue.length - 1] : undefined;
-    this.ui.set({ editorError: latest ? editorErrorText(latest) : null });
-    if (!failed) this.ui.set({ editing: null, addInSheet: false });
+    const refusal = queue.filter((entry) => !before.has(entry.id)).pop();
+    // During an outage the queue keeps the entry it has instead of adding one.
+    const said = refusal ?? queue.find((entry) => entry.code === TRANSPORT_ERROR_CODE);
+    this.ui.set({ editorError: said ? editorErrorText(said) : t('hv.store.unknownError') });
+    if (refusal && !isRecoverableConflict(refusal)) store?.dismissError(refusal.id);
   };
 
   /** What a row's ⋮ entry means, the same wherever it was reached. */
@@ -534,14 +544,16 @@ export class ItemWorkspace implements ReactiveController {
 
   /**
    * The edit form; `noHeader` for the phone add sheet. Keyed by item id and `showLatest` count (or, for a
-   * create, its location), so each change is a new form.
+   * create, its location), so each change is a new form. `banners` puts conflicts about its item beside Save.
    */
-  renderEditor(opts: SurfaceOptions & { noHeader?: boolean }): unknown {
+  renderEditor(opts: SurfaceOptions & { noHeader?: boolean; banners?: BannerHooks }): unknown {
     const st = this.st;
     const item = this.editorItem;
     const newLocationId = item ? null : this.ui.value.newLocationId;
     const newAreaId = item ? null : this.ui.value.newAreaId;
     const newContainer = item ? null : this.ui.value.newContainer;
+    const { banners } = opts;
+    const conflicts = this.conflictsOn(item?.id ?? null);
     return keyed(
       item
         ? `${item.id}:${this.formGeneration(item.id)}`
@@ -569,14 +581,22 @@ export class ItemWorkspace implements ReactiveController {
       ?mobile=${opts.mobile}
       ?soleView=${!opts.mobile}
       .busy=${this.editorBusy}
-      .errorMessage=${this.editorError}
+      .errorMessage=${conflicts.length ? null : this.editorError}
       @save=${this.onEditorSave}
       @delete-item=${(e: HvEvent<'hv-item-editor', 'delete-item'>) => this.hooks.requestDelete(e.detail)}
       @open-related=${(e: HvEvent<'hv-item-editor', 'open-related'>) => void this.openRelated(e.detail.itemId)}
       @put-inside=${(e: HvEvent<'hv-item-editor', 'put-inside'>) => this.onPutInside(e.detail.itemId, e.detail.other)}
       @add-inside=${(e: HvEvent<'hv-item-editor', 'add-inside'>) => this.startCreateInside(e.detail.itemId)}
       @cancel=${() => this.setEditing(null)}
-    ></hv-item-editor>`,
+    >
+      ${
+        banners && conflicts.length
+          ? html`<div slot="conflicts" data-testid="editor-conflicts">
+            ${conflicts.map((e) => renderErrorBanner(e, banners))}
+          </div>`
+          : null
+      }
+    </hv-item-editor>`,
     );
   }
 
@@ -612,13 +632,18 @@ export class ItemWorkspace implements ReactiveController {
     return this.itemById(detailItemId) ? detailItemId : null;
   }
 
+  /** The conflicts about `itemId`, oldest first. */
+  private conflictsOn(itemId: string | null): ErrorEntry[] {
+    if (itemId === null) return [];
+    return (this.st?.errorQueue ?? []).filter((e) => e.itemId === itemId && isRecoverableConflict(e));
+  }
+
   /**
-   * Whether the read sheet draws `entry` instead of the host: a conflict about the item the sheet shows, since
-   * the scrim covers the host's stack.
+   * Whether the open form or the read sheet draws `entry` instead of the host: a conflict about the item it
+   * shows. The form can be scrolled past the host's stack, and the sheet's scrim covers it.
    */
-  drawsInSheet(entry: ErrorEntry): boolean {
-    const itemId = this.sheetItemId;
-    return itemId !== null && entry.itemId === itemId && isRecoverableConflict(entry);
+  drawsConflict(entry: ErrorEntry): boolean {
+    return [this.editingInline, this.sheetItemId].some((id) => this.conflictsOn(id).includes(entry));
   }
 
   /** The phone's create form in its sheet, which stays up at any width once opened. */
@@ -649,14 +674,14 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /**
-   * The phone read sheet; its footer carries the conflicts `drawsInSheet` takes from the host. An open one stays
+   * The phone read sheet; its footer carries the conflicts `drawsConflict` takes from the host. An open one stays
    * up at any width: a rotated phone would otherwise drop what is typed in its form.
    */
   renderDetailSheet(opts: Pick<SurfaceOptions, 'testid'> & { banners: BannerHooks }): TemplateResult | null {
     const st = this.st;
     const { detailItemId } = this.ui.value;
     if (detailItemId === null && !this.hooks.drawsSheet()) return null;
-    const conflicts = (st?.errorQueue ?? []).filter((e) => this.drawsInSheet(e));
+    const conflicts = this.conflictsOn(this.sheetItemId);
     return html`<hv-detail-sheet
       ${ref(this.sheet)}
       .statuses=${st?.statuses ?? null}
@@ -678,6 +703,7 @@ export class ItemWorkspace implements ReactiveController {
       .confirmDiscard=${this.hooks.confirmDiscard()}
       .busy=${this.editorBusy}
       .errorMessage=${this.editorError}
+      ?conflictShown=${conflicts.length > 0}
       .formGeneration=${detailItemId ? this.formGeneration(detailItemId) : 0}
       @cancel=${() => this.closeDetail()}
       @increment=${(e: HvEvent<'hv-detail-sheet', 'increment'>) => this.onRowEvent('increment', e.detail)}
