@@ -150,6 +150,21 @@ def test_next_event_reports_today_and_ignores_the_past() -> None:
     assert next_event(items, today).summary == "Today inspection"
 
 
+def test_next_event_settles_a_shared_day_as_the_calendar_orders_it() -> None:
+    """Of several dates on the earliest day, the one the calendar lists first is reported."""
+
+    today = date(2026, 8, 14)
+    items = [
+        _item("Later", due="2026-08-21"),
+        _item("Drill", inspection="2026-08-20"),
+        _item("Awl", due="2026-08-20", inspection="2026-08-20"),
+        _reminder("Boiler", anchor="2026-07-20", unit="months"),
+    ]
+
+    assert next_event(items, today) == build_events(items, today, date(2026, 9, 1))[0]
+    assert next_event(items, today).summary == "Awl due back"
+
+
 def test_next_event_reaches_past_any_fixed_horizon() -> None:
     """A date years out is still the next thing that happens."""
 
