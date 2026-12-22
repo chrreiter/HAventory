@@ -6,6 +6,7 @@ import { brotliCompress, constants as zlibConstants, gzip } from 'node:zlib';
 import { runnerImport } from 'vite';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { minifiedTemplates } from './minify-templates.ts';
 import type { Dictionary } from './src/i18n';
 
 const ENTRY = resolve(import.meta.dirname, 'src/index.ts');
@@ -110,7 +111,7 @@ function isEager(id: string, getModuleInfo: ModuleInfoLookup, seen = new Set<str
 }
 
 export default defineConfig({
-  plugins: [emptyChunksDir(), compressedCopies(), loaderCopy()],
+  plugins: [emptyChunksDir(), minifiedTemplates(), compressedCopies(), loaderCopy()],
   test: {
     environment: 'jsdom',
     // Files still get their own context and element registry; this only skips a fresh jsdom worker per file.

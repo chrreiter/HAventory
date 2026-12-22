@@ -132,8 +132,8 @@ The build writes four files into `custom_components/haventory/www/`:
 | File | Size | Holds |
 |---|---|---|
 | `haventory-card.js` | about 3 kB | The entry, the card's host and its placeholder. Its name is fixed: it is the one URL the loaders get, with `?v=<version>`. |
-| `chunks/core-<hash>.js` | about 28 kB | Lit, `StoreHostElement`, the panel's host and its placeholder, the loader's copy in every language, and everything else the entry imports statically. |
-| `chunks/runtime-<hash>.js` | about 560 kB | `src/runtime.ts` and its graph: the store, both language catalogs, every `hv-*` element, the card editor and `HostSurfaces`. |
+| `chunks/core-<hash>.js` | about 29 kB | Lit, `StoreHostElement`, the panel's host and its placeholder, the loader's copy in every language, and everything else the entry imports statically. |
+| `chunks/runtime-<hash>.js` | about 518 kB | `src/runtime.ts` and its graph: the store, both language catalogs, every `hv-*` element, the card editor and `HostSurfaces`. |
 | `chunks/manifest.json` | | The Vite manifest, which names the chunks of this build. |
 
 Beside each of the three `.js` files the build also writes a `.br` (Brotli, quality 11) and
@@ -141,10 +141,14 @@ a `.gz` (gzip, level 9) copy, with a plugin in `vite.config.ts` and `node:zlib`.
 Assistant compresses no static file itself, so these copies are what keeps the transfer
 small: aiohttp's `FileResponse` sends the `.br`, else the `.gz`, to a browser whose
 `Accept-Encoding` allows it, with `Content-Encoding` and `Vary: Accept-Encoding` set and the
-JavaScript `Content-Type` of the original. The runtime goes out as about 108 kB instead of
-565 kB. Home Assistant's own frontend ships its files the same way.
+JavaScript `Content-Type` of the original. The runtime goes out as about 107 kB instead of
+518 kB. Home Assistant's own frontend ships its files the same way.
 
-A page with no HAventory element loads the entry and the core, about 31 kB (about 11 kB
+The bundler's minifier leaves template text as written, so `minify-templates.ts` shrinks it
+first: `css` loses its comments and spare blanks, `html` and `svg` their indentation. Strings
+and expressions are left alone. A `css` comment with an expression in it fails the build.
+
+A page with no HAventory element loads the entry and the core, about 32 kB (about 11 kB
 over Brotli). The runtime downloads when the first card, panel or editor connects: they share
 one promise (`src/runtime-loader.ts`), and once it has settled `loadedRuntime()` returns the
 module synchronously.
