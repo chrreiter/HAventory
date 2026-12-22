@@ -1372,27 +1372,16 @@ describe('hv-detail-sheet: documents', () => {
       expect(q(el, '[data-testid="sheet-reminder"]')?.textContent?.trim()).toBe('Aug 31');
     });
 
-    // The backend refuses a bump on a one-off — there is no next occurrence to
-    // move to — so the action is only offered where it would succeed.
-    it('offers Mark done for a series and withholds it from a one-off', async () => {
-      const series = await mount({ reminder_date: '2026-08-31', reminder_interval: MONTHLY });
-      expect(q(series, '[data-testid="sheet-reminder-bump"]')).toBeTruthy();
+    // A series moves on, a one-off goes for good, so the button says which it is.
+    it('offers Mark done for a series and for a one-off, and says what each does', async () => {
+      const title = (el: HVDetailSheet) => q(el, '[data-testid="sheet-mark-done"]')?.title;
 
-      const oneOff = await mount({ reminder_date: '2026-08-31', reminder_interval: null });
-      expect(q(oneOff, '[data-testid="sheet-reminder-bump"]')).toBe(null);
-    });
-
-    it('raises reminder-bump with the item it belongs to', async () => {
-      const el = await mount({ id: 'i-7', reminder_date: '2026-08-31', reminder_interval: MONTHLY });
-      let detail: { itemId?: string } | null = null;
-      el.addEventListener('reminder-bump', (e) => {
-        detail = (e as CustomEvent<{ itemId: string }>).detail;
-      });
-
-      q<HTMLButtonElement>(el, '[data-testid="sheet-reminder-bump"]')!.click();
-
-      // An entry made from the flat fields has the item's own id.
-      expect(detail).toEqual({ itemId: 'i-7', reminderId: 'i-7' });
+      expect(title(await mount({ reminder_date: '2026-08-31', reminder_interval: MONTHLY }))).toContain(
+        'next occurrence',
+      );
+      expect(title(await mount({ reminder_date: '2026-08-31', reminder_interval: null }))).toContain(
+        'remove its date',
+      );
     });
 
     // Same amber the Inspection row uses, and on the inclusive rule: a reminder
@@ -1617,7 +1606,7 @@ describe('hv-detail-sheet: several entries', () => {
     expect(main(el, 'sheet-check-in-one')).toBe(null);
   });
 
-  it('draws every inspection and reminder, and marks the chosen reminder done', async () => {
+  it('draws every inspection and reminder, and marks the chosen one done', async () => {
     const reminder = (id: string, date: string) => ({
       id,
       date,
@@ -1637,8 +1626,13 @@ describe('hv-detail-sheet: several entries', () => {
     expect(facts(el, 'inspection').map(value)).toEqual(['Jan 1, 2020', 'Jan 1, 2099']);
     expect(facts(el, 'reminder')).toHaveLength(2);
 
-    const seen = detailsOf(el, 'reminder-bump');
-    (all(el, '[data-testid="sheet-reminder-bump"]')[1] as HTMLButtonElement).click();
-    expect(seen).toEqual([{ itemId: 'i1', reminderId: 'r2' }]);
+    const seen = detailsOf(el, 'mark-done');
+    const buttons = all(el, '[data-testid="sheet-mark-done"]');
+    buttons[1]?.click();
+    buttons[3]?.click();
+    expect(seen).toEqual([
+      { itemId: 'i1', kind: 'inspection', entryId: 'n2' },
+      { itemId: 'i1', kind: 'reminder', entryId: 'r2' },
+    ]);
   });
 });

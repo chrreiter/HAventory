@@ -17,6 +17,7 @@ export const en = {
   'hv.action.retry': 'Try again',
   'hv.action.dismiss': 'Dismiss',
   'hv.action.discard': 'Discard',
+  'hv.action.undo': 'Undo',
 
   // ui/empty-state — the ways a list can have no rows.
   'hv.empty.loading.headline': 'Loading items',
@@ -266,6 +267,10 @@ export const en = {
   'hv.sheet.updatedValue': '{when} · v{version}',
   'hv.sheet.markDone': 'Mark done',
   'hv.sheet.markDoneTitle': 'Mark this reminder done and move it to its next occurrence',
+  'hv.sheet.markDoneRemovesTitle': 'Mark this done and remove its date',
+  'hv.sheet.doneNext': 'Done. The next date is {date}.',
+  'hv.sheet.reminderDone': 'Done. The reminder is removed.',
+  'hv.sheet.inspectionDone': 'Done. The inspection date is removed.',
   'hv.sheet.editDetails': 'Edit details',
   'hv.sheet.checkedOutQtyHint': 'Checked out. Check it in to change the quantity.',
 

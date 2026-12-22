@@ -23,6 +23,7 @@ export const de: CompleteDictionary = {
   'hv.action.retry': 'Erneut versuchen',
   'hv.action.dismiss': 'Schließen',
   'hv.action.discard': 'Verwerfen',
+  'hv.action.undo': 'Rückgängig',
 
   'hv.empty.loading.headline': 'Gegenstände werden geladen',
   'hv.empty.connectionLost.headline': 'Home Assistant ist nicht erreichbar',
@@ -230,6 +231,10 @@ export const de: CompleteDictionary = {
   'hv.sheet.updatedValue': '{when} · v{version}',
   'hv.sheet.markDone': 'Erledigen',
   'hv.sheet.markDoneTitle': 'Diese Erinnerung als erledigt markieren und auf ihren nächsten Termin setzen',
+  'hv.sheet.markDoneRemovesTitle': 'Als erledigt markieren und das Datum entfernen',
+  'hv.sheet.doneNext': 'Erledigt. Der nächste Termin ist am {date}.',
+  'hv.sheet.reminderDone': 'Erledigt. Die Erinnerung ist entfernt.',
+  'hv.sheet.inspectionDone': 'Erledigt. Das Prüfdatum ist entfernt.',
   'hv.sheet.editDetails': 'Bearbeiten',
   'hv.sheet.checkedOutQtyHint': 'Ausgeliehen. Zum Ändern der Menge erst zurückgeben.',
 

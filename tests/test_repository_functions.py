@@ -427,6 +427,33 @@ def test_a_reminder_list_sent_back_keeps_each_anchor_until_its_date_changes() ->
     assert (moved.reminder_date, moved.reminder_anchor) == ("2027-03-05", "2027-03-05")
 
 
+@pytest.mark.parametrize(
+    ("back_to", "anchor"),
+    [
+        pytest.param("2027-02-28", "2027-01-31", id="a_date_of_the_series"),
+        pytest.param("2027-01-31", "2027-01-31", id="its_first_date"),
+        pytest.param("2027-02-27", "2027-02-27", id="any_other_date"),
+    ],
+)
+def test_a_reminder_moved_back_along_its_series_keeps_the_anchor(back_to: str, anchor: str) -> None:
+    """Undoing "done" must not turn a series on the 31st into one on the 28th."""
+
+    repo = Repository()
+    item = _create(repo, reminders=[{"date": "2027-01-31", "interval": MONTHLY}])
+    for day in (date(2027, 1, 31), date(2027, 2, 28)):
+        bumped = repo.bump_reminder(item.id, today=day)
+    assert bumped.reminder_date == "2027-03-31"
+    (sent,) = _as_written(bumped, "reminders")
+
+    listed = repo.update_item(item.id, {"reminders": [{**sent, "date": back_to}]})
+    assert (listed.reminder_date, listed.reminder_anchor) == (back_to, anchor)
+
+    other = _create(repo, reminders=[{"date": "2027-01-31", "interval": MONTHLY}])
+    repo.bump_reminder(other.id, today=date(2027, 2, 28))
+    flat = repo.update_item(other.id, {"reminder_date": back_to})
+    assert (flat.reminder_date, flat.reminder_anchor) == (back_to, anchor)
+
+
 # --- rows from before the lists ----------------------------------------------------
 
 

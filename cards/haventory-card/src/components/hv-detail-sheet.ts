@@ -49,6 +49,7 @@ import type {
   AreaRef,
   Checkout,
   CreateLocation,
+  Inspection,
   Item,
   Location,
   LocationTreeNode,
@@ -63,7 +64,7 @@ import './hv-item-editor';
 import './hv-item-relations';
 import type { RelationBindings } from '../ui/relations';
 import { emitter } from '../events';
-import type { CheckinDetail, CheckoutDetail, HvEvent } from '../events';
+import type { CheckinDetail, CheckoutDetail, HvEvent, MarkDoneDetail } from '../events';
 import type { HVBottomSheet } from './hv-bottom-sheet';
 import type { HVItemEditor } from './hv-item-editor';
 
@@ -77,8 +78,9 @@ const QTY_HINT_ID = 'sheet-qty-hint';
  * - **In**: `item`, `open`, store slices, `busy`, `errorMessage`. A clean save returns to the read view; a
  *   refused one keeps the form. `formGeneration` rebuilds an open form.
  * - **Out**: `save`, `increment` / `decrement`, `check-in`, `check-out-confirmed`, `set-due-date`,
- *   `reminder-bump`, `request-delete` (each with `itemId`), and `cancel` after closing.
- * - **Slot** `conflicts`: the host's conflict banners, in the footer so the scrim does not cover them.
+ *   `mark-done`, `request-delete` (each with `itemId`), and `cancel` after closing.
+ * - **Slot** `conflicts`: the host's conflict banners and its "done" note, in the footer so the scrim does
+ *   not cover them.
  * - A dismissal with unsaved typing asks first. The form's Cancel and Escape return to the read view.
  */
 @customElement('hv-detail-sheet')
@@ -434,6 +436,8 @@ export class HVDetailSheet extends LitElement {
   @property({ attribute: false }) mediaConfig: MediaConfig | null = null;
   /** Lookups for the items around this one, and the form's pickers; null shows none. */
   @property({ attribute: false }) relations: RelationBindings | null = null;
+  /** The entry last marked done, which offers no second tap; until `landed`, none does. */
+  @property({ attribute: false }) markedDone: { entryId: string; landed: boolean } | null = null;
   /** The item this sheet was opened from by a link; its ✕ becomes a way back to it. */
   @property({ attribute: false }) backTo: { id: string; name: string } | null = null;
 
@@ -509,8 +513,8 @@ export class HVDetailSheet extends LitElement {
 
   /** A listener can do nothing with an event that names no item, so none is sent. */
   private _emit(
-    name: 'increment' | 'decrement' | 'check-in' | 'request-delete' | 'reminder-bump',
-    detail: Omit<CheckinDetail, 'itemId'> & { reminderId?: string } = {},
+    name: 'increment' | 'decrement' | 'check-in' | 'request-delete',
+    detail: Omit<CheckinDetail, 'itemId'> = {},
   ) {
     if (this.item) this._send(name, { itemId: this.item.id, ...detail });
   }
@@ -562,15 +566,6 @@ export class HVDetailSheet extends LitElement {
     </div>`;
   }
 
-  /** A date fact, marked late once past; the caller omits facts with no date. */
-  private _renderDateFact(key: string, label: string, date: string, late: boolean, note: string | null) {
-    return html`<div class="fact ${note ? 'has-note' : ''}" data-testid="sheet-fact" data-key=${key}>
-      <span>${label}</span>
-      <span class="value ${late ? 'late' : ''}">${formatDate(date)}</span>
-      ${this._renderNote(note)}
-    </div>`;
-  }
-
   /** A function's note, one line under its fact; the whole text is the tooltip. */
   private _renderNote(note: string | null) {
     return note ? html`<span class="fact-note" data-testid="sheet-note" title=${note}>${note}</span>` : nothing;
@@ -610,32 +605,31 @@ export class HVDetailSheet extends LitElement {
     </div>`;
   }
 
-  /** One reminder, with "Mark done" on a series: a one-off has no next occurrence to move to. */
-  private _renderReminderFact(reminder: Reminder) {
-    return html`<div
-      class="fact ${reminder.note ? 'has-note' : ''}"
-      data-testid="sheet-fact"
-      data-key="reminder"
-    >
-      <span>${t('hv.field.reminder_date')}</span>
-      <span class="value ${isDue(reminder.date) ? 'late' : ''}" data-testid="sheet-reminder"
-        >${reminderSummary(reminder)}</span
+  /** One reminder or inspection, with "Mark done": a series moves on, anything else is finished with. */
+  private _renderDatedFact(kind: MarkDoneDetail['kind'], entry: Inspection | Reminder) {
+    const repeats = 'interval' in entry && entry.interval !== null;
+    const { markedDone } = this;
+    const taken = markedDone !== null && (!markedDone.landed || markedDone.entryId === entry.id);
+    return html`<div class="fact ${entry.note ? 'has-note' : ''}" data-testid="sheet-fact" data-key=${kind}>
+      <span>${t(kind === 'reminder' ? 'hv.field.reminder_date' : 'hv.field.inspection_date')}</span>
+      <span class="value ${isDue(entry.date) ? 'late' : ''}" data-testid="sheet-${kind}"
+        >${'interval' in entry ? reminderSummary(entry) : formatDate(entry.date)}</span
       >
-      ${
-        reminder.interval
-          ? html`<button
-            class="hv-text-button inline"
-            data-testid="sheet-reminder-bump"
-            title=${t('hv.sheet.markDoneTitle')}
-            ?disabled=${this.busy}
-            @click=${() => this._emit('reminder-bump', { reminderId: reminder.id })}
-          >
-            ${t('hv.sheet.markDone')}
-          </button>`
-          : null
-      }
-      ${this._renderNote(reminder.note)}
+      <button
+        class="hv-text-button inline"
+        data-testid="sheet-mark-done"
+        title=${t(repeats ? 'hv.sheet.markDoneTitle' : 'hv.sheet.markDoneRemovesTitle')}
+        ?disabled=${this.busy || taken}
+        @click=${() => this._markDone(kind, entry.id)}
+      >
+        ${t('hv.sheet.markDone')}
+      </button>
+      ${this._renderNote(entry.note)}
     </div>`;
+  }
+
+  private _markDone(kind: MarkDoneDetail['kind'], entryId: string) {
+    if (this.item) this._send('mark-done', { itemId: this.item.id, kind, entryId });
   }
 
   /** The picture strip, or nothing; missing files are drawn as missing. */
@@ -888,10 +882,8 @@ export class HVDetailSheet extends LitElement {
       ${this._renderLocationFact(parts)}
       ${this._renderContainerFact(item)}
       ${checkouts.map((checkout) => this._renderCheckoutFact(checkout, checkouts.length > 1 || !fullyOut))}
-      ${inspectionsOf(item).map(({ date, note }) =>
-        this._renderDateFact('inspection', t('hv.field.inspection_date'), date, isDue(date), note),
-      )}
-      ${remindersOf(item).map((reminder) => this._renderReminderFact(reminder))}
+      ${inspectionsOf(item).map((inspection) => this._renderDatedFact('inspection', inspection))}
+      ${remindersOf(item).map((reminder) => this._renderDatedFact('reminder', reminder))}
       ${
         item.low_stock_threshold !== null
           ? html`<div class="fact" data-testid="sheet-fact" data-key="threshold">

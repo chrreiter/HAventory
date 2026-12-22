@@ -1,6 +1,6 @@
 /** The phone's detail sheet as the card hosts it. */
 import type { Store } from '../store/store';
-import { defined, makeItem, settle } from '../test.utils';
+import { all, defined, makeItem, settle } from '../test.utils';
 import {
   deletedNotice,
   firstRow,
@@ -10,6 +10,7 @@ import {
   DELETED_ELSEWHERE_UNSAVED,
 } from '../test.card-shell';
 import { deepActiveElement, deepFocusables } from '../ui/dialog-focus';
+import type { HVBanner } from './hv-banner';
 import type { HVCardShell } from './hv-card-shell';
 import type { Item } from '../store/types';
 
@@ -62,6 +63,80 @@ describe('hv-card-shell: mobile detail sheet', () => {
     (sheet(sr).shadowRoot?.querySelector('[data-testid="sheet-increment"]') as HTMLButtonElement).click();
     await settle(el);
     expect(store.state.value.items[0]?.quantity).toBe(6);
+  });
+
+  describe('marking a date done', () => {
+    const date = (id: string, day: string, count?: number) => ({
+      id,
+      date: day,
+      anchor: day,
+      interval: count === undefined ? null : { unit: 'days' as const, count },
+      note: null,
+    });
+    const inSheet = (sr: ShadowRoot, testid: string) =>
+      all<HTMLButtonElement>(sheet(sr), `[data-testid="${testid}"]`);
+    const notice = (sr: ShadowRoot) => sheet(sr).querySelector<HVBanner>('[data-testid="done-notice"]');
+    const press = async (el: HVCardShell, button: HTMLElement | null | undefined) => {
+      button?.click();
+      await settle(el);
+      await settle(el);
+    };
+    const open = async (over: Partial<Item>) => {
+      const shell = await mountShell({ items: [makeItem({ id: '1', ...over })], mobile: true });
+      await press(shell.el, firstRow(shell.sr).shadowRoot?.querySelector('[data-testid="list-row"]'));
+      const item = () => defined(shell.store.state.value.items[0]);
+      const undo = () => press(shell.el, sheet(shell.sr).querySelector('[data-testid="done-undo"]'));
+      return { ...shell, item, undo };
+    };
+
+    it('moves a series on once, however often it is tapped, and back again', async () => {
+      const { el, sr, item, undo } = await open({ reminders: [date('r1', '2099-01-10', 7)] });
+
+      for (let tap = 0; tap < 3; tap += 1) inSheet(sr, 'sheet-mark-done')[0]?.click();
+      await press(el, inSheet(sr, 'sheet-mark-done')[0]);
+
+      expect(item().reminders.map((r) => r.date)).toEqual(['2099-01-17']);
+      expect(notice(sr)?.message).toContain('Jan 17, 2099');
+
+      await undo();
+      expect(item().reminders.map((r) => r.date)).toEqual(['2099-01-10']);
+      expect(notice(sr)).toBe(null);
+      expect(inSheet(sr, 'sheet-mark-done')[0]?.disabled).toBe(false);
+    });
+
+    it('takes an inspection off the item, and puts it back', async () => {
+      const { el, sr, item, undo } = await open({
+        inspections: [
+          { id: 'n1', date: '2099-01-10', note: 'TÜV' },
+          { id: 'n2', date: '2099-03-01', note: null },
+        ],
+      });
+
+      await press(el, inSheet(sr, 'sheet-mark-done')[0]);
+      expect(item().inspections.map((n) => n.id)).toEqual(['n2']);
+      expect(notice(sr)?.message).toContain('inspection date is removed');
+      // The other one can still be marked done.
+      expect(inSheet(sr, 'sheet-mark-done')[0]?.disabled).toBe(false);
+
+      await undo();
+      expect(item().inspections.map((n) => [n.id, n.note])).toEqual([
+        ['n1', 'TÜV'],
+        ['n2', null],
+      ]);
+    });
+
+    it('says nothing is done when the write is refused', async () => {
+      const { el, sr, store, item } = await open({ reminders: [date('r1', '2099-01-10')] });
+      store['ws'].updateItem = async () => {
+        throw { code: 'storage_error', message: 'disk full' };
+      };
+
+      await press(el, inSheet(sr, 'sheet-mark-done')[0]);
+
+      expect(notice(sr)).toBe(null);
+      expect(item().reminders).toHaveLength(1);
+      expect(inSheet(sr, 'sheet-mark-done')[0]?.disabled).toBe(false);
+    });
   });
 
   it('offers the due-date step inline in the sheet, and honours "no due date"', async () => {

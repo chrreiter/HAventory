@@ -178,8 +178,9 @@ Two of a reminder's fields are dates on purpose:
 
 The anchor is **derived on write**. A write that gives a reminder a new date sets the anchor
 to that date; one that keeps an entry's `id` and `date` keeps its anchor. `reminder/bump` and
-`haventory.reminder_bump` are the only writes that move the date and keep the anchor, which
-is why it is stored. A `reminders` entry may carry `anchor`, so it can be sent back as it was
+`haventory.reminder_bump` move the date and keep the anchor, which is why it is stored. A write
+that moves an entry back to an earlier date of its own series, with the interval unchanged,
+keeps it too, which undoes a bump. A `reminders` entry may carry `anchor`, so it can be sent back as it was
 read, and the value is ignored. An import does take it, so a restore keeps a series
 mid-flight, and refuses an anchor later than its own date.
 
@@ -206,7 +207,7 @@ unreadable or later than its date loads as the date.
 - `checkout_note?: string|null` (only valid while the item is checked out)
 - `inspection_date?: YYYY-MM-DD|null`
 - `inspection_note?: string|null` (only valid with an `inspection_date`)
-- `reminder_date?: YYYY-MM-DD|null` (also sets the anchor)
+- `reminder_date?: YYYY-MM-DD|null` (also sets the anchor, see "Reminders")
 - `reminder_interval?: {unit, count}|null` (requires `reminder_date`)
 - `reminder_note?: string|null` (only valid with a `reminder_date`)
 - `location_id?: uuid-v4|null`
@@ -240,7 +241,7 @@ The three lists and the flat fields write the same data:
 
 - the `ItemCreate` fields except `custom_fields`, with `status` non-nullable and
   `tags?: string[]|null`
-- `reminder_date` re-anchors the series on the date written. `null` is refused while an
+- `reminder_date` re-anchors the series, see "Reminders". `null` is refused while an
   interval is stored; clear both together.
 - `reminder_interval` is checked against the stored `reminder_date` when the update does
   not name one
