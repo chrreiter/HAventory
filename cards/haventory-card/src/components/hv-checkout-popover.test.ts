@@ -214,6 +214,13 @@ describe('hv-checkout-popover: placement', () => {
     expect(style).not.toMatch(/top: \d+px/);
   });
 
+  it('is never taller than the room on its side', async () => {
+    const top = window.innerHeight - 330;
+    const el = await mount({}, { anchor: { left: 200, top, bottom: top + 30 } as DOMRect });
+    const style = (q(el, '[data-testid="checkout-popover"]') as HTMLElement).getAttribute('style') ?? '';
+    expect(style).toContain(`max-height: ${top - 14}px`);
+  });
+
   it('keeps itself on screen near the right edge', async () => {
     const anchor = { left: window.innerWidth - 20, bottom: 100 } as DOMRect;
     const el = await mount({}, { anchor });

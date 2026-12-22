@@ -52,7 +52,7 @@ export class HVCheckoutPopover extends LitElement {
         color: var(--hv-text);
         border-radius: var(--hv-radius-panel);
         box-shadow: var(--hv-shadow-dialog);
-        overflow: hidden;
+        overflow: hidden auto;
       }
       :host([inline]) .card {
         position: static;
@@ -297,13 +297,15 @@ export class HVCheckoutPopover extends LitElement {
     const left = Math.max(8, Math.min(this.anchor.left, window.innerWidth - width - 8));
     // Roughly the card's height; it hangs above the anchor when that much room
     // is not left below.
-    const height = 440;
+    const height = this._asksQuantity ? 480 : 370;
     const below = viewportHeight - this.anchor.bottom - gap;
     const above = this.anchor.top - gap;
-    if (below < height && above > below) {
-      return `bottom: ${Math.round(viewportHeight - this.anchor.top + gap)}px; left: ${left}px;`;
-    }
-    return `top: ${Math.round(this.anchor.bottom + gap)}px; left: ${left}px;`;
+    const hangs = below < height && above > below;
+    const side = hangs
+      ? `bottom: ${Math.round(viewportHeight - this.anchor.top + gap)}px`
+      : `top: ${Math.round(this.anchor.bottom + gap)}px`;
+    // A window too low for the card either way scrolls it instead of cutting off its buttons.
+    return `${side}; left: ${left}px; max-height: ${Math.round((hangs ? above : below) - 8)}px;`;
   }
 
   /** How many of what is left go out. */
