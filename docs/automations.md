@@ -258,8 +258,8 @@ of the month: one set on the 31st lands on 28 February and then on 31 March agai
 
 Where a reminder shows in the card:
 
-- The item's detail sheet has a **Reminder** row with the next date and the repeat
-  (*Aug 31 · every 3 months*), and for a repeating reminder a **Mark done** button.
+- The item's detail sheet has a **Reminder** row for each reminder, with the next date and the
+  repeat (*Aug 31 · every 3 months*), and for a repeating one a **Mark done** button.
 - The full view has a **Reminder** column. It starts hidden; switch it on under ⋮ →
   **Columns…**.
 - The **to do** pill narrows the list to reminders that are due, today included.

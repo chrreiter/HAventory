@@ -189,7 +189,7 @@ describe('hv-full-bulk: running an action over the selection', () => {
   // press with no date means a bulk check-out can never go overdue.
   describe('bulk check-out asks for a due date, once', () => {
     async function selectTwoAndCheckOut(mobile = false) {
-      const items = [makeItem({ id: '1' }), makeItem({ id: '2' })];
+      const items = [makeItem({ id: '1', quantity: 1 }), makeItem({ id: '2', quantity: 1 })];
       const mounted = await mount({ items, mobile });
       const { el, sr } = mounted;
       await pressBulk(el, sr, 'check-out');

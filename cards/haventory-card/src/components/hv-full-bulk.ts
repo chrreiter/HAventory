@@ -92,8 +92,8 @@ export class HVFullBulk extends LitElement {
       ],
       'check-out': [
         'hv.bulk.label.checkOut',
-        // Every row is checked out anew, one already out included: the due date and the note
-        // typed replace its own, and none typed leaves none, as a single check-out does.
+        // What is still in of every row goes out as one check-out with this date and note; a row with
+        // nothing left in is refused and stays selected.
         (i) =>
           makeBulkOp('item_check_out', {
             item_id: i.id,

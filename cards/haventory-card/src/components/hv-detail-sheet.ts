@@ -7,12 +7,20 @@ import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { onDayChange } from '../ui/day-clock';
-import { formatDate, relativeTime } from '../ui/relative-time';
+import { formatDate, isDue, isOverdue, relativeTime } from '../ui/relative-time';
 import { customFieldLabel } from '../ui/field-label';
-import { canBumpReminder, hasReminder, isReminderDue, reminderSummary } from '../ui/reminder';
+import { reminderSummary } from '../ui/reminder';
 import { inferType } from '../ui/item-form';
 import { DEFAULT_STATUS, renderStatusChip } from '../ui/status';
-import { checkedOutText, dueState } from '../ui/row-chrome';
+import {
+  canCheckOut,
+  checkedOutText,
+  checkedOutTitle,
+  checkoutLine,
+  checkoutNotes,
+  dueState,
+} from '../ui/row-chrome';
+import { checkoutsOf, inspectionsOf, isFullyOut, remindersOf } from '../store/item-functions';
 import {
   areaMarkName,
   itemPathParts,
@@ -38,11 +46,13 @@ import { CopyFlash } from '../ui/clipboard';
 import type {
   AreaItemCount,
   AreaRef,
+  Checkout,
   CreateLocation,
   Item,
   Location,
   LocationTreeNode,
   MediaConfig,
+  Reminder,
   ScalarValue,
   StatusDefinition,
 } from '../store/types';
@@ -52,7 +62,7 @@ import './hv-item-editor';
 import './hv-item-relations';
 import type { RelationBindings } from '../ui/relations';
 import { emitter } from '../events';
-import type { HvEvent } from '../events';
+import type { CheckinDetail, CheckoutDetail, HvEvent } from '../events';
 import type { HVBottomSheet } from './hv-bottom-sheet';
 import type { HVItemEditor } from './hv-item-editor';
 
@@ -497,14 +507,15 @@ export class HVDetailSheet extends LitElement {
   private readonly _send = emitter<'hv-detail-sheet'>(this);
 
   /** A listener can do nothing with an event that names no item, so none is sent. */
-  private _emit(name: 'increment' | 'decrement' | 'check-in' | 'request-delete' | 'reminder-bump') {
-    if (this.item) this._send(name, { itemId: this.item.id });
+  private _emit(
+    name: 'increment' | 'decrement' | 'check-in' | 'request-delete' | 'reminder-bump',
+    detail: Omit<CheckinDetail, 'itemId'> & { reminderId?: string } = {},
+  ) {
+    if (this.item) this._send(name, { itemId: this.item.id, ...detail });
   }
 
-  private _emitDueDate(name: 'check-out-confirmed' | 'set-due-date', dueDate: string | null, note?: string) {
-    if (!this.item) return;
-    if (name === 'check-out-confirmed') this._send(name, { itemId: this.item.id, dueDate, note });
-    else this._send(name, { itemId: this.item.id, dueDate });
+  private _confirmCheckout({ dueDate, note, quantity }: CheckoutDetail) {
+    if (this.item) this._send('check-out-confirmed', { itemId: this.item.id, dueDate, note, quantity });
   }
 
   private _edit = () => {
@@ -564,14 +575,65 @@ export class HVDetailSheet extends LitElement {
     return note ? html`<span class="fact-note" data-testid="sheet-note" title=${note}>${note}</span>` : nothing;
   }
 
-  /** The check-out fact: its due date, or a plain "no due date" when it has none. */
-  private _renderCheckoutFact(item: Item, late: boolean) {
-    return html`<div class="fact ${item.checkout_note ? 'has-note' : ''}" data-testid="sheet-fact" data-key="due">
-      <span>${t('hv.field.dueShort')}</span>
-      <span class="value ${item.due_date ? '' : 'unset'} ${late ? 'late' : ''}"
-        >${item.due_date ? formatDate(item.due_date) : t('hv.checkout.noDueDate')}</span
+  /**
+   * One check-out: its due date, or a plain "no due date". `own` names how many it covers and gives it its own
+   * way back in, which the sheet's one button covers while it is the whole item.
+   */
+  private _renderCheckoutFact(checkout: Checkout, own: boolean) {
+    const { due_date: due, note } = checkout;
+    return html`<div class="fact ${note ? 'has-note' : ''}" data-testid="sheet-fact" data-key="due" data-id=${checkout.id}>
+      <span>${own ? t('hv.term.quantityOut', { count: checkout.quantity }) : t('hv.field.dueShort')}</span>
+      <span class="value ${due ? '' : 'unset'} ${isOverdue(due) ? 'late' : ''}"
+        >${
+          due
+            ? own
+              ? t('hv.term.due', { date: formatDate(due) })
+              : formatDate(due)
+            : t('hv.checkout.noDueDate')
+        }</span
       >
-      ${this._renderNote(item.checkout_note)}
+      ${
+        own
+          ? html`<button
+            class="hv-text-button inline"
+            data-testid="sheet-check-in-one"
+            title=${checkoutLine(checkout)}
+            ?disabled=${this.busy}
+            @click=${() => this._emit('check-in', { checkoutId: checkout.id })}
+          >
+            ${t('hv.action.checkIn')}
+          </button>`
+          : null
+      }
+      ${this._renderNote(note)}
+    </div>`;
+  }
+
+  /** One reminder, with "Mark done" on a series: a one-off has no next occurrence to move to. */
+  private _renderReminderFact(reminder: Reminder) {
+    return html`<div
+      class="fact ${reminder.note ? 'has-note' : ''}"
+      data-testid="sheet-fact"
+      data-key="reminder"
+    >
+      <span>${t('hv.field.reminder_date')}</span>
+      <span class="value ${isDue(reminder.date) ? 'late' : ''}" data-testid="sheet-reminder"
+        >${reminderSummary(reminder)}</span
+      >
+      ${
+        reminder.interval
+          ? html`<button
+            class="hv-text-button inline"
+            data-testid="sheet-reminder-bump"
+            title=${t('hv.sheet.markDoneTitle')}
+            ?disabled=${this.busy}
+            @click=${() => this._emit('reminder-bump', { reminderId: reminder.id })}
+          >
+            ${t('hv.sheet.markDone')}
+          </button>`
+          : null
+      }
+      ${this._renderNote(reminder.note)}
     </div>`;
   }
 
@@ -676,6 +738,9 @@ export class HVDetailSheet extends LitElement {
   private _renderRead(item: Item) {
     const { low, overdue, inspectionDue } = dueState(item);
     const parts = itemPathParts(item, this.areas);
+    const checkouts = checkoutsOf(item);
+    const fullyOut = isFullyOut(item);
+    const outText = checkedOutText(item, { overdue, withDue: true });
     // A service or an import can store a blank string; the form never does.
     const customEntries = Object.entries(item.custom_fields ?? {}).filter(
       ([, value]) => typeof value !== 'string' || value.trim() !== '',
@@ -715,11 +780,11 @@ export class HVDetailSheet extends LitElement {
           ${
             item.checked_out
               ? html`<span
-                class="hv-chip ${overdue ? 'error' : 'state'} ${item.checkout_note ? 'elide' : ''}"
+                class="hv-chip ${overdue ? 'error' : 'state'} ${checkoutNotes(item).length ? 'elide' : ''}"
                 data-testid="sheet-out"
-                title=${ifDefined(item.checkout_note ? checkedOutText(item, { overdue, withDue: true }) : undefined)}
+                title=${ifDefined(checkedOutTitle(item, outText))}
               >
-                ${checkedOutText(item, { overdue, withDue: true })}
+                ${outText}
               </span>`
               : null
           }
@@ -740,8 +805,8 @@ export class HVDetailSheet extends LitElement {
           class="minus"
           data-testid="sheet-decrement"
           aria-label=${t('hv.row.decreaseQuantity')}
-          aria-describedby=${item.checked_out ? QTY_HINT_ID : nothing}
-          ?disabled=${item.checked_out || item.quantity <= 0}
+          aria-describedby=${fullyOut ? QTY_HINT_ID : nothing}
+          ?disabled=${fullyOut || item.quantity <= 0}
           @click=${() => this._emit('decrement')}
         >
           ${icon('minus', 22)}
@@ -753,14 +818,14 @@ export class HVDetailSheet extends LitElement {
           class="plus"
           data-testid="sheet-increment"
           aria-label=${t('hv.row.increaseQuantity')}
-          aria-describedby=${item.checked_out ? QTY_HINT_ID : nothing}
-          ?disabled=${item.checked_out}
+          aria-describedby=${fullyOut ? QTY_HINT_ID : nothing}
+          ?disabled=${fullyOut}
           @click=${() => this._emit('increment')}
         >
           ${icon('plus', 22)}
         </button>
         ${
-          item.checked_out
+          fullyOut
             ? html`<p class="hint" id=${QTY_HINT_ID} data-testid="sheet-qty-hint">
               ${t('hv.sheet.checkedOutQtyHint')}
             </p>`
@@ -814,46 +879,11 @@ export class HVDetailSheet extends LitElement {
           >
         </div>
         ${this._renderContainerFact(item)}
-        ${item.checked_out ? this._renderCheckoutFact(item, overdue) : nothing}
-        ${
-          item.inspection_date
-            ? this._renderDateFact(
-                'inspection',
-                t('hv.field.inspection_date'),
-                item.inspection_date,
-                inspectionDue,
-                item.inspection_note,
-              )
-            : nothing
-        }
-        ${
-          hasReminder(item)
-            ? html`<div
-                class="fact ${item.reminder_note ? 'has-note' : ''}"
-                data-testid="sheet-fact"
-                data-key="reminder"
-              >
-                <span>${t('hv.field.reminder_date')}</span>
-                <span class="value ${isReminderDue(item) ? 'late' : ''}" data-testid="sheet-reminder"
-                  >${reminderSummary(item)}</span
-                >
-                ${
-                  canBumpReminder(item)
-                    ? html`<button
-                      class="hv-text-button inline"
-                      data-testid="sheet-reminder-bump"
-                      title=${t('hv.sheet.markDoneTitle')}
-                      ?disabled=${this.busy}
-                      @click=${() => this._emit('reminder-bump')}
-                    >
-                      ${t('hv.sheet.markDone')}
-                    </button>`
-                    : null
-                }
-                ${this._renderNote(item.reminder_note)}
-              </div>`
-            : nothing
-        }
+        ${checkouts.map((checkout) => this._renderCheckoutFact(checkout, checkouts.length > 1 || !fullyOut))}
+        ${inspectionsOf(item).map(({ date, note }) =>
+          this._renderDateFact('inspection', t('hv.field.inspection_date'), date, isDue(date), note),
+        )}
+        ${remindersOf(item).map((reminder) => this._renderReminderFact(reminder))}
         ${
           item.low_stock_threshold !== null
             ? html`<div class="fact" data-testid="sheet-fact" data-key="threshold">
@@ -895,14 +925,14 @@ export class HVDetailSheet extends LitElement {
               open
               data-testid="sheet-checkout"
               .item=${item}
-              .mode=${item.checked_out ? 'set-due-date' : 'check-out'}
+              .mode=${fullyOut && checkouts.length === 1 ? 'set-due-date' : 'check-out'}
               @check-out=${(e: HvEvent<'hv-checkout-popover', 'check-out'>) => {
                 this._checkoutOpen = false;
-                this._emitDueDate('check-out-confirmed', e.detail.dueDate, e.detail.note);
+                this._confirmCheckout(e.detail);
               }}
               @set-due-date=${(e: HvEvent<'hv-checkout-popover', 'set-due-date'>) => {
                 this._checkoutOpen = false;
-                this._emitDueDate('set-due-date', e.detail.dueDate);
+                this._send('set-due-date', { itemId: item.id, dueDate: e.detail.dueDate });
               }}
               @cancel=${(e: HvEvent<'hv-checkout-popover', 'cancel'>) => {
                 // Composed: unstopped, the host would read it as the sheet closing.
@@ -917,13 +947,14 @@ export class HVDetailSheet extends LitElement {
       <div class="actions">
         <div class="pair">
           ${
-            item.checked_out
+            fullyOut
               ? html`<button class="hv-pill outline large" data-testid="sheet-check-in" @click=${() => this._emit('check-in')}>
-                ${icon('account', 18)}${t('hv.action.checkIn')}
+                ${icon('account', 18)}${checkouts.length > 1 ? t('hv.action.checkInAll') : t('hv.action.checkIn')}
               </button>`
               : html`<button
                 class="hv-pill outline large"
                 data-testid="sheet-check-out"
+                ?disabled=${!canCheckOut(item)}
                 @click=${() => {
                   this._checkoutOpen = true;
                 }}

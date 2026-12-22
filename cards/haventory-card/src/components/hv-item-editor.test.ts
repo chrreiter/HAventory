@@ -150,7 +150,7 @@ function onSave(el: HVItemEditor) {
 
 describe('hv-item-editor: field parity', () => {
   it('offers every field the modal it replaces had', async () => {
-    const el = await mount(makeItem({ id: '1', name: 'Multimeter' }));
+    const el = await mount(makeItem({ id: '1', name: 'Multimeter', quantity: 1 }));
     for (const testid of [
       'editor-name',
       'editor-quantity',
@@ -216,7 +216,7 @@ describe('hv-item-editor: field parity', () => {
     await el.updateComplete;
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
 
-    expect(saves[0]?.changes?.inspection_date).toBe(addDays(7));
+    expect(saves[0]?.changes?.inspections).toEqual([{ date: addDays(7), note: null }]);
   });
 
   // Every other way in is drawn on the box; the way back out was emptying the
@@ -235,7 +235,7 @@ describe('hv-item-editor: field parity', () => {
     expect(el.dirty).toBe(true);
 
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
-    expect(saves[0]?.changes?.inspection_date).toBe(null);
+    expect(saves[0]?.changes).toEqual({ inspections: [] });
   });
 
   // The open section is the editor's own state: no form field, no write.
@@ -691,7 +691,7 @@ describe('hv-item-editor: typed custom fields', () => {
 describe('hv-item-editor: mobile layout', () => {
   // The phone form shows the same fields as the wide form, in one column.
   it('stacks every field into one column, with nothing to open first', async () => {
-    const el = await mount(makeItem({ id: '1', name: 'A' }), { mobile: true });
+    const el = await mount(makeItem({ id: '1', name: 'A', quantity: 1 }), { mobile: true });
 
     for (const testid of [
       'editor-name',
@@ -865,7 +865,7 @@ describe('hv-item-editor: Escape takes back one thing at a time', () => {
   // The popover renders in a shadow root of its own; without the key stopping
   // there it reached this form's handler too and closed both.
   it('closes the check-out popover and leaves the form standing', async () => {
-    const el = await mount(makeItem({ id: '1', name: 'A' }));
+    const el = await mount(makeItem({ id: '1', name: 'A', quantity: 1 }));
     const cancels = onCancel(el);
 
     (field(el, 'editor-checked-out') as HTMLButtonElement).click();
@@ -885,7 +885,7 @@ describe('hv-item-editor: Escape takes back one thing at a time', () => {
   // The editor asks the dates element what is open, in this order: the category
   // list, then the dialog, then the location picker, then the form.
   it('closes the check-out popover from the form root, before the form', async () => {
-    const el = await mount(makeItem({ id: '1', name: 'A' }));
+    const el = await mount(makeItem({ id: '1', name: 'A', quantity: 1 }));
     const cancels = onCancel(el);
     const dates = q(el, 'hv-editor-dates') as HVEditorDates;
 
@@ -1403,17 +1403,15 @@ describe('hv-item-editor: the custom-fields tally states a fact', () => {
 });
 
 describe('hv-item-editor: the dates element', () => {
-  it('hands the element the whole form, the item and the phone flag', async () => {
+  it('hands the element the whole form and the phone flag', async () => {
     const item = makeItem({ id: '1', name: 'Multimeter', checked_out: true, due_date: '2099-01-01' });
     const el = await mount(item, { mobile: true });
     const dates = q(el, 'hv-editor-dates') as HVEditorDates;
 
-    expect(dates.item).toBe(item);
     expect(dates.mobile).toBe(true);
     expect(dates.hasAttribute('mobile')).toBe(true);
     expect(dates.model.name).toBe('Multimeter');
-    expect(dates.model.checkedOut).toBe(true);
-    expect(dates.model.dueDate).toBe('2099-01-01');
+    expect(dates.model.checkouts).toMatchObject([{ id: '1', dueDate: '2099-01-01' }]);
     expect(dates.classList.contains('cell') && dates.classList.contains('span3')).toBe(true);
 
     await type(el, 'editor-name', 'Fluke');
@@ -1426,7 +1424,7 @@ describe('hv-item-editor: the dates element', () => {
   });
 
   it('keeps the check-out dialog from reaching the host', async () => {
-    const el = await mount(makeItem({ id: '1' }));
+    const el = await mount(makeItem({ id: '1', quantity: 1 }));
     const seen: string[] = [];
     el.addEventListener('check-out', () => seen.push('check-out'));
     el.addEventListener('cancel', () => seen.push('cancel'));
@@ -1437,14 +1435,13 @@ describe('hv-item-editor: the dates element', () => {
   });
 
   it('saves a check-out with the due date it picked', async () => {
-    const el = await mount(makeItem({ id: 'item-1', version: 3 }));
+    const el = await mount(makeItem({ id: 'item-1', version: 3, quantity: 1 }));
     const saves = onSave(el);
 
     await checkOut(el);
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
 
-    expect(saves[0]?.changes?.checked_out).toBe(true);
-    expect(saves[0]?.changes?.due_date).toBe(addDays(7));
+    expect(saves[0]?.changes).toEqual({ checkouts: [{ quantity: 1, due_date: addDays(7), note: null }] });
   });
 });
 
@@ -1459,8 +1456,9 @@ describe('hv-item-editor: reminders', () => {
     await type(el, 'editor-reminder-count', '3');
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
 
-    expect(saves[0]?.changes?.reminder_date).toBe('2026-09-01');
-    expect(saves[0]?.changes?.reminder_interval).toEqual({ unit: 'months', count: 3 });
+    expect(saves[0]?.changes).toEqual({
+      reminders: [{ date: '2026-09-01', interval: { unit: 'months', count: 3 }, note: null }],
+    });
   });
 
   it('saves a date with no repeat as a one-off', async () => {
@@ -1472,12 +1470,10 @@ describe('hv-item-editor: reminders', () => {
     await type(el, 'editor-reminder-date', '2026-09-01');
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
 
-    // The item had no interval, so there is none to clear: the date alone says
-    // one-off, and the write names only what this edit moved.
-    expect(saves[0]?.changes).toEqual({ reminder_date: '2026-09-01' });
+    expect(saves[0]?.changes).toEqual({ reminders: [{ date: '2026-09-01', interval: null, note: null }] });
   });
 
-  it('clears both halves when the date is cleared', async () => {
+  it('removes the reminder when its date is cleared', async () => {
     const el = await mount(
       makeItem({
         id: 'item-1',
@@ -1491,9 +1487,7 @@ describe('hv-item-editor: reminders', () => {
     await type(el, 'editor-reminder-date', '');
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
 
-    expect(saves[0]?.changes?.reminder_date).toBe(null);
-    // Not just left as it was: the backend refuses an interval with no anchor.
-    expect(saves[0]?.changes?.reminder_interval).toBe(null);
+    expect(saves[0]?.changes).toEqual({ reminders: [] });
   });
 });
 
@@ -1656,5 +1650,51 @@ describe('hv-item-editor: a box and its links where the form is the only view', 
     await sheetField.updateComplete;
     await sheetField.updateComplete;
     expect(sheetField.shadowRoot?.querySelector('[data-testid="editor-related-name"]')).toBe(null);
+  });
+});
+
+describe('hv-item-editor: several entries', () => {
+  const out = (id: string, quantity: number, note: string | null = null) => ({
+    id,
+    quantity,
+    due_date: null,
+    note,
+  });
+  const save = async (el: HVItemEditor) => {
+    (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
+    await settle(el);
+  };
+
+  it('refuses more out than there is, and a bad repeat, where the dates are', async () => {
+    const el = await mount(makeItem({ quantity: 3, checkouts: [out('a', 2)], reminder_date: '2099-01-01' }));
+    const saves = onSave(el);
+    await type(el, 'editor-quantity', '1');
+    await type(el, 'editor-reminder-count', '0');
+    await save(el);
+
+    expect(saves).toEqual([]);
+    const shown = all(q(el, 'hv-editor-dates') as HTMLElement, '[data-testid="editor-dates-error"]');
+    expect(shown.map((e) => e.textContent)).toEqual([
+      '2 would be checked out, but there are only 1.',
+      expect.stringContaining('1000'),
+    ]);
+  });
+
+  it('keeps what somebody else added while the form was open', async () => {
+    const opened = makeItem({ id: 'i1', quantity: 3, version: 1, checkouts: [out('a', 1)] });
+    const el = await mount(opened);
+    const saves = onSave(el);
+    await type(el, 'editor-checkout-note', 'mine');
+
+    el.item = makeItem({ id: 'i1', quantity: 3, version: 2, checkouts: [out('a', 1), out('b', 1, 'theirs')] });
+    await settle(el);
+    await save(el);
+
+    expect(saves[0]?.changes).toEqual({
+      checkouts: [
+        { id: 'a', quantity: 1, due_date: null, note: 'mine' },
+        { id: 'b', quantity: 1, due_date: null, note: 'theirs' },
+      ],
+    });
   });
 });

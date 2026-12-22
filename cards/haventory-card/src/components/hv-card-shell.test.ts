@@ -1877,7 +1877,7 @@ describe('hv-card-shell: mobile detail sheet', () => {
   });
 
   it('offers the due-date step inline in the sheet, and honours "no due date"', async () => {
-    const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1' })], mobile: true });
+    const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', quantity: 1 })], mobile: true });
     (firstRow(sr).shadowRoot?.querySelector('[data-testid="list-row"]') as HTMLElement).click();
     await settle(el);
 
@@ -1897,7 +1897,7 @@ describe('hv-card-shell: mobile detail sheet', () => {
   });
 
   it('checks out from the sheet with the suggested due date', async () => {
-    const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1' })], mobile: true });
+    const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', quantity: 1 })], mobile: true });
     (firstRow(sr).shadowRoot?.querySelector('[data-testid="list-row"]') as HTMLElement).click();
     await settle(el);
     (sheet(sr).shadowRoot?.querySelector('[data-testid="sheet-check-out"]') as HTMLButtonElement).click();
@@ -2385,7 +2385,7 @@ describe('hv-card-shell: check-out with a due date', () => {
   });
 
   it('checks out through the date step rather than silently with none', async () => {
-    const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1' })] });
+    const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', quantity: 1 })] });
     const menu = await openRowMenu(el, sr);
     (menu.shadowRoot?.querySelector('[data-id="check-out"]') as HTMLButtonElement).click();
     await settle(el);
@@ -2663,5 +2663,78 @@ describe('hv-card-shell: following an item into its box and back, on a phone', (
     await settle(el);
     expect(sheet(sr).item?.id).toBe('box');
     expect(sheet(sr).shadowRoot?.querySelector('[data-testid="sheet-close"]')).toBeTruthy();
+  });
+});
+
+describe('hv-card-shell: part of a quantity', () => {
+  const out = (id: string) => ({ id, quantity: 1, due_date: null, note: null });
+  const popover = (sr: ShadowRoot) =>
+    sr.querySelector('[data-testid="card-checkout"]') as HTMLElement & { open: boolean };
+  const inRow = (sr: ShadowRoot, testid: string) =>
+    (sr.querySelector('hv-list') as HTMLElement).shadowRoot
+      ?.querySelector('hv-list-row')
+      ?.shadowRoot?.querySelector(`[data-testid="${testid}"]`) as HTMLButtonElement;
+
+  async function pressCheckIn(checkouts: ReturnType<typeof out>[]) {
+    const items = [makeItem({ id: '1', quantity: checkouts.length, checkouts })];
+    const mounted = await mountShell({ items });
+    inRow(mounted.sr, 'row-check-in').click();
+    await settle(mounted.el);
+    await settle(mounted.el);
+    return mounted;
+  }
+
+  it('checks in the only check-out straight from the row', async () => {
+    const { store, sr } = await pressCheckIn([out('a')]);
+    expect(popover(sr)?.open ?? false).toBe(false);
+    expect(store.state.value.items[0]?.checked_out).toBe(false);
+  });
+
+  it('asks which of several came back, and checks in that one', async () => {
+    const { el, store, sr } = await pressCheckIn([out('a'), out('b')]);
+    expect(popover(sr).open).toBe(true);
+    expect(store.state.value.items[0]?.checkouts).toHaveLength(2);
+
+    const picks = popover(sr).shadowRoot?.querySelectorAll<HTMLButtonElement>('[data-testid="checkin-one"]');
+    picks?.[0]?.click();
+    await settle(el);
+    await settle(el);
+
+    expect(popover(sr)?.open ?? false).toBe(false);
+    expect(store.state.value.items[0]?.checkouts.map((c) => c.id)).toEqual(['b']);
+  });
+
+  it('checks out the number asked for in the sheet', async () => {
+    const items = [makeItem({ id: '1', quantity: 3 })];
+    const { el, store, sr } = await mountShell({ items, mobile: true });
+    const sheet = () => sr.querySelector('[data-testid="card-detail-sheet"]') as HTMLElement;
+    inRow(sr, 'list-row').click();
+    await settle(el);
+    (sheet().shadowRoot?.querySelector('[data-testid="sheet-check-out"]') as HTMLButtonElement).click();
+    await settle(el);
+
+    const step = sheet().shadowRoot?.querySelector('[data-testid="sheet-checkout"]') as HTMLElement;
+    const count = step.shadowRoot?.querySelector('[data-testid="checkout-quantity"]') as HTMLInputElement;
+    count.value = '2';
+    count.dispatchEvent(new Event('input'));
+    await settle(el);
+    (step.shadowRoot?.querySelector('[data-testid="checkout-confirm"]') as HTMLButtonElement).click();
+    await settle(el);
+    await settle(el);
+
+    expect(store.state.value.items[0]?.checkouts.map((c) => c.quantity)).toEqual([2]);
+  });
+
+  it('stops the stepper at what is out', async () => {
+    const items = [makeItem({ id: '1', quantity: 2, checkouts: [out('a')] })];
+    const { el, store, sr } = await mountShell({ items });
+
+    inRow(sr, 'row-decrement').click();
+    await settle(el);
+    await settle(el);
+    expect(store.state.value.items[0]?.quantity).toBe(1);
+    // All that is left is out, so the stepper gives way to Check in.
+    expect(inRow(sr, 'row-stepper')).toBe(null);
+    expect(inRow(sr, 'row-check-in')).toBeTruthy();
   });
 });

@@ -1,6 +1,7 @@
 import { Coalesced, Latest } from './scheduling';
 import { Slice } from './slice';
 import { activeFilterCount, defaultFilters, toWireFilter } from './filters';
+import { checkoutsOf, guessCheckout, guessUpdate, withCheckouts } from './item-functions';
 import type { Run } from './connection-health';
 import type { ErrorDetails } from './error-queue';
 import type {
@@ -325,12 +326,12 @@ export class ItemList {
    */
   private async optimisticWrite(
     itemId: string,
-    patch: ((before: Item) => Partial<Item> | ItemUpdate) | null,
+    patch: ((before: Item) => Partial<Item>) | null,
     call: () => Promise<Item>,
     details?: { itemId?: string; changes?: ItemUpdate },
   ): Promise<boolean> {
     const before = patch ? this.find(itemId) : undefined;
-    if (patch && before) this.applyOptimistic({ ...before, ...patch(before) } as Item);
+    if (patch && before) this.applyOptimistic({ ...before, ...patch(before) });
     try {
       this.applyOptimistic(await this.whileWriting(itemId, () => this.run(call)));
       return true;
@@ -369,7 +370,7 @@ export class ItemList {
   async updateItem(itemId: string, changes: ItemUpdate, expectedVersion?: number): Promise<boolean> {
     return this.optimisticWrite(
       itemId,
-      () => changes,
+      (before) => guessUpdate(before, changes),
       () => this.ws.updateItem(itemId, changes, expectedVersion),
       { itemId, changes },
     );
@@ -395,31 +396,33 @@ export class ItemList {
     );
   }
 
-  async checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number, note?: string) {
+  async checkOut(
+    itemId: string,
+    dueDate?: string | null,
+    expectedVersion?: number,
+    note?: string,
+    quantity?: number,
+  ) {
     await this.optimisticWrite(
       itemId,
-      // No date named keeps the one the item has. The server writes the note typed or none, also
-      // on an item that is already out.
-      (before) => ({
-        checked_out: true,
-        due_date: dueDate ?? before.due_date,
-        checkout_note: note || null,
-      }),
-      () => this.ws.checkOut(itemId, dueDate, expectedVersion, note),
+      (before) => guessCheckout(before, { quantity, due_date: dueDate ?? null, note: note || null }),
+      () => this.ws.checkOut(itemId, dueDate, expectedVersion, note, quantity),
     );
   }
 
-  async markCheckedIn(itemId: string, expectedVersion?: number) {
+  /** One check-out, or all of them with no `checkoutId`. */
+  async markCheckedIn(itemId: string, expectedVersion?: number, checkoutId?: string) {
     await this.optimisticWrite(
       itemId,
-      () => ({ checked_out: false, checkout_note: null }),
-      () => this.ws.markCheckedIn(itemId, expectedVersion),
+      (before) =>
+        withCheckouts(checkoutId === undefined ? [] : checkoutsOf(before).filter((c) => c.id !== checkoutId)),
+      () => this.ws.markCheckedIn(itemId, expectedVersion, checkoutId),
     );
   }
 
   /** Not optimistic: the next occurrence is month arithmetic from the series anchor. */
-  async bumpReminder(itemId: string, expectedVersion?: number) {
-    await this.optimisticWrite(itemId, null, () => this.ws.bumpReminder(itemId, expectedVersion));
+  async bumpReminder(itemId: string, expectedVersion?: number, reminderId?: string) {
+    await this.optimisticWrite(itemId, null, () => this.ws.bumpReminder(itemId, expectedVersion, reminderId));
   }
 
   /**

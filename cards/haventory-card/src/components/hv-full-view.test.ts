@@ -1471,7 +1471,7 @@ describe('hv-full-view: table row actions', () => {
   });
 
   it('asks for a due date before checking out, and applies the one picked', async () => {
-    const { el, store, sr } = await mount({ items: [makeItem({ id: '1', name: 'Drill' })] });
+    const { el, store, sr } = await mount({ items: [makeItem({ id: '1', name: 'Drill', quantity: 1 })] });
 
     pick(sr, 'check-out');
     await settle(el);

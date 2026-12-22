@@ -1,5 +1,7 @@
 import { html, render } from 'lit';
 import {
+  checkedOutText,
+  checkedOutTitle,
   isLowStock,
   renderContentsBadge,
   renderNameChips,
@@ -254,5 +256,63 @@ describe('renderContentsBadge', () => {
     expect(badge?.getAttribute('aria-label')).toBe('Holds 3 items');
 
     expect(renderContentsBadge(makeItem({ content_count: 0 }), 'row')).toBe(null);
+  });
+});
+
+describe('words and menu for several check-outs', () => {
+  const out = (id: string, quantity: number, note: string | null = null, due: string | null = null) => ({
+    id,
+    quantity,
+    note,
+    due_date: due,
+  });
+  const partial = makeItem({ quantity: 2, checkouts: [out('a', 1, 'Tom', '2099-01-01')] });
+  const two = makeItem({
+    quantity: 5,
+    checkouts: [out('a', 1, 'Tom', '2020-01-01'), out('b', 2, 'Ann')],
+  });
+  const twoAll = makeItem({ quantity: 2, checkouts: [out('a', 1), out('b', 1)] });
+
+  it('says how many are out while some are still in', () => {
+    expect(checkedOutText(partial, { overdue: false })).toBe('1 of 2 out · Tom');
+    expect(checkedOutText(partial, { overdue: false, withDue: true })).toBe(
+      '1 of 2 out · Tom · due Jan 1, 2099',
+    );
+    expect(checkedOutText(two, { overdue: true, withDue: true })).toBe(
+      'Overdue · 3 of 5 out · Tom, Ann · first due Jan 1, 2020',
+    );
+    expect(checkedOutText(two, { overdue: true })).toBe('Overdue · 3 of 5 out · Tom, Ann');
+    expect(checkedOutText(twoAll, { overdue: false })).toBe('Checked out');
+    const sameNote = makeItem({ quantity: 2, checkouts: [out('a', 1, 'Tom'), out('b', 1, 'Tom')] });
+    expect(checkedOutText(sameNote, { overdue: false })).toBe('Checked out · Tom');
+  });
+
+  it('lists each of several check-outs in the tooltip', () => {
+    expect(checkedOutTitle(two, 'short')).toBe('1 out · Tom · due Jan 1, 2020\n2 out · Ann');
+    expect(checkedOutTitle(partial, 'short')).toBe('short');
+    expect(checkedOutTitle(makeItem({ checked_out: true }), 'short')).toBeUndefined();
+  });
+
+  const many = makeItem({ quantity: 30, checkouts: Array.from({ length: 20 }, (_, i) => out(`c${i}`, 1)) });
+  it.each([
+    ['nothing out', makeItem({ quantity: 2 }), ['check-out', 'edit', 'delete'], false],
+    ['a part out once', partial, ['check-out', 'check-in', 'set-due-date', 'edit', 'delete'], false],
+    [
+      'all out once',
+      makeItem({ quantity: 2, checked_out: true }),
+      ['check-in', 'set-due-date', 'delete'],
+      null,
+    ],
+    ['several, some in', two, ['check-out', 'check-in', 'edit', 'delete'], false],
+    ['several, none in', twoAll, ['check-in', 'edit', 'delete'], null],
+    ['none owned', makeItem({ quantity: 0 }), ['check-out', 'edit', 'delete'], true],
+    ['at the cap', many, ['check-out', 'check-in', 'edit', 'delete'], true],
+  ])('offers what can be done: %s', (_name, item, ids, checkOutDisabled) => {
+    const entries = rowMenuEntries(item).flatMap((e) => ('id' in e ? [e] : []));
+    expect(entries.map((e) => e.id)).toEqual(ids);
+    const checkOut = entries.find((e) => e.id === 'check-out');
+    expect(checkOut ? Boolean(checkOut.disabled) : null).toBe(checkOutDisabled);
+    const returning = entries.find((e) => e.id === 'check-in');
+    if (returning) expect(returning.label).toBe(item.checkouts.length > 1 ? 'Check in…' : 'Check in');
   });
 });

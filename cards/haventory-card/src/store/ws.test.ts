@@ -414,3 +414,25 @@ describe('WSClient: status definitions', () => {
     });
   });
 });
+
+describe('WSClient: one entry of several', () => {
+  it('names the quantity, the check-out and the reminder only when there is one to name', async () => {
+    const hass = makeSpyHass();
+    const ws = new WSClient(hass);
+
+    await ws.checkOut('i1', undefined, undefined, undefined, 2);
+    await ws.checkOut('i1');
+    await ws.markCheckedIn('i1', undefined, 'c1');
+    await ws.markCheckedIn('i1');
+    await ws.bumpReminder('i1', undefined, 'r1');
+    await ws.bumpReminder('i1');
+
+    const [part, whole, one, every, named, soonest] = hass.sent;
+    expect(part).toHaveProperty('quantity', 2);
+    expect(whole).not.toHaveProperty('quantity');
+    expect(one).toHaveProperty('checkout_id', 'c1');
+    expect(every).not.toHaveProperty('checkout_id');
+    expect(named).toHaveProperty('reminder_id', 'r1');
+    expect(soonest).not.toHaveProperty('reminder_id');
+  });
+});

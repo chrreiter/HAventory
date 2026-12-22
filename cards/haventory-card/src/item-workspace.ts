@@ -15,12 +15,13 @@ import type { MediaBindings } from './ui/media';
 import type { RelationBindings } from './ui/relations';
 import { containerPick } from './ui/item-form';
 import type { ContainerPick } from './ui/item-form';
+import { checkoutsOf, quantityLeft } from './store/item-functions';
 import type { Store } from './store/store';
 import type { CreateLocation, ErrorEntry, Item, StoreState } from './store/types';
 import type { HVBanner } from './components/hv-banner';
 import type { HVDetailSheet } from './components/hv-detail-sheet';
 import type { HVItemEditor } from './components/hv-item-editor';
-import type { HvEvent, RowEventDetail } from './events';
+import type { CheckinDetail, HvEvent, RowEventDetail } from './events';
 import './components/hv-banner';
 import './components/hv-bottom-sheet';
 import './components/hv-checkout-popover';
@@ -53,7 +54,11 @@ export interface WorkspaceHooks {
   focusOpener: (from: string | 'new') => void;
 }
 
-type Checkout = { itemId: string; mode: 'check-out' | 'set-due-date'; anchor: DOMRect | null };
+type CheckoutStep = {
+  itemId: string;
+  mode: 'check-out' | 'set-due-date' | 'check-in';
+  anchor: DOMRect | null;
+};
 
 /** What the workspace shows; changed only through `HostState.set`, which renders. */
 interface WorkspaceState {
@@ -81,8 +86,8 @@ interface WorkspaceState {
   detailItemId: string | null;
   /** The item the sheet came from by a link, which its back button returns to. */
   detailBack: { id: string; name: string } | null;
-  /** Item whose check-out / due-date step is open, with where to anchor it. */
-  checkout: Checkout | null;
+  /** Item whose check-out, due-date or check-in step is open, with where to anchor it. */
+  checkout: CheckoutStep | null;
   /** Per item, how often `showLatest` restarted its form; part of the form's key. */
   formResets: Readonly<Record<string, number>>;
 }
@@ -457,7 +462,7 @@ export class ItemWorkspace implements ReactiveController {
         this.ui.set({ checkout: { itemId: item.id, mode: detail.action, anchor: detail.anchor ?? null } });
         break;
       case 'check-in':
-        void this.getStore()?.markCheckedIn(item.id, item.version);
+        this.checkItemIn(item, detail);
         break;
       case 'edit':
         this.hooks.editItem(item.id);
@@ -466,6 +471,20 @@ export class ItemWorkspace implements ReactiveController {
         this.hooks.requestDelete({ itemId: item.id, name: item.name });
         break;
     }
+  }
+
+  /** Take an item's only check-out back in; with several, ask which. */
+  private checkItemIn(item: Item, { anchor }: RowEventDetail): void {
+    if (checkoutsOf(item).length > 1) {
+      this.ui.set({ checkout: { itemId: item.id, mode: 'check-in', anchor: anchor ?? null } });
+    } else {
+      void this.getStore()?.markCheckedIn(item.id, item.version);
+    }
+  }
+
+  private onCheckIn({ itemId, checkoutId }: CheckinDetail): void {
+    const item = this.itemById(itemId);
+    if (item) void this.getStore()?.markCheckedIn(item.id, item.version, checkoutId);
   }
 
   /** Everything a row or the read sheet can raise about one item. */
@@ -489,13 +508,16 @@ export class ItemWorkspace implements ReactiveController {
         void store?.adjustQuantity(item.id, +1);
         break;
       case 'decrement':
-        if (item.quantity > 0) void store?.adjustQuantity(item.id, -1);
+        // What is out still counts, so only what is left in can go.
+        if (item.checked_out ? quantityLeft(item) > 0 : item.quantity > 0) {
+          void store?.adjustQuantity(item.id, -1);
+        }
         break;
       case 'check-in':
-        void store?.markCheckedIn(item.id, item.version);
+        this.checkItemIn(item, detail);
         break;
       case 'reminder-bump':
-        void store?.bumpReminder(item.id, item.version);
+        void store?.bumpReminder(item.id, item.version, detail.reminderId);
         break;
       case 'request-delete':
         this.hooks.requestDelete({ itemId: item.id });
@@ -660,7 +682,7 @@ export class ItemWorkspace implements ReactiveController {
       @cancel=${() => this.closeDetail()}
       @increment=${(e: HvEvent<'hv-detail-sheet', 'increment'>) => this.onRowEvent('increment', e.detail)}
       @decrement=${(e: HvEvent<'hv-detail-sheet', 'decrement'>) => this.onRowEvent('decrement', e.detail)}
-      @check-in=${(e: HvEvent<'hv-detail-sheet', 'check-in'>) => this.onRowEvent('check-in', e.detail)}
+      @check-in=${(e: HvEvent<'hv-detail-sheet', 'check-in'>) => this.onCheckIn(e.detail)}
       @reminder-bump=${(e: HvEvent<'hv-detail-sheet', 'reminder-bump'>) => this.onRowEvent('reminder-bump', e.detail)}
       @request-delete=${(e: HvEvent<'hv-detail-sheet', 'request-delete'>) => this.onRowEvent('request-delete', e.detail)}
       @check-out-confirmed=${(e: HvEvent<'hv-detail-sheet', 'check-out-confirmed'>) => this.onCheckOut(e)}
@@ -683,7 +705,7 @@ export class ItemWorkspace implements ReactiveController {
     </hv-detail-sheet>`;
   }
 
-  /** The check-out step for one row, anchored to its rectangle if given, else centred. */
+  /** The check-out or check-in step for one row, anchored to its rectangle if given, else centred. */
   renderCheckoutPopover(opts: SurfaceOptions): TemplateResult {
     const close = () => this.ui.set({ checkout: null });
     const { checkout } = this.ui.value;
@@ -701,6 +723,12 @@ export class ItemWorkspace implements ReactiveController {
       @set-due-date=${(e: HvEvent<'hv-checkout-popover', 'set-due-date'>) => {
         close();
         this.onSetDueDate(e);
+      }}
+      @check-in=${(e: HvEvent<'hv-checkout-popover', 'check-in'>) => {
+        // Composed: unstopped, a host would read it as a row's own check-in.
+        e.stopPropagation();
+        close();
+        this.onCheckIn(e.detail);
       }}
       @cancel=${close}
     ></hv-checkout-popover>`;
@@ -720,12 +748,12 @@ export class ItemWorkspace implements ReactiveController {
   private onCheckOut(
     e: HvEvent<'hv-checkout-popover', 'check-out'> | HvEvent<'hv-detail-sheet', 'check-out-confirmed'>,
   ): void {
-    const { itemId, dueDate, note } = e.detail;
+    const { itemId, dueDate, note, quantity } = e.detail;
     const item = this.itemById(itemId);
-    if (item) void this.getStore()?.checkOut(item.id, dueDate, item.version, note);
+    if (item) void this.getStore()?.checkOut(item.id, dueDate, item.version, note, quantity);
   }
 
-  /** A due date only exists while an item is out, so this is a plain update. */
+  /** The date of the item's only check-out, so the flat field is enough. */
   private onSetDueDate(
     e: HvEvent<'hv-checkout-popover', 'set-due-date'> | HvEvent<'hv-detail-sheet', 'set-due-date'>,
   ): void {

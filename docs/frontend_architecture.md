@@ -288,7 +288,7 @@ haventory-card                     Lovelace element; store owner
     │       │   └── hv-item-search
     │       ├── hv-item-relations  what a box holds, only where the form is the item's
     │       │                      one view (wide screens); the sheet shows its own
-    │       ├── hv-editor-dates    check-out with its due date, inspection, reminder
+    │       ├── hv-editor-dates    a section per check-out, inspection and reminder
     │       │   └── hv-checkout-popover
     │       └── hv-editor-attachments  photo and document pickers, cover/reorder
     │           │                  controls, per-document title, per-file retry
@@ -302,8 +302,8 @@ haventory-card                     Lovelace element; store owner
     │   │                          that item in the sheet's place, with one step back
     │   ├── hv-item-editor
     │   ├── hv-lightbox            photos full-size, with arrows and a counter
-    │   └── hv-checkout-popover    inline due-date step
-    ├── hv-checkout-popover        desktop: anchored due-date step
+    │   └── hv-checkout-popover    inline check-out step
+    ├── hv-checkout-popover        desktop: anchored check-out, due-date or check-in step
     ├── hv-column-picker           which table columns show, and their order
     ├── hv-organize-dialog         Organize: the chrome, the tab strip and focus; each
     │   │                          tab is an element that takes the store itself
@@ -335,7 +335,7 @@ haventory-card                     Lovelace element; store owner
         │                          same ⋮ actions the card's rows do
         ├── hv-detail-sheet        the read view at phone width, the same one the
         │                          card opens
-        ├── hv-checkout-popover    due-date step for a row
+        ├── hv-checkout-popover    the same steps for a row
         └── hv-full-bulk           a run over the selection: its progress, the failures
             │                      it keeps and retries, built only while selecting
             ├── hv-bulk-bar        bulk actions, progress, per-operation results; the
@@ -698,7 +698,7 @@ the type checker, and `set` is the only way to change it, so no write can skip t
 | `modal.ts` | The centred dialogs' chrome, once: the backdrop, centring and panel CSS (`modalChrome`), the phone bottom-sheet restyle of it (`modalSheet`), and the `Modal` controller that owns the stacking base, the focus in and back out, the Escape binding and the panel markup. |
 | `relative-time.ts` | "2 h ago" / "Jul 31" formatting, overdue checks, and the `+N days` arithmetic the check-out chips use. |
 | `day-clock.ts` | `onDayChange(cb)`: one shared timer to the next local midnight, so everything that renders a date re-renders when the day turns. See "The day turning over". |
-| `item-form.ts` | Form model and payload building for the edit surfaces: validation per field, typed custom fields, tag normalization, and the save diff. An update names only the fields the edit changed, including the `custom_fields_set` / `custom_fields_unset` halves. |
+| `item-form.ts` | Form model and payload building for the edit surfaces: validation per field, typed custom fields, tag normalization, and the save diff. An update names only the fields the edit changed, including the `custom_fields_set` / `custom_fields_unset` halves. Check-outs, inspections and reminders are rows of the model; a changed list is saved whole, merged with what somebody else changed in it since the form opened. |
 | `value-rewrite.ts` | Tag and category rename, merge and removal as batches of item updates. |
 | `fuzzy.ts` | Nearest-existing-value suggestion for the merge flow. |
 | `empty-state.ts` | The four empty-list situations: which one applies (`emptyKindFor`), its copy and offered actions, and the markup. |
@@ -729,7 +729,7 @@ the type checker, and `set` is the only way to change it, so no write can skip t
 | `editor-error.ts` | What an open editor says about a save that did not land. |
 | `organize-tab.ts` | What the organize dialog's three tab elements share: the toolbar, row, inline disclosure and its commit row, what Escape takes back inside one (`formEscape`), guard, rewrite progress and touch sheet, and their styles. A disclosure opens under its own row: the locations tab reaches that place through `hv-location-tree`'s `after-<id>` slot. |
 | `slice-watch.ts` | `SliceWatch`, which re-renders a container element only for the store slices it reads, for as long as it is connected. |
-| `reminder.ts` | Reading a reminder off an item: whether it has one, and whether it has come round. |
+| `reminder.ts` | A reminder in words: its date and its repeat. |
 | `field-label.ts` | A custom field's key written for reading (`purchase_price` → `Purchase price`); editing surfaces keep the key as typed. |
 | `clipboard.ts` | Copying one string, falling back to `execCommand` where `navigator.clipboard` is missing (plain `http://`). |
 | `card-title.ts` | `DEFAULT_CARD_TITLE`, which must equal the integration's `const.py` value. |
@@ -761,7 +761,7 @@ list, then books the tally and tree re-reads).
 |---|---|---|
 | `ConnectionHealth` | `connection-health.ts` | `run()`, the grace period on a closed socket, `degraded` and `connected` |
 | `LiveSubscriptions` | `live-subscriptions.ts` | The four topic subscriptions as one round, the retry ladder, the area-registry watch |
-| `ItemList` | `item-list.ts` | The loaded page, its cursor and total, the filters and selection, optimistic writes, removed ids, and the few items opened from a link that the page does not hold (`peeked`) |
+| `ItemList` | `item-list.ts` | The loaded page, its cursor and total, the filters and selection, optimistic writes, removed ids, and the few items opened from a link that the page does not hold (`peeked`). `item-functions.ts` beside it reads an item's check-outs, inspections and reminders, and guesses what a write makes of them |
 | `Facets` | `facets.ts` | The category and tag tallies, and the values named on the card before any item carries them |
 | `ReferenceData` | `reference-data.ts` | Counts, areas, the location tree and flat list, config, statuses, and the writes to locations and statuses |
 | `ErrorQueue` | `error-queue.ts` | The banners' failures, and the rule that tells a transport failure from a refusal |
@@ -1020,11 +1020,17 @@ Any other key in that record is ignored, so an older or newer payload never brea
 - **Bulk work is chunked**, so progress is determinate and cancel stops cleanly after the
   in-flight chunk. Nothing is rolled back; the endpoint is not transactional, and the UI says
   so.
+- **A check-out is silent until there is one.** An item with nothing out, or all of it out in one
+  check-out, looks the same on every surface as an item that can only be lent whole. Rows say
+  "1 of 2 out" and keep their stepper while some are still in; "Check in" becomes "Check in…",
+  a pick of what came back, only with several. The read sheet and the editor show one entry per
+  check-out, inspection and reminder.
 - **A batch asks whatever the single row is asked.** The bar owns the steps that only
   concern a selection (which location, which tags). The two questions a single row already
   has a surface for (the delete confirmation and check-out's due date) belong to the host,
   which opens the same `hv-confirm` and `hv-checkout-popover` once and applies the one
-  answer to every selected item. A `check-out` run detail carrying no `dueDate` key at all is
+  answer to every selected item. A bulk check-out asks for no number: all that is still in goes
+  out. A `check-out` run detail carrying no `dueDate` key at all is
   how the bar says "ask"; `dueDate: null` is a user who chose no due date. Check-in stays
   immediate.
 - **Per-operation results.** `haventory/item/bulk` returns a result per operation and

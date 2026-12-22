@@ -1,13 +1,17 @@
 import { t } from '../i18n';
 import { normalizeTags, sameList } from '../utils/text';
 import { PATH_SEPARATOR, itemPathParts, prettyPath } from './location-path';
+import { checkoutsOf, inspectionsOf, remindersOf, sumOut } from '../store/item-functions';
 import type {
+  CheckoutWrite,
+  InspectionWrite,
   Item,
   ItemCreate,
   ItemStatus,
   ItemUpdate,
   ReminderInterval,
   ReminderUnit,
+  ReminderWrite,
   ScalarValue,
 } from '../store/types';
 
@@ -21,6 +25,34 @@ export interface CustomFieldRow {
   key: string;
   type: CustomFieldType;
   value: string;
+}
+
+/** One check-out, inspection or reminder in the form. */
+interface EntryRow {
+  /** The stored entry's id; null until a new one is saved. */
+  id: string | null;
+  /** Stable row identity, for the inputs and the errors. */
+  key: string;
+  note: string;
+}
+
+export interface CheckoutRow extends EntryRow {
+  /** Null while its box is empty. */
+  quantity: number | null;
+  dueDate: string;
+}
+
+/** With an empty date the row is unfinished, and saves as no entry. */
+export interface InspectionRow extends EntryRow {
+  date: string;
+}
+
+/** As an inspection, and repeating when it has a count. */
+export interface ReminderRow extends EntryRow {
+  date: string;
+  /** Empty means a one-off; the unit only matters beside a count. */
+  count: number | null;
+  unit: ReminderUnit;
 }
 
 export interface ItemFormModel {
@@ -38,18 +70,9 @@ export interface ItemFormModel {
   container: ContainerPick | null;
   /** The items this one is linked to. */
   related: string[];
-  checkedOut: boolean;
-  dueDate: string;
-  /** One line each; a note lives and dies with its function, so it is empty while that function is unused. */
-  checkoutNote: string;
-  inspectionDate: string;
-  inspectionNote: string;
-  /** The reminder anchor. Empty means no reminder, whatever the interval says. */
-  reminderDate: string;
-  /** Empty means the reminder is a one-off; the unit only matters beside a count. */
-  reminderCount: number | null;
-  reminderUnit: ReminderUnit;
-  reminderNote: string;
+  checkouts: CheckoutRow[];
+  inspections: InspectionRow[];
+  reminders: ReminderRow[];
   customFields: CustomFieldRow[];
 }
 
@@ -103,8 +126,11 @@ const CUSTOM_FIELDS_MAX_KEYS = 50;
 const CUSTOM_FIELD_KEY_MAX_LENGTH = 64;
 const CUSTOM_FIELD_VALUE_MAX_LENGTH = 1000;
 const NOTE_MAX_LENGTH = 200;
-/** What a note field's `maxlength` takes; a longer note is one the editor cannot type. */
-export { NOTE_MAX_LENGTH };
+const CHECKOUTS_MAX_COUNT = 20;
+const INSPECTIONS_MAX_COUNT = 10;
+const REMINDERS_MAX_COUNT = 10;
+/** For the surfaces that stop offering what a cap refuses. */
+export { CHECKOUTS_MAX_COUNT, INSPECTIONS_MAX_COUNT, NOTE_MAX_LENGTH, REMINDERS_MAX_COUNT };
 
 let rowSeq = 0;
 
@@ -112,6 +138,27 @@ export function newCustomFieldRow(partial: Partial<CustomFieldRow> = {}): Custom
   rowSeq += 1;
   return { id: rowSeq, key: '', type: 'string', value: '', ...partial };
 }
+
+const entryRow = (id: string | null, note: string | null = null): EntryRow => {
+  rowSeq += 1;
+  return { id, key: id ?? `new-${rowSeq}`, note: note ?? '' };
+};
+
+export const newCheckoutRow = (partial: Partial<CheckoutRow> = {}): CheckoutRow => ({
+  ...entryRow(null),
+  quantity: 1,
+  dueDate: '',
+  ...partial,
+});
+
+export const newInspectionRow = (): InspectionRow => ({ ...entryRow(null), date: '' });
+
+export const newReminderRow = (): ReminderRow => ({
+  ...entryRow(null),
+  date: '',
+  count: null,
+  unit: DEFAULT_REMINDER_UNIT,
+});
 
 /** Best guess at the editor type for a stored scalar. */
 export function inferType(value: ScalarValue): CustomFieldType {
@@ -146,16 +193,19 @@ export function formFromItem(
     areaId: item ? (item.area_id ?? null) : newAreaId,
     container: item ? containerOf(item) : newContainer,
     related: [...(item?.related_ids ?? [])],
-    checkedOut: !!item?.checked_out,
-    dueDate: item?.due_date ?? '',
-    checkoutNote: item?.checkout_note ?? '',
-    inspectionDate: item?.inspection_date ?? '',
-    inspectionNote: item?.inspection_note ?? '',
-    reminderDate: item?.reminder_date ?? '',
-    reminderCount: item?.reminder_interval?.count ?? null,
-    // A one-off has no unit; the picker opens on the most common one.
-    reminderUnit: item?.reminder_interval?.unit ?? DEFAULT_REMINDER_UNIT,
-    reminderNote: item?.reminder_note ?? '',
+    checkouts: (item ? checkoutsOf(item) : []).map((c) => ({
+      ...entryRow(c.id, c.note),
+      quantity: c.quantity,
+      dueDate: c.due_date ?? '',
+    })),
+    inspections: (item ? inspectionsOf(item) : []).map((i) => ({ ...entryRow(i.id, i.note), date: i.date })),
+    reminders: (item ? remindersOf(item) : []).map((r) => ({
+      ...entryRow(r.id, r.note),
+      date: r.date,
+      count: r.interval?.count ?? null,
+      // A one-off has no unit; the picker opens on the most common one.
+      unit: r.interval?.unit ?? DEFAULT_REMINDER_UNIT,
+    })),
     customFields: Object.entries(item?.custom_fields ?? {}).map(([key, value]) =>
       newCustomFieldRow({ key, type: inferType(value), value: valueToString(value) }),
     ),
@@ -213,15 +263,30 @@ export function validateForm(model: ItemFormModel, original: Item | null = null)
       message: t('hv.form.error.tagTooLong', { max: TAG_MAX_LENGTH }),
     });
   }
-  // Only while a date is set: without one the count is dropped from the payload.
-  if (model.reminderDate && model.reminderCount !== null) {
-    if (
-      !Number.isInteger(model.reminderCount) ||
-      model.reminderCount < 1 ||
-      model.reminderCount > REMINDER_COUNT_MAX
-    ) {
+  const wrong = model.checkouts.filter(({ quantity: q }) => q === null || !Number.isInteger(q) || q < 1);
+  for (const row of wrong) {
+    errors.push({ field: `checkout:${row.key}`, message: t('hv.serverError.checkout_quantity_too_small') });
+  }
+  if (!wrong.length && Number.isInteger(model.quantity) && model.quantity >= 0) {
+    // As the backend: an item stored with more out than it has stays editable while the gap does not grow.
+    const over = overStock(model.checkouts, model.quantity);
+    const stored = original ? overStock(checkoutsOf(original), original.quantity) : 0;
+    if (over > Math.max(0, stored)) {
       errors.push({
-        field: 'reminder',
+        field: 'checkouts',
+        message: t('hv.serverError.checkouts_over_stock', {
+          out: over + model.quantity,
+          quantity: model.quantity,
+        }),
+      });
+    }
+  }
+  for (const row of model.reminders) {
+    // Only while a date is set: without one the row is no reminder.
+    if (!row.date || row.count === null) continue;
+    if (!Number.isInteger(row.count) || row.count < 1 || row.count > REMINDER_COUNT_MAX) {
+      errors.push({
+        field: `reminder:${row.key}`,
         message: t('hv.form.error.reminderRange', { max: REMINDER_COUNT_MAX }),
       });
     }
@@ -277,6 +342,14 @@ export function validateForm(model: ItemFormModel, original: Item | null = null)
   return errors;
 }
 
+/** How many more are out than the item has; negative while some are in. */
+const overStock = (checkouts: readonly { quantity: number | null }[], quantity: number): number =>
+  sumOut(checkouts.map((c) => ({ quantity: c.quantity ?? 0 }))) - quantity;
+
+/** How many of the form's quantity are not checked out in it. */
+export const formQuantityLeft = (model: ItemFormModel): number =>
+  Math.max(0, -overStock(model.checkouts, model.quantity ?? 0));
+
 /** Whether a row carries something to lose; a switch left off does not. */
 const holdsValue = (row: CustomFieldRow): boolean =>
   row.type === 'boolean' ? row.value === 'true' : row.value.trim() !== '';
@@ -319,24 +392,57 @@ function commonFields(model: ItemFormModel) {
     location_id: model.locationId,
     area_id: model.areaId,
     container_id: model.container?.id ?? null,
-    checked_out: model.checkedOut,
-    // A due date is only meaningful while an item is out; checking in clears it.
-    due_date: model.checkedOut ? model.dueDate || null : null,
-    // A note goes only with its function, so the backend's refusal of a stray one never fires from here.
-    checkout_note: model.checkedOut ? model.checkoutNote.trim() || null : null,
-    inspection_date: model.inspectionDate || null,
-    inspection_note: model.inspectionDate ? model.inspectionNote.trim() || null : null,
-    reminder_date: model.reminderDate || null,
-    reminder_note: model.reminderDate ? model.reminderNote.trim() || null : null,
-    // The backend refuses an interval without a date, so clearing one clears both.
-    reminder_interval: reminderIntervalFrom(model),
+    ...functionLists(model),
   };
 }
 
-/** The interval the form describes, or none for a one-off. */
-export function reminderIntervalFrom(model: ItemFormModel): ReminderInterval | null {
-  if (!model.reminderDate || model.reminderCount === null || model.reminderCount < 1) return null;
-  return { unit: model.reminderUnit, count: model.reminderCount };
+const entryFields = (row: EntryRow) => ({
+  ...(row.id === null ? {} : { id: row.id }),
+  note: row.note.trim() || null,
+});
+
+/** The three lists as the wire spells them; a row with no date yet is no entry. */
+function functionLists(model: ItemFormModel): {
+  checkouts: CheckoutWrite[];
+  inspections: InspectionWrite[];
+  reminders: ReminderWrite[];
+} {
+  return {
+    checkouts: model.checkouts.map((row) => ({
+      ...entryFields(row),
+      quantity: row.quantity ?? 1,
+      due_date: row.dueDate || null,
+    })),
+    inspections: model.inspections
+      .filter((row) => row.date)
+      .map((row) => ({ ...entryFields(row), date: row.date })),
+    reminders: model.reminders
+      .filter((row) => row.date)
+      .map((row) => ({ ...entryFields(row), date: row.date, interval: reminderIntervalFrom(row) })),
+  };
+}
+
+/** The interval a row describes, or none for a one-off. */
+function reminderIntervalFrom(row: ReminderRow): ReminderInterval | null {
+  return row.count === null || row.count < 1 ? null : { unit: row.unit, count: row.count };
+}
+
+/**
+ * The form's list over `now`, the item as it is while saving. What somebody else added, changed or removed
+ * since the form opened stays that way, except for the fields the form changed.
+ */
+function mergeEntries<T extends { id?: string }>(mine: T[], opened: T[], now: T[]): T[] {
+  const byId = (list: T[]) => new Map(list.map((entry) => [entry.id, entry]));
+  const [openedById, nowById] = [byId(opened), byId(now)];
+  const kept = mine.flatMap((entry) => {
+    const before = entry.id === undefined ? undefined : openedById.get(entry.id);
+    if (before === undefined) return [entry];
+    const changed = Object.entries(entry).filter(([key, value]) => !sameValue(value, before[key as keyof T]));
+    const theirs = nowById.get(entry.id);
+    if (theirs) return [{ ...theirs, ...Object.fromEntries(changed) }];
+    return changed.length ? [entry] : [];
+  });
+  return [...kept, ...now.filter((entry) => !openedById.has(entry.id))];
 }
 
 export function toCreatePayload(model: ItemFormModel): ItemCreate {
@@ -360,9 +466,10 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 /**
  * The update payload: only fields differing from `baseline`, so an untouched field never overwrites another
- * member's edit. Custom fields go as `custom_fields_set` / `custom_fields_unset`.
+ * member's edit. Custom fields go as `custom_fields_set` / `custom_fields_unset`; a changed list of check-outs,
+ * inspections or reminders goes whole, merged with what `current` gained since `baseline`.
  */
-export function toUpdatePayload(model: ItemFormModel, baseline: Item): ItemUpdate {
+export function toUpdatePayload(model: ItemFormModel, baseline: Item, current: Item = baseline): ItemUpdate {
   const before = commonFields(formFromItem(baseline));
   const after = commonFields(model);
   const payload: ItemUpdate = {};
@@ -370,6 +477,12 @@ export function toUpdatePayload(model: ItemFormModel, baseline: Item): ItemUpdat
   for (const key of Object.keys(after) as (keyof CommonFields)[]) {
     if (!sameValue(after[key], before[key])) changed[key] = after[key];
   }
+  const now = functionLists(formFromItem(current));
+  if (payload.checkouts) payload.checkouts = mergeEntries(after.checkouts, before.checkouts, now.checkouts);
+  if (payload.inspections) {
+    payload.inspections = mergeEntries(after.inspections, before.inspections, now.inspections);
+  }
+  if (payload.reminders) payload.reminders = mergeEntries(after.reminders, before.reminders, now.reminders);
 
   const stored = baseline.custom_fields ?? {};
   const described = customFieldsFrom(model);
@@ -410,15 +523,8 @@ export function isDirty(
     model.areaId !== baseline.areaId ||
     (model.container?.id ?? null) !== (baseline.container?.id ?? null) ||
     !sameList([...model.related].sort(), [...baseline.related].sort()) ||
-    model.checkedOut !== baseline.checkedOut ||
-    model.dueDate !== baseline.dueDate ||
-    model.checkoutNote !== baseline.checkoutNote ||
-    model.inspectionDate !== baseline.inspectionDate ||
-    model.inspectionNote !== baseline.inspectionNote ||
-    model.reminderDate !== baseline.reminderDate ||
-    model.reminderNote !== baseline.reminderNote ||
-    // Through the built interval: a unit changed without a count is still a one-off.
-    JSON.stringify(reminderIntervalFrom(model)) !== JSON.stringify(reminderIntervalFrom(baseline))
+    // Through the built lists: a row with no date and a unit with no count are nothing to lose.
+    !sameValue(functionLists(model), functionLists(baseline))
   ) {
     return true;
   }

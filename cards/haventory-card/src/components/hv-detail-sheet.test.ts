@@ -510,7 +510,7 @@ describe('hv-detail-sheet: read view', () => {
   });
 
   it('emits delete straight away, but routes check-out through the date step', async () => {
-    const el = await mount({ id: 'item-1' });
+    const el = await mount({ id: 'item-1', quantity: 1 });
     const seen = captured(el, ['check-out-confirmed', 'request-delete']);
 
     (q(el, '[data-testid="sheet-delete"]') as HTMLButtonElement).click();
@@ -929,7 +929,7 @@ describe('hv-detail-sheet: a dirty form is asked about before it goes', () => {
   // Every cancel in the card is composed, so backing out of the date step must
   // not reach the host as "the sheet closed" and take the item down with it.
   it('keeps the sheet up when the check-out date step is backed out of', async () => {
-    const el = await mount({ id: '1', name: 'A' });
+    const el = await mount({ id: '1', name: 'A', quantity: 1 });
     let cancels = 0;
     el.addEventListener('cancel', () => {
       cancels += 1;
@@ -1391,7 +1391,8 @@ describe('hv-detail-sheet: documents', () => {
 
       q<HTMLButtonElement>(el, '[data-testid="sheet-reminder-bump"]')!.click();
 
-      expect(detail).toEqual({ itemId: 'i-7' });
+      // An entry made from the flat fields has the item's own id.
+      expect(detail).toEqual({ itemId: 'i-7', reminderId: 'i-7' });
     });
 
     // Same amber the Inspection row uses, and on the inclusive rule: a reminder
@@ -1550,5 +1551,94 @@ describe('hv-detail-sheet: items inside others and linked items', () => {
     expect(back.textContent).toContain('Vacuum');
     back.click();
     expect(seen).toEqual(['bags']);
+  });
+});
+
+describe('hv-detail-sheet: several entries', () => {
+  const out = (id: string, quantity: number, note: string | null = null, due: string | null = null) => ({
+    id,
+    quantity,
+    note,
+    due_date: due,
+  });
+  const facts = (el: HVDetailSheet, key: string) =>
+    all(el, '[data-testid="sheet-fact"]').filter((f) => f.dataset.key === key);
+  const main = (el: HVDetailSheet, testid: string) => q<HTMLButtonElement>(el, `[data-testid="${testid}"]`);
+  const detailsOf = (el: HVDetailSheet, name: string) => {
+    const seen: unknown[] = [];
+    el.addEventListener(name, (e) => seen.push((e as CustomEvent).detail));
+    return seen;
+  };
+  const value = (fact: HTMLElement) => fact.querySelector('.value')?.textContent?.trim();
+
+  it('draws one fact per check-out, each with its own way back in', async () => {
+    const el = await mount({
+      id: 'i1',
+      quantity: 3,
+      checkouts: [out('a', 1, 'Tom', '2020-01-01'), out('b', 2)],
+    });
+    const [first, second] = facts(el, 'due');
+
+    expect([first, second].map((f) => f?.querySelector('span')?.textContent)).toEqual(['1 out', '2 out']);
+    expect([value(first!), value(second!)]).toEqual(['due Jan 1, 2020', 'No due date']);
+    expect(first?.querySelector('.value')?.classList.contains('late')).toBe(true);
+    expect(first?.textContent).toContain('Tom');
+
+    const seen = detailsOf(el, 'check-in');
+    (second?.querySelector('[data-testid="sheet-check-in-one"]') as HTMLButtonElement).click();
+    expect(seen).toEqual([{ itemId: 'i1', checkoutId: 'b' }]);
+
+    // Nothing is left: the main button takes all back.
+    expect(main(el, 'sheet-check-out')).toBe(null);
+    expect(main(el, 'sheet-check-in')?.textContent?.trim()).toBe('Check in all');
+    main(el, 'sheet-check-in')?.click();
+    expect(seen.at(-1)).toEqual({ itemId: 'i1' });
+  });
+
+  it('keeps check-out and the stepper while some are in, up to the cap', async () => {
+    const el = await mount({ quantity: 2, checkouts: [out('a', 1)] });
+    expect(main(el, 'sheet-check-out')?.disabled).toBe(false);
+    expect(main(el, 'sheet-check-in')).toBe(null);
+    expect(main(el, 'sheet-check-in-one')).toBeTruthy();
+    expect(main(el, 'sheet-decrement')?.disabled).toBe(false);
+    expect(main(el, 'sheet-increment')?.disabled).toBe(false);
+    expect(q(el, '[data-testid="sheet-qty-hint"]')).toBe(null);
+
+    const capped = await mount({
+      quantity: 30,
+      checkouts: Array.from({ length: 20 }, (_, i) => out(`${i}`, 1)),
+    });
+    expect(main(capped, 'sheet-check-out')?.disabled).toBe(true);
+  });
+
+  it('gives a single check-out of everything no button of its own', async () => {
+    const el = await mount({ quantity: 2, checked_out: true });
+    expect(facts(el, 'due')[0]?.querySelector('span')?.textContent).toBe('Due');
+    expect(main(el, 'sheet-check-in-one')).toBe(null);
+  });
+
+  it('draws every inspection and reminder, and marks the chosen reminder done', async () => {
+    const reminder = (id: string, date: string) => ({
+      id,
+      date,
+      anchor: date,
+      interval: { unit: 'months' as const, count: 1 },
+      note: null,
+    });
+    const el = await mount({
+      id: 'i1',
+      inspections: [
+        { id: 'n1', date: '2020-01-01', note: null },
+        { id: 'n2', date: '2099-01-01', note: 'second' },
+      ],
+      reminders: [reminder('r1', '2099-01-01'), reminder('r2', '2099-02-01')],
+    });
+
+    expect(facts(el, 'inspection').map(value)).toEqual(['Jan 1, 2020', 'Jan 1, 2099']);
+    expect(facts(el, 'reminder')).toHaveLength(2);
+
+    const seen = detailsOf(el, 'reminder-bump');
+    (all(el, '[data-testid="sheet-reminder-bump"]')[1] as HTMLButtonElement).click();
+    expect(seen).toEqual([{ itemId: 'i1', reminderId: 'r2' }]);
   });
 });

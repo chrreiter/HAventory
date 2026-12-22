@@ -22,7 +22,8 @@ const COMPUTED_PREFIXES = [
   'hv.organize.rewrite.nothing.',
   'hv.organize.rewrite.partial.',
   'hv.organize.rewrite.done.',
-  // The editor's repeat unit and its upload states.
+  // The editor's note placeholders (one per kind of dated entry), its repeat unit and its upload states.
+  'hv.editor.notePlaceholder.',
   'hv.editor.unit.',
   'hv.editor.upload.state.',
   // `serverErrorText` over the `translation_key` a backend refusal names.

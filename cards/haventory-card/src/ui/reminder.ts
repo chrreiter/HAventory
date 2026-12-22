@@ -1,19 +1,9 @@
-/** Reading a reminder off an item, for every surface that shows one. */
+/** Reading a reminder, for every surface that shows one. */
 
 import { tn } from '../i18n';
 import type { PluralKey } from '../i18n';
-import type { Item, ReminderInterval, ReminderUnit } from '../store/types';
-import { formatDate, isDue } from './relative-time';
-
-/** True when the item carries a reminder at all. A date is what makes one. */
-export function hasReminder(item: Item): boolean {
-  return !!item.reminder_date;
-}
-
-/** True once the occurrence has arrived, including today (unlike `isOverdue`). */
-export function isReminderDue(item: Item, now: number = Date.now()): boolean {
-  return isDue(item.reminder_date, now);
-}
+import type { Reminder, ReminderInterval, ReminderUnit } from '../store/types';
+import { formatDate } from './relative-time';
 
 const UNIT_KEYS = {
   days: 'hv.reminder.every.days',
@@ -27,14 +17,11 @@ export function formatInterval(interval: ReminderInterval | null | undefined): s
 }
 
 /** The whole reminder on one line: the date, plus the repeat for a series. */
-export function reminderSummary(item: Item, now: number = Date.now()): string | null {
-  if (!item.reminder_date) return null;
-  const repeat = formatInterval(item.reminder_interval);
-  const date = formatDate(item.reminder_date, now);
+export function reminderSummary(
+  reminder: Pick<Reminder, 'date' | 'interval'>,
+  now: number = Date.now(),
+): string {
+  const repeat = formatInterval(reminder.interval);
+  const date = formatDate(reminder.date, now);
   return repeat ? `${date} · ${repeat}` : date;
-}
-
-/** True when "Mark done" can do anything: the backend refuses a bump on a one-off. */
-export function canBumpReminder(item: Item): boolean {
-  return !!item.reminder_date && !!item.reminder_interval;
 }

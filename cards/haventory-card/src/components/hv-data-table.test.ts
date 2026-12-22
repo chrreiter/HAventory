@@ -1286,3 +1286,69 @@ describe('hv-data-table: the day turning over', () => {
     expect(q(el, '[data-testid="cell-due_date"]')?.classList.contains('overdue')).toBe(false);
   });
 });
+
+describe('hv-data-table: several entries', () => {
+  const columns = ['due_date', 'inspection_date', 'reminder_date'] as const;
+  const cellOf = (el: HVDataTable, key: string) => q(el, `[data-testid="cell-${key}"]`);
+  const words = (el: HVDataTable, key: string) => cellOf(el, key)?.textContent?.trim();
+
+  it('shows the soonest date with how many more there are, each entry a tooltip line', async () => {
+    const reminder = (id: string, date: string, note: string | null) => ({
+      id,
+      date,
+      anchor: date,
+      interval: { unit: 'months' as const, count: 3 },
+      note,
+    });
+    const el = await mount(
+      [
+        {
+          id: '1',
+          quantity: 3,
+          checkouts: [
+            { id: 'a', quantity: 1, due_date: '2099-01-01', note: 'Tom' },
+            { id: 'b', quantity: 1, due_date: '2099-02-01', note: null },
+          ],
+          inspections: [
+            { id: 'n1', date: '2099-03-01', note: 'DGUV V3' },
+            { id: 'n2', date: '2099-04-01', note: null },
+          ],
+          reminders: [reminder('r1', '2099-05-01', null), reminder('r2', '2099-06-01', 'filter')],
+        },
+      ],
+      { columns: [...columns] },
+    );
+
+    expect(columns.map((key) => words(el, key))).toEqual([
+      'Jan 1, 2099 +1',
+      'Mar 1, 2099 +1',
+      'May 1, 2099 +1',
+    ]);
+    expect(columns.map((key) => cellOf(el, key)?.getAttribute('title'))).toEqual([
+      '1 out · Tom · due Jan 1, 2099\n1 out · due Feb 1, 2099',
+      'Mar 1, 2099 · DGUV V3\nApr 1, 2099',
+      'May 1, 2099 · every 3 months\nJun 1, 2099 · every 3 months · filter',
+    ]);
+    // One is still in, so the stepper works.
+    expect(q<HTMLButtonElement>(el, '[data-testid="table-decrement"]')?.disabled).toBe(false);
+    expect(q<HTMLButtonElement>(el, '[data-testid="table-increment"]')?.disabled).toBe(false);
+  });
+
+  it('leaves a single entry as its date, with the repeat for a reminder', async () => {
+    const el = await mount(
+      [
+        {
+          id: '1',
+          inspection_date: '2099-03-01',
+          reminder_date: '2099-05-01',
+          reminder_interval: { unit: 'months', count: 3 },
+        },
+      ],
+      { columns: [...columns] },
+    );
+
+    expect(words(el, 'inspection_date')).toBe('Mar 1, 2099');
+    expect(words(el, 'reminder_date')).toBe('May 1, 2099 · every 3 months');
+    expect(cellOf(el, 'inspection_date')?.hasAttribute('title')).toBe(false);
+  });
+});

@@ -442,17 +442,24 @@ export class Store {
     return this.list.adjustQuantity(itemId, delta, expectedVersion);
   }
 
-  async checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number, note?: string) {
-    return this.list.checkOut(itemId, dueDate, expectedVersion, note);
+  async checkOut(
+    itemId: string,
+    dueDate?: string | null,
+    expectedVersion?: number,
+    note?: string,
+    quantity?: number,
+  ) {
+    return this.list.checkOut(itemId, dueDate, expectedVersion, note, quantity);
   }
 
-  async markCheckedIn(itemId: string, expectedVersion?: number) {
-    return this.list.markCheckedIn(itemId, expectedVersion);
+  /** One check-out, or all of them with no `checkoutId`. */
+  async markCheckedIn(itemId: string, expectedVersion?: number, checkoutId?: string) {
+    return this.list.markCheckedIn(itemId, expectedVersion, checkoutId);
   }
 
   /** Not optimistic: the next occurrence is month arithmetic from the series anchor. */
-  async bumpReminder(itemId: string, expectedVersion?: number) {
-    return this.list.bumpReminder(itemId, expectedVersion);
+  async bumpReminder(itemId: string, expectedVersion?: number, reminderId?: string) {
+    return this.list.bumpReminder(itemId, expectedVersion, reminderId);
   }
 
   // ---------- Locations ----------

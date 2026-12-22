@@ -10,8 +10,9 @@ import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { onDayChange } from '../ui/day-clock';
-import { formatDate, relativeTime } from '../ui/relative-time';
-import { isReminderDue, reminderSummary } from '../ui/reminder';
+import { formatDate, isDue, relativeTime } from '../ui/relative-time';
+import { reminderSummary } from '../ui/reminder';
+import { checkoutsOf, inspectionsOf, isFullyOut, remindersOf } from '../store/item-functions';
 import {
   COLUMN_DEFS,
   columnLabel,
@@ -26,6 +27,7 @@ import { RowWindow } from '../ui/row-window';
 import type { AreaRef, StatusDefinition } from '../store/types';
 import type { ColumnKey } from '../store/columns';
 import {
+  checkoutLine,
   dueState,
   renderContentsBadge,
   renderNameChips,
@@ -282,6 +284,13 @@ export class HVDataTable extends LitElement {
         color: var(--hv-error);
         font-weight: 500;
       }
+      /* "+2" takes a second line where the date fills the column. */
+      .cell.several {
+        white-space: normal;
+      }
+      .cell.several > .date {
+        white-space: nowrap;
+      }
       .cell.updated {
         font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
@@ -507,6 +516,16 @@ export class HVDataTable extends LitElement {
       html`<span class="cell ${cls}" role="cell" data-testid=${`cell-${key}`} title=${ifDefined(title)}
         >${content}</span
       >`;
+    /** A date column: `only` for one entry; for several the soonest date, how many more, and each in the tooltip. */
+    const dated = (cls: string, date: string | null, only: string, each: readonly string[]) =>
+      each.length > 1
+        ? cell(
+            `${cls} several`,
+            html`<span class="date">${formatDate(date)}</span> +${each.length - 1}`,
+            each.join('\n'),
+          )
+        : cell(cls, only);
+    const noted = (text: string, note: string | null) => (note ? `${text} · ${note}` : text);
     switch (key) {
       case 'quantity':
         return cell(`qty ${dueState(item).low ? 'low' : ''}`, item.quantity);
@@ -540,14 +559,28 @@ export class HVDataTable extends LitElement {
           ${item.tags.length ? item.tags.map((t) => renderTagChip(t)) : html`<span class="cell">—</span>`}
         </span>`;
       case 'due_date':
-        return cell(`due ${dueState(item).overdue ? 'overdue' : ''}`, formatDate(item.due_date));
+        return dated(
+          `due ${dueState(item).overdue ? 'overdue' : ''}`,
+          item.due_date,
+          formatDate(item.due_date),
+          checkoutsOf(item).map(checkoutLine),
+        );
       case 'inspection_date':
-        return cell(
+        return dated(
           `inspection ${dueState(item).inspectionDue ? 'due' : ''}`,
+          item.inspection_date,
           formatDate(item.inspection_date),
+          inspectionsOf(item).map((i) => noted(formatDate(i.date), i.note)),
         );
       case 'reminder_date':
-        return cell(`reminder ${isReminderDue(item) ? 'due' : ''}`, reminderSummary(item) ?? '—');
+        return dated(
+          `reminder ${isDue(item.reminder_date) ? 'due' : ''}`,
+          item.reminder_date,
+          item.reminder_date
+            ? reminderSummary({ date: item.reminder_date, interval: item.reminder_interval })
+            : '—',
+          remindersOf(item).map((r) => noted(reminderSummary(r), r.note)),
+        );
       case 'updated_at':
         return cell('updated', relativeTime(item.updated_at));
     }
@@ -667,7 +700,7 @@ export class HVDataTable extends LitElement {
                       prefix: 'table',
                       // Both chips together leave the name too short; the Qty
                       // column still draws a low count in amber.
-                      lowChip: !item.checked_out,
+                      lowChip: !isFullyOut(item),
                       statusChip: !statusColumn,
                       // The Due column carries the date.
                       overdueText: 'overdue',
@@ -680,14 +713,14 @@ export class HVDataTable extends LitElement {
                       'decrement',
                       t('hv.row.decreaseQuantity'),
                       icon('minus', 15),
-                      item.checked_out || item.quantity <= 0,
+                      isFullyOut(item) || item.quantity <= 0,
                     )}
                     ${this._rowButton(
                       item,
                       'increment',
                       t('hv.row.increaseQuantity'),
                       icon('plus', 15),
-                      item.checked_out,
+                      isFullyOut(item),
                     )}
                     ${this._rowButton(
                       item,
