@@ -44,6 +44,7 @@ _EXCEPTIONS = {
     "ValidationError",
     "NotFoundError",
     "ConflictError",
+    "ImportRejectedError",
     "StorageError",
     "NotLoadedError",
     # Raises a `ValidationError` carrying the `key=` it is called with.

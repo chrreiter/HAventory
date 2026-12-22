@@ -373,3 +373,46 @@ async def test_a_teardown_flush_waits_for_a_write_in_flight(  # noqa: PLR0913, P
     assert res["error"]["code"] == "storage_error"
     saved = hass_storage[STORAGE_KEY]["data"]["items"][seed.item_id]
     assert full_item_row(saved)["quantity"] == quantity_before
+
+
+async def test_an_import_queued_behind_other_writes_builds_on_what_they_left(
+    seeded, monkeypatch: pytest.MonkeyPatch, ws_connect, fail_next_save
+) -> None:
+    """The import neither erases a write saved while it waited nor revives one that was undone."""
+
+    entry, seed, _ = seeded
+    repo = entry.runtime_data.repository
+    quantity_before = repo.get_item(seed.item_id).quantity
+    clients = [await ws_connect() for _ in range(3)]
+    release = asyncio.Event()
+    fail_next_save(until=release)
+    # `commit` runs up to `write_lock` without yielding, so a name read here is a write in line.
+    in_line: asyncio.Queue[str] = asyncio.Queue()
+    real_commit = ops.commit
+
+    async def _commit(hass: Any, name: str, payload: dict[str, Any]) -> Any:
+        in_line.put_nowait(name)
+        return await real_commit(hass, name, payload)
+
+    monkeypatch.setattr(ops, "commit", _commit)
+
+    undone = asyncio.create_task(
+        clients[0].send("haventory/item/set_quantity", item_id=seed.item_id, quantity=40)
+    )
+    assert await asyncio.wait_for(in_line.get(), 5) == "item_set_quantity"
+    saved = asyncio.create_task(clients[1].send("haventory/item/create", name="Queued"))
+    assert await asyncio.wait_for(in_line.get(), 5) == "item_create"
+    document = {
+        "haventory_export_version": 1,
+        "schema_version": CURRENT_SCHEMA_VERSION,
+        "items": [{"id": "44444444-4444-4444-8444-444444444444", "name": "Imported"}],
+        "locations": [],
+    }
+    imported = asyncio.create_task(clients[2].send("haventory/import/execute", document=document))
+    assert await asyncio.wait_for(in_line.get(), 5) == "import_execute"
+    release.set()
+
+    answers = await asyncio.wait_for(asyncio.gather(undone, saved, imported), 5)
+    assert [a["success"] for a in answers] == [False, True, True]
+    assert repo.get_item(seed.item_id).quantity == quantity_before
+    assert {"Queued", "Imported"} <= {i.name for i in repo.list_items()["items"]}

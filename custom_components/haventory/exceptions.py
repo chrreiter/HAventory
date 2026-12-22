@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from typing import Any
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
@@ -42,6 +43,16 @@ class HaventoryError(HomeAssistantError):
 
 class ValidationError(HaventoryError, ServiceValidationError):
     """Raised when input payloads fail validation or violate invariants."""
+
+
+class ImportRejectedError(ValidationError):
+    """An import document that cannot be applied; ``errors`` lists every reason found."""
+
+    def __init__(
+        self, message: str, *, errors: list[dict[str, Any]], key: str | None = None
+    ) -> None:
+        super().__init__(message, key=key)
+        self.errors = errors
 
 
 class NotFoundError(HaventoryError, ServiceValidationError):

@@ -17,8 +17,8 @@ from typing import Any, Literal, cast
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 
+from . import import_export, todo_bridge
 from . import media as media_mod
-from . import todo_bridge
 from .events import (
     notify_batch_settled,
     notify_bulk_mutation,
@@ -29,7 +29,7 @@ from .events import (
     notify_mutation,
     notify_status_mutation,
 )
-from .exceptions import DOMAIN_ERRORS, NotFoundError, ValidationError
+from .exceptions import DOMAIN_ERRORS, ImportRejectedError, NotFoundError, ValidationError
 from .item_writes import ItemCreate, ItemUpdate
 from .logs import context_logger
 from .models import (
@@ -461,8 +461,21 @@ def _op_location_move_subtree(hass: HomeAssistant, payload: dict[str, Any]) -> W
 
 
 def _op_import_execute(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
-    _repo(hass).load_state(payload["target"])
-    return Written("dataset", None, "reloaded")
+    # Planned here, under `write_lock`: a plan made before it would replace the
+    # inventory with one that lacks whatever was written in between.
+    repo = _repo(hass)
+    report, target = import_export.plan_import(
+        repo,
+        payload["document"],
+        policy=payload["policy"],
+        current_schema_version=loaded_runtime(hass).store.schema_version,
+    )
+    if target is None:
+        raise ImportRejectedError(
+            "import document is invalid", errors=report["errors"], key="import_document_invalid"
+        )
+    repo.load_state(target)
+    return Written("dataset", report["counts"], "reloaded")
 
 
 def _op_status_create(hass: HomeAssistant, payload: dict[str, Any]) -> Written:
