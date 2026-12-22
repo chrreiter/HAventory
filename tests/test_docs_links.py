@@ -1,4 +1,4 @@
-"""Relative links and repository images in public docs resolve. External links and bare anchors
+"""Relative links, heading anchors and repository images in public docs resolve. External links
 are not checked.
 """
 
@@ -61,8 +61,42 @@ def test_every_relative_link_resolves() -> None:
     assert not broken, "dangling relative links:\n  " + "\n  ".join(broken)
 
 
-# HACS renders `README.md` off-repo, so screenshots use absolute `raw.githubusercontent.com` URLs,
-# checked here.
+#: A Markdown heading, and the fenced blocks whose `#` lines are comments instead.
+HEADING = re.compile(r"^#{1,6} +(.+?) *$", re.MULTILINE)
+FENCE = re.compile(r"^ *```.*?^ *```", re.MULTILINE | re.DOTALL)
+
+
+def _anchors(document: Path) -> set[str]:
+    """The anchors GitHub gives the document's headings."""
+
+    anchors: set[str] = set()
+    for heading in HEADING.findall(FENCE.sub("", document.read_text(encoding="utf-8"))):
+        text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading).lower()
+        slug = re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+        repeat = 0
+        while (anchor := f"{slug}-{repeat}" if repeat else slug) in anchors:
+            repeat += 1
+        anchors.add(anchor)
+    return anchors
+
+
+def test_every_anchor_names_a_heading() -> None:
+    """A link into a section breaks silently when the heading is reworded."""
+
+    broken = []
+    for document in _documents():
+        for raw in LINK.findall(FENCE.sub("", document.read_text(encoding="utf-8"))):
+            path, _, anchor = raw.split()[0].partition("#")
+            if not anchor or "://" in path:
+                continue
+            target = document.parent / path if path else document
+            if target.suffix == ".md" and anchor not in _anchors(target):
+                broken.append(f"{document.name} → {raw}")
+    assert not broken, "links to headings that do not exist:\n  " + "\n  ".join(broken)
+
+
+# The Marketplace renders `README.md` off-repo, so screenshots use absolute
+# `raw.githubusercontent.com` URLs, checked here.
 
 #: `![alt](target)` — a link with a bang in front of it.
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)")

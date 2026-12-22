@@ -387,6 +387,18 @@ running *inside* WSL2 publishes onto the VM rather than the LAN, so that case ad
 needs mirrored networking mode or a `netsh interface portproxy` forward. This is the only way
 to test real fingers, momentum scrolling, iOS Safari, and the HA Companion app's webview.
 
+### Retake the README screenshots
+
+`demo_inventory.py` fills an **empty** HAventory with an invented household (it refuses a
+store that holds anything), and `readme_shots.mjs` photographs it into
+`docs/assets/screenshots/`. Use a throwaway container, never one holding real items. The
+card has to be on a panel-mode view.
+
+```bash
+.venv-integration/bin/python .claude/skills/run-haventory/demo_inventory.py   # needs Pillow
+cd .claude/skills/run-haventory && node readme_shots.mjs --only full-view,item-editor,phone
+```
+
 ### Measure the DOM / read a component's state
 
 ```bash

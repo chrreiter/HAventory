@@ -84,9 +84,10 @@ mode, so HAventory skips the resource and the frontend module carries the card.
 
 ## Updating
 
-HACS offers new releases like any other integration. Install the update, restart Home
-Assistant, and reload open browser tabs once. HAventory upgrades its stored data by itself
-on the first start.
+A new release shows up under **Settings → Updates**, with its release notes. While HAventory
+is a custom repository that can take up to two days, because the Marketplace checks those
+every 48 hours. Install the update, restart Home Assistant, and reload open browser tabs
+once. HAventory upgrades its stored data by itself on the first start.
 
 Take a Home Assistant backup before updating if you might want to roll back. When a
 release changes the storage format, the first start rewrites the stored file in the new
