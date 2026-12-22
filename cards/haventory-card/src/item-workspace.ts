@@ -11,6 +11,7 @@ import { editorErrorText } from './ui/editor-error';
 import { HostState } from './ui/host-state';
 import { icon, ICON_SIZE } from './ui/icons';
 import type { ConfirmDiscard } from './ui/discard';
+import { LeaveGuard } from './ui/leave-guard';
 import type { MediaBindings } from './ui/media';
 import type { RelationBindings } from './ui/relations';
 import { containerPick } from './ui/item-form';
@@ -139,6 +140,12 @@ export class ItemWorkspace implements ReactiveController {
       formResets: {},
     });
     host.addController(this);
+    new LeaveGuard(host, () => this.dirty, hooks.confirmDiscard);
+  }
+
+  /** Whether an open form, in the row or in the read sheet, holds typing that is not saved. */
+  private get dirty(): boolean {
+    return Boolean(this.hooks.editor()?.dirty || this.sheet.value?.dirty);
   }
 
   /** Row expanded into the editor, or `'new'` for the create form. */

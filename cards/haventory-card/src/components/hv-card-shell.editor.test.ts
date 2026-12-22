@@ -1,9 +1,10 @@
 /** The editor that opens in a row, and what it survives. */
-import { makeItem, settle } from '../test.utils';
+import { makeItem, q, settle } from '../test.utils';
 import {
   deletedNotice,
   loc,
   mountShell,
+  typeInto,
   DELETED_ELSEWHERE,
   DELETED_ELSEWHERE_UNSAVED,
 } from '../test.card-shell';
@@ -57,6 +58,24 @@ describe('hv-card-shell: inline editing', () => {
 
     expect(store.state.value.items[0]?.name).toBe('New');
     expect(editor(sr)).toBe(null);
+  });
+
+  it('asks before a link of Home Assistant takes the page away with something typed', async () => {
+    const { el, sr } = await mountShell({ items: [makeItem({ id: '1' })] });
+    q<HTMLButtonElement>(row(sr, '1')!, '[data-testid="row-edit"]')?.click();
+    await settle(el);
+    typeInto(q<HTMLInputElement>(editor(sr)!, '[data-testid="editor-name"]')!, 'Not saved');
+    await settle(el);
+
+    const sidebar = document.createElement('a');
+    sidebar.href = '/history';
+    document.body.append(sidebar);
+    sidebar.click();
+    await settle(el);
+    sidebar.remove();
+
+    expect(q<HTMLElement & { open: boolean }>(sr, '[data-testid="host-confirm"]')?.open).toBe(true);
+    expect(location.pathname).not.toBe('/history');
   });
 
   it('creates an item from the empty expander', async () => {

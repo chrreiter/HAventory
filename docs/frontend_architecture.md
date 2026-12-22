@@ -166,7 +166,7 @@ recipe for a new language.
 | `modal.ts`, `dialog-focus.ts`, `keyboard.ts` | Dialog frame, focus trap, Escape |
 | `picker.ts`, `location-picker.ts`, `select.ts` | A trigger with a box under it; the same around the location tree; the native select's arrow |
 | `responsive.ts`, `roving-list.ts`, `row-window.ts` | Width checks, arrow-key lists, rendering only the visible rows |
-| `item-form.ts`, `editor-fields.ts`, `editor-error.ts`, `discard.ts` | The form's model, styles, failed saves, and the question before typing is lost |
+| `item-form.ts`, `editor-fields.ts`, `editor-error.ts`, `discard.ts`, `leave-guard.ts` | The form's model, styles, failed saves, and the question before typing is lost, on the page or by leaving it |
 | `day-clock.ts`, `day-offsets.ts`, `relative-time.ts`, `reminder.ts` | Midnight, "+7 days" chips, "2 h ago", a reminder in words |
 | `area.ts`, `location-path.ts` | Finding an area; printing a location |
 | `relations.ts` | What a form asks about other items: search, links, contents |
