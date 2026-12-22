@@ -33,6 +33,7 @@ from .const import (
 from .exceptions import (
     DOMAIN_ERRORS,
     ConflictError,
+    ImportRejectedError,
     NotFoundError,
     ValidationError,
     error_body,
@@ -1050,36 +1051,29 @@ async def ws_import_preview(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None
 @_command("haventory/import/execute", _IMPORT_FIELDS)
 async def ws_import_execute(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     policy = _import_policy(msg)
-    repo = _repo(hass)
-    report, target = import_export.plan_import(
-        repo,
-        await _import_document(hass, msg),
-        policy=policy,
-        current_schema_version=_schema_version(hass),
-    )
-    if not report.get("valid") or target is None:
-        errors = report.get("errors", [])
+    document = await _import_document(hass, msg)
+    # Not `_mutate`: the answer is the summary below, built after the commit, and a
+    # refusal carries the whole list of errors.
+    try:
+        written = await ops.commit(hass, "import_execute", {"document": document, "policy": policy})
+    except ImportRejectedError as exc:
         LOGGER.warning(
             "Import rejected: invalid document",
-            extra={"op": "import_execute", "error_count": len(errors)},
+            extra={"op": "import_execute", "error_count": len(exc.errors)},
         )
-        refusal = ValidationError("import document is invalid", key="import_document_invalid")
         conn.send_message(
             _error_envelope(
-                msg["id"], error_body(refusal), {"op": "import_execute", "errors": errors}
+                msg["id"], error_body(exc), {"op": "import_execute", "errors": exc.errors}
             )
         )
         return
 
-    # Not `_mutate`: the answer is the summary below, built after the commit.
-    await ops.commit(hass, "import_execute", {"target": target})
-
     summary = {
         "applied": True,
         "policy": policy,
-        "items": report["counts"]["items"],
-        "locations": report["counts"]["locations"],
-        "totals": repo.get_counts(),
+        "items": written.entity["items"],
+        "locations": written.entity["locations"],
+        "totals": _repo(hass).get_counts(),
     }
     LOGGER.info(
         "Import applied",
