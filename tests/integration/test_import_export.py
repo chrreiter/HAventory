@@ -5,7 +5,6 @@ missing files, attachments.
 from __future__ import annotations
 
 import json
-import shutil
 from http import HTTPStatus
 from typing import Any
 
@@ -315,20 +314,17 @@ async def test_import_and_an_attachment_file_the_document_does_not_carry(  # noq
     path = media.attachment_path(media.media_root(hass), item_id, PICTURE["id"], "image/png")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"\x89PNG\r\n\x1a\n")
-    try:
-        document = (await ws.send("haventory/export"))["result"]
-        document["items"][0]["attachments"] = []
-        document["items"][0]["name"] = "Drill (restored)"
+    document = (await ws.send("haventory/export"))["result"]
+    document["items"][0]["attachments"] = []
+    document["items"][0]["name"] = "Drill (restored)"
 
-        res = await ws.send("haventory/import/execute", document=document, policy=policy)
+    res = await ws.send("haventory/import/execute", document=document, policy=policy)
 
-        assert res["success"] is True, res
-        item = (await ws.send("haventory/item/get", item_id=item_id))["result"]
-        assert item["name"] == "Drill (restored)"
-        assert [a["id"] for a in item["attachments"]] == attachment_ids
-        assert path.exists() is file_kept
-    finally:
-        shutil.rmtree(media.media_root(hass), ignore_errors=True)
+    assert res["success"] is True, res
+    item = (await ws.send("haventory/item/get", item_id=item_id))["result"]
+    assert item["name"] == "Drill (restored)"
+    assert [a["id"] for a in item["attachments"]] == attachment_ids
+    assert path.exists() is file_kept
 
 
 def _document(

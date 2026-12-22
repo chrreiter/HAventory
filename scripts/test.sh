@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run every backend test against the real Home Assistant at the declared floor.
+# Run every backend test against the real Home Assistant the test environment pins.
 #
 # Builds or refreshes .venv-integration from requirements-integration.txt (a
 # no-op once it is current), then runs pytest there. Extra args are forwarded

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-import voluptuous as vol
+import probatio as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
-    EntityFilterSelectorConfig,
     EntitySelector,
     EntitySelectorConfig,
+    EntityWithDeviceFilterSelectorConfig,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -67,7 +67,7 @@ def _todo_schema(current: dict[str, Any]) -> vol.Schema:
                 description={"suggested_value": chosen or None},
             ): EntitySelector(
                 EntitySelectorConfig(
-                    filter=EntityFilterSelectorConfig(
+                    filter=EntityWithDeviceFilterSelectorConfig(
                         domain=TODO_DOMAIN,
                         # A list HAventory cannot delete from would only fill up.
                         supported_features=[TODO_FEATURE_DELETE_ITEM_NAME],

@@ -7,8 +7,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import probatio as vol
 import pytest
-import voluptuous as vol
 from custom_components.haventory.config_flow import _user_schema
 from custom_components.haventory.const import (
     DEFAULT_CARD_TITLE,

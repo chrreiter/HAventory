@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from typing import get_type_hints
 
+import probatio as vol
 import pytest
-import voluptuous as vol
 from custom_components.haventory.item_writes import ItemCreate, ItemUpdate
 from custom_components.haventory.services import (
     SCHEMA_ITEM_ADJUST_QTY,

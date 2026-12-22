@@ -29,8 +29,8 @@ body:
     id: ha_version
     attributes:
       label: Home Assistant version
-      description: Settings → About, e.g. 2026.7.3. Minimum supported is 2026.7.0.
-      placeholder: "2026.7.3"
+      description: Settings → About, e.g. 2026.12.3. Minimum supported is 2026.12.2.
+      placeholder: "2026.12.3"
     validations:
       required: true
   - type: dropdown
@@ -78,5 +78,5 @@ body:
       options:
         - label: I searched existing issues and this is not a duplicate.
           required: true
-        - label: I am running a supported Home Assistant version (>= 2026.7.0).
+        - label: I am running a supported Home Assistant version (>= 2026.12.2).
           required: true

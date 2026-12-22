@@ -24,8 +24,8 @@ ruff_run()  { if [ -n "${UV:-}" ]; then "$UV" run ruff "$@"; else ruff "$@"; fi;
 mypy_run()  { if [ -n "${UV:-}" ]; then "$UV" run mypy "$@"; else mypy "$@"; fi; }
 
 # The environment the tests run in and mypy resolves imports from: the
-# interpreter series the declared HA floor runs on, and the real Home Assistant
-# that requirements-integration.txt pins to the declared floor. Kept apart from
+# interpreter series Home Assistant runs on, and the real Home Assistant that
+# requirements-integration.txt pins. Kept apart from
 # the locked `.venv`, which holds the lint and hook tooling.
 INT_VENV="$REPO_ROOT/.venv-integration"
 INT_VENV_PYTHON="$INT_VENV/bin/python"

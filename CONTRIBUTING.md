@@ -50,10 +50,16 @@ changes: the HA APIs the integration touches, the Python floor those releases ca
 security. A declared floor is a recommendation about what to run, so it must not point at a
 release with a known unpatched **high or critical** advisory. Lower severities do not move
 it, because "any advisory at all" would turn the floor into a treadmill. Re-derive the number
-rather than assuming the current one is still right. Raising it means editing `hacs.json`
-and `requirements-integration.txt`, which pins the test environment to the same release.
-`tests/test_min_ha_version.py` checks every copy, and `dependency-review` flags an advisory
-against the newly pinned release in the same pull request.
+rather than assuming the current one is still right. Raising it means editing `hacs.json`;
+`tests/test_min_ha_version.py` names every copy that has to follow.
+
+**The tests run a little below the floor when they have to.** They need a build of
+[`pytest-homeassistant-custom-component`](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component),
+which appears some time after the Home Assistant release it wraps. `requirements-integration.txt`
+pins the newest release it covers, up to the floor. Until the two meet, CI type-checks
+against the floor on every pull request and the monthly `card-smoke` workflow runs HAventory on
+it; start that one by hand when a pull request touches how the integration talks to Home
+Assistant.
 
 ## The gate
 
@@ -61,7 +67,7 @@ Run it before every commit. Both halves must be green.
 
 ```bash
 # Backend
-scripts/test.sh                # every backend test, on the real Home Assistant at the declared floor
+scripts/test.sh                # every backend test, on a real Home Assistant core
 uv run ruff check .
 uv run ruff format --check .   # CI fails on formatting alone; `ruff check` does not cover it
 scripts/typecheck.sh           # mypy against that same Home Assistant
@@ -81,8 +87,8 @@ truth for the card's lockfile, CI is. The level is `moderate` for the same reaso
 `scripts/ci_local.sh` run the same level, so a lower one locally is green against a red CI.
 
 The tests and the type check share `.venv-integration`, the Home Assistant release
-`requirements-integration.txt` pins to the floor; both scripts build it on first use and pass
-their arguments on (`scripts/test.sh tests/test_media.py -x`). The locked `.venv` holds ruff,
+`requirements-integration.txt` pins; both scripts build it on first use and pass
+their arguments on (`scripts/test.sh tests/test_media.py -x`, or `-n 4` for four workers). The locked `.venv` holds ruff,
 mypy and pre-commit. What the type check finds is fixed, not ignored, and a `type: ignore`
 carries its reason on the same line.
 
