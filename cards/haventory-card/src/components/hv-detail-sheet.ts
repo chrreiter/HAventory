@@ -29,6 +29,7 @@ import {
   renderPathLine,
   renderPathSegments,
 } from '../ui/location-path';
+import type { ItemPathParts } from '../ui/location-path';
 import {
   MediaUrls,
   attachmentNameToken,
@@ -735,241 +736,265 @@ export class HVDetailSheet extends LitElement {
     </button>`;
   }
 
-  private _renderRead(item: Item) {
+  /** The bar over the read view: the way out, where the item is, and Edit. */
+  private _renderHead(parts: ItemPathParts) {
+    return html`<div class="hv-sheet-head bar">
+      ${this._renderCloseOrBack()}
+      <span class="crumb hv-chip-line" data-testid="sheet-path" title=${pathTitle(parts)}
+        >${renderAreaChip(areaMarkName(parts.areaName, parts.path))}<span class="hv-chip-line-text"
+          >${parts.path ? renderPathLine(parts.segments) : parts.areaName ? '' : t('hv.term.noLocation')}</span
+        ></span
+      >
+      <button class="hv-text-button inline" data-testid="sheet-edit" @click=${this._edit}>
+        ${t('hv.action.edit')}
+      </button>
+    </div>`;
+  }
+
+  /** The name, and a chip for each thing worth knowing at a glance. */
+  private _renderTitle(item: Item) {
     const { low, overdue, inspectionDue } = dueState(item);
-    const parts = itemPathParts(item, this.areas);
+    const outText = checkedOutText(item, { overdue, withDue: true });
+    return html`<div class="title">
+      <h2 data-testid="sheet-name">${item.name}</h2>
+      <div class="chips">
+        ${
+          low
+            ? html`<span
+              class="hv-chip warning"
+              data-testid="sheet-low"
+              aria-label=${t('hv.term.lowStock')}
+              >${t('hv.term.low')}</span
+            >`
+            : null
+        }
+        ${
+          item.status !== DEFAULT_STATUS
+            ? renderStatusChip(item.status, this.statuses, { testid: 'sheet-status' })
+            : null
+        }
+        ${
+          item.checked_out
+            ? html`<span
+              class="hv-chip ${overdue ? 'error' : 'state'} ${checkoutNotes(item).length ? 'elide' : ''}"
+              data-testid="sheet-out"
+              title=${ifDefined(checkedOutTitle(item, outText))}
+            >
+              ${outText}
+            </span>`
+            : null
+        }
+        ${
+          inspectionDue
+            ? html`<span class="hv-chip warning" data-testid="sheet-inspection-due">
+              ${t('hv.term.inspectionDueOn', { date: formatDate(item.inspection_date) })}
+            </span>`
+            : null
+        }
+        ${item.category ? html`<span class="hv-chip" data-testid="sheet-category">${item.category}</span>` : null}
+        ${item.tags.map((t) => renderTagChip(t, 'sheet-tag'))}
+      </div>
+    </div>`;
+  }
+
+  /** The stepper; with everything out it is off, and says why. */
+  private _renderQuantity(item: Item) {
+    const { low } = dueState(item);
+    const fullyOut = isFullyOut(item);
+    return html`<div class="hero">
+      <button
+        class="minus"
+        data-testid="sheet-decrement"
+        aria-label=${t('hv.row.decreaseQuantity')}
+        aria-describedby=${fullyOut ? QTY_HINT_ID : nothing}
+        ?disabled=${fullyOut || item.quantity <= 0}
+        @click=${() => this._emit('decrement')}
+      >
+        ${icon('minus', 22)}
+      </button>
+      <span class="readout">
+        <span class="qty ${low ? 'low' : ''}" data-testid="sheet-qty">${item.quantity}</span>
+      </span>
+      <button
+        class="plus"
+        data-testid="sheet-increment"
+        aria-label=${t('hv.row.increaseQuantity')}
+        aria-describedby=${fullyOut ? QTY_HINT_ID : nothing}
+        ?disabled=${fullyOut}
+        @click=${() => this._emit('increment')}
+      >
+        ${icon('plus', 22)}
+      </button>
+      ${
+        fullyOut
+          ? html`<p class="hint" id=${QTY_HINT_ID} data-testid="sheet-qty-hint">
+            ${t('hv.sheet.checkedOutQtyHint')}
+          </p>`
+          : null
+      }
+    </div>`;
+  }
+
+  /** The items around this one. Its events are composed, so each is stopped and sent on as the sheet's. */
+  private _renderRelations(item: Item) {
+    return html`<hv-item-relations
+      data-testid="sheet-relations"
+      .item=${item}
+      .relations=${this.relations}
+      .areas=${this.areas}
+      @open-item=${(e: HvEvent<'hv-item-relations', 'open-item'>) => {
+        e.stopPropagation();
+        this._send('open-related', { itemId: e.detail.itemId });
+      }}
+      @link=${(e: HvEvent<'hv-item-relations', 'link'>) => {
+        e.stopPropagation();
+        this._send('link', { itemId: item.id, other: e.detail.item });
+      }}
+      @put-inside=${(e: HvEvent<'hv-item-relations', 'put-inside'>) => {
+        e.stopPropagation();
+        this._send('put-inside', { itemId: item.id, other: e.detail.item });
+      }}
+      @add-inside=${(e: HvEvent<'hv-item-relations', 'add-inside'>) => {
+        e.stopPropagation();
+        this._send('add-inside', { itemId: item.id });
+      }}
+    ></hv-item-relations>`;
+  }
+
+  private _renderLocationFact(parts: ItemPathParts) {
+    return html`<div class="fact location" data-testid="sheet-fact" data-key="location">
+      <span>${t('hv.field.location')}</span>
+      <span
+        class="value hv-chip-line ${parts.path || parts.areaName ? '' : 'unset'}"
+        data-testid="sheet-location"
+        >${renderAreaChip(areaMarkName(parts.areaName, parts.path))}<span
+          class="hv-chip-line-text"
+          >${
+            parts.path ? renderPathSegments(parts.segments) : parts.areaName ? '' : t('hv.term.noLocation')
+          }</span
+        ></span
+      >
+    </div>`;
+  }
+
+  private _renderFacts(item: Item, parts: ItemPathParts) {
     const checkouts = checkoutsOf(item);
     const fullyOut = isFullyOut(item);
-    const outText = checkedOutText(item, { overdue, withDue: true });
     // A service or an import can store a blank string; the form never does.
     const customEntries = Object.entries(item.custom_fields ?? {}).filter(
       ([, value]) => typeof value !== 'string' || value.trim() !== '',
     );
-
-    return html`
-      <div class="hv-sheet-head bar">
-        ${this._renderCloseOrBack()}
-        <span class="crumb hv-chip-line" data-testid="sheet-path" title=${pathTitle(parts)}
-          >${renderAreaChip(areaMarkName(parts.areaName, parts.path))}<span class="hv-chip-line-text"
-            >${parts.path ? renderPathLine(parts.segments) : parts.areaName ? '' : t('hv.term.noLocation')}</span
-          ></span
+    return html`<div class="facts">
+      ${this._renderLocationFact(parts)}
+      ${this._renderContainerFact(item)}
+      ${checkouts.map((checkout) => this._renderCheckoutFact(checkout, checkouts.length > 1 || !fullyOut))}
+      ${inspectionsOf(item).map(({ date, note }) =>
+        this._renderDateFact('inspection', t('hv.field.inspection_date'), date, isDue(date), note),
+      )}
+      ${remindersOf(item).map((reminder) => this._renderReminderFact(reminder))}
+      ${
+        item.low_stock_threshold !== null
+          ? html`<div class="fact" data-testid="sheet-fact" data-key="threshold">
+              <span>${t('hv.field.lowStock')}</span>
+              <span class="value" data-testid="sheet-threshold">${item.low_stock_threshold}</span>
+            </div>`
+          : nothing
+      }
+      ${customEntries.map(([key, value]) => this._renderCustomFact(key, value))}
+      <div class="fact" data-testid="sheet-fact" data-key="updated">
+        <span>${t('hv.field.updated_at')}</span>
+        <span class="value" data-testid="sheet-updated"
+          >${t('hv.sheet.updatedValue', {
+            when: relativeTime(item.updated_at),
+            version: item.version,
+          })}</span
         >
-        <button class="hv-text-button inline" data-testid="sheet-edit" @click=${this._edit}>
-          ${t('hv.action.edit')}
+      </div>
+      <!-- The item_id every haventory action takes. -->
+      <div class="fact" data-testid="sheet-fact" data-key="id">
+        <span>${t('hv.term.id')}</span>
+        <code class="value id" data-testid="sheet-id">${item.id}</code>
+        <button
+          class="hv-text-button inline"
+          data-testid="sheet-copy-id"
+          @click=${() => void this._copyFlash.copy(item.id)}
+        >
+          ${this._copyFlash.copied ? t('hv.action.copied') : t('hv.action.copy')}
         </button>
       </div>
+    </div>`;
+  }
 
-      <div class="title">
-        <h2 data-testid="sheet-name">${item.name}</h2>
-        <div class="chips">
-          ${
-            low
-              ? html`<span
-                class="hv-chip warning"
-                data-testid="sheet-low"
-                aria-label=${t('hv.term.lowStock')}
-                >${t('hv.term.low')}</span
-              >`
-              : null
-          }
-          ${
-            item.status !== DEFAULT_STATUS
-              ? renderStatusChip(item.status, this.statuses, { testid: 'sheet-status' })
-              : null
-          }
-          ${
-            item.checked_out
-              ? html`<span
-                class="hv-chip ${overdue ? 'error' : 'state'} ${checkoutNotes(item).length ? 'elide' : ''}"
-                data-testid="sheet-out"
-                title=${ifDefined(checkedOutTitle(item, outText))}
-              >
-                ${outText}
-              </span>`
-              : null
-          }
-          ${
-            inspectionDue
-              ? html`<span class="hv-chip warning" data-testid="sheet-inspection-due">
-                ${t('hv.term.inspectionDueOn', { date: formatDate(item.inspection_date) })}
-              </span>`
-              : null
-          }
-          ${item.category ? html`<span class="hv-chip" data-testid="sheet-category">${item.category}</span>` : null}
-          ${item.tags.map((t) => renderTagChip(t, 'sheet-tag'))}
-        </div>
-      </div>
+  /** The check-out date step, shown in the sheet while it is open. */
+  private _renderCheckoutStep(item: Item) {
+    if (!this._checkoutOpen) return null;
+    const onlyChangesDue = isFullyOut(item) && checkoutsOf(item).length === 1;
+    return html`<div style="padding: 0 var(--hv-gutter) 14px">
+      <hv-checkout-popover
+        inline
+        touch
+        open
+        data-testid="sheet-checkout"
+        .item=${item}
+        .mode=${onlyChangesDue ? 'set-due-date' : 'check-out'}
+        @check-out=${(e: HvEvent<'hv-checkout-popover', 'check-out'>) => {
+          this._checkoutOpen = false;
+          this._confirmCheckout(e.detail);
+        }}
+        @set-due-date=${(e: HvEvent<'hv-checkout-popover', 'set-due-date'>) => {
+          this._checkoutOpen = false;
+          this._send('set-due-date', { itemId: item.id, dueDate: e.detail.dueDate });
+        }}
+        @cancel=${(e: HvEvent<'hv-checkout-popover', 'cancel'>) => {
+          // Composed: unstopped, the host would read it as the sheet closing.
+          e.stopPropagation();
+          this._checkoutOpen = false;
+        }}
+      ></hv-checkout-popover>
+    </div>`;
+  }
 
-      <div class="hero">
-        <button
-          class="minus"
-          data-testid="sheet-decrement"
-          aria-label=${t('hv.row.decreaseQuantity')}
-          aria-describedby=${fullyOut ? QTY_HINT_ID : nothing}
-          ?disabled=${fullyOut || item.quantity <= 0}
-          @click=${() => this._emit('decrement')}
-        >
-          ${icon('minus', 22)}
-        </button>
-        <span class="readout">
-          <span class="qty ${low ? 'low' : ''}" data-testid="sheet-qty">${item.quantity}</span>
-        </span>
-        <button
-          class="plus"
-          data-testid="sheet-increment"
-          aria-label=${t('hv.row.increaseQuantity')}
-          aria-describedby=${fullyOut ? QTY_HINT_ID : nothing}
-          ?disabled=${fullyOut}
-          @click=${() => this._emit('increment')}
-        >
-          ${icon('plus', 22)}
-        </button>
+  private _renderActions(item: Item) {
+    return html`<div class="actions">
+      <div class="pair">
         ${
-          fullyOut
-            ? html`<p class="hint" id=${QTY_HINT_ID} data-testid="sheet-qty-hint">
-              ${t('hv.sheet.checkedOutQtyHint')}
-            </p>`
-            : null
+          isFullyOut(item)
+            ? html`<button class="hv-pill outline large" data-testid="sheet-check-in" @click=${() => this._emit('check-in')}>
+              ${icon('account', 18)}${checkoutsOf(item).length > 1 ? t('hv.action.checkInAll') : t('hv.action.checkIn')}
+            </button>`
+            : html`<button
+              class="hv-pill outline large"
+              data-testid="sheet-check-out"
+              ?disabled=${!canCheckOut(item)}
+              @click=${() => {
+                this._checkoutOpen = true;
+              }}
+            >
+              ${icon('account', 18)}${t('hv.action.checkOut')}
+            </button>`
         }
+        <button class="hv-pill large" data-testid="sheet-edit-details" @click=${this._edit}>
+          ${icon('pencil', 18)}${t('hv.sheet.editDetails')}
+        </button>
       </div>
+      <button class="hv-text-button danger large" data-testid="sheet-delete" @click=${() => this._emit('request-delete')}>
+        ${t('hv.action.deleteItem')}
+      </button>
+    </div>`;
+  }
 
+  private _renderRead(item: Item) {
+    const parts = itemPathParts(item, this.areas);
+    return html`
+      ${this._renderHead(parts)} ${this._renderTitle(item)} ${this._renderQuantity(item)}
       ${this._renderGallery(item)} ${this._renderDocuments(item)}
-
       ${
         item.description
           ? html`<div class="description" data-testid="sheet-description">${item.description}</div>`
           : null
       }
-
-      <hv-item-relations
-        data-testid="sheet-relations"
-        .item=${item}
-        .relations=${this.relations}
-        .areas=${this.areas}
-        @open-item=${(e: HvEvent<'hv-item-relations', 'open-item'>) => {
-          e.stopPropagation();
-          this._send('open-related', { itemId: e.detail.itemId });
-        }}
-        @link=${(e: HvEvent<'hv-item-relations', 'link'>) => {
-          e.stopPropagation();
-          this._send('link', { itemId: item.id, other: e.detail.item });
-        }}
-        @put-inside=${(e: HvEvent<'hv-item-relations', 'put-inside'>) => {
-          e.stopPropagation();
-          this._send('put-inside', { itemId: item.id, other: e.detail.item });
-        }}
-        @add-inside=${(e: HvEvent<'hv-item-relations', 'add-inside'>) => {
-          e.stopPropagation();
-          this._send('add-inside', { itemId: item.id });
-        }}
-      ></hv-item-relations>
-
-      <div class="facts">
-        <div class="fact location" data-testid="sheet-fact" data-key="location">
-          <span>${t('hv.field.location')}</span>
-          <span
-            class="value hv-chip-line ${parts.path || parts.areaName ? '' : 'unset'}"
-            data-testid="sheet-location"
-            >${renderAreaChip(areaMarkName(parts.areaName, parts.path))}<span
-              class="hv-chip-line-text"
-              >${
-                parts.path ? renderPathSegments(parts.segments) : parts.areaName ? '' : t('hv.term.noLocation')
-              }</span
-            ></span
-          >
-        </div>
-        ${this._renderContainerFact(item)}
-        ${checkouts.map((checkout) => this._renderCheckoutFact(checkout, checkouts.length > 1 || !fullyOut))}
-        ${inspectionsOf(item).map(({ date, note }) =>
-          this._renderDateFact('inspection', t('hv.field.inspection_date'), date, isDue(date), note),
-        )}
-        ${remindersOf(item).map((reminder) => this._renderReminderFact(reminder))}
-        ${
-          item.low_stock_threshold !== null
-            ? html`<div class="fact" data-testid="sheet-fact" data-key="threshold">
-                <span>${t('hv.field.lowStock')}</span>
-                <span class="value" data-testid="sheet-threshold">${item.low_stock_threshold}</span>
-              </div>`
-            : nothing
-        }
-        ${customEntries.map(([key, value]) => this._renderCustomFact(key, value))}
-        <div class="fact" data-testid="sheet-fact" data-key="updated">
-          <span>${t('hv.field.updated_at')}</span>
-          <span class="value" data-testid="sheet-updated"
-            >${t('hv.sheet.updatedValue', {
-              when: relativeTime(item.updated_at),
-              version: item.version,
-            })}</span
-          >
-        </div>
-        <!-- The item_id every haventory action takes. -->
-        <div class="fact" data-testid="sheet-fact" data-key="id">
-          <span>${t('hv.term.id')}</span>
-          <code class="value id" data-testid="sheet-id">${item.id}</code>
-          <button
-            class="hv-text-button inline"
-            data-testid="sheet-copy-id"
-            @click=${() => void this._copyFlash.copy(item.id)}
-          >
-            ${this._copyFlash.copied ? t('hv.action.copied') : t('hv.action.copy')}
-          </button>
-        </div>
-      </div>
-
-      ${
-        this._checkoutOpen
-          ? html`<div style="padding: 0 var(--hv-gutter) 14px">
-            <hv-checkout-popover
-              inline
-              touch
-              open
-              data-testid="sheet-checkout"
-              .item=${item}
-              .mode=${fullyOut && checkouts.length === 1 ? 'set-due-date' : 'check-out'}
-              @check-out=${(e: HvEvent<'hv-checkout-popover', 'check-out'>) => {
-                this._checkoutOpen = false;
-                this._confirmCheckout(e.detail);
-              }}
-              @set-due-date=${(e: HvEvent<'hv-checkout-popover', 'set-due-date'>) => {
-                this._checkoutOpen = false;
-                this._send('set-due-date', { itemId: item.id, dueDate: e.detail.dueDate });
-              }}
-              @cancel=${(e: HvEvent<'hv-checkout-popover', 'cancel'>) => {
-                // Composed: unstopped, the host would read it as the sheet closing.
-                e.stopPropagation();
-                this._checkoutOpen = false;
-              }}
-            ></hv-checkout-popover>
-          </div>`
-          : null
-      }
-
-      <div class="actions">
-        <div class="pair">
-          ${
-            fullyOut
-              ? html`<button class="hv-pill outline large" data-testid="sheet-check-in" @click=${() => this._emit('check-in')}>
-                ${icon('account', 18)}${checkouts.length > 1 ? t('hv.action.checkInAll') : t('hv.action.checkIn')}
-              </button>`
-              : html`<button
-                class="hv-pill outline large"
-                data-testid="sheet-check-out"
-                ?disabled=${!canCheckOut(item)}
-                @click=${() => {
-                  this._checkoutOpen = true;
-                }}
-              >
-                ${icon('account', 18)}${t('hv.action.checkOut')}
-              </button>`
-          }
-          <button class="hv-pill large" data-testid="sheet-edit-details" @click=${this._edit}>
-            ${icon('pencil', 18)}${t('hv.sheet.editDetails')}
-          </button>
-        </div>
-        <button class="hv-text-button danger large" data-testid="sheet-delete" @click=${() => this._emit('request-delete')}>
-          ${t('hv.action.deleteItem')}
-        </button>
-      </div>
+      ${this._renderRelations(item)} ${this._renderFacts(item, parts)} ${this._renderCheckoutStep(item)}
+      ${this._renderActions(item)}
     `;
   }
 
