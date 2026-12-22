@@ -22,6 +22,9 @@ const COMPUTED_PREFIXES = [
   'hv.organize.rewrite.nothing.',
   'hv.organize.rewrite.partial.',
   'hv.organize.rewrite.done.',
+  // The status editor's colour swatches and glyph buttons, one per value.
+  'hv.organize.swatch.',
+  'hv.organize.glyph.',
   // The editor's note placeholders (one per kind of dated entry), its repeat unit and its upload states.
   'hv.editor.notePlaceholder.',
   'hv.editor.unit.',

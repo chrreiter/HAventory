@@ -7,16 +7,16 @@ import { Modal, modalChrome, modalSheet } from '../ui/modal';
 import { icon } from '../ui/icons';
 import './hv-banner';
 
-/**
- * In-app confirmation dialog that can carry a warning strip; emits `confirm` / `cancel`, and focus returns to
- * the opener.
- */
 /** One way a confirm dialog can carry its action out. */
 export interface ConfirmChoice {
   value: string;
   label: string;
 }
 
+/**
+ * In-app confirmation dialog that can carry a warning strip; emits `confirm` / `cancel`, and focus returns to
+ * the opener.
+ */
 @customElement('hv-confirm')
 export class HVConfirm extends LitElement {
   static override styles = [

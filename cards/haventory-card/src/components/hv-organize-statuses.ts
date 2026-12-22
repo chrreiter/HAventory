@@ -519,7 +519,7 @@ export class HVOrganizeStatuses extends LitElement {
               class="swatch hv-status-chip tone-${c.replace(/_/g, '-')} ${this._statusColor === c ? 'on' : ''}"
               data-testid="status-color"
               data-value=${c}
-              aria-label=${c.replace(/_/g, ' ')}
+              aria-label=${t(`hv.organize.swatch.${c}`)}
               aria-pressed=${String(this._statusColor === c)}
               @click=${() => {
                 this._statusColor = c;
@@ -560,7 +560,7 @@ export class HVOrganizeStatuses extends LitElement {
               class="glyph ${this._statusIcon === name ? 'on' : ''}"
               data-testid="status-icon"
               data-value=${name}
-              aria-label=${name}
+              aria-label=${t(`hv.organize.glyph.${name}`)}
               aria-pressed=${String(this._statusIcon === name)}
               @click=${() => {
                 this._statusIcon = name;

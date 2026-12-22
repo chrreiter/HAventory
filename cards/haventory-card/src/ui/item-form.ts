@@ -173,7 +173,6 @@ function valueToString(value: ScalarValue): string {
   return String(value);
 }
 
-/** Build the editable model for an item, or a blank one for "add item". */
 /** The form for `item`, or a blank create form filed by `newLocationId` / `newAreaId`. */
 export function formFromItem(
   item: Item | null,

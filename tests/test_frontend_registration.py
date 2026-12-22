@@ -140,7 +140,7 @@ def test_the_card_offers_exactly_the_vocabularies_the_backend_accepts() -> None:
     )
 
     def declared(name: str) -> list[str]:
-        match = re.search(rf"export const {name}: readonly \w+\[\] = \[(.*?)\];", source, re.S)
+        match = re.search(rf"export const {name}\b[^=]*= \[(.*?)\]", source, re.S)
         assert match is not None, f"{name} is no longer declared in status.ts"
         return re.findall(r"'([^']+)'", match.group(1))
 

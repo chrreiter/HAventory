@@ -43,8 +43,6 @@ export const chip = css`
     text-overflow: ellipsis;
   }
 
-  /* A chip with household text takes only the room the name leaves and elides, keeping a few letters. A block
-     box for text-overflow. */
   /* A chip that is itself a control, as in the filter panel. */
   .hv-chip.lg {
     gap: 5px;

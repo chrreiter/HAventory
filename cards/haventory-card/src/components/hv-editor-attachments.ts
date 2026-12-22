@@ -48,8 +48,6 @@ const removeCopy = (kind: AttachmentKind): { heading: string; message: string } 
         message: t('hv.editor.removePhoto.message'),
       };
 
-/** The refusal on a rejected command, whatever shape the rejection arrived in. */
-
 /**
  * The editor's photo strip and document list, with upload queues, remove confirmation and lightbox. Owns every
  * attachment write; `current` is the item to save against.
@@ -796,7 +794,7 @@ export class HVEditorAttachments extends LitElement {
                 role="progressbar"
                 aria-label=${t('hv.editor.upload.progress', {
                   name: entry.name,
-                  state: entry.state,
+                  state: t(`hv.editor.upload.state.${entry.state}`),
                 })}
                 data-testid="editor-upload-progress"
                 ><span class="fill"></span

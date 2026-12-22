@@ -702,10 +702,12 @@ describe('hv-data-table: sorting', () => {
 
   it('marks the sorted column and its direction', async () => {
     const el = await mount([{ id: '1' }], { sort: { field: 'name', order: 'asc' } });
-    const header = q(el, '[data-field="name"]') as HTMLElement;
-    expect(header.classList.contains('sorted')).toBe(true);
-    expect(header.getAttribute('aria-sort')).toBe('ascending');
-    expect(q(el, '[data-field="quantity"]')?.getAttribute('aria-sort')).toBe('none');
+    const button = q(el, '[data-field="name"]') as HTMLElement;
+    expect(button.classList.contains('sorted')).toBe(true);
+    // On the cell, since `aria-sort` means nothing on a button.
+    const cell = (field: string) => q(el, `[data-field="${field}"]`)?.closest('[role="columnheader"]');
+    expect(cell('name')?.getAttribute('aria-sort')).toBe('ascending');
+    expect(cell('quantity')?.getAttribute('aria-sort')).toBe('none');
   });
 
   it('flips the direction when the sorted column is clicked again', async () => {
