@@ -6,7 +6,8 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import type { TemplateResult } from 'lit';
 import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
-import { browseRow } from '../ui/browse-row';
+import { browseRow, renderTally } from '../ui/browse-row';
+import { selectChevron } from '../ui/select';
 import { icon, ICON_SIZE } from '../ui/icons';
 import type { IconName } from '../ui/icons';
 import { areaTally, groupRootsByArea, itemAreaIds, locationMatches } from '../store/location-tree';
@@ -105,16 +106,12 @@ export class HVLocationTree extends LitElement {
       .twisty:hover {
         background: var(--hv-hover-overlay);
       }
-      .count {
-        flex: none;
-        font-size: var(--hv-font-caption);
-        color: var(--hv-text-tertiary);
-      }
-      .row.selected .count {
-        color: inherit;
+      /* The band's grey is too light to dim any further. */
+      .row.area-head .hv-tally {
+        opacity: 1;
       }
       /* In manage mode the count opens the items. */
-      .count.link {
+      .count-link {
         border: none;
         background: none;
         padding: 0 2px;
@@ -125,11 +122,11 @@ export class HVLocationTree extends LitElement {
         align-items: center;
         min-height: 24px;
       }
-      .count.link:hover {
+      .count-link:hover {
         text-decoration: underline;
       }
       /* 44px only in the managing tree; the browsing sidebar stays compact. */
-      .row.manage.touch .count.link {
+      .row.manage.touch .count-link {
         min-height: var(--hv-tap-min, 44px);
       }
       .row.manage .name {
@@ -158,12 +155,6 @@ export class HVLocationTree extends LitElement {
         font: inherit;
         color: inherit;
         text-align: left;
-      }
-      /* Here the chip is the band's label, so it is not set smaller than the
-         locations under it; the no-area band matches it in outline. */
-      .area-name .hv-area-chip,
-      .area-none {
-        font-size: inherit;
       }
       .actions {
         flex: none;
@@ -403,10 +394,10 @@ export class HVLocationTree extends LitElement {
   /** The per-node tally; in manage mode it names its unit and opens the items. */
   private _renderCount(node: LocationTreeNode, excluded: boolean) {
     const count = node.subtree_item_count ?? node.direct_item_count ?? 0;
-    if (!this.manage) return this._pairedCount(count, node.matching_subtree_count ?? null, 'tree-count');
+    if (!this.manage) return renderTally(count, node.matching_subtree_count ?? null, 'tree-count');
     // Out of the tab order: the row's own Enter emits the same select.
     return html`<button
-      class="count link"
+      class="count-link"
       data-testid="tree-count"
       data-id=${node.id}
       tabindex="-1"
@@ -538,18 +529,11 @@ export class HVLocationTree extends LitElement {
     `;
   }
 
-  /** "4 / 37" while a filter is on, plain "37" otherwise. */
-  private _pairedCount(total: number, matching: number | null, testid?: string) {
-    return html`<span class="count" data-testid=${ifDefined(testid)}
-      >${matching === null ? total : `${matching} / ${total}`}</span
-    >`;
-  }
-
   /** An area band's tally. */
   private _renderAreaCount(roots: LocationTreeNode[], areaId: string | null) {
     const direct = areaId === null ? undefined : this.areaItemCounts.find((c) => c.area_id === areaId);
     const { total, matching } = areaTally(roots, direct);
-    return this._pairedCount(total, matching, 'tree-area-count');
+    return renderTally(total, matching, 'tree-area-count');
   }
 
   /** True when this node is one of the host's selected locations. */
@@ -576,7 +560,7 @@ export class HVLocationTree extends LitElement {
     const name = group?.name ?? t('hv.term.noArea');
     const label = group
       ? renderAreaChip(group.name)
-      : html`<span class="hv-area-chip quiet area-none"
+      : html`<span class="hv-area-chip quiet"
           ><span class="hv-chip-text">${name}</span></span
         >`;
 
@@ -725,7 +709,7 @@ export class HVLocationTree extends LitElement {
   /** The top-level field's area, so an empty area can get its first location. */
   private _renderAreaChoice(target: CreateTarget) {
     if (!this.areas.length) return null;
-    return html`<select
+    return html`<span class="hv-select"><select
       class="hv-input"
       data-testid="tree-create-area"
       aria-label=${t('hv.filter.area')}
@@ -737,7 +721,7 @@ export class HVLocationTree extends LitElement {
       ${this.areas.map(
         (a) => html`<option value=${a.id} ?selected=${target.areaId === a.id}>${a.name}</option>`,
       )}
-    </select>`;
+    </select>${selectChevron()}</span>`;
   }
 
   /** The name field for the open create, indented to where its location will appear. */
@@ -834,7 +818,7 @@ export class HVLocationTree extends LitElement {
               <span class="name hv-browse-row-label">${this.allLabel}</span>
               ${
                 this.showCounts && this.totalCount !== null
-                  ? this._pairedCount(this.totalCount, this.matchingTotalCount)
+                  ? renderTally(this.totalCount, this.matchingTotalCount)
                   : null
               }
             </button>`
@@ -861,7 +845,7 @@ export class HVLocationTree extends LitElement {
                 <span class="name hv-browse-row-label">${t('hv.term.noLocation')}</span>
                 ${
                   this.showCounts && this.orphanCount !== null
-                    ? this._pairedCount(this.orphanCount, this._matchingOrphanCount)
+                    ? renderTally(this.orphanCount, this._matchingOrphanCount)
                     : null
                 }
               </button>

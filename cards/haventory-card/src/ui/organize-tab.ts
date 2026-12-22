@@ -9,12 +9,6 @@ import type { IconName } from './icons';
 import { counted } from './plural';
 
 /**
- * The `.hv-select` chevron for a `select.control`, sized to match the picker triggers; place it after the
- * select.
- */
-export const selectChevron = () => html`<span class="chevron">${icon('chevronDown', ICON_SIZE.chevron)}</span>`;
-
-/**
  * Shared by the organize dialog's tabs: toolbar, scrolling body, rows and actions, disclosures and commit rows,
  * guard, rewrite status, touch sheet. Listed after `searchBox`, which it restyles.
  *
@@ -120,68 +114,9 @@ export const organizeTab = css`
     display: grid;
     gap: 11px;
   }
-  .control {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    background: var(--hv-surface);
-    border: 1px solid var(--hv-input-border);
-    border-radius: var(--hv-radius-input);
-    padding: 9px 11px;
-    font: 400 var(--hv-font-body) var(--hv-font);
-    color: var(--hv-text);
-    text-align: left;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  :host([mobile]) .control {
-    min-height: 46px;
-    font-size: var(--hv-input-font, 14.5px);
-  }
-  .control.grow {
+  .hv-field.grow {
     flex: 1;
     min-width: 180px;
-  }
-  .control .value {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .hv-select {
-    position: relative;
-    display: block;
-    min-width: 0;
-  }
-  .hv-select select.control {
-    display: block;
-    appearance: none;
-    /* The chevron sits in this padding, so a long label ends before it: the
-       11px padding, the 15px icon and its 8px gap to the label. */
-    padding-right: 34px;
-    text-overflow: ellipsis;
-  }
-  /* Its right edge is a picker trigger's: the 1px border plus the 11px padding,
-     so it stands in the Parent location chevron's column. */
-  .hv-select .chevron {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: inline-flex;
-    color: var(--hv-text);
-    pointer-events: none;
-  }
-  .tree-holder {
-    border: 1px solid var(--hv-divider);
-    border-radius: var(--hv-radius-input);
-    background: var(--hv-surface);
-    max-height: 200px;
-    overflow: auto;
-    padding: 4px 0;
-    margin-top: 6px;
   }
   .actions {
     display: flex;

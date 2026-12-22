@@ -1,4 +1,4 @@
-import { html } from 'lit';
+import { css, html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import type { ReactiveControllerHost, TemplateResult } from 'lit';
 
@@ -6,6 +6,42 @@ import type { ReactiveControllerHost, TemplateResult } from 'lit';
  * A trigger, the holder it opens, and the `aria-expanded` / `aria-controls` pair, drawn into the host's
  * template. The holder stays in the DOM so `aria-controls` resolves.
  */
+
+/** The trigger drawn as a field, and the box it opens. Listed after `base` by every host of a `Picker`. */
+export const pickerChrome = css`
+  /* Picker trigger: a glyph, the picked value and a chevron. */
+  button.hv-field {
+    display: flex;
+    width: 100%;
+    text-align: left;
+  }
+  button.hv-field > .value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  button.hv-field.empty > .value {
+    color: var(--hv-text-tertiary);
+  }
+
+  /* The chevron, in the grey a select's is drawn in. */
+  button.hv-field > .value + .hv-icon {
+    color: var(--hv-text-secondary);
+  }
+
+  /* The box a picker opens, in flow so a scroll cannot move it off its field. */
+  .hv-holder {
+    margin-top: 6px;
+    border: 1px solid var(--hv-divider);
+    border-radius: var(--hv-radius-input);
+    background: var(--hv-surface);
+    max-height: 220px;
+    overflow: auto;
+    padding: 4px 0;
+  }
+`;
 
 export interface PickerOptions {
   /** Run when the box shuts, for a host that discards state kept inside it. */
@@ -28,12 +64,10 @@ export interface PickerTrigger {
   holderId: string;
 }
 
-/** What the holder is called and dressed in, per render. */
+/** What the holder is called, per render. `pickerChrome` draws it as `.hv-holder`. */
 export interface PickerHolder {
   /** The same id the trigger points at. */
   holderId: string;
-  /** The holder's classes; every host calls it `tree-holder` and sizes its own. */
-  holderClass?: string;
 }
 
 export class Picker {
@@ -80,7 +114,7 @@ export class Picker {
   /** The holder on its own. `body` is a function so a shut picker builds nothing. */
   renderHolder(holder: PickerHolder, body: () => unknown): TemplateResult {
     return html`<div
-      class=${holder.holderClass ?? 'tree-holder'}
+      class="hv-holder"
       id=${holder.holderId}
       ?hidden=${!this._open}
     >

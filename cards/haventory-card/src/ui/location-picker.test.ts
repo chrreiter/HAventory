@@ -20,7 +20,7 @@ function mount(opts: LocationPickerOptions = {}) {
     render(
       picker.render(
         {
-          triggerClass: 'field-button',
+          triggerClass: 'hv-field',
           testid: 'where',
           title: 'Garage',
           holderId: 'where-holder',

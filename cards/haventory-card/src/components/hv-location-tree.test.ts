@@ -590,7 +590,7 @@ describe('hv-location-tree: area grouping', () => {
       areaItemCounts: [{ area_id: 'area-kitchen', direct_item_count: 4, matching_direct_count: 3 }],
       nodes: areaTree.map((n) => ({ ...n, matching_subtree_count: 2 })),
     });
-    const orphans = q(el, '[data-testid="tree-orphans"] .count')?.textContent?.trim();
+    const orphans = q(el, '[data-testid="tree-orphans"] .hv-tally')?.textContent?.trim();
     expect(orphans).toBe('1 / 1');
   });
 

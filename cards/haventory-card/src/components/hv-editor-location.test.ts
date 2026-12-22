@@ -287,8 +287,10 @@ describe('hv-editor-location', () => {
   });
 
   it('gives the trigger a finger-sized height on a phone', async () => {
+    const { el } = await mount();
+    expect(trigger(el).classList.contains('hv-field')).toBe(true);
     expect(componentCss('hv-editor-location')).toMatch(
-      /:host\(\[mobile\]\) \.hv-input,\s*:host\(\[mobile\]\) \.field-button \{[^}]*min-height: 48px/,
+      /:host\(\[mobile\]\) \.hv-input,\s*:host\(\[mobile\]\) \.hv-field \{[^}]*min-height: 48px/,
     );
   });
 });

@@ -9,7 +9,8 @@ import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { chip, tagLabel } from '../ui/chip';
 import { searchBox } from '../ui/filter-chrome';
-import { Picker } from '../ui/picker';
+import { Picker, pickerChrome } from '../ui/picker';
+import { browseRow, renderCheckLead } from '../ui/browse-row';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { counted } from '../ui/plural';
 import { closestMatch } from '../ui/fuzzy';
@@ -51,6 +52,8 @@ export class HVOrganizeValues extends LitElement {
     chip,
     searchBox,
     organizeTab,
+    browseRow,
+    pickerChrome,
     css`
       .draft-note {
         font: 400 var(--hv-font-meta) var(--hv-font);
@@ -60,44 +63,6 @@ export class HVOrganizeValues extends LitElement {
       .list-filter {
         display: block;
         padding: 4px 8px 6px;
-      }
-      .option {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        width: 100%;
-        box-sizing: border-box;
-        border: none;
-        background: none;
-        text-align: left;
-        font: 400 var(--hv-font-body) var(--hv-font);
-        color: var(--hv-text);
-        padding: 7px 12px;
-        border-radius: var(--hv-radius-input);
-      }
-      :host([mobile]) .option {
-        min-height: var(--hv-tap-min, 44px);
-        font-size: var(--hv-font-body-lg);
-      }
-      .option .label {
-        flex: 1;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .option:hover {
-        background: var(--hv-hover-overlay);
-      }
-      .option[aria-pressed='true'] {
-        background: var(--hv-primary-tint);
-        color: var(--hv-on-primary-tint);
-        font-weight: 500;
-      }
-      .option-empty {
-        padding: 8px 12px;
-        font-size: var(--hv-font-meta);
-        color: var(--hv-text-tertiary);
       }
       .empty {
         padding: 32px var(--hv-gutter);
@@ -260,7 +225,7 @@ export class HVOrganizeValues extends LitElement {
   private _renderValueTargetTrigger(others: string[]) {
     const picked = this._valueDraft.trim();
     return this._valuePicker.renderTrigger({
-      triggerClass: 'control grow',
+      triggerClass: 'hv-field grow',
       testid: 'value-target',
       title: t('hv.organize.mergeInto'),
       disabled: !others.length,
@@ -283,7 +248,7 @@ export class HVOrganizeValues extends LitElement {
             ? html`<label class="list-filter">
               <span class="hv-sr-only">${t('hv.organize.filterValues', { values: this._plural })}</span>
               <input
-                class="control"
+                class="hv-input"
                 data-testid="value-target-filter"
                 placeholder=${t('hv.organize.filterValuesPlaceholder', { values: this._plural })}
                 .value=${this._valueFilter}
@@ -298,7 +263,7 @@ export class HVOrganizeValues extends LitElement {
           shown.length
             ? shown.map(
                 (v) => html`<button
-                class="option"
+                class="hv-browse-row ${v === picked ? 'selected' : ''}"
                 data-testid="value-target-option"
                 data-value=${v}
                 aria-pressed=${String(v === picked)}
@@ -307,11 +272,11 @@ export class HVOrganizeValues extends LitElement {
                   this._valuePicker.close();
                 }}
               >
-                <span class="label">${this._valueText(v)}</span>
-                ${v === picked ? icon('check', 15) : null}
+                ${renderCheckLead(v === picked)}
+                <span class="hv-browse-row-label">${this._valueText(v)}</span>
               </button>`,
               )
-            : html`<div class="option-empty" data-testid="value-target-none">
+            : html`<div class="hv-browse-row-empty" data-testid="value-target-none">
               ${t('hv.organize.noValuesMatch', { values: this._plural })}
             </div>`
         }
@@ -348,7 +313,7 @@ export class HVOrganizeValues extends LitElement {
                 <span class="hv-sr-only">${t('hv.organize.newName')}</span>
                 <input
                   id="org-value-target"
-                  class="control"
+                  class="hv-input"
                   data-testid="value-target"
                   placeholder=${t('hv.organize.newNamePlaceholder')}
                   .value=${this._valueDraft}
@@ -389,7 +354,7 @@ export class HVOrganizeValues extends LitElement {
       <label style="display:flex;align-items:center;gap:8px">
         <span class="hv-sr-only">${t('hv.organize.newValue', { noun: this._noun })}</span>
         <input
-          class="control"
+          class="hv-input"
           data-testid="new-value-name"
           placeholder=${t('hv.organize.newValuePlaceholder', { noun: this._noun })}
           .value=${this._newValue}

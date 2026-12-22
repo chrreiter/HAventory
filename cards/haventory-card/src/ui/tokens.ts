@@ -141,6 +141,8 @@ export const tokens = css`
  * | text link    | .hv-text-button          | default 36, .large 48, .inline, .compact |
  * | icon button  | .hv-icon-button          | .sm 28 (fixed), default 36, .lg 44       |
  * | field        | .hv-input, .hv-field     | default 36, 48 on a phone                |
+ * | select       | .hv-select > .hv-input   | as a field, with `selectChevron()`       |
+ * | picker       | button.hv-field          | as a field, with `pickerChrome`          |
  *
  * Each size is a floor that grows to `--hv-tap-min` (44px on a phone).
  * `--hv-tap-min` and `--hv-input-font` stay out of `tokens`, whose per-host
@@ -429,8 +431,9 @@ export const base = css`
   :host([mobile]) .hv-field {
     min-height: 48px;
   }
+  /* A picker's trigger is a button, so it keeps the button's focus ring. */
   .hv-input:focus,
-  .hv-field:focus-within {
+  .hv-field:not(button):focus-within {
     border-color: var(--hv-primary);
     outline: none;
   }
@@ -443,6 +446,33 @@ export const base = css`
     padding: 0;
     font: inherit;
     color: inherit;
+  }
+
+  /* Select: wraps a .hv-input so the chevron can be drawn over it. The wrapper is the grid or flex item. */
+  .hv-select {
+    position: relative;
+    display: block;
+    min-width: 0;
+  }
+  .hv-select > .hv-input {
+    display: block;
+    appearance: none;
+    /* Room for the chevron: its 12px inset, the 15px glyph and a gap to the label. */
+    padding-right: 34px;
+    text-overflow: ellipsis;
+  }
+  /* Inset as a picker trigger's, so neighbouring chevrons stand in one column. */
+  .hv-select > .chevron {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    color: var(--hv-text-secondary);
+    pointer-events: none;
+  }
+  .hv-select > select:disabled + .chevron {
+    color: var(--hv-text-tertiary);
   }
 
   /* A facet's count, dimmed by opacity so it keeps the ink around it, a status tone included. */

@@ -5,6 +5,7 @@ import { emitter } from '../events';
 import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { editorFields } from '../ui/editor-fields';
+import { pickerChrome } from '../ui/picker';
 import { chip } from '../ui/chip';
 import { areaMarkName, locationPathParts, pathTitle, renderAreaChip } from '../ui/location-path';
 import { areaNameById } from '../ui/area';
@@ -39,6 +40,7 @@ export class HVEditorLocation extends LitElement {
     tokens,
     base,
     editorFields,
+    pickerChrome,
     chip,
     css`
       .inside-search {
@@ -198,7 +200,7 @@ export class HVEditorLocation extends LitElement {
       <span class="hv-label">${t('hv.field.location')}</span>
       ${this._location.render(
         {
-          triggerClass: `field-button ${this.value || this.areaValue || box ? '' : 'empty'}`,
+          triggerClass: `hv-field ${this.value || this.areaValue || box ? '' : 'empty'}`,
           testid: 'editor-location',
           title: box ? [parts.path, box.path].filter(Boolean).join(' · ') : pathTitle(parts),
           holderId: LOCATION_TREE_ID,

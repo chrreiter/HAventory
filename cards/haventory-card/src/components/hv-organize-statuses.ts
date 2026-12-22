@@ -6,6 +6,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
+import { selectChevron } from '../ui/select';
 import { chip } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { counted } from '../ui/plural';
@@ -23,15 +24,7 @@ import {
   statusLabel,
   statusList,
 } from '../ui/status';
-import {
-  errorText,
-  organizeTab,
-  renderFailure,
-  renderFooter,
-  renderToolbar,
-  reveal,
-  selectChevron,
-} from '../ui/organize-tab';
+import { errorText, organizeTab, renderFailure, renderFooter, renderToolbar, reveal } from '../ui/organize-tab';
 import { SliceWatch } from '../ui/slice-watch';
 import type { Store } from '../store/store';
 import type { StatusColorValue, StatusDefinition, StoreState } from '../store/types';
@@ -112,7 +105,7 @@ export class HVOrganizeStatuses extends LitElement {
         flex-wrap: wrap;
         gap: 8px;
       }
-      .status-name .control {
+      .status-name .hv-input {
         flex: 1 1 180px;
         width: auto;
       }
@@ -474,7 +467,7 @@ export class HVOrganizeStatuses extends LitElement {
           <span class="hv-sr-only">${t('hv.organize.statusName')}</span>
           <input
             id="org-status-label"
-            class="control"
+            class="hv-input"
             data-testid="status-label"
             placeholder=${t('hv.organize.statusNamePlaceholder')}
             .value=${this._statusLabel}
@@ -598,7 +591,7 @@ export class HVOrganizeStatuses extends LitElement {
               <span>${t('hv.organize.moveThoseItemsTo')}</span>
               <span class="hv-select">
                 <select
-                  class="control"
+                  class="hv-input"
                   data-testid="status-reassign"
                   .value=${this._reassignTarget}
                   @change=${(e: Event) => {

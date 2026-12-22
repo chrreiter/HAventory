@@ -707,7 +707,7 @@ the type checker, and `set` is the only way to change it, so no write can skip t
 | `keyboard.ts` | `onEscape()` for the surfaces where Escape means exactly "close", and the platform-correct save-shortcut label. |
 | `roving-list.ts` | A long list of rows as one tab stop: which row holds `tabindex="0"` after a redraw (`syncRovingTabindex`), and which row an Arrow, Home or End press moves to (`rovingTarget`). Used by the sidebar's three facet lists and by `hv-location-tree`, which also passes a `Disclosure` so Right and Left work the twisties and step out to a parent. |
 | `day-offsets.ts` | The quick jumps a forward date is set by: three presets, the "+X days" box, and the rule that an empty box means no date rather than the last one. Drawn by the check-out popover and the editor's inspection field. |
-| `picker.ts` | A trigger and the box it opens, drawn into the host's own template: the `aria-expanded` / `aria-controls` pair, the holder that stays in the tree while its contents come and go, a `disabled` trigger for a box with nothing in it, and an `onClose` hook for a host keeping a filter inside. |
+| `picker.ts` | A trigger and the box it opens, drawn into the host's own template: the `aria-expanded` / `aria-controls` pair, the holder that stays in the tree while its contents come and go, a `disabled` trigger for a box with nothing in it, and an `onClose` hook for a host keeping a filter inside. `pickerChrome` draws the trigger as a field and the box under it. |
 | `location-picker.ts` | `Picker` around `hv-location-tree`: the same trigger and holder, plus closing on a pick, with `keepOpenOnSelect` for a surface that picks a set. |
 | `attachments.ts` | The photo figure, the document row and the lightbox host the item editor and the detail sheet share, in particular the one answer both give to a reference whose file the backend does not have. |
 | `plural.ts` | Count agreement for every count string in the card. |
@@ -719,7 +719,8 @@ the type checker, and `set` is the only way to change it, so no write can skip t
 | `filter-chrome.ts` | The search box, applied-filter chips, filter panel and the head and commit rows a staged panel needs. |
 | `row-chrome.ts` | What a row of items is made of, shared by `hv-list-row` and `hv-data-table`. |
 | `row-window.ts` | `RowWindow`: which rows of a long list are in the DOM, the spacers that stand in for the rest, and how far down the rows the viewport reaches. |
-| `browse-row.ts` | The metrics of a browse row, shared by `hv-location-tree` and the full view's facet lists so a name starts at the same inset in both. |
+| `browse-row.ts` | A browse row's metrics, check slot and count, shared by `hv-location-tree`, the full view's facet lists and every picker's list, so a name starts at the same inset in all of them. |
+| `select.ts` | `selectChevron()`, the chevron drawn over a native select in `base`'s `.hv-select` wrapper. |
 | `discard.ts` | `discardPrompt()`, the one question asked before typed edits are thrown away. |
 | `editor-error.ts` | What an open editor says about a save that did not land. |
 | `organize-tab.ts` | What the organize dialog's three tab elements share: the toolbar, row, inline disclosure and its commit row, guard, rewrite progress and touch sheet, and their styles. |

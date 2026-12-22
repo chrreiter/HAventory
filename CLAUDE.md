@@ -140,6 +140,15 @@ sudo) rather than running the gate through the Windows one.
   context through `extra=`. It is folded into the message text because HA's formatter drops
   everything else. `%`-args are safe beside it. No `domain` field (the logger name carries
   it), and no reserved `LogRecord` keys: `item_name`, not `name`.
+- **The card reuses its shared definitions**: before writing CSS or markup for a button, field,
+  select, picker, chip, list row, count or dialog, find the one that exists. The role table
+  above `base` in `cards/haventory-card/src/ui/tokens.ts` names the class for each control, and
+  [`docs/frontend_architecture.md`](docs/frontend_architecture.md) → "Shared UI layer" lists the
+  modules beside it. A component's own `css` only places things (grid, gap, width); it does not
+  restate a control's height, padding, font, border or colour. Where nothing fits, add a named
+  variant to the shared definition, or move the rule into `src/ui/` once a second component
+  needs it. A comment saying "same as" another component marks a copy that should be shared.
+  Helpers follow the same rule: search `src/ui/` and `src/store/` before writing one.
 - **User-facing text is never a literal**: [`CONTRIBUTING.md`](CONTRIBUTING.md) →
   "Conventions" and "Adding a language" carry the rule and the shape.
 - **Comments encode constraints, not history, and stay short**: a docstring is one summary
