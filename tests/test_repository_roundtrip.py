@@ -102,7 +102,7 @@ def test_a_custom_status_survives_load_export_load() -> None:
     reloaded = Repository.from_state(repo.export_state())
 
     assert "lent_out" in reloaded.status_slugs()
-    assert [i.status for i in reloaded._items_by_id.values()] == ["lent_out"]
+    assert [i.status for i in reloaded.iter_items()] == ["lent_out"]
 
 
 def test_a_loaded_repository_still_emits_its_statuses() -> None:

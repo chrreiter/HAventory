@@ -382,7 +382,7 @@ def test_has_corruption_covers_every_kind(report: LoadReport, expected: bool) ->
 
 
 def test_a_reload_leaves_exactly_what_a_fresh_repository_holds() -> None:
-    """``__init__`` and the reset share one field list, so neither can drift."""
+    """A load starts from an empty index, so nothing of the old content survives in one."""
 
     used = Repository()
     where = used.create_location(name="Garage")
@@ -390,7 +390,9 @@ def test_a_reload_leaves_exactly_what_a_fresh_repository_holds() -> None:
 
     used.load_state({"schema_version": CURRENT_SCHEMA_VERSION, "locations": {}, "items": {}})
 
-    assert vars(used) == vars(Repository())
+    fresh = Repository()
+    assert vars(used._index) == vars(fresh._index)
+    assert used.last_load_report == fresh.last_load_report
 
 
 #: Marks a key a case wants absent, as opposed to set to something unreadable.

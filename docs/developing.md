@@ -91,7 +91,8 @@ In `custom_components/haventory/`. Each file's docstring states its own constrai
 | `ops.py` | One function per write, and `commit`, the only way from a surface to the repository |
 | `events.py`, `subscriptions.py` | What is announced; who receives it |
 | `serialization.py` | One serializer per entity, for both surfaces |
-| `repository.py` | The inventory in memory, with its indexes |
+| `repository.py` | The inventory in memory: every write and what it refuses |
+| `inventory_index.py`, `repository_reads.py`, `repository_load.py` | Its parts: the records and their indexes, the reads, reading a stored payload |
 | `pagination.py`, `load_report.py` | Cursors; what a load could not read |
 | `models.py`, `item_functions.py` | The stored shapes; check-outs, inspections and reminders. No I/O |
 | `validation.py`, `item_writes.py`, `query.py` | Field checks and caps; create and update rules; filters and sorting |
