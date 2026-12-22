@@ -387,7 +387,7 @@ class Item:
 
     def search_text(self) -> str:
         """The folded text ``q`` matches against, memoized: name, description, category, path,
-        container names, tags and notes.
+        container names, tags, custom field values and notes. Area names are not on the item.
         """
 
         cached = self._search_text
@@ -401,6 +401,7 @@ class Item:
                         self.location_path.display_path or "",
                         " ".join(ref.name for ref in self.container_path),
                         " ".join(self.tags),
+                        *(str(v) for v in self.custom_fields.values() if not isinstance(v, bool)),
                         *(entry.note or "" for entry in self.checkouts),
                         *(entry.note or "" for entry in self.inspections),
                         *(entry.note or "" for entry in self.reminders),

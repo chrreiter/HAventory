@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import date
 from functools import partial
 from typing import Any, Final, Literal, TypedDict, get_args, get_type_hints
@@ -165,11 +165,19 @@ def validate_sort(sort: object) -> None:
         raise ValidationError("sort.order must be 'asc' or 'desc'")
 
 
-def _item_matches_q(item: Item, query_words: Sequence[str]) -> bool:
-    """Every query word appears somewhere in the item's searchable text."""
+def _query_words(q: str) -> list[str]:
+    """The folded words of a search. A tag is shown with a ``#`` it is not stored with."""
+
+    return [word.lstrip("#") or word for word in normalize_text_for_sort(q).split()]
+
+
+def _item_matches_q(item: Item, query_words: Mapping[str, Collection[str]]) -> bool:
+    """Every query word appears in the item's searchable text, or its area's name does: each word
+    comes with the ids of the items in an area so named.
+    """
 
     text = item.search_text()
-    return all(word in text for word in query_words)
+    return all(word in text or str(item.id) in in_area for word, in_area in query_words.items())
 
 
 def item_is_low_stock(item: Item) -> bool:
@@ -294,7 +302,11 @@ def _relation_predicates(flt: ItemFilter) -> list[Callable[[Item], bool]]:
 
 
 def _filter_predicates(
-    flt: ItemFilter, *, known_statuses: Collection[str], today: date
+    flt: ItemFilter,
+    *,
+    known_statuses: Collection[str],
+    today: date,
+    ids_in_area_named: Callable[[str], Collection[str]],
 ) -> list[Callable[[Item], bool]]:
     """One test per filter key, built once per query so bad values raise early. ``q`` runs last
     as the costliest.
@@ -302,7 +314,6 @@ def _filter_predicates(
 
     predicates: list[Callable[[Item], bool]] = []
 
-    q = (flt.get("q") or "").strip()
     tags_any = selected_tags(flt, "tags_any")
     if tags_any:
         predicates.append(lambda item: any(tag in item.tags for tag in tags_any))
@@ -351,7 +362,7 @@ def _filter_predicates(
             raise ValidationError(f"{key} must be an ISO-8601 UTC timestamp with 'Z'")
         predicates.append(partial(_beyond_bound, read=read_ts, bound=bound, after=after))
 
-    query_words = normalize_text_for_sort(q).split()
+    query_words = {word: ids_in_area_named(word) for word in _query_words(flt.get("q") or "")}
     if query_words:
         predicates.append(partial(_item_matches_q, query_words=query_words))
     return predicates
@@ -363,14 +374,17 @@ def filter_items(
     *,
     today: date,
     known_statuses: Collection[str] = ITEM_STATUSES,
+    ids_in_area_named: Callable[[str], Collection[str]] = lambda _word: (),
 ) -> list[Item]:
     """Keep the items every key of ``flt`` accepts. ``today`` is the day date flags measure
-    against.
+    against; ``ids_in_area_named`` gives the items in an area whose name holds a folded word.
     """
 
     if not flt:
         return list(items)
-    predicates = _filter_predicates(flt, known_statuses=known_statuses, today=today)
+    predicates = _filter_predicates(
+        flt, known_statuses=known_statuses, today=today, ids_in_area_named=ids_in_area_named
+    )
     return [item for item in items if all(passes(item) for passes in predicates)]
 
 

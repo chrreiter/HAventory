@@ -388,3 +388,30 @@ async def test_area_item_counts_list_each_area_that_holds_an_item_directly(
     }
     refused = await ws.send("haventory/area/item_counts", filter={"bogus": 1})
     assert refused["error"]["code"] == "validation_error"
+
+
+async def test_a_search_finds_what_is_in_an_area_by_its_name(
+    hass: HomeAssistant, setup_entry, ws_connect, add_areas
+) -> None:
+    """The name is Home Assistant's, so a rename there counts at once."""
+
+    await setup_entry()
+    ws = await ws_connect()
+    area_id = add_areas("Küche")["Küche"]
+    cupboard = await _create(ws, "haventory/location/create", name="Cupboard", area_id=area_id)
+    await _create(ws, "haventory/item/create", name="Plate", location_id=cupboard["id"])
+    box = await _create(ws, "haventory/item/create", name="Box", area_id=area_id)
+    await _create(ws, "haventory/item/create", name="Fork", container_id=box["id"])
+    await _create(ws, "haventory/item/create", name="Kitchen paper")
+
+    async def found(q: str) -> list[str]:
+        by_name = {"field": "name", "order": "asc"}
+        page = await _create(ws, "haventory/item/list", filter={"q": q}, sort=by_name)
+        return [item["name"] for item in page["items"]]
+
+    assert await found("kuche") == ["Box", "Fork", "Plate"]
+    assert await found("kuche fork") == ["Fork"]
+
+    ar.async_get(hass).async_update(area_id, name="Kitchen")
+    assert await found("kuche") == []
+    assert await found("kitchen") == ["Box", "Fork", "Kitchen paper", "Plate"]

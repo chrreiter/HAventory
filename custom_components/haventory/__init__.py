@@ -7,6 +7,7 @@ outlive an entry. The steps in `async_setup_entry` depend on the ones before the
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -48,6 +49,7 @@ from .repair_issues import (
 )
 from .repository import Repository
 from .runtime import HAventoryConfigEntry, HAventoryRuntime, find_runtime
+from .serialization import area_names
 from .storage import (
     CURRENT_SCHEMA_VERSION,
     STORAGE_KEY,
@@ -175,6 +177,7 @@ async def _async_load_repository(
         )
         raise ConfigEntryNotReady("storage load failed") from exc
     repository = Repository.from_state(payload)
+    repository.area_names = partial(area_names, hass)
     load_report = repository.last_load_report
     if load_report.has_corruption:
         allowed = lossy_load_allowed(entry)
