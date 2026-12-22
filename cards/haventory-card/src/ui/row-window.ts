@@ -28,7 +28,7 @@ const OVERSCAN_MAX_PX = 560;
  * The viewport assumed when the scroller has no height (jsdom, undisplayed host), so a test sees a screenful of
  * rows.
  */
-export const FALLBACK_VIEWPORT_PX = 1000;
+const FALLBACK_VIEWPORT_PX = 1000;
 
 /** Prefix sums over a fixed-length array, each update and query in O(log n). */
 class Fenwick {

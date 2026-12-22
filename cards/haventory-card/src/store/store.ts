@@ -39,7 +39,7 @@ import { combineSlices } from './slice';
 import type { Observable } from './slice';
 
 /** Matches a picker lists for a search: enough to find a box, few enough to scan. */
-export const ITEM_SEARCH_LIMIT = 8;
+const ITEM_SEARCH_LIMIT = 8;
 
 export interface StoreOptions {
   /** Base backoff for the re-subscribe ladder; set to 0 in tests. */

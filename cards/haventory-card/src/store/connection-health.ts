@@ -13,7 +13,7 @@ const CONNECTION_LOST_THRESHOLD = 2;
  */
 const CONNECTION_LOST_GRACE_MS = 4_500;
 
-export const NO_DEGRADATION: DegradedState = {
+const NO_DEGRADATION: DegradedState = {
   connectionLost: false,
   reloading: false,
   liveUpdates: 'live',

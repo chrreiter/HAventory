@@ -92,13 +92,13 @@ const COLUMN_TABLE_SIZE = Object.fromEntries(COLUMN_DEFS.map((c) => [c.key, c.ta
  * The name track. Its 250px floor outranks the flexible columns and holds ~35 characters beside the chip (~31
  * with a thumbnail); longer names wrap. Surplus goes to Location and Tags.
  */
-export const NAME_COLUMN_SIZE = 'minmax(250px, 2fr)';
+const NAME_COLUMN_SIZE = 'minmax(250px, 2fr)';
 
 /**
  * The name track without Location or Tags: a length ceiling so Qty and Status do not drift to the far end. Not
  * used beside them, since a bounded track grows before `fr` tracks.
  */
-export const NAME_COLUMN_SIZE_CAPPED = 'minmax(250px, 360px)';
+const NAME_COLUMN_SIZE_CAPPED = 'minmax(250px, 360px)';
 
 /** The columns that have a use for surplus width, which the name leaves to them. */
 const SURPLUS_COLUMNS: readonly ColumnKey[] = ['location', 'tags'];
@@ -107,7 +107,7 @@ const SURPLUS_COLUMNS: readonly ColumnKey[] = ['location', 'tags'];
 export const SELECT_COLUMN_WIDTH = '40px';
 
 /** Fits two 26px quantity buttons, a 30px Edit and the 34px menu; narrower squashes the circles. */
-export const ACTIONS_COLUMN_WIDTH = '140px';
+const ACTIONS_COLUMN_WIDTH = '140px';
 
 export function tableTemplateFor(columns: ColumnKey[], opts: { selectable: boolean }): string {
   const shown = normalizeColumns(columns);
