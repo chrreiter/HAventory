@@ -230,7 +230,7 @@ export class HVEditorDates extends LitElement {
       <label class="hv-label ${disabled ? 'muted' : ''}" for=${`${id}-${row.key}`}>${t('hv.field.note')}</label>
       <input
         id=${`${id}-${row.key}`}
-        class="hv-input"
+        class="hv-input note"
         type="text"
         maxlength=${NOTE_MAX_LENGTH}
         placeholder=${t(`hv.editor.notePlaceholder.${kind}`)}

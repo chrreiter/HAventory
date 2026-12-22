@@ -19,7 +19,8 @@ export const editorFields = css`
     -webkit-text-fill-color: var(--hv-text-tertiary);
     cursor: not-allowed;
   }
-  .invalid .hv-input,
+  /* A note takes any text, so it is never the field at fault. */
+  .invalid .hv-input:not(.note),
   .invalid .hv-field {
     border-color: var(--hv-error);
   }
