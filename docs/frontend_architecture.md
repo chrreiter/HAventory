@@ -239,6 +239,7 @@ cannot tell whether an item still matches, so it reads the list again.
 Mount with `mountComponent`, or `mountHost` for a container, read by `data-testid` with `q` and
 `all`, and `settle` before asserting. All of them come from `src/test.utils.ts`, as does
 `makeMockHass()`, an in-memory backend that throws on a command it does not know.
+`src/test.card-shell.ts` mounts the card shell for the `hv-card-shell.*.test.ts` files.
 
 jsdom has no layout and no styles inside a shadow root. Assert the attribute a rule keys on,
 read a stylesheet with `componentCss`, set a width with `stubElementWidth`, and give a

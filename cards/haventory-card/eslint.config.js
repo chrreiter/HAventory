@@ -55,7 +55,7 @@ export default [
   },
 
   {
-    files: ['src/**/*.test.ts', 'src/test.utils.ts', 'src/test.setup.ts'],
+    files: ['src/**/*.test.ts', 'src/test.*.ts'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       // Tests read private state and build partial payloads through `any`, as above.
