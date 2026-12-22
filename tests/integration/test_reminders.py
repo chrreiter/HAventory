@@ -266,7 +266,8 @@ async def test_a_bumped_month_end_series_keeps_its_day_across_a_reload(
 
     await hass.async_block_till_done()
     stored = hass_storage[STORAGE_KEY]["data"]["items"][item_id]
-    assert (stored["reminder_date"], stored["reminder_anchor"]) == ("2026-09-30", "2026-08-31")
+    (saved,) = stored["reminders"]
+    assert (saved["date"], saved["anchor"]) == ("2026-09-30", "2026-08-31")
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
@@ -356,7 +357,7 @@ async def test_bump_names_a_stored_anchor_it_cannot_read(setup_entry, ws_connect
         {"name": "HVAC filter", "reminder_date": "2026-09-01", "reminder_interval": MONTHLY}
     )
     stored = {**copy.deepcopy(repo.export_state()), "schema_version": CURRENT_SCHEMA_VERSION}
-    stored["items"][str(item.id)]["reminder_date"] = "next week"
+    stored["items"][str(item.id)]["reminders"][0]["date"] = "next week"
     await setup_entry(stored=stored)
     ws = await ws_connect()
 

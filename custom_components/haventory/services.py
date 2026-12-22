@@ -24,6 +24,13 @@ LOGGER = context_logger(__name__)
 
 _SCALAR = vol.Any(str, int, float, bool)
 
+# Permissive inside on purpose: the `parse_*` readers name what is wrong with an entry.
+_FUNCTION_LISTS: dict[Any, Any] = {
+    vol.Optional("checkouts"): vol.Any([dict], None),
+    vol.Optional("inspections"): vol.Any([dict], None),
+    vol.Optional("reminders"): vol.Any([dict], None),
+}
+
 # Separate from `ws.py`'s schemas on purpose: these type each field for HA's
 # service form. `test_both_surfaces_take_every_item_write_field` keeps them in step.
 SCHEMA_ITEM_CREATE = vol.Schema(
@@ -32,7 +39,8 @@ SCHEMA_ITEM_CREATE = vol.Schema(
         vol.Optional("description"): vol.Any(str, None),
         vol.Optional("quantity", default=1): int,
         vol.Optional("status"): str,
-        vol.Optional("checked_out", default=False): bool,
+        **_FUNCTION_LISTS,
+        vol.Optional("checked_out"): bool,
         vol.Optional("due_date"): str,
         vol.Optional("checkout_note"): vol.Any(str, None),
         vol.Optional("inspection_date"): str,
@@ -60,6 +68,7 @@ SCHEMA_ITEM_UPDATE = vol.Schema(
         vol.Optional("description"): vol.Any(str, None),
         vol.Optional("quantity"): int,
         vol.Optional("status"): str,
+        **_FUNCTION_LISTS,
         vol.Optional("checked_out"): bool,
         vol.Optional("due_date"): vol.Any(str, None),
         vol.Optional("checkout_note"): vol.Any(str, None),
@@ -118,6 +127,7 @@ SCHEMA_ITEM_SET_QTY = vol.Schema(
 SCHEMA_ITEM_CHECK_OUT = vol.Schema(
     {
         vol.Required("item_id"): str,
+        vol.Optional("quantity"): int,
         vol.Optional("due_date"): vol.Any(str, None),
         vol.Optional("checkout_note"): vol.Any(str, None),
         vol.Optional("expected_version"): int,
@@ -125,11 +135,19 @@ SCHEMA_ITEM_CHECK_OUT = vol.Schema(
 )
 
 SCHEMA_ITEM_CHECK_IN = vol.Schema(
-    {vol.Required("item_id"): str, vol.Optional("expected_version"): int}
+    {
+        vol.Required("item_id"): str,
+        vol.Optional("checkout_id"): str,
+        vol.Optional("expected_version"): int,
+    }
 )
 
 SCHEMA_REMINDER_BUMP = vol.Schema(
-    {vol.Required("item_id"): str, vol.Optional("expected_version"): int}
+    {
+        vol.Required("item_id"): str,
+        vol.Optional("reminder_id"): str,
+        vol.Optional("expected_version"): int,
+    }
 )
 
 SCHEMA_LOCATION_CREATE = vol.Schema(
@@ -161,9 +179,9 @@ _CONTEXT_FIELDS: dict[str, tuple[str, ...]] = {
     "item_move": ("item_id", "location_id", "area_id", "container_id"),
     "item_adjust_quantity": ("item_id", "delta"),
     "item_set_quantity": ("item_id", "quantity"),
-    "item_check_out": ("item_id", "due_date"),
-    "item_check_in": ("item_id",),
-    "reminder_bump": ("item_id",),
+    "item_check_out": ("item_id", "quantity", "due_date"),
+    "item_check_in": ("item_id", "checkout_id"),
+    "reminder_bump": ("item_id", "reminder_id"),
     "location_create": ("location_name",),
     "location_update": ("location_id",),
     "location_delete": ("location_id",),

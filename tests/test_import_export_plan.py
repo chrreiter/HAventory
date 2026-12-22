@@ -168,7 +168,8 @@ def test_a_round_trip_into_an_empty_repository_reproduces_everything(stamp: int)
     ids = _seed(source)
     doc = _export(source) | {"schema_version": stamp}
     hammer = _by_id(doc, ids["hammer"])
-    assert (hammer["reminder_date"], hammer["reminder_anchor"]) == ("2026-09-30", "2026-08-31")
+    (reminder,) = hammer["reminders"]
+    assert (reminder["date"], reminder["anchor"]) == ("2026-09-30", "2026-08-31")
 
     target = Repository()
     report, payload = _plan(target, doc)
@@ -259,12 +260,11 @@ def _plain_repo(*, reminder: bool = False) -> Repository:
     ("dropped", "reminder"),
     [
         (("status",), False),
-        (("reminder_date", "reminder_interval"), False),
-        (("reminder_anchor",), True),
+        (("checkouts", "inspections", "reminders"), False),
         (("attachments",), False),
         (("statuses",), False),
     ],
-    ids=["status", "reminders", "anchor", "attachments", "statuses_section"],
+    ids=["status", "functions", "attachments", "statuses_section"],
 )
 def test_a_document_written_before_a_field_existed_compares_unchanged(
     dropped: tuple[str, ...], reminder: bool
@@ -700,6 +700,148 @@ def test_a_legacy_over_cap_item_round_trips_through_export_and_import() -> None:
     assert restored.description == "d" * (DESCRIPTION_MAX_LENGTH + 500)
     assert len(restored.tags) == TAGS_MAX_COUNT + 5
     assert restored.custom_fields["note"] == "v" * (CUSTOM_FIELD_VALUE_MAX_LENGTH + 200)
+
+
+# ---- check-outs, inspections and reminders -------------------------------------------
+
+
+def _with_several(repo: Repository) -> str:
+    item = repo.create_item(
+        {
+            "name": "Drill",
+            "quantity": 5,
+            "checkouts": [
+                {"quantity": 2, "due_date": "2027-02-01", "note": "Tom"},
+                {"quantity": 1},
+            ],
+            "inspections": [{"date": "2027-04-01", "note": "TÜV"}, {"date": "2027-05-01"}],
+            "reminders": [
+                {"date": "2027-01-31", "interval": {"unit": "months", "count": 1}},
+                {"date": "2027-06-01", "note": "battery"},
+            ],
+        }
+    )
+    repo.bump_reminder(item.id, today=date(2027, 1, 31))
+    return str(item.id)
+
+
+def _functions(item: Any) -> tuple[Any, ...]:
+    return (item.checkouts, item.inspections, item.reminders)
+
+
+@pytest.mark.parametrize("policy", ["merge", "replace"])
+def test_an_export_of_several_entries_restores_them(policy: str) -> None:
+    source = Repository()
+    item_id = _with_several(source)
+    doc = _export(source)
+    wanted = _functions(source.get_item(item_id))
+
+    empty = Repository()
+    report, target = _plan(empty, doc, policy)
+    assert report["valid"] is True, report["errors"]
+    empty.load_state(target)
+    assert _functions(empty.get_item(item_id)) == wanted
+
+    # Over the same store it changes nothing; over an edited one the lists come back.
+    assert _plan(source, doc, policy)[0]["items"]["unchanged"] == [item_id]
+    source.check_in(item_id)
+    source.clear_reminder(item_id)
+    report, target = _plan(source, doc, policy)
+    assert report["items"]["update"] == [item_id]
+    source.load_state(target)
+    assert _functions(source.get_item(item_id)) == wanted
+
+
+#: An export from before the lists: one of each function, as flat fields.
+_FLAT = {
+    "quantity": 3,
+    "created_at": "2026-08-01T10:00:00Z",
+    "updated_at": "2026-08-01T10:00:00Z",
+    "version": 1,
+    "checked_out": True,
+    "due_date": "2027-02-01",
+    "checkout_note": " Tom ",
+    "inspection_date": "2027-04-01",
+    "inspection_note": None,
+    "reminder_date": "2027-02-28",
+    "reminder_anchor": "2026-12-31",
+    "reminder_interval": {"unit": "months", "count": 1},
+    "reminder_note": "oil",
+}
+
+
+@pytest.mark.parametrize("policy", ["merge", "replace"])
+def test_an_old_flat_export_imports_and_compares_unchanged_afterwards(policy: str) -> None:
+    doc = _doc([_item_doc(**_FLAT)], schema_version=5)
+    repo = Repository()
+
+    report, target = _plan(repo, doc, policy)
+    assert report["valid"] is True, report["errors"]
+    repo.load_state(target)
+
+    item = repo.get_item(doc["items"][0]["id"])
+    assert (item.quantity_out, item.due_date, item.checkout_note) == (3, "2027-02-01", "Tom")
+    assert (item.inspection_date, item.reminder_date, item.reminder_anchor) == (
+        "2027-04-01",
+        "2027-02-28",
+        "2026-12-31",
+    )
+    assert [str(entry[0].id) for entry in _functions(item)] == [str(item.id)] * 3
+    assert _plan(repo, doc, policy)[0]["items"]["unchanged"] == [str(item.id)]
+
+
+def test_a_flat_merge_keeps_the_single_entrys_id_and_the_notes_it_does_not_mention() -> None:
+    repo = Repository()
+    item = repo.create_item(
+        {
+            "name": "Ghost",
+            "quantity": 1,
+            "checkouts": [{"note": "Tom"}],
+            "inspections": [{"date": "2027-04-01", "note": "TÜV"}],
+        }
+    )
+    row = _item_doc(
+        id=str(item.id), checked_out=True, due_date="2027-02-01", inspection_date="2027-05-01"
+    )
+
+    report, target = _plan(repo, _doc([row], schema_version=5), "merge")
+    assert report["valid"] is True, report["errors"]
+    repo.load_state(target)
+
+    merged = repo.get_item(item.id)
+    (checkout,), (inspection,) = merged.checkouts, merged.inspections
+    assert (checkout.id, inspection.id) == (item.checkouts[0].id, item.inspections[0].id)
+    assert (checkout.due_date, checkout.note) == ("2027-02-01", "Tom")
+    assert (inspection.date, inspection.note) == ("2027-05-01", "TÜV")
+
+
+def test_a_flat_merge_that_names_no_quantity_checks_out_the_whole_stored_one() -> None:
+    repo = Repository()
+    item = repo.create_item({"name": "Ghost", "quantity": 5})
+    row = _item_doc(id=str(item.id), checked_out=True)
+    row.pop("quantity", None)
+
+    _report, target = _plan(repo, _doc([row], schema_version=5), "merge")
+    repo.load_state(target)
+
+    assert repo.get_item(item.id).quantity_out == item.quantity
+
+
+@pytest.mark.parametrize(
+    ("overrides", "path"),
+    [
+        ({"checkouts": {}}, "items[0].checkouts"),
+        ({"checkouts": [{"quantity": 0}]}, "items[0].checkouts[0]"),
+        ({"inspections": [{"note": "no date"}]}, "items[0].inspections[0]"),
+        ({"reminders": [{"date": "2027-01-01", "anchor": "2027-02-01"}]}, "items[0].reminders[0]"),
+        ({"reminders": [{"id": NEW_ID, "date": "2027-01-01"}] * 2}, "items[0].reminders"),
+    ],
+)
+def test_a_bad_entry_of_a_list_refuses_the_document_naming_it(overrides: dict, path: str) -> None:
+    report, target = _plan(Repository(), _doc([_item_doc(**overrides)]))
+
+    assert target is None
+    assert _only_error(report)[0] == path
 
 
 # ---- name-collision warnings --------------------------------------------------------

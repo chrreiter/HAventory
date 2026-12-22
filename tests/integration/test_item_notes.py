@@ -189,13 +189,14 @@ async def test_check_out_takes_a_note_and_a_bulk_check_out_gives_it_to_every_row
 ) -> None:
     await setup_entry()
     ws = await ws_connect()
-    first = await _create(ws)
+    first = await _create(ws, quantity=2)
     second = await _create(ws)
 
     single = (
         await ws.send(
             "haventory/item/check_out",
             item_id=first["id"],
+            quantity=1,
             due_date="2026-12-31",
             checkout_note=" an Tom ",
         )
@@ -220,13 +221,12 @@ async def test_check_out_takes_a_note_and_a_bulk_check_out_gives_it_to_every_row
     assert bulk["result"]["results"]["a"]["success"] is True
     for item_id in (first["id"], second["id"]):
         fetched = (await ws.send("haventory/item/get", item_id=item_id))["result"]
-        assert fetched["checkout_note"] == "Werkstatt"
-    # A check-out names the whole check-out: one without a note leaves none, also on an item
-    # that is already out.
+        assert "Werkstatt" in [entry["note"] for entry in fetched["checkouts"]]
+    # Nothing of either is left, so a second check-out leaves the first one's note alone.
+    again = await ws.send("haventory/item/check_out", item_id=first["id"])
+    assert again["error"]["translation_key"] == "checkout_none_left"
     plain = (await ws.send("haventory/item/check_out", item_id=(await _create(ws))["id"]))["result"]
-    again = (await ws.send("haventory/item/check_out", item_id=first["id"]))["result"]
     assert plain["checkout_note"] is None
-    assert again["checkout_note"] is None
 
 
 async def test_a_reminder_set_names_the_whole_reminder_and_a_bump_keeps_its_note(
@@ -368,7 +368,9 @@ async def test_import_restores_notes_and_an_export_without_any_still_imports(
     ] == "an Tom"
     assert (await ws.send("haventory/item/get", item_id=old))["result"]["checkout_note"] is None
     exported = (await ws.send("haventory/export"))["result"]
-    assert all(set(NOTE_FIELDS) <= set(row) for row in exported["items"])
+    assert {
+        row["name"]: [entry["note"] for entry in row["checkouts"]] for row in exported["items"]
+    } == {"Bohrer": ["an Tom"], "Altes Format": [None]}
 
 
 @pytest.mark.parametrize(

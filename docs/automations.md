@@ -13,7 +13,7 @@ The HAventory device under **Settings → Devices & services** carries:
 |---|---|---|
 | Item count | `sensor.haventory_item_count` | every item |
 | Low stock count | `sensor.haventory_low_stock_count` | items at or below their low-stock threshold |
-| Checked out count | `sensor.haventory_checked_out_count` | items checked out and not yet back |
+| Checked out count | `sensor.haventory_checked_out_count` | items with anything checked out and not yet back |
 | Checked out overdue count | `sensor.haventory_checked_out_overdue_count` | checked-out items whose due date has passed |
 | Checked out due count | `sensor.haventory_checked_out_due_count` | checked-out items due today or earlier |
 | Inspection overdue count | `sensor.haventory_inspection_overdue_count` | items whose inspection date has passed |
@@ -22,6 +22,9 @@ The HAventory device under **Settings → Devices & services** carries:
 
 The ids are the ones Home Assistant normally generates. If you renamed the device or an
 entity, check yours under **Settings → Entities**.
+
+These count items, not units or entries: an item with three check-outs counts once, and is
+overdue or due when its soonest date is.
 
 *Due* includes today and *overdue* does not, here and everywhere else in HAventory. The four
 date-based counts also change at midnight, so *Checked out overdue count* can grow overnight
@@ -37,11 +40,15 @@ Home Assistant is set to, and rolls over at its midnight.
 
 | Event | Where the date comes from |
 |---|---|
-| *Ladder due back* | the due date of a checked-out item |
-| *Extinguisher inspection* | an item's next inspection date |
-| *HVAC filter reminder* | an item's [reminder](#reminders), and every repeat of it |
+| *Ladder due back* | the due date of a check-out |
+| *Extinguisher inspection* | an inspection date |
+| *HVAC filter reminder* | a [reminder](#reminders), and every repeat of it |
 
-An item whose check-out, inspection or reminder has a note shows it after the name:
+Each check-out, inspection and reminder of an item has its own event. A check-out of only
+part of the quantity leads with how many: *2 × Ladder due back*. A check-out without a due
+date has no event.
+
+A check-out, inspection or reminder with a note shows it after the name:
 *Ladder due back: lent to Tom*, *Extinguisher inspection: DGUV V3*, *HVAC filter reminder:
 yearly maintenance*. Without a note the title is as above.
 
@@ -83,7 +90,10 @@ Add `offset: "-48:0:0"` to the trigger to be told two days ahead instead.
 
 - `haventory_item_changed`, with `action` one of `created`, `updated`, `moved`,
   `quantity_changed`, `checked_out`, `checked_in`, `deleted`. The data also carries
-  `item_id`, `name`, `quantity`, `location_id`, `location_path`, `effective_area_id` and `version`.
+  `item_id`, `name`, `quantity`, `checked_out_quantity`, `location_id`, `location_path`,
+  `effective_area_id` and `version`. `checked_out_quantity` is how many are out afterwards, so a
+  `checked_in` with a number above 0 is a partial return. Writing `checkouts` or the flat fields
+  with `haventory.item_update` fires `updated`, not `checked_out` or `checked_in`.
   `location_path` is the path as one line of text (`Garage / Shelf A`), ready for a
   notification; the WebSocket item carries it as an object with the ids beside the names.
   Linking two items fires `updated` for each. An item that only moved because the box it
@@ -146,9 +156,9 @@ the same way an edit in the card does.
 | `haventory.item_move` | `item_id` | Moves an item to `location_id`, straight into the area `area_id`, or inside the item `container_id`, or out of every place if all three are left out. |
 | `haventory.item_adjust_quantity` | `item_id`, `delta` | Adds `delta` to the quantity (negative to take away). |
 | `haventory.item_set_quantity` | `item_id`, `quantity` | Sets the quantity. |
-| `haventory.item_check_out` | `item_id` | Checks an item out, until `due_date` if given. `checkout_note` says who has it. |
-| `haventory.item_check_in` | `item_id` | Marks it back. |
-| `haventory.reminder_bump` | `item_id` | Marks the item's reminder done. See [Reminders](#reminders). |
+| `haventory.item_check_out` | `item_id` | Adds a check-out of `quantity`, or of everything not yet out, until `due_date` if given. `checkout_note` says who has it. |
+| `haventory.item_check_in` | `item_id` | Marks the check-out `checkout_id` back, or all of them. |
+| `haventory.reminder_bump` | `item_id` | Marks the reminder `reminder_id`, or the soonest, done. See [Reminders](#reminders). |
 | `haventory.location_create` | `name` | Creates a location, inside `parent_id` if given. |
 | `haventory.location_update` | `location_id` | Renames it (`name`) or moves it inside another location (`parent_id`). |
 | `haventory.location_delete` | `location_id` | Deletes a location that holds no items and no other locations. |
@@ -197,6 +207,41 @@ script:
           location_id: "8a11…"
 ```
 
+`haventory.item_create` and `haventory.item_update` also take `checkouts`, `inspections`
+and `reminders`, each the whole list ([shapes](data_shapes.md#input-shapes)).
+
+`item_check_out` fails when everything is already out or the quantity is 0. To move the due
+date of an item that is out, use `item_update` with `due_date`.
+
+Lend two of an item, and take the same two back later. The answer lists the check-outs with
+their ids:
+
+```yaml
+script:
+  lend_two_chairs:
+    sequence:
+      - action: haventory.item_check_out
+        data:
+          item_id: "0f2c…"
+          quantity: 2
+          checkout_note: lent to Tom
+        response_variable: lent
+      - action: persistent_notification.create
+        data:
+          message: >-
+            Check-out id:
+            {{ (lent.item.checkouts | selectattr('note', 'eq', 'lent to Tom') | first).id }}
+  chairs_are_back:
+    fields:
+      checkout_id:
+        required: true
+    sequence:
+      - action: haventory.item_check_in
+        data:
+          item_id: "0f2c…"
+          checkout_id: "{{ checkout_id }}"
+```
+
 Every action answers with the item or location as it stands after the change, so a script
 can pick it up with `response_variable` and use it in the next step, as the
 [reminder example](#reminders) below does. The response shapes are in
@@ -240,10 +285,15 @@ automation:
           message: "Next filter change: {{ bumped.item.reminder_date }}"
 ```
 
-To set or clear a reminder from an automation, write the fields with
-`haventory.item_create` or `haventory.item_update`. `reminder_date: null` clears the
-reminder, and `reminder_interval: null` makes it a one-off. `reminder_note` says what is
-due; clearing the reminder takes the note with it.
+An item can have several reminders, and several inspections. `reminder_bump` without
+`reminder_id` marks the soonest one, and `reminder_date` on the item is the soonest one's
+date, which after a bump can belong to another reminder.
+
+To set or clear the reminder of an item that has at most one, write the fields with
+`haventory.item_create` or `haventory.item_update`. `reminder_date: null` together with
+`reminder_interval: null` clears the reminder, and `reminder_interval: null` alone makes it a
+one-off. `reminder_note` says what is due; clearing the reminder takes the note with it. An
+item with several takes the whole `reminders` list instead.
 
 ```yaml
       - action: haventory.item_update

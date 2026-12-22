@@ -16,7 +16,7 @@ import pytest
 import voluptuous as vol
 import yaml
 from custom_components.haventory import services as services_mod
-from custom_components.haventory.const import DOMAIN
+from custom_components.haventory.const import DOMAIN, EVENT_ITEM_CHANGED
 from custom_components.haventory.exceptions import NotFoundError, StorageError, ValidationError
 from custom_components.haventory.repository import Repository
 from custom_components.haventory.runtime import find_runtime
@@ -27,7 +27,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import translation
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
 
 DUE_DATE = "2030-01-01"
 
@@ -351,6 +351,43 @@ async def test_reminders_are_reachable_from_an_automation(hass: HomeAssistant, s
         return_response=True,
     )
     assert cleared["item"]["reminder_date"] is None
+
+
+async def test_an_automation_lends_part_of_an_item_and_works_one_entry_at_a_time(
+    hass: HomeAssistant, setup_entry, call_service
+) -> None:
+    await setup_entry()
+    events = async_capture_events(hass, EVENT_ITEM_CHANGED)
+    monthly = {"unit": "months", "count": 1}
+
+    created = await call_service(
+        "item_create",
+        name="Drill",
+        quantity=3,
+        reminders=[
+            {"date": "2099-01-01", "interval": monthly},
+            {"date": "2099-02-01", "interval": monthly},
+        ],
+    )
+    item_id = created["item"]["id"]
+
+    await call_service("item_check_out", item_id=item_id, quantity=1, checkout_note="Tom")
+    lent = (await call_service("item_check_out", item_id=item_id, checkout_note="Anna"))["item"]
+    assert [(c["quantity"], c["note"]) for c in lent["checkouts"]] == [(1, "Tom"), (2, "Anna")]
+
+    first = lent["checkouts"][0]["id"]
+    back = (await call_service("item_check_in", item_id=item_id, checkout_id=first))["item"]
+    assert [c["note"] for c in back["checkouts"]] == ["Anna"]
+
+    second = back["reminders"][1]["id"]
+    bumped = (await call_service("reminder_bump", item_id=item_id, reminder_id=second))["item"]
+    assert [r["date"] for r in bumped["reminders"]] == ["2099-01-01", "2099-03-01"]
+
+    updated = (await call_service("item_update", item_id=item_id, checkouts=None))["item"]
+    assert updated["checkouts"] == []
+
+    await hass.async_block_till_done()
+    assert [event.data["checked_out_quantity"] for event in events] == [0, 1, 3, 2, 2, 0]
 
 
 async def test_services_exist_and_refuse_before_any_entry_is_loaded(hass: HomeAssistant) -> None:

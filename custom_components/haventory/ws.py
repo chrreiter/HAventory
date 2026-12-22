@@ -187,6 +187,7 @@ _BULK_OP_CONTEXT_FIELDS = (
     "area_id",
     "due_date",
     "quantity",
+    "checkout_id",
     "delta",
     "low_stock_threshold",
     "tags",
@@ -364,6 +365,9 @@ async def ws_unsubscribe(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
         vol.Optional("description"): object,
         vol.Optional("quantity"): object,
         vol.Optional("status"): object,
+        vol.Optional("checkouts"): object,
+        vol.Optional("inspections"): object,
+        vol.Optional("reminders"): object,
         vol.Optional("checked_out"): bool,
         vol.Optional("due_date"): vol.Any(str, None),
         vol.Optional("checkout_note"): vol.Any(str, None),
@@ -402,6 +406,9 @@ async def ws_item_get(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
         vol.Optional("description"): object,
         vol.Optional("quantity"): object,
         vol.Optional("status"): object,
+        vol.Optional("checkouts"): object,
+        vol.Optional("inspections"): object,
+        vol.Optional("reminders"): object,
         vol.Optional("checked_out"): bool,
         vol.Optional("due_date"): vol.Any(str, None),
         vol.Optional("checkout_note"): vol.Any(str, None),
@@ -470,11 +477,12 @@ async def ws_item_set_quantity(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> N
     "haventory/item/check_out",
     {
         vol.Required("item_id"): object,
+        vol.Optional("quantity"): object,
         vol.Optional("due_date"): vol.Any(str, None),
         vol.Optional("checkout_note"): vol.Any(str, None),
         vol.Optional("expected_version"): int,
     },
-    ("item_id", "due_date", "expected_version"),
+    ("item_id", "quantity", "due_date", "expected_version"),
 )
 async def ws_item_check_out(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     await _mutate(hass, conn, msg, "item_check_out")
@@ -482,8 +490,12 @@ async def ws_item_check_out(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None
 
 @_command(
     "haventory/item/check_in",
-    {vol.Required("item_id"): object, vol.Optional("expected_version"): int},
-    ("item_id", "expected_version"),
+    {
+        vol.Required("item_id"): object,
+        vol.Optional("checkout_id"): object,
+        vol.Optional("expected_version"): int,
+    },
+    ("item_id", "checkout_id", "expected_version"),
 )
 async def ws_item_check_in(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     await _mutate(hass, conn, msg, "item_check_in")
@@ -506,8 +518,12 @@ async def ws_reminder_set(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
 
 @_command(
     "haventory/reminder/clear",
-    {vol.Required("item_id"): object, vol.Optional("expected_version"): int},
-    ("item_id", "expected_version"),
+    {
+        vol.Required("item_id"): object,
+        vol.Optional("reminder_id"): object,
+        vol.Optional("expected_version"): int,
+    },
+    ("item_id", "reminder_id", "expected_version"),
 )
 async def ws_reminder_clear(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     await _mutate(hass, conn, msg, "reminder_clear")
@@ -515,8 +531,12 @@ async def ws_reminder_clear(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None
 
 @_command(
     "haventory/reminder/bump",
-    {vol.Required("item_id"): object, vol.Optional("expected_version"): int},
-    ("item_id", "expected_version"),
+    {
+        vol.Required("item_id"): object,
+        vol.Optional("reminder_id"): object,
+        vol.Optional("expected_version"): int,
+    },
+    ("item_id", "reminder_id", "expected_version"),
 )
 async def ws_reminder_bump(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     # The next date is computed server-side, so two clients bumping the same

@@ -30,7 +30,8 @@ def test_item_create_schema_defaults_and_required() -> None:
 
     out = SCHEMA_ITEM_CREATE({"name": "Hammer"})
     assert out["quantity"] == 1
-    assert out["checked_out"] is False
+    # A default would clash with a create that names the `checkouts` list.
+    assert "checked_out" not in out
     assert out["tags"] == []
     assert out["custom_fields"] == {}
 

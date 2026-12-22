@@ -1,7 +1,8 @@
 """The stored and exported shape of items and locations.
 
-`tests/fixtures/stored_payload.json` must round-trip byte for byte; `stored_payload_schema1.json` is
-the same inventory as schema 1. Wire fields are in `tests/integration/test_wire_shapes.py`.
+`tests/fixtures/stored_payload.json` must round-trip byte for byte; `stored_payload_schema1.json`
+and `stored_payload_schema5.json` are the same inventory in older shapes. Wire fields are in
+`tests/integration/test_wire_shapes.py`.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 GOLDEN = FIXTURES / "stored_payload.json"
 GOLDEN_SCHEMA_1 = FIXTURES / "stored_payload_schema1.json"
+GOLDEN_SCHEMA_5 = FIXTURES / "stored_payload_schema5.json"
 
 #: Exactly what an item carries in an export document, in order.
 EXPORTED_ITEM_KEYS = (
@@ -37,15 +39,9 @@ EXPORTED_ITEM_KEYS = (
     "description",
     "quantity",
     "status",
-    "checked_out",
-    "due_date",
-    "checkout_note",
-    "inspection_date",
-    "inspection_note",
-    "reminder_date",
-    "reminder_anchor",
-    "reminder_interval",
-    "reminder_note",
+    "checkouts",
+    "inspections",
+    "reminders",
     "location_id",
     "area_id",
     "container_id",
@@ -62,7 +58,18 @@ EXPORTED_ITEM_KEYS = (
 )
 #: What the store saves of an item: the path is derived from the location rows.
 STORED_ITEM_KEYS = tuple(key for key in EXPORTED_ITEM_KEYS if key != "location_path")
-NOTE_KEYS = ("checkout_note", "inspection_note", "reminder_note")
+#: The flat fields a row from before schema 6 names its one check-out, inspection and reminder with.
+FLAT_KEYS = (
+    "checked_out",
+    "due_date",
+    "checkout_note",
+    "inspection_date",
+    "inspection_note",
+    "reminder_date",
+    "reminder_anchor",
+    "reminder_interval",
+    "reminder_note",
+)
 STORED_LOCATION_KEYS = ("id", "name", "parent_id", "area_id", "path")
 
 
@@ -94,25 +101,44 @@ def test_the_stored_payload_is_byte_for_byte_what_it_was() -> None:
     assert tuple(spare) == ("id", "name", "created_at", "updated_at")
 
 
+def test_a_schema_5_store_saves_as_the_golden_document() -> None:
+    """Each flat check-out, inspection and reminder becomes a list entry with the item's id."""
+    flat = json.loads(GOLDEN_SCHEMA_5.read_text(encoding="utf-8"))
+
+    repo = Repository.from_state(flat)
+
+    assert dumped(repo.export_state()) == golden_text()
+    # The flat fields the API answers still read what the old row said.
+    for item_id, row in flat["items"].items():
+        flat_values = repo.get_item(item_id).flat_functions()
+        assert {key: flat_values[key] for key in FLAT_KEYS if key in row} == {
+            key: row[key] for key in FLAT_KEYS if key in row
+        }
+
+
 def test_a_schema_1_store_saves_as_the_golden_document() -> None:
-    """Upgrading drops each item's saved path and changes nothing else."""
+    """Upgrading drops each item's saved path and converts its flat fields."""
     repo = Repository.from_state(json.loads(GOLDEN_SCHEMA_1.read_text(encoding="utf-8")))
 
     # Schema 1 saved no notes, so the golden's are the one thing it cannot give back.
     golden = golden_payload()
     for row in golden["items"].values():
-        for note in NOTE_KEYS:
-            row.pop(note, None)
+        for key in ("checkouts", "inspections", "reminders"):
+            for entry in row.get(key, []):
+                entry["note"] = None
     assert dumped(repo.export_state()) == dumped(golden)
     document = build_export_document(repo, schema_version=CURRENT_SCHEMA_VERSION)
     schema_1 = json.loads(GOLDEN_SCHEMA_1.read_text(encoding="utf-8"))
-    # Schema 1 saved no `area_id`, `container_id`, `related_ids` or notes: an older
-    # row reads as in no area, in no container, linked to nothing and with no notes.
-    later = {"area_id", "container_id", "related_ids", *NOTE_KEYS}
+    # Schema 1 saved no `area_id`, `container_id` or `related_ids`: an older row reads as in no
+    # area, in no container and linked to nothing.
+    later = {"area_id", "container_id", "related_ids", "checkouts", "inspections", "reminders"}
     assert {
         entry["id"]: {key: value for key, value in entry.items() if key not in later}
         for entry in document["items"]
-    } == schema_1["items"]
+    } == {
+        item_id: {key: value for key, value in row.items() if key not in FLAT_KEYS}
+        for item_id, row in schema_1["items"].items()
+    }
 
 
 def test_every_stored_field_reads_back_into_the_model() -> None:

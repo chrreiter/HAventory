@@ -16,12 +16,21 @@ from typing import Any, Final, TypeVar
 
 from .calendar_projection import next_occurrence_after
 from .exceptions import ConflictError, NotFoundError, ValidationError
+from .item_functions import (
+    Checkout,
+    Reminder,
+    checkouts_in_order,
+    dated_in_order,
+    too_many_checkouts,
+    validate_checkout_quantity,
+)
 from .item_writes import (
     ItemCreate,
     ItemUpdate,
     apply_item_update,
     bumped,
     create_item_from_create,
+    nothing_to_check_out,
 )
 from .load_report import LoadReport, PlaceBreak, load_rows
 from .location_paths import (
@@ -66,6 +75,7 @@ from .query import (
 from .text import category_key
 from .timestamps import today_local_date
 from .validation import (
+    CHECKOUTS_MAX_COUNT,
     CONTAINER_MAX_DEPTH,
     CONTENTS_ON_DELETE,
     RELATED_MAX_COUNT,
@@ -75,6 +85,8 @@ from .validation import (
     require_reference,
     require_string_list,
     validate_area_id,
+    validate_note,
+    validate_optional_date,
     validate_status_slug,
     validate_write_name,
 )
@@ -111,6 +123,10 @@ class RepositorySnapshot:
 
         item = self.items.get(item_id)
         return None if item is None else item.version
+
+
+def _optional_id(value: object, field_name: str) -> uuid.UUID | None:
+    return None if value is None else parse_uuid4(value, field_name=field_name)
 
 
 def _parse_reminder_date(value: str, field: str) -> date:
@@ -857,24 +873,96 @@ class Repository:
         self,
         item_id: str | uuid.UUID,
         *,
-        due_date: str | None,
+        quantity: object = None,
+        due_date: str | None = None,
         checkout_note: str | None = None,
         expected_version: int | None = None,
     ) -> Item:
-        # A check-out names the whole check-out, so one without a note leaves none, also on an
-        # item that is already out.
-        update = ItemUpdate(checked_out=True, due_date=due_date, checkout_note=checkout_note)
-        return self.update_item(item_id, update, expected_version=expected_version)
+        """Add a check-out of ``quantity``, or of everything still in when it is ``None``."""
 
-    def check_in(self, item_id: str | uuid.UUID, *, expected_version: int | None = None) -> Item:
-        return self.update_item(
-            item_id,
-            ItemUpdate(checked_out=False, due_date=None),
-            expected_version=expected_version,
+        wanted = None if quantity is None else validate_checkout_quantity(quantity)
+        due_date = validate_optional_date(due_date, field_name="due_date")
+        note = validate_note(checkout_note, field_name="checkout_note")
+        current = self._item_at_version(item_id, expected_version)
+        left = current.quantity - current.quantity_out
+        if left < 1:
+            raise nothing_to_check_out(out=current.quantity_out)
+        if wanted is not None and wanted > left:
+            raise ValidationError(
+                f"{wanted} cannot be checked out: only {left} of {current.quantity} left",
+                key="checkout_over_stock",
+                placeholders={"wanted": wanted, "left": left, "quantity": current.quantity},
+            )
+        if len(current.checkouts) >= CHECKOUTS_MAX_COUNT:
+            raise too_many_checkouts()
+        added = Checkout(new_uuid4(), wanted or left, due_date, note)
+        return self._replace_functions(
+            current, checkouts=checkouts_in_order([*current.checkouts, added])
+        )
+
+    def check_in(
+        self,
+        item_id: str | uuid.UUID,
+        *,
+        checkout_id: object = None,
+        expected_version: int | None = None,
+    ) -> Item:
+        """End one check-out, or all of them when ``checkout_id`` is ``None``."""
+
+        wanted = _optional_id(checkout_id, "checkout_id")
+        current = self._item_at_version(item_id, expected_version)
+        if wanted is None:
+            return self._replace_functions(current, checkouts=())
+        kept = tuple(entry for entry in current.checkouts if entry.id != wanted)
+        if len(kept) == len(current.checkouts):
+            raise NotFoundError("check-out not found", key="checkout_not_found")
+        return self._replace_functions(current, checkouts=kept)
+
+    def _replace_functions(self, current: Item, **changes: Any) -> Item:
+        """Store ``current`` with other check-outs or reminders, as a versioned edit."""
+
+        updated = bumped(current, **changes)
+        self._reindex_item_replacement(current, updated)
+        return updated
+
+    @staticmethod
+    def _reminder(item: Item, wanted: uuid.UUID | None) -> Reminder:
+        """The reminder a write names, or the soonest when it names none."""
+
+        if wanted is None:
+            if not item.reminders:
+                raise ValidationError("item has no reminder to bump", key="reminder_missing")
+            return item.reminders[0]
+        found = next((entry for entry in item.reminders if entry.id == wanted), None)
+        if found is None:
+            raise NotFoundError("reminder not found", key="reminder_not_found")
+        return found
+
+    def clear_reminder(
+        self,
+        item_id: str | uuid.UUID,
+        *,
+        reminder_id: object = None,
+        expected_version: int | None = None,
+    ) -> Item:
+        """Remove one reminder, or all of them when ``reminder_id`` is ``None``."""
+
+        wanted = _optional_id(reminder_id, "reminder_id")
+        current = self._item_at_version(item_id, expected_version)
+        if wanted is None:
+            return self._replace_functions(current, reminders=())
+        gone = self._reminder(current, wanted)
+        return self._replace_functions(
+            current, reminders=tuple(entry for entry in current.reminders if entry is not gone)
         )
 
     def bump_reminder(
-        self, item_id: str | uuid.UUID, *, today: date, expected_version: int | None = None
+        self,
+        item_id: str | uuid.UUID,
+        *,
+        today: date,
+        reminder_id: object = None,
+        expected_version: int | None = None,
     ) -> Item:
         """Mark a recurring reminder done and advance it, keeping the anchor.
 
@@ -882,30 +970,25 @@ class Repository:
         the future.
         """
 
-        current = self.get_item(item_id)
-        if current.reminder_date is None:
-            raise ValidationError("item has no reminder to bump", key="reminder_missing")
-        if current.reminder_interval is None:
+        wanted = _optional_id(reminder_id, "reminder_id")
+        current = self._item_at_version(item_id, expected_version)
+        reminder = self._reminder(current, wanted)
+        if reminder.interval is None:
             raise ValidationError(
                 "a reminder with no interval has no next occurrence; clear it instead",
                 key="reminder_without_interval",
             )
 
-        anchor = _parse_reminder_date(current.reminder_anchor or current.reminder_date, "anchor")
-        occurrence = _parse_reminder_date(current.reminder_date, "date")
-        following = next_occurrence_after(anchor, current.reminder_interval, max(occurrence, today))
-
-        self._item_at_version(item_id, expected_version)
-        moved = apply_item_update(
+        anchor = _parse_reminder_date(reminder.anchor, "anchor")
+        occurrence = _parse_reminder_date(reminder.date, "date")
+        following = next_occurrence_after(anchor, reminder.interval, max(occurrence, today))
+        bumped_reminder = replace(reminder, date=following.isoformat())
+        return self._replace_functions(
             current,
-            ItemUpdate(reminder_date=following.isoformat()),
-            locations_by_id=self._locations_by_id,
-            known_statuses=self.status_slugs(),
+            reminders=dated_in_order(
+                bumped_reminder if entry is reminder else entry for entry in current.reminders
+            ),
         )
-        # The update rules re-anchor a series on a new date; a bump keeps the anchor.
-        updated = replace(moved, reminder_anchor=current.reminder_anchor)
-        self._reindex_item_replacement(current, updated)
-        return updated
 
     def _replace_attachments(
         self,

@@ -123,9 +123,21 @@
           "name": "Status",
           "description": "The item's condition, as a status slug: ok, missing, needs_repair, or one this household added. Defaults to ok."
         },
+        "checkouts": {
+          "name": "Check-outs",
+          "description": "The whole list of check-outs, each with quantity, due_date and note. An entry keeps its id to stay the same check-out. At most 20, and never more than the item's quantity. Use it instead of the single fields below."
+        },
+        "inspections": {
+          "name": "Inspections",
+          "description": "The whole list of inspections, each with date and note. At most 10. Use it instead of the single fields below."
+        },
+        "reminders": {
+          "name": "Reminders",
+          "description": "The whole list of reminders, each with date, interval and note. At most 10. Use it instead of the single fields below."
+        },
         "checked_out": {
           "name": "Checked out",
-          "description": "Whether someone has the item out on loan. Defaults to no."
+          "description": "Whether any of the item is out on loan. Yes checks out the whole quantity, no checks everything in."
         },
         "due_date": {
           "name": "Due date",
@@ -217,9 +229,21 @@
           "name": "Status",
           "description": "The item's condition, as a status slug: ok, missing, needs_repair, or one this household added. Setting ok is how a flagged item clears."
         },
+        "checkouts": {
+          "name": "Check-outs",
+          "description": "The whole list of check-outs, each with quantity, due_date and note. An entry keeps its id to stay the same check-out. At most 20, and never more than the item's quantity. It replaces the stored list; null clears it. Use it instead of the single fields below."
+        },
+        "inspections": {
+          "name": "Inspections",
+          "description": "The whole list of inspections, each with date and note. At most 10. It replaces the stored list; null clears it. Use it instead of the single fields below."
+        },
+        "reminders": {
+          "name": "Reminders",
+          "description": "The whole list of reminders, each with date, interval and note. At most 10. It replaces the stored list; null clears it. Use it instead of the single fields below."
+        },
         "checked_out": {
           "name": "Checked out",
-          "description": "Whether someone has the item out on loan."
+          "description": "Whether any of the item is out on loan. Yes checks out the whole quantity, no checks everything in."
         },
         "due_date": {
           "name": "Due date",
@@ -373,11 +397,15 @@
     },
     "item_check_out": {
       "name": "Check out item",
-      "description": "Mark an item as checked out with due date.",
+      "description": "Check out an item, or part of its quantity. Each call adds a check-out of its own.",
       "fields": {
         "item_id": {
           "name": "Item ID",
           "description": "The id of the item to check out."
+        },
+        "quantity": {
+          "name": "Quantity",
+          "description": "How many to check out, as a whole number from 1 up. Leave it out for everything that is still in."
         },
         "due_date": {
           "name": "Due date",
@@ -385,7 +413,7 @@
         },
         "checkout_note": {
           "name": "Check-out note",
-          "description": "A short note on the check-out, such as who has the item. One line, at most 200 characters. Without one, the check-out carries no note."
+          "description": "A short note on this check-out, such as who has the item. One line, at most 200 characters. Without one, the check-out carries no note."
         },
         "expected_version": {
           "name": "Expected version",
@@ -395,11 +423,15 @@
     },
     "item_check_in": {
       "name": "Check in item",
-      "description": "Mark an item as not checked out.",
+      "description": "Check an item back in, or one of its check-outs.",
       "fields": {
         "item_id": {
           "name": "Item ID",
           "description": "The id of the item to check back in."
+        },
+        "checkout_id": {
+          "name": "Check-out ID",
+          "description": "The id of the check-out that came back, from the item's checkouts list. Leave it out to check everything in."
         },
         "expected_version": {
           "name": "Expected version",
@@ -414,6 +446,10 @@
         "item_id": {
           "name": "Item ID",
           "description": "The id of the item whose reminder has just been done."
+        },
+        "reminder_id": {
+          "name": "Reminder ID",
+          "description": "The id of the reminder that has been done, from the item's reminders list. Leave it out for the soonest one."
         },
         "expected_version": {
           "name": "Expected version",
@@ -612,6 +648,45 @@
     },
     "checkout_note_not_checked_out": {
       "message": "A check-out note can only be set on an item that is checked out."
+    },
+    "checkout_none_left": {
+      "message": "All of this item is already checked out ({out} in total). Check it in before checking it out again."
+    },
+    "checkout_no_stock": {
+      "message": "The quantity of this item is 0, so there is nothing to check out. Raise the quantity first."
+    },
+    "checkout_over_stock": {
+      "message": "{wanted} cannot be checked out: only {left} of {quantity} left."
+    },
+    "checkouts_over_stock": {
+      "message": "{out} would be checked out, but there are only {quantity}."
+    },
+    "quantity_below_checked_out": {
+      "message": "Checked out at the moment: {out}. The quantity cannot be lower than that, so check in first."
+    },
+    "checkout_quantity_too_small": {
+      "message": "A check-out needs a whole number of at least 1."
+    },
+    "checkouts_too_many": {
+      "message": "An item can have at most {max} check-outs at a time."
+    },
+    "checkout_not_found": {
+      "message": "This check-out no longer exists. Someone may have checked it in."
+    },
+    "inspections_too_many": {
+      "message": "An item can have at most {max} inspections."
+    },
+    "reminders_too_many": {
+      "message": "An item can have at most {max} reminders."
+    },
+    "reminder_not_found": {
+      "message": "This reminder no longer exists. Someone may have removed it."
+    },
+    "entry_date_required": {
+      "message": "{field} needs a date."
+    },
+    "function_has_several": {
+      "message": "This item has several entries under {field}, so a single value could mean any of them. Set the whole {field} list instead."
     },
     "inspection_note_without_date": {
       "message": "An inspection note needs an inspection date."
