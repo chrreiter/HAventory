@@ -10,7 +10,7 @@ import { selectChevron } from '../ui/select';
 import { chip } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { isOverdue, relativeTime } from '../ui/relative-time';
-import { checkedOutText } from '../ui/row-chrome';
+import { checkedOutText, checkedOutTitle, checkoutNotes } from '../ui/row-chrome';
 import { onDayChange } from '../ui/day-clock';
 import { saveShortcutLabel } from '../ui/keyboard';
 import { counted } from '../ui/plural';
@@ -487,7 +487,7 @@ export class HVItemEditor extends LitElement {
           itemId: current.id,
           expectedVersion: current.version,
           // Newest version, but diffed against the copy the form was filled from.
-          changes: toUpdatePayload(this._model, this._formItem ?? current),
+          changes: toUpdatePayload(this._model, this._formItem ?? current, current),
         }
       : { itemId: null, expectedVersion: undefined, create: toCreatePayload(this._model) };
     this._emit('save', detail);
@@ -823,12 +823,10 @@ export class HVItemEditor extends LitElement {
               ${
                 this.item?.checked_out
                   ? html`<span
-                    class="hv-chip ${overdue ? 'error' : 'state'} ${this.item.checkout_note ? 'elide' : ''}"
+                    class="hv-chip ${overdue ? 'error' : 'state'} ${checkoutNotes(this.item).length ? 'elide' : ''}"
                     data-testid="editor-out-chip"
                     title=${ifDefined(
-                      this.item.checkout_note
-                        ? checkedOutText(this.item, { overdue, withDue: true })
-                        : undefined,
+                      checkedOutTitle(this.item, checkedOutText(this.item, { overdue, withDue: true })),
                     )}
                   >
                     ${checkedOutText(this.item, { overdue, withDue: true })}
@@ -931,7 +929,7 @@ export class HVItemEditor extends LitElement {
             class="cell span3"
             ?mobile=${this.mobile}
             .model=${model}
-            .item=${this.item}
+            .errors=${this._showErrors ? this._errors : []}
             @change=${(e: HvEvent<'hv-editor-dates', 'change'>) => this._patch(e.detail)}
           ></hv-editor-dates>
           ${this._renderCustomFields()}

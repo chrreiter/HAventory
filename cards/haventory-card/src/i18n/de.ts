@@ -162,6 +162,8 @@ export const de: CompleteDictionary = {
   'hv.action.deleteItem': 'Gegenstand löschen',
   'hv.action.editItem': 'Gegenstand bearbeiten',
   'hv.action.checkIn': 'Zurückgeben',
+  'hv.action.checkInEllipsis': 'Zurückgeben …',
+  'hv.action.checkInAll': 'Alle zurückgeben',
   'hv.action.checkOut': 'Ausleihen',
   'hv.action.checkOutEllipsis': 'Ausleihen …',
   'hv.action.copy': 'Kopieren',
@@ -171,6 +173,8 @@ export const de: CompleteDictionary = {
   'hv.term.noLocation': 'Kein Ort',
   'hv.term.noArea': 'Kein Bereich',
   'hv.term.checkedOut': 'Ausgeliehen',
+  'hv.term.partlyOut': '{out} von {quantity} ausgeliehen',
+  'hv.term.quantityOut': '{count} ausgeliehen',
   'hv.term.overdue': 'Überfällig',
   'hv.term.inspectionDue': 'Prüfung fällig',
   'hv.term.low': 'Niedrig',
@@ -181,6 +185,7 @@ export const de: CompleteDictionary = {
   'hv.term.fileMissing': 'Datei fehlt',
   'hv.term.id': 'ID',
   'hv.term.due': 'fällig {date}',
+  'hv.term.firstDue': 'zuerst fällig {date}',
   'hv.term.overdueOn': 'Überfällig · {date}',
   'hv.term.inspectionDueOn': 'Prüfung fällig · {date}',
 
@@ -311,6 +316,13 @@ export const de: CompleteDictionary = {
   'hv.checkout.setDueDate': 'Rückgabedatum setzen',
   'hv.checkout.setADueDate': 'Ein Rückgabedatum setzen',
   'hv.checkout.checkOutNamed': '{name} ausleihen',
+  'hv.checkout.checkInNamed': '{name} zurückgeben',
+  'hv.checkout.checkInSub': 'Wähle, was zurück ist.',
+  'hv.checkout.quantity': 'Wie viele',
+  'hv.checkout.ofLeft': 'von {count}',
+  'hv.checkout.all': 'Alle',
+  'hv.checkout.fewer': 'Eins weniger',
+  'hv.checkout.more': 'Eins mehr',
   'hv.checkout.sub': 'Ein Rückgabedatum ist optional – erst damit greift die Überfällig-Markierung.',
   'hv.checkout.noDueDate': 'Kein Rückgabedatum',
   'hv.checkout.clearDueDate': 'Rückgabedatum entfernen',
@@ -462,6 +474,22 @@ export const de: CompleteDictionary = {
   'hv.serverError.due_date_not_checked_out':
     'Ein Rückgabedatum kann nur bei einem ausgeliehenen Gegenstand gesetzt werden.',
   'hv.serverError.note_line_break': '{field} muss aus einer einzigen Zeile bestehen.',
+  'hv.serverError.checkout_none_left': 'Es ist nichts mehr da, was ausgeliehen werden könnte.',
+  'hv.serverError.checkout_over_stock': 'Es sind nur noch {left} von {quantity} zum Ausleihen da.',
+  'hv.serverError.checkouts_over_stock': 'Es wären {out} ausgeliehen, vorhanden sind aber nur {quantity}.',
+  'hv.serverError.quantity_below_checked_out':
+    '{out} sind ausgeliehen, die Menge kann deshalb nicht kleiner sein. Zuerst zurückgeben.',
+  'hv.serverError.checkout_quantity_too_small': 'Eine Ausleihe braucht eine ganze Zahl ab 1.',
+  'hv.serverError.checkouts_too_many': 'Ein Gegenstand kann höchstens {max} Ausleihen gleichzeitig haben.',
+  'hv.serverError.checkout_not_found':
+    'Diese Ausleihe gibt es nicht mehr. Vielleicht hat sie jemand zurückgegeben.',
+  'hv.serverError.inspections_too_many': 'Ein Gegenstand kann höchstens {max} Prüfungen haben.',
+  'hv.serverError.reminders_too_many': 'Ein Gegenstand kann höchstens {max} Erinnerungen haben.',
+  'hv.serverError.reminder_not_found':
+    'Diese Erinnerung gibt es nicht mehr. Vielleicht hat sie jemand entfernt.',
+  'hv.serverError.entry_date_required': '{field} braucht ein Datum.',
+  'hv.serverError.function_has_several':
+    'Dieser Gegenstand hat unter {field} mehrere Einträge, ein einzelner Wert wäre nicht eindeutig. Stattdessen die ganze Liste {field} angeben.',
   'hv.serverError.checkout_note_not_checked_out':
     'Eine Notiz zur Ausleihe kann nur bei einem ausgeliehenen Gegenstand gesetzt werden.',
   'hv.serverError.inspection_note_without_date': 'Eine Notiz zur Prüfung braucht ein Prüfdatum.',

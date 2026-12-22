@@ -30,9 +30,16 @@ import type {
 /** No detail: the element sends `detail: null`. */
 type None = null;
 
-/** A row, table or read-sheet event about one item. `action` and `anchor` ride on `row-action`. */
+/**
+ * A row, table or read-sheet event about one item. `action` rides on `row-action`; `anchor` is where a step it
+ * opens hangs from.
+ */
 export interface RowEventDetail {
   itemId: string;
+  /** The one check-out that came back; without it, the item's only one or a question which. */
+  checkoutId?: string;
+  /** The reminder marked done; without it, the soonest. */
+  reminderId?: string;
   action?: string;
   anchor?: DOMRect;
 }
@@ -59,11 +66,20 @@ export interface CheckoutDetail {
   dueDate: string | null;
   /** The check-out's note, trimmed; empty when none was typed. Only a check-out carries one. */
   note?: string;
+  /** How many go out; left off where there was nothing to choose. */
+  quantity?: number;
+}
+
+/** What came back: one check-out, or all of them with no `checkoutId`. */
+export interface CheckinDetail {
+  itemId: string;
+  checkoutId?: string;
 }
 
 /** A check-out confirmed in the detail sheet. */
 export interface SheetCheckoutDetail extends DueDateDetail {
   note?: string;
+  quantity?: number;
 }
 
 /** A pick in the location tree; clearing the pick sends both as `null`. */
@@ -108,6 +124,7 @@ export interface HvEventMap {
   'hv-checkout-popover': {
     'check-out': CheckoutDetail;
     'set-due-date': CheckoutDetail;
+    'check-in': CheckinDetail;
     cancel: None;
   };
   'hv-chip-input': { change: { values: string[] } };
@@ -123,7 +140,8 @@ export interface HvEventMap {
     'select-all-loaded': None;
     'clear-selection': None;
   };
-  'hv-detail-sheet': Pick<RowEvents, 'increment' | 'decrement' | 'check-in' | 'request-delete'> & {
+  'hv-detail-sheet': Pick<RowEvents, 'increment' | 'decrement' | 'request-delete'> & {
+    'check-in': CheckinDetail;
     'reminder-bump': RowEventDetail;
     'check-out-confirmed': SheetCheckoutDetail;
     'set-due-date': DueDateDetail;

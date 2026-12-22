@@ -32,12 +32,13 @@ import {
 import { MediaUrls, PictureFallback, ROW_THUMB_SIZE_TOUCH, manuals } from '../ui/media';
 import type { MediaBindings } from '../ui/media';
 import type { TemplateResult } from 'lit';
+import { checkoutsOf, isFullyOut } from '../store/item-functions';
 import type { AreaRef, Item, StatusDefinition } from '../store/types';
 import './hv-overflow-menu';
 
 /**
  * One card list row. Desktop reveals edit and menu on hover; on touch the row opens the detail sheet. A
- * checked-out row shows "Check in" instead of the stepper.
+ * row with nothing left in shows "Check in" instead of the stepper.
  */
 @customElement('hv-list-row')
 export class HVListRow extends LitElement {
@@ -307,12 +308,20 @@ export class HVListRow extends LitElement {
     };
   }
 
-  /** The trailing control: the stepper, or "Check in" for an item that is out. */
+  /** The trailing control: the stepper, or "Check in" for an item with nothing left in. */
   private _renderStepper() {
     const item = this.item;
-    if (item.checked_out) {
-      return html`<button class="check-in" data-testid="row-check-in" @click=${this._emitOnly('check-in')}>
-        ${t('hv.action.checkIn')}
+    if (isFullyOut(item)) {
+      return html`<button
+        class="check-in"
+        data-testid="row-check-in"
+        @click=${(e: Event) => {
+          e.stopPropagation();
+          // With several check-outs, the pick of what came back anchors here.
+          this._emit('check-in', { anchor: (e.currentTarget as HTMLElement).getBoundingClientRect() });
+        }}
+      >
+        ${checkoutsOf(item).length > 1 ? t('hv.action.checkInEllipsis') : t('hv.action.checkIn')}
       </button>`;
     }
     return html`
@@ -426,7 +435,7 @@ export class HVListRow extends LitElement {
             title=${secondaryFull}
           >
             ${
-              this.mobile && low && !item.checked_out
+              this.mobile && low && !isFullyOut(item)
                 ? html`<span class="dot" data-testid="row-low-dot"></span>`
                 : null
             }

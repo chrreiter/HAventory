@@ -20,25 +20,34 @@ from custom_components.haventory.calendar_projection import (
     next_occurrence_after,
     window_dates,
 )
-from custom_components.haventory.models import Item, LocationPath, ReminderInterval
+from custom_components.haventory.item_functions import (
+    Checkout,
+    Inspection,
+    Reminder,
+    ReminderInterval,
+)
+from custom_components.haventory.models import Item, LocationPath
 
 WINDOW_START = date(2026, 8, 1)
 WINDOW_END = date(2026, 9, 1)
 
 
-def _item(
+def _item(  # noqa: PLR0913 - one keyword per thing a test varies
     name: str,
     *,
     due: str | None = None,
     inspection: str | None = None,
+    due_note: str | None = None,
+    inspection_note: str | None = None,
     path: str = "Garage / Shelf A",
 ) -> Item:
+    item_id = uuid.uuid4()
+    # Each entry takes the item's id, as one read from the flat fields does.
     return Item(
-        id=uuid.uuid4(),
+        id=item_id,
         name=name,
-        checked_out=due is not None,
-        due_date=due,
-        inspection_date=inspection,
+        checkouts=(Checkout(item_id, 1, due, due_note),) if due else (),
+        inspections=(Inspection(item_id, inspection, inspection_note),) if inspection else (),
         location_path=LocationPath(
             id_path=(),
             name_path=tuple(path.split(" / ")) if path else (),
@@ -218,16 +227,22 @@ def test_a_part_day_window_finds_the_all_day_event_it_overlaps() -> None:
     assert [e.summary for e in events] == ["Ladder due back"]
 
 
-def _reminder(
-    name: str, *, anchor: str, unit: str | None = None, count: int = 1, **overrides: object
+def _reminder(  # noqa: PLR0913 - one keyword per thing a test varies
+    name: str,
+    *,
+    anchor: str,
+    unit: str | None = None,
+    count: int = 1,
+    due_on: str | None = None,
+    note: str | None = None,
+    inspection: str | None = None,
 ) -> Item:
-    fields: dict[str, object] = {
-        "reminder_date": anchor,
-        "reminder_anchor": anchor,
-        "reminder_interval": ReminderInterval(unit=unit, count=count) if unit else None,
-    }
-    fields.update(overrides)
-    return dataclasses.replace(_item(name), **fields)
+    """``anchor`` is the series' start; ``due_on`` the stored occurrence when it differs."""
+
+    item = _item(name, inspection=inspection)
+    interval = ReminderInterval(unit=unit, count=count) if unit else None
+    reminder = Reminder(item.id, due_on or anchor, anchor, interval, note)
+    return dataclasses.replace(item, reminders=(reminder,))
 
 
 def test_a_reminder_with_no_interval_is_a_single_occurrence() -> None:
@@ -320,7 +335,7 @@ def test_a_reminder_and_an_inspection_on_one_item_are_separate_events() -> None:
         anchor="2026-08-10",
         unit="months",
         count=6,
-        inspection_date="2026-08-12",
+        inspection="2026-08-12",
     )
 
     events = build_events([item], WINDOW_START, WINDOW_END)
@@ -357,7 +372,7 @@ def test_next_occurrence_after_is_where_a_bump_lands(
 def test_a_reminder_date_that_cannot_be_parsed_costs_only_that_item(caplog) -> None:
     """One unreadable row costs only that item its occurrences, logged once."""
 
-    broken = _reminder("Boiler", anchor="2026-08-10", reminder_date="next week")
+    broken = _reminder("Boiler", anchor="2026-08-10", due_on="next week")
     ladder = _item("Ladder", due="2026-08-10")
 
     with caplog.at_level(logging.WARNING):
@@ -382,7 +397,7 @@ def test_an_unreadable_due_or_inspection_date_is_skipped_the_same_way() -> None:
 def test_the_next_event_walk_survives_an_unreadable_date() -> None:
     """The entity's state comes from this walk, so it fails the same way or not at all."""
 
-    broken = _reminder("Boiler", anchor="2026-08-10", reminder_date="next week")
+    broken = _reminder("Boiler", anchor="2026-08-10", due_on="next week")
 
     assert next_event([broken], date(2026, 8, 1)) is None
     assert next_event([broken, _item("Ladder", due="2026-08-10")], date(2026, 8, 1)) is not None
@@ -391,7 +406,7 @@ def test_the_next_event_walk_survives_an_unreadable_date() -> None:
 def test_one_unreadable_value_is_reported_once_however_often_it_is_read(caplog) -> None:
     """A calendar read happens on every state write; a warning per read is a log nobody reads."""
 
-    broken = _reminder("Boiler", anchor="2026-08-10", reminder_date="not-a-date-at-all")
+    broken = _reminder("Boiler", anchor="2026-08-10", due_on="not-a-date-at-all")
 
     with caplog.at_level(logging.WARNING):
         for _ in range(5):
@@ -406,10 +421,10 @@ def test_a_bumped_series_keeps_the_anchor_s_day_of_month() -> None:
 
     item = _reminder(
         "Meter reading",
-        anchor="2026-09-30",
+        anchor="2026-08-31",
         unit="months",
         count=1,
-        reminder_anchor="2026-08-31",
+        due_on="2026-09-30",
     )
 
     events = build_events([item], date(2026, 8, 1), date(2027, 1, 1))
@@ -427,10 +442,10 @@ def test_occurrences_already_marked_done_stay_off_the_calendar() -> None:
 
     item = _reminder(
         "Water filter",
-        anchor="2026-08-15",
+        anchor="2026-08-01",
         unit="weeks",
         count=1,
-        reminder_anchor="2026-08-01",
+        due_on="2026-08-15",
     )
 
     events = build_events([item], date(2026, 8, 1), date(2026, 8, 31))
@@ -438,16 +453,41 @@ def test_occurrences_already_marked_done_stay_off_the_calendar() -> None:
     assert [e.start for e in events] == [date(2026, 8, 15), date(2026, 8, 22), date(2026, 8, 29)]
 
 
-def test_a_reminder_with_no_anchor_projects_from_its_own_date() -> None:
-    """Every store written before v9 carries none, and reads as this."""
+def test_every_entry_is_its_own_event_and_a_part_of_the_quantity_leads_the_name() -> None:
+    """An entry with the item's id keeps the short uid; any other is named in it."""
 
-    item = _reminder(
-        "HVAC filter", anchor="2026-08-10", unit="months", count=1, reminder_anchor=None
+    item_id, lent, second, spare = (uuid.uuid4() for _ in range(4))
+    item = Item(
+        id=item_id,
+        name="Drill",
+        quantity=3,
+        checkouts=(Checkout(item_id, 2, "2026-08-10"), Checkout(lent, 1, "2026-08-11", "Tom")),
+        inspections=(Inspection(item_id, "2026-08-12"), Inspection(second, "2026-08-13")),
+        reminders=(
+            Reminder(spare, "2026-08-14", "2026-08-14"),
+            Reminder(second, "2026-08-15", "2026-08-15", ReminderInterval("months", 1)),
+        ),
     )
 
-    events = build_events([item], WINDOW_START, date(2026, 11, 1))
+    events = build_events([item], WINDOW_START, WINDOW_END)
 
-    assert [e.start for e in events] == [date(2026, 8, 10), date(2026, 9, 10), date(2026, 10, 10)]
+    assert [(e.uid, e.summary) for e in events] == [
+        (f"{item_id}:due", "2 \u00d7 Drill due back"),
+        (f"{item_id}:due:{lent}", "1 \u00d7 Drill due back: Tom"),
+        (f"{item_id}:inspection", "Drill inspection"),
+        (f"{item_id}:inspection:{second}", "Drill inspection"),
+        (f"{item_id}:reminder:{spare}", "Drill reminder"),
+        (f"{item_id}:reminder:{second}:2026-08-15", "Drill reminder"),
+    ]
+    assert next_event([item], WINDOW_START) == events[0]
+
+
+def test_a_check_out_of_the_whole_quantity_is_named_by_the_item_alone() -> None:
+    item = dataclasses.replace(
+        _item("Drill"), quantity=2, checkouts=(Checkout(uuid.uuid4(), 2, "2026-08-10"),)
+    )
+
+    assert [e.summary for e in build_events([item], WINDOW_START, WINDOW_END)] == ["Drill due back"]
 
 
 GERMAN = {
@@ -520,11 +560,9 @@ NOTE_GERMAN = {
 def test_a_note_selects_the_note_pattern_of_its_own_kind() -> None:
     """No note keeps today's summary; a note adds its text, in the language's own order."""
 
-    ladder = dataclasses.replace(_item("Ladder", due="2026-08-10"), checkout_note="lent to Tom")
-    extinguisher = dataclasses.replace(
-        _item("Extinguisher", inspection="2026-08-20"), inspection_note="DGUV V3"
-    )
-    filter_change = _reminder("HVAC filter", anchor="2026-08-25", reminder_note="yearly")
+    ladder = _item("Ladder", due="2026-08-10", due_note="lent to Tom")
+    extinguisher = _item("Extinguisher", inspection="2026-08-20", inspection_note="DGUV V3")
+    filter_change = _reminder("HVAC filter", anchor="2026-08-25", note="yearly")
     plain = _item("Plain", due="2026-08-11")
 
     events = build_events([ladder, extinguisher, filter_change, plain], WINDOW_START, WINDOW_END)
@@ -562,6 +600,6 @@ def test_a_placeholder_inside_a_value_is_not_substituted_again(
 ) -> None:
     """One pass over the pattern: a value is never part of it."""
 
-    item = dataclasses.replace(_item(name, due="2026-08-10"), checkout_note=note)
+    item = _item(name, due="2026-08-10", due_note=note)
 
     assert [e.summary for e in build_events([item], WINDOW_START, WINDOW_END)] == [summary]

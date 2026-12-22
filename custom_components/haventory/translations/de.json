@@ -123,9 +123,21 @@
           "name": "Status",
           "description": "Der Zustand des Gegenstands als Status-Kürzel: ok, missing, needs_repair oder eines, das dieser Haushalt angelegt hat. Standard ist ok."
         },
+        "checkouts": {
+          "name": "Ausleihen",
+          "description": "Die ganze Liste der Ausleihen, jede mit quantity, due_date und note. Ein Eintrag behält seine id, um dieselbe Ausleihe zu bleiben. Höchstens 20 und nie mehr als die Menge des Gegenstands. Statt der einzelnen Felder weiter unten."
+        },
+        "inspections": {
+          "name": "Prüfungen",
+          "description": "Die ganze Liste der Prüfungen, jede mit date und note. Höchstens 10. Statt der einzelnen Felder weiter unten."
+        },
+        "reminders": {
+          "name": "Erinnerungen",
+          "description": "Die ganze Liste der Erinnerungen, jede mit date, interval und note. Höchstens 10. Statt der einzelnen Felder weiter unten."
+        },
         "checked_out": {
           "name": "Ausgeliehen",
-          "description": "Ob jemand den Gegenstand ausgeliehen hat. Standard ist nein."
+          "description": "Ob etwas von dem Gegenstand ausgeliehen ist. Ja leiht die ganze Menge aus, nein gibt alles zurück."
         },
         "due_date": {
           "name": "Rückgabedatum",
@@ -217,9 +229,21 @@
           "name": "Status",
           "description": "Der Zustand des Gegenstands als Status-Kürzel: ok, missing, needs_repair oder eines, das dieser Haushalt angelegt hat. Mit ok wird ein gesetzter Status wieder aufgehoben."
         },
+        "checkouts": {
+          "name": "Ausleihen",
+          "description": "Die ganze Liste der Ausleihen, jede mit quantity, due_date und note. Ein Eintrag behält seine id, um dieselbe Ausleihe zu bleiben. Höchstens 20 und nie mehr als die Menge des Gegenstands. Sie ersetzt die gespeicherte Liste; null löscht sie. Statt der einzelnen Felder weiter unten."
+        },
+        "inspections": {
+          "name": "Prüfungen",
+          "description": "Die ganze Liste der Prüfungen, jede mit date und note. Höchstens 10. Sie ersetzt die gespeicherte Liste; null löscht sie. Statt der einzelnen Felder weiter unten."
+        },
+        "reminders": {
+          "name": "Erinnerungen",
+          "description": "Die ganze Liste der Erinnerungen, jede mit date, interval und note. Höchstens 10. Sie ersetzt die gespeicherte Liste; null löscht sie. Statt der einzelnen Felder weiter unten."
+        },
         "checked_out": {
           "name": "Ausgeliehen",
-          "description": "Ob jemand den Gegenstand ausgeliehen hat."
+          "description": "Ob etwas von dem Gegenstand ausgeliehen ist. Ja leiht die ganze Menge aus, nein gibt alles zurück."
         },
         "due_date": {
           "name": "Rückgabedatum",
@@ -373,11 +397,15 @@
     },
     "item_check_out": {
       "name": "Gegenstand ausleihen",
-      "description": "Markiert einen Gegenstand als ausgeliehen, mit Rückgabedatum.",
+      "description": "Leiht einen Gegenstand oder einen Teil seiner Menge aus. Jeder Aufruf fügt eine eigene Ausleihe hinzu.",
       "fields": {
         "item_id": {
           "name": "Gegenstands-ID",
           "description": "Die ID des Gegenstands, der ausgeliehen werden soll."
+        },
+        "quantity": {
+          "name": "Menge",
+          "description": "Wie viele ausgeliehen werden, als ganze Zahl ab 1. Ohne Angabe alles, was noch da ist."
         },
         "due_date": {
           "name": "Rückgabedatum",
@@ -385,7 +413,7 @@
         },
         "checkout_note": {
           "name": "Notiz zur Ausleihe",
-          "description": "Eine kurze Notiz zur Ausleihe, zum Beispiel wer den Gegenstand hat. Eine Zeile, höchstens 200 Zeichen. Ohne Angabe trägt die Ausleihe keine Notiz."
+          "description": "Eine kurze Notiz zu dieser Ausleihe, zum Beispiel wer den Gegenstand hat. Eine Zeile, höchstens 200 Zeichen. Ohne Angabe trägt die Ausleihe keine Notiz."
         },
         "expected_version": {
           "name": "Erwartete Version",
@@ -395,11 +423,15 @@
     },
     "item_check_in": {
       "name": "Gegenstand zurückgeben",
-      "description": "Markiert einen Gegenstand als nicht mehr ausgeliehen.",
+      "description": "Gibt einen Gegenstand oder eine seiner Ausleihen zurück.",
       "fields": {
         "item_id": {
           "name": "Gegenstands-ID",
           "description": "Die ID des Gegenstands, der zurückgegeben werden soll."
+        },
+        "checkout_id": {
+          "name": "Ausleihe-ID",
+          "description": "Die ID der Ausleihe, die zurück ist, aus der Liste checkouts des Gegenstands. Ohne Angabe wird alles zurückgegeben."
         },
         "expected_version": {
           "name": "Erwartete Version",
@@ -414,6 +446,10 @@
         "item_id": {
           "name": "Gegenstands-ID",
           "description": "Die ID des Gegenstands, dessen Erinnerung gerade erledigt wurde."
+        },
+        "reminder_id": {
+          "name": "Erinnerungs-ID",
+          "description": "Die ID der erledigten Erinnerung, aus der Liste reminders des Gegenstands. Ohne Angabe die nächste."
         },
         "expected_version": {
           "name": "Erwartete Version",
@@ -612,6 +648,42 @@
     },
     "checkout_note_not_checked_out": {
       "message": "Eine Notiz zur Ausleihe kann nur bei einem ausgeliehenen Gegenstand gesetzt werden."
+    },
+    "checkout_none_left": {
+      "message": "Es ist nichts mehr da, was ausgeliehen werden könnte."
+    },
+    "checkout_over_stock": {
+      "message": "Es sind nur noch {left} von {quantity} zum Ausleihen da."
+    },
+    "checkouts_over_stock": {
+      "message": "Es wären {out} ausgeliehen, vorhanden sind aber nur {quantity}."
+    },
+    "quantity_below_checked_out": {
+      "message": "{out} sind ausgeliehen, die Menge kann deshalb nicht kleiner sein. Zuerst zurückgeben."
+    },
+    "checkout_quantity_too_small": {
+      "message": "Eine Ausleihe braucht eine ganze Zahl ab 1."
+    },
+    "checkouts_too_many": {
+      "message": "Ein Gegenstand kann höchstens {max} Ausleihen gleichzeitig haben."
+    },
+    "checkout_not_found": {
+      "message": "Diese Ausleihe gibt es nicht mehr. Vielleicht hat sie jemand zurückgegeben."
+    },
+    "inspections_too_many": {
+      "message": "Ein Gegenstand kann höchstens {max} Prüfungen haben."
+    },
+    "reminders_too_many": {
+      "message": "Ein Gegenstand kann höchstens {max} Erinnerungen haben."
+    },
+    "reminder_not_found": {
+      "message": "Diese Erinnerung gibt es nicht mehr. Vielleicht hat sie jemand entfernt."
+    },
+    "entry_date_required": {
+      "message": "{field} braucht ein Datum."
+    },
+    "function_has_several": {
+      "message": "Dieser Gegenstand hat unter {field} mehrere Einträge, ein einzelner Wert wäre nicht eindeutig. Stattdessen die ganze Liste {field} angeben."
     },
     "inspection_note_without_date": {
       "message": "Eine Notiz zur Prüfung braucht ein Prüfdatum."

@@ -214,6 +214,7 @@ def _fire_item_changed(hass: HomeAssistant, action: str, item: dict[str, Any]) -
             "item_id": item.get("id"),
             "name": item.get("name"),
             "quantity": item.get("quantity"),
+            "checked_out_quantity": sum(c["quantity"] for c in item.get("checkouts") or ()),
             "location_id": item.get("location_id"),
             "location_path": (item.get("location_path") or {}).get("display_path"),
             "effective_area_id": item.get("effective_area_id"),

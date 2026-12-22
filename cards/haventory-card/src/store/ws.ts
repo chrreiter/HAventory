@@ -106,22 +106,32 @@ export class WSClient {
     return this.itemCommand('item/adjust_quantity', itemId, { delta }, expectedVersion);
   }
 
-  /** An explicit null due date clears it; `undefined` leaves the key off, as it does for an empty note. */
-  checkOut(itemId: string, dueDate?: string | null, expectedVersion?: number, note?: string) {
+  /** Adds a check-out. With no `quantity` all that is left goes out. */
+  checkOut(
+    itemId: string,
+    dueDate?: string | null,
+    expectedVersion?: number,
+    note?: string,
+    quantity?: number,
+  ) {
     const fields = {
+      ...(quantity !== undefined ? { quantity } : {}),
       ...(dueDate !== undefined ? { due_date: dueDate } : {}),
       ...(note ? { checkout_note: note } : {}),
     };
     return this.itemCommand('item/check_out', itemId, fields, expectedVersion);
   }
 
-  markCheckedIn(itemId: string, expectedVersion?: number) {
-    return this.itemCommand('item/check_in', itemId, {}, expectedVersion);
+  /** One check-out, or all of them with no `checkoutId`. */
+  markCheckedIn(itemId: string, expectedVersion?: number, checkoutId?: string) {
+    const fields = checkoutId === undefined ? {} : { checkout_id: checkoutId };
+    return this.itemCommand('item/check_in', itemId, fields, expectedVersion);
   }
 
-  /** The backend works out the next occurrence from the series anchor. */
-  bumpReminder(itemId: string, expectedVersion?: number) {
-    return this.itemCommand('reminder/bump', itemId, {}, expectedVersion);
+  /** The backend works out the next occurrence from the series anchor; no `reminderId` means the soonest. */
+  bumpReminder(itemId: string, expectedVersion?: number, reminderId?: string) {
+    const fields = reminderId === undefined ? {} : { reminder_id: reminderId };
+    return this.itemCommand('reminder/bump', itemId, fields, expectedVersion);
   }
 
   /** A mixed batch keyed by `op_id`; each entry succeeds or fails on its own, with no rollback. */

@@ -1,6 +1,7 @@
 import type { CSSResult } from 'lit';
 import { vi } from 'vitest';
 
+import { checkoutsOf, inspectionsOf, quantityLeft, remindersOf, withCheckouts } from './store/item-functions';
 import { Store, type StoreOptions } from './store/store';
 import type { ConfirmDiscard } from './ui/discard';
 import { toIsoDate } from './ui/relative-time';
@@ -9,12 +10,19 @@ import type {
   AreaRef,
   Attachment,
   AttachmentKind,
+  Checkout,
+  CheckoutWrite,
   ExportDocument,
   HassLike,
   ImportPreview,
   ImportSummary,
+  Inspection,
+  InspectionWrite,
   Item,
   Location,
+  Reminder,
+  ReminderInterval,
+  ReminderWrite,
   StatsCounts,
   StatusDefinition,
 } from './store/types';
@@ -499,14 +507,17 @@ export function makeMockHass(initial?: MockConfig): MockHass {
         case 'haventory/item/create': {
           const id = `${Date.now()}`;
           const now = new Date().toISOString();
-          const created: Item = {
+          const plain: Item = {
             id,
             name: String((msg as any).name),
             description: null,
             quantity: Number((msg as any).quantity ?? 0),
-            checked_out: Boolean((msg as any).checked_out ?? false),
-            due_date: (msg as any).due_date ?? null,
-            inspection_date: (msg as any).inspection_date ?? null,
+            checkouts: [],
+            inspections: [],
+            reminders: [],
+            checked_out: false,
+            due_date: null,
+            inspection_date: null,
             location_id: (msg as any).location_id ?? null,
             area_id: (msg as any).area_id ?? null,
             tags: ((msg as any).tags as string[]) ?? [],
@@ -536,6 +547,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
             container_path: [],
             content_count: 0,
           };
+          const created = writeFunctions(plain, msg);
           items.unshift(created);
           return created as unknown as T;
         }
@@ -546,12 +558,11 @@ export function makeMockHass(initial?: MockConfig): MockHass {
           }
           const it = items.find((i) => i.id === itemId);
           if (!it) throw { code: 'not_found', message: 'not found' };
-          const updated = {
-            ...it,
-            ...Object.fromEntries(
-              Object.entries(msg).filter(([k]) => !['id', 'type', 'item_id', 'expected_version'].includes(k)),
-            ),
-          };
+          const skipped = ['id', 'type', 'item_id', 'expected_version', ...FUNCTION_KEYS];
+          const updated = writeFunctions(
+            { ...it, ...Object.fromEntries(Object.entries(msg).filter(([k]) => !skipped.includes(k))) },
+            msg,
+          );
           // One placement: naming a location or an area non-null clears the other.
           if (typeof (msg as any).area_id === 'string') updated.location_id = null;
           else if (typeof (msg as any).location_id === 'string') updated.area_id = null;
@@ -568,38 +579,47 @@ export function makeMockHass(initial?: MockConfig): MockHass {
         }
         case 'haventory/item/check_out': {
           const it = findItem(msg);
-          return replaceItem({
-            ...it,
-            checked_out: true,
-            due_date: ((msg as any).due_date ?? null) as string | null,
-            checkout_note: ((msg as any).checkout_note ?? null) as string | null,
-          }) as unknown as T;
+          const left = quantityLeft(it);
+          if (left < 1) throw refusal('checkout_none_left');
+          const quantity = typeof msg.quantity === 'number' ? msg.quantity : left;
+          if (quantity > left) throw refusal('checkout_over_stock');
+          const added: Checkout = {
+            id: newEntryId(),
+            quantity,
+            due_date: (msg.due_date ?? null) as string | null,
+            note: (msg.checkout_note ?? null) as string | null,
+          };
+          return replaceItem({ ...it, ...withCheckouts([...checkoutsOf(it), added]) }) as unknown as T;
         }
         case 'haventory/item/check_in': {
           const it = findItem(msg);
-          // Checking in clears the due date and the note — they only exist while an item is out.
-          return replaceItem({
-            ...it,
-            checked_out: false,
-            due_date: null,
-            checkout_note: null,
-          }) as unknown as T;
+          const id = msg.checkout_id as string | undefined;
+          if (id !== undefined && !checkoutsOf(it).some((c) => c.id === id)) {
+            throw refusal('checkout_not_found');
+          }
+          const kept = id === undefined ? [] : checkoutsOf(it).filter((c) => c.id !== id);
+          return replaceItem({ ...it, ...withCheckouts(kept) }) as unknown as T;
         }
         case 'haventory/reminder/bump': {
           const it = findItem(msg);
-          if (!it.reminder_interval) {
+          const reminders = remindersOf(it);
+          const id = msg.reminder_id as string | undefined;
+          const target = id === undefined ? reminders[0] : reminders.find((r) => r.id === id);
+          if (id !== undefined && !target) throw refusal('reminder_not_found');
+          if (!target?.interval) {
             throw {
               code: 'validation_error',
               message: 'a reminder with no interval has no next occurrence; clear it instead',
             };
           }
           // The stand-in only moves the date and keeps the anchor, which is what a caller can observe.
-          const days = { days: 1, weeks: 7, months: 30 }[it.reminder_interval.unit] ?? 1;
-          const next = new Date(`${it.reminder_date}T00:00:00Z`);
-          next.setUTCDate(next.getUTCDate() + days * it.reminder_interval.count);
+          const days = { days: 1, weeks: 7, months: 30 }[target.interval.unit] ?? 1;
+          const next = new Date(`${target.date}T00:00:00Z`);
+          next.setUTCDate(next.getUTCDate() + days * target.interval.count);
+          const date = next.toISOString().slice(0, 10);
           return replaceItem({
             ...it,
-            reminder_date: next.toISOString().slice(0, 10),
+            ...reminderFields(reminders.map((r) => (r === target ? { ...r, date } : r))),
           }) as unknown as T;
         }
         case 'haventory/item/adjust_quantity': {
@@ -997,6 +1017,198 @@ export function makeCounts(partial?: Partial<StatsCounts>): StatsCounts {
   };
 }
 
+const byDate = (a: { date: string }, b: { date: string }): number => a.date.localeCompare(b.date);
+
+function inspectionFields(list: readonly Inspection[]) {
+  const inspections = [...list].sort(byDate);
+  return {
+    inspections,
+    inspection_date: inspections[0]?.date ?? null,
+    inspection_note: inspections[0]?.note ?? null,
+  };
+}
+
+function reminderFields(list: readonly Reminder[]) {
+  const reminders = [...list].sort(byDate);
+  return {
+    reminders,
+    reminder_date: reminders[0]?.date ?? null,
+    reminder_anchor: reminders[0]?.anchor ?? null,
+    reminder_interval: reminders[0]?.interval ?? null,
+    reminder_note: reminders[0]?.note ?? null,
+  };
+}
+
+let entrySeq = 0;
+const newEntryId = (): string => `entry-${(entrySeq += 1)}`;
+
+/** A refusal as the backend words it: the card reads the translation key. */
+const refusal = (key: string) => ({
+  code: 'validation_error',
+  message: key,
+  translation_domain: 'haventory',
+  translation_key: key,
+});
+
+const FLAT_KEYS = {
+  checkouts: ['checked_out', 'due_date', 'checkout_note'],
+  inspections: ['inspection_date', 'inspection_note'],
+  reminders: ['reminder_date', 'reminder_interval', 'reminder_note'],
+} as const;
+
+const FUNCTION_KEYS: string[] = Object.entries(FLAT_KEYS).flatMap(([list, flat]) => [list, ...flat]);
+
+/**
+ * `item` after a create or update message: a list replaces the whole function, a flat field writes its only
+ * entry and is refused where there are several.
+ */
+function writeFunctions(item: Item, msg: Record<string, unknown>): Item {
+  const sent = (key: string) => key in msg;
+  const only = <T>(list: readonly T[], field: string): T | undefined => {
+    if (list.length > 1) throw refusal(`function_has_several: ${field}`);
+    return list[0];
+  };
+  const pick = <T>(key: string, stored: T): T => (sent(key) ? (msg[key] as T) : stored);
+  const next: Item = { ...item };
+
+  if (sent('checkouts')) {
+    const list = (msg.checkouts ?? []) as CheckoutWrite[];
+    Object.assign(
+      next,
+      withCheckouts(
+        list.map((c) => ({
+          id: c.id ?? newEntryId(),
+          quantity: c.quantity ?? 1,
+          due_date: c.due_date ?? null,
+          note: c.note ?? null,
+        })),
+      ),
+    );
+  } else if (FLAT_KEYS.checkouts.some(sent)) {
+    if (msg.checked_out === false) Object.assign(next, withCheckouts([]));
+    else {
+      const current = only(checkoutsOf(item), 'checkouts');
+      if (current || msg.checked_out === true) {
+        const entry = current ?? {
+          id: newEntryId(),
+          quantity: Math.max(1, next.quantity),
+          due_date: null,
+          note: null,
+        };
+        Object.assign(
+          next,
+          withCheckouts([
+            {
+              ...entry,
+              due_date: pick('due_date', entry.due_date),
+              note: pick('checkout_note', entry.note),
+            },
+          ]),
+        );
+      }
+    }
+  }
+
+  if (sent('inspections')) {
+    const list = (msg.inspections ?? []) as InspectionWrite[];
+    Object.assign(
+      next,
+      inspectionFields(list.map((e) => ({ id: e.id ?? newEntryId(), date: e.date, note: e.note ?? null }))),
+    );
+  } else if (FLAT_KEYS.inspections.some(sent)) {
+    const current = only(inspectionsOf(item), 'inspections');
+    const date = pick<string | null>('inspection_date', current?.date ?? null);
+    const note = pick<string | null>('inspection_note', current?.note ?? null);
+    Object.assign(next, inspectionFields(date ? [{ id: current?.id ?? newEntryId(), date, note }] : []));
+  }
+
+  if (sent('reminders')) {
+    const list = (msg.reminders ?? []) as ReminderWrite[];
+    Object.assign(
+      next,
+      reminderFields(
+        list.map((e) => ({
+          id: e.id ?? newEntryId(),
+          date: e.date,
+          anchor: e.date,
+          interval: e.interval ?? null,
+          note: e.note ?? null,
+        })),
+      ),
+    );
+  } else if (FLAT_KEYS.reminders.some(sent)) {
+    const current = only(remindersOf(item), 'reminders');
+    const date = pick<string | null>('reminder_date', current?.date ?? null);
+    const interval = pick<ReminderInterval | null>('reminder_interval', current?.interval ?? null);
+    const note = pick<string | null>('reminder_note', current?.note ?? null);
+    Object.assign(
+      next,
+      reminderFields(date ? [{ id: current?.id ?? newEntryId(), date, anchor: date, interval, note }] : []),
+    );
+  }
+  return next;
+}
+
+/**
+ * The lists and the flat fields of a fixture, kept consistent: lists win, and flat fields alone make one entry
+ * carrying the item's id, as a stored row from before the lists reads.
+ */
+function fixtureFunctions(id: string, partial: Partial<Item>) {
+  const checkouts: Checkout[] = partial.checkouts?.length
+    ? partial.checkouts
+    : partial.checked_out
+      ? [
+          {
+            id,
+            quantity: Math.max(1, partial.quantity ?? 0),
+            due_date: partial.due_date ?? null,
+            note: partial.checkout_note ?? null,
+          },
+        ]
+      : [];
+  const inspections: Inspection[] = partial.inspections?.length
+    ? partial.inspections
+    : partial.inspection_date
+      ? [{ id, date: partial.inspection_date, note: partial.inspection_note ?? null }]
+      : [];
+  const reminders: Reminder[] = partial.reminders?.length
+    ? partial.reminders
+    : partial.reminder_date
+      ? [
+          {
+            id,
+            date: partial.reminder_date,
+            anchor: partial.reminder_anchor ?? partial.reminder_date,
+            interval: partial.reminder_interval ?? null,
+            note: partial.reminder_note ?? null,
+          },
+        ]
+      : [];
+  return {
+    // A due date or note with nothing out stays as given, for a test that wants that shape.
+    ...(checkouts.length
+      ? withCheckouts(checkouts)
+      : {
+          checkouts,
+          checked_out: false,
+          due_date: partial.due_date ?? null,
+          checkout_note: partial.checkout_note ?? null,
+        }),
+    ...(inspections.length
+      ? inspectionFields(inspections)
+      : { inspections, inspection_date: null, inspection_note: partial.inspection_note ?? null }),
+    ...(reminders.length
+      ? reminderFields(reminders)
+      : {
+          reminders,
+          reminder_date: null,
+          reminder_anchor: partial.reminder_anchor ?? null,
+          reminder_interval: partial.reminder_interval ?? null,
+          reminder_note: partial.reminder_note ?? null,
+        }),
+  };
+}
+
 export function makeItem(partial?: Partial<Item>): Item {
   const id = partial?.id ?? `fixture-item-${String((anonymousItems += 1)).padStart(4, '0')}`;
   const now = FIXTURE_TS;
@@ -1005,9 +1217,6 @@ export function makeItem(partial?: Partial<Item>): Item {
     name: partial?.name ?? 'Item',
     description: partial?.description ?? null,
     quantity: partial?.quantity ?? 0,
-    checked_out: partial?.checked_out ?? false,
-    due_date: partial?.due_date ?? null,
-    inspection_date: partial?.inspection_date ?? null,
     location_id: partial?.location_id ?? null,
     area_id: partial?.area_id ?? null,
     tags: partial?.tags ?? [],
@@ -1025,12 +1234,7 @@ export function makeItem(partial?: Partial<Item>): Item {
     effective_area_id: partial?.effective_area_id ?? null,
     status: partial?.status ?? 'ok',
     attachments: partial?.attachments ?? [],
-    reminder_date: partial?.reminder_date ?? null,
-    reminder_anchor: partial?.reminder_anchor ?? null,
-    reminder_interval: partial?.reminder_interval ?? null,
-    checkout_note: partial?.checkout_note ?? null,
-    inspection_note: partial?.inspection_note ?? null,
-    reminder_note: partial?.reminder_note ?? null,
+    ...fixtureFunctions(String(id), partial ?? {}),
   };
 }
 

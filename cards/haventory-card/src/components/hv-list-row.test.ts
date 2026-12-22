@@ -919,3 +919,32 @@ describe('hv-list-row: the language in force', () => {
     ).toEqual(['Ausleihen …', 'Bearbeiten', 'divider', 'Gegenstand löschen']);
   });
 });
+
+describe('hv-list-row: part of a quantity', () => {
+  const out = (id: string, note: string | null = null) => ({ id, quantity: 1, due_date: null, note });
+
+  it('keeps the stepper while some are in, and says how many are out at both widths', async () => {
+    for (const mobile of [false, true]) {
+      const el = await mount({ quantity: 2, checkouts: [out('a', 'lent to Tom')] }, { mobile });
+
+      expect(q(el, '[data-testid="row-stepper"]'), `mobile=${mobile}`).toBeTruthy();
+      expect(q(el, '[data-testid="row-check-in"]'), `mobile=${mobile}`).toBe(null);
+      const words = q(el, mobile ? '[data-testid="row-secondary"]' : '[data-testid="row-checked-out"]');
+      expect(words?.textContent, `mobile=${mobile}`).toContain('1 of 2 out · lent to Tom');
+      el.remove();
+    }
+  });
+
+  it('asks which came back when nothing is left of several check-outs, anchored to the button', async () => {
+    const el = await mount({ quantity: 2, checkouts: [out('a'), out('b')] });
+    const button = q<HTMLButtonElement>(el, '[data-testid="row-check-in"]')!;
+    expect(button.textContent?.trim()).toBe('Check in…');
+
+    let detail: { anchor?: unknown } = {};
+    el.addEventListener('check-in', (e) => {
+      detail = (e as CustomEvent).detail;
+    });
+    button.click();
+    expect(detail.anchor).toBeTruthy();
+  });
+});

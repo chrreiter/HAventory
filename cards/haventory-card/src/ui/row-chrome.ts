@@ -7,7 +7,9 @@ import { formatDate, isDue, isOverdue } from './relative-time';
 import { DEFAULT_STATUS, renderStatusChip } from './status';
 import { MEDIA_VARIANT_THUMB, ROW_THUMB_SIZE, attachmentNameToken, pictureAlt, pictures } from './media';
 import type { MediaUrls, PictureFallback } from './media';
-import type { Item, StatusDefinition } from '../store/types';
+import { checkoutsOf, isPartlyOut, quantityLeft, sumOut } from '../store/item-functions';
+import { CHECKOUTS_MAX_COUNT } from './item-form';
+import type { Checkout, Item, StatusDefinition } from '../store/types';
 import type { OverflowMenuEntry } from '../components/hv-overflow-menu';
 
 /**
@@ -36,39 +38,82 @@ export function dueState(item: Item, now: number = Date.now()): DueState {
   };
 }
 
+/** "due 5 Jan", or null for a check-out with no due date. */
+const dueText = (due: string | null): string | null =>
+  due ? t('hv.term.due', { date: formatDate(due) }) : null;
+
+const joined = (parts: readonly (string | null | undefined)[]): string => parts.filter(Boolean).join(' · ');
+
+/** Every check-out's note, each once. */
+export const checkoutNotes = (item: Item): string[] => [
+  ...new Set(checkoutsOf(item).flatMap((c) => (c.note ? [c.note] : []))),
+];
+
+/** One check-out in words: how many, the note, the due date. */
+export const checkoutLine = (checkout: Checkout): string =>
+  joined([t('hv.term.quantityOut', { count: checkout.quantity }), checkout.note, dueText(checkout.due_date)]);
+
 /**
- * A checked-out item's words: `head` (default "Checked out" or "Overdue"), the note, then the due date with
- * `withDue`.
+ * A checked-out item's words: `head` (default "Checked out" or "Overdue"), how many while some are still in,
+ * the notes, then with `withDue` the soonest due date, "first due" over several.
  */
 export function checkedOutText(
   item: Item,
   opts: { overdue: boolean; withDue?: boolean; head?: string },
 ): string {
-  const head = opts.head ?? (opts.overdue ? t('hv.term.overdue') : t('hv.term.checkedOut'));
-  const due = opts.withDue && item.due_date ? t('hv.term.due', { date: formatDate(item.due_date) }) : null;
-  return [head, item.checkout_note, due].filter(Boolean).join(' · ');
+  const partly = isPartlyOut(item)
+    ? t('hv.term.partlyOut', { out: sumOut(checkoutsOf(item)), quantity: item.quantity })
+    : null;
+  const head =
+    opts.head ?? (opts.overdue ? t('hv.term.overdue') : partly === null ? t('hv.term.checkedOut') : null);
+  const first = checkoutsOf(item).length > 1 && item.due_date;
+  const due = first ? t('hv.term.firstDue', { date: formatDate(first) }) : dueText(item.due_date);
+  return joined([head, partly, checkoutNotes(item).join(', '), opts.withDue ? due : null]);
 }
+
+/** The tooltip for words that may be cut off: `text`, or a line for each of several check-outs. */
+export function checkedOutTitle(item: Item, text: string): string | undefined {
+  const checkouts = checkoutsOf(item);
+  if (checkouts.length > 1) return checkouts.map(checkoutLine).join('\n');
+  return checkoutNotes(item).length ? text : undefined;
+}
+
+/** Whether another check-out can be added: something is left in, and the item is under the cap. */
+export const canCheckOut = (item: Item): boolean =>
+  quantityLeft(item) > 0 && checkoutsOf(item).length < CHECKOUTS_MAX_COUNT;
 
 /** What a row's ⋮ offers, with one set of ids on both surfaces. */
 export function rowMenuEntries(item: Item): OverflowMenuEntry[] {
-  if (item.checked_out) {
-    return [
-      { id: 'check-in', label: t('hv.action.checkIn'), glyph: 'account' },
-      {
-        id: 'set-due-date',
-        label: item.due_date ? t('hv.row.menu.changeDueDate') : t('hv.row.menu.setDueDate'),
-        glyph: 'calendar',
-      },
-      { divider: true },
-      { id: 'delete', label: t('hv.action.deleteItem'), glyph: 'del' },
-    ];
+  const several = checkoutsOf(item).length > 1;
+  const left = quantityLeft(item) > 0;
+  const entries: OverflowMenuEntry[] = [];
+  if (left || !item.checked_out) {
+    entries.push({
+      id: 'check-out',
+      label: t('hv.action.checkOutEllipsis'),
+      glyph: 'account',
+      disabled: !canCheckOut(item),
+    });
   }
-  return [
-    { id: 'check-out', label: t('hv.action.checkOutEllipsis'), glyph: 'account' },
-    { id: 'edit', label: t('hv.action.edit'), glyph: 'pencil' },
-    { divider: true },
-    { id: 'delete', label: t('hv.action.deleteItem'), glyph: 'del' },
-  ];
+  if (item.checked_out) {
+    entries.push({
+      id: 'check-in',
+      label: several ? t('hv.action.checkInEllipsis') : t('hv.action.checkIn'),
+      glyph: 'account',
+    });
+  }
+  // With several, each has a date of its own, which the form edits.
+  if (item.checked_out && !several) {
+    entries.push({
+      id: 'set-due-date',
+      label: item.due_date ? t('hv.row.menu.changeDueDate') : t('hv.row.menu.setDueDate'),
+      glyph: 'calendar',
+    });
+  }
+  if (left || several || !item.checked_out) {
+    entries.push({ id: 'edit', label: t('hv.action.edit'), glyph: 'pencil' });
+  }
+  return [...entries, { divider: true }, { id: 'delete', label: t('hv.action.deleteItem'), glyph: 'del' }];
 }
 
 /**
@@ -183,12 +228,12 @@ function renderCheckedOutChip(item: Item, overdue: boolean, opts: NameChipOption
     ? opts.overdueText === 'overdueOn'
       ? t('hv.term.overdueOn', { date: formatDate(item.due_date) })
       : t('hv.term.overdue')
-    : t('hv.term.checkedOut');
+    : undefined;
   const text = checkedOutText(item, { overdue, head });
   return html`<span
-    class="hv-chip ${overdue ? 'error' : 'state'} ${item.checkout_note ? 'elide' : ''}"
+    class="hv-chip ${overdue ? 'error' : 'state'} ${checkoutNotes(item).length ? 'elide' : ''}"
     data-testid=${`${opts.prefix}-checked-out`}
-    title=${ifDefined(item.checkout_note ? text : undefined)}
+    title=${ifDefined(checkedOutTitle(item, text))}
     >${text}</span
   >`;
 }

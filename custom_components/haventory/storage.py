@@ -28,7 +28,7 @@ from .runtime import find_runtime
 
 _LOGGER = context_logger(__name__)
 
-CURRENT_SCHEMA_VERSION: Final[int] = 5
+CURRENT_SCHEMA_VERSION: Final[int] = 6
 
 STORAGE_KEY: Final[str] = "haventory_store"
 

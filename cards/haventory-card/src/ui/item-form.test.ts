@@ -5,16 +5,20 @@ import {
   formFromItem,
   inferType,
   isDirty,
+  newCheckoutRow,
   newCustomFieldRow,
+  newInspectionRow,
+  newReminderRow,
   normalizeTags,
-  reminderIntervalFrom,
   toCreatePayload,
   toUpdatePayload,
   validateForm,
 } from './item-form';
-import type { ItemFormModel } from './item-form';
+import type { ItemFormModel, ReminderRow } from './item-form';
 
 const base = (): ItemFormModel => formFromItem(null);
+
+const reminder = (patch: Partial<ReminderRow>): ReminderRow => ({ ...newReminderRow(), ...patch });
 
 describe('formFromItem', () => {
   it('starts a create form with a quantity of one and nothing else set', () => {
@@ -28,9 +32,9 @@ describe('formFromItem', () => {
       category: '',
       tags: [],
       locationId: null,
-      checkedOut: false,
-      dueDate: '',
-      inspectionDate: '',
+      checkouts: [],
+      inspections: [],
+      reminders: [],
     });
     expect(model.customFields).toEqual([]);
   });
@@ -53,8 +57,8 @@ describe('formFromItem', () => {
 
     expect(model.name).toBe('Multimeter');
     expect(model.tags).toEqual(['electric', 'meter']);
-    expect(model.checkedOut).toBe(true);
-    expect(model.dueDate).toBe('2026-07-31');
+    expect(model.checkouts).toMatchObject([{ id: item.id, quantity: 1, dueDate: '2026-07-31', note: '' }]);
+    expect(model.inspections).toMatchObject([{ id: item.id, date: '2026-01-05' }]);
     expect(model.customFields.map((r) => [r.key, r.type, r.value])).toEqual([
       ['serial', 'string', '44210-887'],
       ['purchase_price', 'number', '189'],
@@ -320,14 +324,9 @@ describe('toCreatePayload', () => {
       category: 'Hardware',
       tags: ['metric', 'm4'],
       location_id: 'shelf-a',
-      checked_out: false,
-      due_date: null,
-      checkout_note: null,
-      inspection_date: null,
-      inspection_note: null,
-      reminder_date: null,
-      reminder_note: null,
-      reminder_interval: null,
+      checkouts: [],
+      inspections: [],
+      reminders: [],
       custom_fields: { supplier: 'Acme' },
     });
   });
@@ -338,67 +337,170 @@ describe('toCreatePayload', () => {
     expect(payload.category).toBe(null);
   });
 
-  it('drops a due date when the item is not checked out', () => {
-    const payload = toCreatePayload({ ...base(), name: 'A', checkedOut: false, dueDate: '2026-07-31' });
-    expect(payload.due_date).toBe(null);
-
-    const out = toCreatePayload({ ...base(), name: 'A', checkedOut: true, dueDate: '2026-07-31' });
-    expect(out.due_date).toBe('2026-07-31');
+  it('sends each check-out with its quantity and due date, and no id before it is saved', () => {
+    const checkouts = [newCheckoutRow({ quantity: 2, dueDate: '2026-07-31' }), newCheckoutRow()];
+    expect(toCreatePayload({ ...base(), name: 'A', quantity: 3, checkouts }).checkouts).toEqual([
+      { quantity: 2, due_date: '2026-07-31', note: null },
+      { quantity: 1, due_date: null, note: null },
+    ]);
   });
 });
 
 describe('a note on a check-out, an inspection and a reminder', () => {
   const functions = [
-    ['check-out', { checkedOut: true }, { checkoutNote: ' lent to Tom ' }, 'checkout_note', 'lent to Tom'],
+    ['checkouts', { checked_out: true, checkout_note: 'kept' }, () => newCheckoutRow()],
     [
-      'inspection',
-      { inspectionDate: '2027-01-12' },
-      { inspectionNote: ' DGUV V3 ' },
-      'inspection_note',
-      'DGUV V3',
+      'inspections',
+      { inspection_date: '2027-01-12', inspection_note: 'kept' },
+      () => ({ ...newInspectionRow(), date: '2027-01-12' }),
     ],
     [
-      'reminder',
-      { reminderDate: '2027-01-12' },
-      { reminderNote: ' yearly maintenance ' },
-      'reminder_note',
-      'yearly maintenance',
+      'reminders',
+      { reminder_date: '2027-01-12', reminder_note: 'kept' },
+      () => reminder({ date: '2027-01-12' }),
     ],
   ] as const;
 
-  it.each(functions)('goes with its function only: %s', (_name, on, note, wire, trimmed) => {
-    const withFunction = toCreatePayload({ ...base(), name: 'A', ...on, ...note });
-    expect(withFunction).toHaveProperty(wire, trimmed);
-
-    // A note left on a function that is off never reaches the backend, which refuses it.
-    const without = toCreatePayload({ ...base(), name: 'A', ...note });
-    expect(without).toHaveProperty(wire, null);
-
-    const blank = Object.fromEntries(Object.keys(note).map((key) => [key, '  ']));
-    expect(toCreatePayload({ ...base(), name: 'A', ...on, ...blank })).toHaveProperty(wire, null);
+  it.each(functions)('is sent trimmed, and blank as null: %s', (list, _stored, row) => {
+    const sent = (note: string) =>
+      toCreatePayload({ ...base(), name: 'A', [list]: [{ ...row(), note }] })[list];
+    expect(sent(' lent to Tom ')).toMatchObject([{ note: 'lent to Tom' }]);
+    expect(sent('  ')).toMatchObject([{ note: null }]);
   });
 
-  it.each(functions)('reads %s back off the item and sees an edit', (_name, on, note, wire) => {
-    const field = Object.keys(note)[0] as keyof ItemFormModel;
-    const item = makeItem({
-      checked_out: 'checkedOut' in on,
-      inspection_date: 'inspectionDate' in on ? '2027-01-12' : null,
-      reminder_date: 'reminderDate' in on ? '2027-01-12' : null,
-      [wire]: 'kept',
-    });
+  it.each(functions)('reads %s back off the item and sees an edit', (list, stored) => {
+    const item = makeItem({ quantity: 1, ...stored });
     const form = formFromItem(item);
-    expect(form[field]).toBe('kept');
+    expect(form[list]).toMatchObject([{ id: item.id, note: 'kept' }]);
     expect(isDirty(form, item)).toBe(false);
-    // An unchanged note stays out of the update; an edited one goes alone.
     expect(toUpdatePayload(form, item)).toEqual({});
-    expect(isDirty({ ...form, [field]: 'kept longer' }, item)).toBe(true);
-    expect(toUpdatePayload({ ...form, [field]: 'kept longer' }, item)).toEqual({ [wire]: 'kept longer' });
+
+    // An edited note sends its own list, with the stored id, and no other.
+    const edited = { ...form, [list]: [{ ...form[list][0], note: 'kept longer' }] };
+    expect(isDirty(edited, item)).toBe(true);
+    const payload = toUpdatePayload(edited, item);
+    expect(Object.keys(payload)).toEqual([list]);
+    expect(payload[list]).toMatchObject([{ id: item.id, note: 'kept longer' }]);
+  });
+});
+
+describe('several entries in the form', () => {
+  const item = () =>
+    makeItem({
+      id: 'i1',
+      quantity: 5,
+      checkouts: [
+        { id: 'a', quantity: 1, due_date: '2026-03-01', note: 'Tom' },
+        { id: 'b', quantity: 2, due_date: null, note: null },
+      ],
+    });
+
+  it('sends the whole list, the stored ids kept, when one row changed', () => {
+    const form = formFromItem(item());
+    const [a, b] = form.checkouts;
+    const model = { ...form, checkouts: [a!, { ...b!, quantity: 3 }] };
+
+    expect(toUpdatePayload(model, item())).toEqual({
+      checkouts: [
+        { id: 'a', quantity: 1, due_date: '2026-03-01', note: 'Tom' },
+        { id: 'b', quantity: 3, due_date: null, note: null },
+      ],
+    });
   });
 
-  it('is cleared with the function it belonged to', () => {
-    const item = makeItem({ checked_out: true, checkout_note: 'lent to Tom' });
-    const model = { ...formFromItem(item), checkedOut: false, checkoutNote: '' };
-    expect(toUpdatePayload(model, item)).toEqual({ checked_out: false, checkout_note: null });
+  it("keeps somebody else's added, changed and removed entries under this edit", () => {
+    const opened = item();
+    const current = makeItem({
+      id: 'i1',
+      quantity: 5,
+      checkouts: [
+        { id: 'a', quantity: 1, due_date: '2026-04-01', note: 'Tom' },
+        { id: 'c', quantity: 1, due_date: null, note: 'Ann' },
+      ],
+    });
+    const form = formFromItem(opened);
+    const [a, b] = form.checkouts;
+    // A note typed on the entry they moved, a row added here, and b left as it was though they checked it in.
+    const added = newCheckoutRow({ note: 'mine' });
+    const model = { ...form, checkouts: [{ ...a!, note: 'Tom, garage' }, b!, added] };
+
+    expect(toUpdatePayload(model, opened, current).checkouts).toEqual([
+      { id: 'a', quantity: 1, due_date: '2026-04-01', note: 'Tom, garage' },
+      { quantity: 1, due_date: null, note: 'mine' },
+      { id: 'c', quantity: 1, due_date: null, note: 'Ann' },
+    ]);
+  });
+
+  it('keeps an entry this edit changed though somebody removed it, and drops the one removed here', () => {
+    const opened = item();
+    const current = makeItem({ id: 'i1', quantity: 5, checkouts: [opened.checkouts[0]!] });
+    const form = formFromItem(opened);
+    const [, b] = form.checkouts;
+    const model = { ...form, checkouts: [{ ...b!, quantity: 1 }] };
+
+    expect(toUpdatePayload(model, opened, current).checkouts).toEqual([
+      { id: 'b', quantity: 1, due_date: null, note: null },
+    ]);
+  });
+
+  it('merges inspections and reminders the same way', () => {
+    const opened = makeItem({
+      inspections: [{ id: 'n1', date: '2027-01-01', note: null }],
+      reminders: [{ id: 'r1', date: '2027-01-01', anchor: '2027-01-01', interval: null, note: null }],
+    });
+    const current = makeItem({
+      id: opened.id,
+      inspections: [...opened.inspections, { id: 'n2', date: '2027-02-01', note: 'theirs' }],
+      reminders: [...opened.reminders, { ...opened.reminders[0]!, id: 'r2', note: 'theirs' }],
+    });
+    const form = formFromItem(opened);
+    const model = {
+      ...form,
+      inspections: [{ ...form.inspections[0]!, note: 'mine' }],
+      reminders: [{ ...form.reminders[0]!, note: 'mine' }],
+    };
+    const payload = toUpdatePayload(model, opened, current);
+
+    expect(payload.inspections?.map((e) => [e.id, e.note])).toEqual([
+      ['n1', 'mine'],
+      ['n2', 'theirs'],
+    ]);
+    expect(payload.reminders?.map((e) => [e.id, e.note])).toEqual([
+      ['r1', 'mine'],
+      ['r2', 'theirs'],
+    ]);
+  });
+
+  it('saves no entry for a row with no date, and does not count it as an edit', () => {
+    const stored = makeItem({ id: 'i1' });
+    const model = {
+      ...formFromItem(stored),
+      inspections: [{ ...newInspectionRow(), note: 'half typed' }],
+      reminders: [reminder({ count: 3 })],
+    };
+
+    expect(isDirty(model, stored)).toBe(false);
+    expect(toUpdatePayload(model, stored)).toEqual({});
+    expect(toCreatePayload({ ...model, name: 'A' })).toMatchObject({ inspections: [], reminders: [] });
+  });
+
+  it.each([null, 0, 1.5])('refuses a check-out quantity of %s on its own row', (quantity) => {
+    const row = newCheckoutRow({ quantity });
+    const errors = validateForm({ ...base(), name: 'A', quantity: 3, checkouts: [row] });
+    expect(errors.map((e) => e.field)).toEqual([`checkout:${row.key}`]);
+  });
+
+  it('refuses more out than the item has, unless the stored item already had that gap', () => {
+    const model = { ...formFromItem(item()), quantity: 2 };
+    const errors = validateForm(model, item());
+    expect(errors.map((e) => e.field)).toEqual(['checkouts']);
+    expect(errors[0]?.message).toBe('3 would be checked out, but there are only 2.');
+
+    const over = makeItem({ ...item(), quantity: 2 });
+    expect(validateForm({ ...formFromItem(over), name: 'Renamed' }, over)).toEqual([]);
+    expect(validateForm({ ...formFromItem(over), quantity: 1 }, over).map((e) => e.field)).toEqual([
+      'checkouts',
+    ]);
   });
 });
 
@@ -463,11 +565,11 @@ describe('toUpdatePayload', () => {
     expect(payload.category).toBe(null);
   });
 
-  it('clears the due date with the check-in that made it meaningless', () => {
+  it('sends an empty list for the check-in of the only check-out', () => {
     const item = makeItem({ checked_out: true, due_date: '2026-07-31' });
-    const model = { ...formFromItem(item), checkedOut: false };
+    const model = { ...formFromItem(item), checkouts: [] };
 
-    expect(toUpdatePayload(model, item)).toEqual({ checked_out: false, due_date: null });
+    expect(toUpdatePayload(model, item)).toEqual({ checkouts: [] });
   });
 
   it('sets exactly the custom fields this edit wrote', () => {
@@ -538,90 +640,58 @@ describe('isDirty', () => {
 });
 
 describe('reminders', () => {
+  const create = (patch: Partial<ReminderRow>) =>
+    toCreatePayload({ ...base(), name: 'A', reminders: [reminder(patch)] }).reminders;
+
   it('reads a stored reminder onto the form', () => {
     const item = makeItem({
       reminder_date: '2026-09-01',
       reminder_interval: { unit: 'months', count: 3 },
     });
-    expect(formFromItem(item)).toMatchObject({
-      reminderDate: '2026-09-01',
-      reminderCount: 3,
-      reminderUnit: 'months',
-    });
+    expect(formFromItem(item).reminders).toMatchObject([{ date: '2026-09-01', count: 3, unit: 'months' }]);
   });
 
-  it('opens on a blank count so a single date needs nothing cleared', () => {
-    expect(base()).toMatchObject({ reminderDate: '', reminderCount: null, reminderUnit: 'months' });
+  it('opens a new row on a blank count so a single date needs nothing cleared', () => {
+    expect(newReminderRow()).toMatchObject({ date: '', count: null, unit: 'months' });
   });
 
-  it('sends no interval for a one-off', () => {
-    const payload = toCreatePayload({ ...base(), name: 'A', reminderDate: '2026-09-01' });
-    expect(payload.reminder_date).toBe('2026-09-01');
-    expect(payload.reminder_interval).toBe(null);
-  });
-
-  it('sends the interval the form describes', () => {
-    const payload = toCreatePayload({
-      ...base(),
-      name: 'A',
-      reminderDate: '2026-09-01',
-      reminderCount: 2,
-      reminderUnit: 'weeks',
-    });
-    expect(payload.reminder_interval).toEqual({ unit: 'weeks', count: 2 });
-  });
-
-  it('drops the interval when the date is cleared, because the backend refuses the pair', () => {
-    const payload = toCreatePayload({
-      ...base(),
-      name: 'A',
-      reminderDate: '',
-      reminderCount: 3,
-      reminderUnit: 'months',
-    });
-    expect(payload.reminder_date).toBe(null);
-    expect(payload.reminder_interval).toBe(null);
+  it('sends no interval for a one-off, and the described one for a series', () => {
+    expect(create({ date: '2026-09-01' })).toEqual([{ date: '2026-09-01', interval: null, note: null }]);
+    expect(create({ date: '2026-09-01', count: 2, unit: 'weeks' })).toMatchObject([
+      { interval: { unit: 'weeks', count: 2 } },
+    ]);
   });
 
   it('ignores a repeat left behind by clearing the date', () => {
     // The repeat is disabled without a date and dropped from the payload, so
     // refusing the save would trap the one edit that clears it.
-    expect(validateForm({ ...base(), name: 'A', reminderCount: 3 })).toEqual([]);
-    expect(toCreatePayload({ ...base(), name: 'A', reminderCount: 3 }).reminder_interval).toBe(null);
+    expect(validateForm({ ...base(), name: 'A', reminders: [reminder({ count: 3 })] })).toEqual([]);
+    expect(create({ count: 3 })).toEqual([]);
   });
 
   it.each([0, -1, 1001, 1.5])('refuses a repeat of %s', (count) => {
-    const errors = validateForm({
-      ...base(),
-      name: 'A',
-      reminderDate: '2026-09-01',
-      reminderCount: count,
-    });
-    expect(errors.map((e) => e.field)).toContain('reminder');
+    const row = reminder({ date: '2026-09-01', count });
+    const errors = validateForm({ ...base(), name: 'A', reminders: [row] });
+    expect(errors.map((e) => e.field)).toEqual([`reminder:${row.key}`]);
   });
 
   it('accepts a date with no repeat, and a date with a valid one', () => {
-    expect(validateForm({ ...base(), name: 'A', reminderDate: '2026-09-01' })).toEqual([]);
-    expect(validateForm({ ...base(), name: 'A', reminderDate: '2026-09-01', reminderCount: 3 })).toEqual([]);
+    const reminders = [reminder({ date: '2026-09-01' }), reminder({ date: '2026-09-01', count: 3 })];
+    expect(validateForm({ ...base(), name: 'A', reminders })).toEqual([]);
   });
 
-  it('counts a changed reminder as dirty', () => {
+  it('counts a changed reminder as dirty, and a unit change with no count as nothing', () => {
     const item = makeItem({ reminder_date: '2026-09-01' });
-    expect(isDirty(formFromItem(item), item)).toBe(false);
-    expect(isDirty({ ...formFromItem(item), reminderDate: '2026-10-01' }, item)).toBe(true);
-    expect(isDirty({ ...formFromItem(item), reminderCount: 3 }, item)).toBe(true);
-  });
-
-  it('does not count a unit change with no count as dirty', () => {
-    // It describes the same one-off it started as, so saving would be a no-op
-    // that still bumps the item's version.
-    const item = makeItem({ reminder_date: '2026-09-01' });
-    expect(isDirty({ ...formFromItem(item), reminderUnit: 'days' }, item)).toBe(false);
-  });
-
-  it('builds no interval without both halves', () => {
-    expect(reminderIntervalFrom({ ...base(), reminderDate: '2026-09-01' })).toBe(null);
-    expect(reminderIntervalFrom({ ...base(), reminderCount: 3 })).toBe(null);
+    const form = formFromItem(item);
+    const edited = (patch: Partial<ReminderRow>) => ({
+      ...form,
+      reminders: [{ ...form.reminders[0]!, ...patch }],
+    });
+    expect(isDirty(form, item)).toBe(false);
+    expect(isDirty(edited({ date: '2026-10-01' }), item)).toBe(true);
+    expect(isDirty(edited({ count: 3 }), item)).toBe(true);
+    // It describes the same one-off it started as, so saving would be a no-op that still bumps the version.
+    expect(isDirty(edited({ unit: 'days' }), item)).toBe(false);
   });
 });
 

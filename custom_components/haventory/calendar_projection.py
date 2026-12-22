@@ -6,15 +6,15 @@ from __future__ import annotations
 
 import re
 from calendar import monthrange
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
-from operator import attrgetter
 from types import MappingProxyType
 from typing import NamedTuple
 
+from .item_functions import Checkout, Inspection, Reminder, ReminderInterval
 from .logs import context_logger
-from .models import Item, ReminderInterval
+from .models import Item
 
 LOGGER = context_logger(__name__)
 
@@ -22,7 +22,7 @@ LOGGER = context_logger(__name__)
 # calendar read, and one line per distinct bad value is enough.
 _REPORTED_UNREADABLE: set[tuple[str, str, str]] = set()
 
-# The dated fields on `Item`. `due_date` only exists while an item is checked out.
+# What an item can put on the calendar, each from its own list.
 KIND_DUE = "due"
 KIND_INSPECTION = "inspection"
 KIND_REMINDER = "reminder"
@@ -58,10 +58,19 @@ class _Wording:
     area_names: Mapping[str, str]
 
 
+class _Dated(NamedTuple):
+    """A check-out or an inspection and the date it stores, not yet parsed."""
+
+    kind: str
+    entry: Checkout | Inspection
+    stored: str
+
+
 class _Occurrence(NamedTuple):
     """One day an item's date falls on, before any text is made for it."""
 
     kind: str
+    entry: Checkout | Inspection | Reminder
     day: date
     recurring: bool = False
 
@@ -138,62 +147,65 @@ def next_occurrence_after(anchor: date, interval: ReminderInterval, after: date)
     return _occurrence(anchor, interval, _first_step_after(anchor, interval, after))
 
 
-_NOTE_OF_KIND: Mapping[str, Callable[[Item], str | None]] = MappingProxyType(
-    {
-        KIND_DUE: attrgetter("checkout_note"),
-        KIND_INSPECTION: attrgetter("inspection_note"),
-        KIND_REMINDER: attrgetter("reminder_note"),
-    }
-)
+def _subject(item: Item, entry: Checkout | Inspection | Reminder) -> str:
+    """The item's name, led by how many are out when a check-out covers part of the quantity."""
+
+    if isinstance(entry, Checkout) and entry.quantity < item.quantity:
+        return f"{entry.quantity} × {item.name}"  # noqa: RUF001 - a multiplication sign is meant
+    return item.name
 
 
-def _summary(wording: _Wording, kind: str, item: Item) -> str:
+def _summary(wording: _Wording, item: Item, occurrence: _Occurrence) -> str:
     """One event's title, substituted in one pass so braces in a name or note stay as written."""
 
-    note = _NOTE_OF_KIND[kind](item)
+    kind, note = occurrence.kind, occurrence.entry.note
     pattern_kind = f"{kind}_note" if note else kind
     pattern = wording.summaries.get(pattern_kind) or SUMMARY_PATTERNS[pattern_kind]
-    values = {"{name}": item.name, "{note}": note or ""}
+    values = {"{name}": _subject(item, occurrence.entry), "{note}": note or ""}
     return _PLACEHOLDER.sub(lambda match: values[match.group()], pattern)
 
 
 def _item_occurrences(
     item: Item, start: date, end: date, *, limit: int = MAX_REMINDER_OCCURRENCES
 ) -> Iterator[_Occurrence]:
-    for kind, stored in (
-        (KIND_DUE, item.due_date),
-        (KIND_INSPECTION, item.inspection_date),
-    ):
-        if stored is None:
-            continue
-        day = _stored_date(item, f"{kind}_date", stored)
-        if day is not None and start <= day < end:
-            yield _Occurrence(kind, day)
+    """``limit`` bounds what one reminder contributes."""
 
-    if item.reminder_date is not None:
-        yield from _reminder_occurrences(item, item.reminder_date, start, end, limit=limit)
+    for checkout in item.checkouts:
+        if checkout.due_date is not None:
+            yield from _within(start, end, item, _Dated(KIND_DUE, checkout, checkout.due_date))
+    for inspection in item.inspections:
+        dated = _Dated(KIND_INSPECTION, inspection, inspection.date)
+        yield from _within(start, end, item, dated)
+    for reminder in item.reminders:
+        yield from _reminder_occurrences(item, reminder, start, end, limit=limit)
+
+
+def _within(start: date, end: date, item: Item, dated: _Dated) -> Iterator[_Occurrence]:
+    day = _stored_date(item, f"{dated.kind}_date", dated.stored)
+    if day is not None and start <= day < end:
+        yield _Occurrence(dated.kind, dated.entry, day)
 
 
 def _reminder_occurrences(
-    item: Item, reminder_date: str, start: date, end: date, *, limit: int
+    item: Item, reminder: Reminder, start: date, end: date, *, limit: int
 ) -> Iterator[_Occurrence]:
-    """Every occurrence of the item's reminder inside `[start, end)`.
+    """Every occurrence of one reminder inside `[start, end)`.
 
-    Without an interval `reminder_date` is a one-off; with one, the series is measured from
-    `reminder_anchor` and starts at `reminder_date`.
+    Without an interval its date is a one-off; with one, the series is measured from the anchor and
+    starts at the date.
     """
 
-    first = _stored_date(item, "reminder_date", reminder_date)
+    first = _stored_date(item, "reminder_date", reminder.date)
     if first is None:
         return
-    interval = item.reminder_interval
+    interval = reminder.interval
 
     if interval is None:
         if start <= first < end:
-            yield _Occurrence(KIND_REMINDER, first)
+            yield _Occurrence(KIND_REMINDER, reminder, first)
         return
 
-    anchor = _stored_date(item, "reminder_anchor", item.reminder_anchor or reminder_date)
+    anchor = _stored_date(item, "reminder_anchor", reminder.anchor)
     if anchor is None:
         return
     # Nothing before the stored occurrence: those are already marked done.
@@ -202,7 +214,7 @@ def _reminder_occurrences(
         day = _occurrence(anchor, interval, step)
         if day >= end:
             return
-        yield _Occurrence(KIND_REMINDER, day, recurring=True)
+        yield _Occurrence(KIND_REMINDER, reminder, day, recurring=True)
         step += 1
 
 
@@ -279,14 +291,17 @@ def _add_months(day: date, months: int) -> date:
 
 
 def _event(item: Item, occurrence: _Occurrence, *, wording: _Wording) -> ProjectedEvent:
-    kind, day, recurring = occurrence
+    kind, entry, day, recurring = occurrence
     uid = f"{item.id}:{kind}"
+    # An entry from before the lists has the item's id, and its event the uid it always had.
+    if entry.id != item.id:
+        uid = f"{uid}:{entry.id}"
     if recurring:
         # Its own date in the uid names each occurrence the same way on every read.
         uid = f"{uid}:{day.isoformat()}"
     return ProjectedEvent(
         uid=uid,
-        summary=_summary(wording, kind, item),
+        summary=_summary(wording, item, occurrence),
         # The path tells same-named items apart. An area-placed item shows the area's name, or its
         # id once the area is gone.
         description=item.location_path.display_path

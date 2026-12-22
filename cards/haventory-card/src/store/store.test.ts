@@ -144,7 +144,7 @@ describe('Store', () => {
   });
 
   it('checks out and checks in items with optimistic updates', async () => {
-    const item = makeItem({ id: '1', checked_out: false });
+    const item = makeItem({ id: '1', quantity: 1 });
     const { store } = await mountStore({ items: [item] });
 
     // Check out optimistically
@@ -765,5 +765,27 @@ describe('Store: items off the list', () => {
   it('answers null for an item that is gone', async () => {
     const { store } = await mountStore({ items: [] });
     expect(await store.peekItem('gone')).toBe(null);
+  });
+});
+
+describe('Store: part of a quantity', () => {
+  it('shows a part going out, and one check-out coming back, before the server answers', async () => {
+    const { hass, store } = await mountStore({ items: [makeItem({ id: '1', quantity: 3 })] });
+    const item = () => store.state.value.items[0]!;
+    const amounts = () => item().checkouts.map((c) => c.quantity);
+
+    const first = store.checkOut('1', '2026-05-01', undefined, undefined, 1);
+    expect(amounts()).toEqual([1]);
+    expect(item().checked_out).toBe(true);
+    await first;
+    await store.checkOut('1', '2026-06-01', undefined, undefined, 2);
+    expect(amounts()).toEqual([1, 2]);
+
+    const back = store.markCheckedIn('1', undefined, item().checkouts[0]!.id);
+    expect(amounts()).toEqual([2]);
+    expect(item().due_date).toBe('2026-06-01');
+    await back;
+    expect(amounts()).toEqual([2]);
+    expect(hass.__messages.at(-1)).toHaveProperty('checkout_id');
   });
 });

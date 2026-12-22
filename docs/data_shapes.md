@@ -13,12 +13,15 @@ them is [`backend_api_contract.md`](backend_api_contract.md).
 Everything down to `attachments` is the **one** shape `Item.to_dict()` produces: what an
 export document carries, and what the store holds less two things. The store never saves
 `location_path`, and it leaves out every other key that holds the value an absent key loads
-as: `null`, an empty list or object, `quantity` 1, `status` `ok`, `checked_out` `false`,
-`version` 1. `id`, `name`, `created_at` and `updated_at` are always saved. The API and an
-export spell out every key. The fields after `attachments` are what the API adds.
-They are resolved per request and never stored, so they appear on WebSocket results, events
-and service responses only:
+as: `null`, an empty list or object, `quantity` 1, `status` `ok`, `version` 1. `id`, `name`,
+`created_at` and `updated_at` are always saved. The API and an export spell out every key.
+The fields after `attachments` are what the API adds. They are resolved per request and
+never stored or exported, so they appear on WebSocket results, events and service responses
+only:
 
+- `checked_out`, `due_date`, `checkout_note`, `inspection_date`, `inspection_note`,
+  `reminder_date`, `reminder_anchor`, `reminder_interval`, `reminder_note`: the soonest entry
+  of each list (see "Check-outs, inspections and reminders").
 - `effective_area_id`: the area of the item's location tree when it has a location,
   otherwise the item's own `area_id`. For an item inside another, its outermost container's.
 - `container_path`: the containers the item sits inside, outermost first, as `{id, name}`;
@@ -51,15 +54,9 @@ from `haventory/area/list`. An id Home Assistant no longer has stays on the item
   "description": "string|null",
   "quantity": 0,
   "status": "slug (a status definition's slug; built-ins: ok|missing|needs_repair)",
-  "checked_out": false,
-  "due_date": "YYYY-MM-DD|null",
-  "checkout_note": "string|null",
-  "inspection_date": "YYYY-MM-DD|null",
-  "inspection_note": "string|null",
-  "reminder_date": "YYYY-MM-DD|null",
-  "reminder_anchor": "YYYY-MM-DD|null",
-  "reminder_interval": {"unit": "days|weeks|months", "count": 1},
-  "reminder_note": "string|null",
+  "checkouts": [ <Checkout>, ... ],
+  "inspections": [ <Inspection>, ... ],
+  "reminders": [ <Reminder>, ... ],
   "location_id": "uuid-v4|null",
   "area_id": "string|null",
   "container_id": "uuid-v4|null",
@@ -79,6 +76,15 @@ from `haventory/area/list`. An id Home Assistant no longer has stays on the item
   },
   "attachments": [ <Attachment>, ... ],
 
+  "checked_out": false,
+  "due_date": "YYYY-MM-DD|null",
+  "checkout_note": "string|null",
+  "inspection_date": "YYYY-MM-DD|null",
+  "inspection_note": "string|null",
+  "reminder_date": "YYYY-MM-DD|null",
+  "reminder_anchor": "YYYY-MM-DD|null",
+  "reminder_interval": {"unit": "days|weeks|months", "count": 1},
+  "reminder_note": "string|null",
   "effective_area_id": "string|null",
   "container_path": [{"id": "uuid-v4", "name": "string"}, "..."],
   "content_count": 0
@@ -92,72 +98,97 @@ from `haventory/area/list`. An id Home Assistant no longer has stays on the item
 - `related_ids` are the items this one is linked to, sorted. A link is symmetric and saved
   on both items: a write that adds or removes one is a versioned edit of the other item too,
   and deleting an item takes its links off the others. At most 50 per item.
-- `inspection_date` is **forward-looking**: when the item is next due for inspection. It is
-  independent of `checked_out` and `due_date`. Before today it is overdue; on or before today
-  it is due.
-- `checkout_note`, `inspection_note` and `reminder_note` are one short line each, such as who
-  has the item or which inspection it is. See "Notes" below.
 - `status` is exactly one slug from the store's `statuses` collection. It is non-nullable:
-  setting `ok` is how a flagged state clears. It is independent of `checked_out` and
+  setting `ok` is how a flagged state clears. It is independent of the check-outs and
   `quantity`. A stored item with no status, or one the collection does not define, loads as
   `ok`; an explicit unknown or `null` value in a write is `validation_error`.
+- `quantity` is how many the household owns, checked-out units included.
 - An item is **low on stock** when it has a `low_stock_threshold` and `quantity` is at or
-  below it.
+  below it. Checking units out does not change that.
 - `attachments` is **metadata only**; the files live on disk (see "Attachments"). Only the
   attachment commands write it, so an ordinary item save cannot rewrite it. Unlike the
   derived path, attaching or detaching a file *is* an item edit and bumps `version` and
   `updated_at`. A stored item with no list loads with an empty one.
 
+#### Check-outs, inspections and reminders
+
+An item holds a list of each:
+
+```json
+{ "id": "uuid-v4", "quantity": 1, "due_date": "YYYY-MM-DD|null", "note": "string|null" }
+{ "id": "uuid-v4", "date": "YYYY-MM-DD", "note": "string|null" }
+{ "id": "uuid-v4", "date": "YYYY-MM-DD", "anchor": "YYYY-MM-DD",
+  "interval": {"unit": "days|weeks|months", "count": 1}, "note": "string|null" }
+```
+
+That is a `<Checkout>`, an `<Inspection>` and a `<Reminder>`. A stored entry carries every
+key.
+
+- A **check-out** is part of the quantity that is out: how many (at least 1), optionally until
+  when, and who has it. The check-outs of an item may not add up to more than its
+  `quantity`.
+- An **inspection** `date` is when the item is next due for inspection. Before today it is
+  overdue; on or before today it is due. It is independent of the check-outs.
+- A **reminder** is described under "Reminders".
+- Each list is kept soonest first. Check-outs without a due date come last, and entries with
+  the same date keep the order they were written in.
+- At most 20 check-outs, 10 inspections and 10 reminders per item.
+
+The flat fields on the wire read the first entry of each list: `due_date` and
+`checkout_note` the first check-out, `inspection_date` and `inspection_note` the first
+inspection, the four `reminder_*` fields the first reminder. Each is `null` when the list is
+empty, and `checked_out` is `true` while the item has any check-out. Filters, sorts, counts
+and sensors read these, so an item is overdue or due when its soonest entry is.
+
+A stored row with no `checkouts`, `inspections` or `reminders` key is read from the flat
+fields of the same names, which is how a store below schema 6 loads: each becomes one entry
+whose `id` is the item's `id`, and a check-out covers the whole quantity (at least 1). Such a
+row can have more out than it owns. It loads, and stays editable as long as a write does not
+widen the gap.
+
 #### Notes
 
-Each of the check-out, the inspection and the reminder can carry a note, stored as
-`checkout_note`, `inspection_note` and `reminder_note`: `string|null`, `null` by default and
-left out of the stored row while `null`.
+Every entry can carry a `note`: `string|null`. The flat fields `checkout_note`,
+`inspection_note` and `reminder_note` are the soonest entry's.
 
 - A note is trimmed, and one that is empty after trimming is `null`. It is at most 200
   characters (see "Input caps") and one line: a line break of any kind is `validation_error`
   `note_line_break`.
-- A note exists only while its function does: `checkout_note` while `checked_out` is true,
-  `inspection_note` while `inspection_date` is set, `reminder_note` while `reminder_date`
-  is set. A write that leaves a note on an unused function is `validation_error` with the key
-  `checkout_note_not_checked_out`, `inspection_note_without_date` or
-  `reminder_note_without_date`.
-- A write that ends a function and does not name its note clears the note and is not
-  refused: checking in (`item/check_in`, or `item/update` with `checked_out: false`), setting
-  `inspection_date` to `null`, and clearing the reminder (`reminder/clear`, or `item/update`
-  with `reminder_date: null`). `reminder/bump` keeps the note, because the series goes on.
-  `due_date` is unlike this: `checked_out: false` while a due date is stored is still refused.
+- A flat note exists only while its function does. A flat write that leaves one on an unused
+  function is `validation_error` with the key `checkout_note_not_checked_out`,
+  `inspection_note_without_date` or `reminder_note_without_date`.
+- Removing an entry removes its note: checking in, setting `inspection_date` to `null`, or
+  clearing a reminder. `reminder/bump` keeps the note, because the series goes on.
 - A note edit is an item edit: `version` and `updated_at` move.
-- The three notes are matched by `ItemFilter.q`, and shown in the calendar event's summary
-  (`docs/automations.md` → "The calendar"). The `haventory_item_changed` event does not carry
-  them.
-- A stored note no write could have left (on an unused function, over a line, or not
-  trimmed) loads as `null` and the row is kept.
+- The notes of every entry are matched by `ItemFilter.q`, and each is shown in its calendar
+  event's summary (`docs/automations.md` → "The calendar"). The `haventory_item_changed` event
+  does not carry them.
+- A stored note no write could have left (over a line, over the cap, or not trimmed) loads as
+  `null` and the row is kept.
 
 #### Reminders
 
-A reminder is **three** fields, and two of them are dates on purpose:
+Two of a reminder's fields are dates on purpose:
 
-- `reminder_date`: the next occurrence nobody has marked done. What the calendar shows first
-  and what `reminder/bump` advances.
-- `reminder_anchor`: what the series is measured from. Equal to `reminder_date` until the
-  first bump, and `null` exactly when `reminder_date` is.
-- `reminder_interval`: `{unit, count}`, `unit` one of `days`, `weeks`, `months` and `count`
-  an integer from 1 to 1000; `null` for a one-off. An interval with no `reminder_date` is
-  `validation_error`.
+- `date`: the next occurrence nobody has marked done. What the calendar shows first and what
+  `reminder/bump` advances.
+- `anchor`: what the series is measured from. Equal to `date` until the first bump.
+- `interval`: `{unit, count}`, `unit` one of `days`, `weeks`, `months` and `count` an integer
+  from 1 to 1000; `null` for a one-off. An interval with no date is `validation_error`.
 
-`reminder_anchor` is **derived on write**: no input shape carries it, and every write of
-`reminder_date` sets the anchor to that same date. `reminder/bump` and
+The anchor is **derived on write**. A write that gives a reminder a new date sets the anchor
+to that date; one that keeps an entry's `id` and `date` keeps its anchor. `reminder/bump` and
 `haventory.reminder_bump` are the only writes that move the date and keep the anchor, which
-is why it is stored. An export document may carry one, so a restore keeps a series
-mid-flight; an import refuses an anchor later than its own date, or one with no date.
+is why it is stored. A `reminders` entry may carry `anchor`, so it can be sent back as it was
+read, and the value is ignored. An import does take it, so a restore keeps a series
+mid-flight, and refuses an anchor later than its own date.
 
 Occurrences are **derived on read, never stored**. `calendar.haventory` expands the anchor
 and the interval over whatever window is read. Month steps are measured from the anchor and
 clamped onto short months: a series anchored on the 31st gives 28 February and then 31
 March, after any number of bumps. A past anchor is what a reminder nobody has bumped looks
-like. A stored item missing any of the three fields loads with the date and interval `null`
-and the anchor equal to the date.
+like. A stored interval that cannot be read loads as `null`, and an anchor that is absent,
+unreadable or later than its date loads as the date.
 
 #### Input shapes
 
@@ -167,12 +198,15 @@ and the anchor equal to the date.
 - `description?: string|null`
 - `quantity?: integer >= 0` (default 1)
 - `status?: <status slug>` (default `ok`; checked against the live set)
+- `checkouts?: [{id?, quantity?, due_date?, note?}]|null` (`quantity` default 1)
+- `inspections?: [{id?, date, note?}]|null`
+- `reminders?: [{id?, date, interval?, note?, anchor?}]|null` (`anchor` is ignored)
 - `checked_out?: boolean`
 - `due_date?: YYYY-MM-DD|null` (only valid when `checked_out` is true)
 - `checkout_note?: string|null` (only valid while the item is checked out)
 - `inspection_date?: YYYY-MM-DD|null`
 - `inspection_note?: string|null` (only valid with an `inspection_date`)
-- `reminder_date?: YYYY-MM-DD|null` (also sets `reminder_anchor`)
+- `reminder_date?: YYYY-MM-DD|null` (also sets the anchor)
 - `reminder_interval?: {unit, count}|null` (requires `reminder_date`)
 - `reminder_note?: string|null` (only valid with a `reminder_date`)
 - `location_id?: uuid-v4|null`
@@ -188,6 +222,20 @@ and the anchor equal to the date.
 - `low_stock_threshold?: integer >= 0|null`
 - `custom_fields?: { [k: string]: ScalarValue }`
 
+The three lists and the flat fields write the same data:
+
+- A list names **all** of its entries. `null` or `[]` empties it. An entry with no `id` is
+  new, and one with an `id` keeps it. An unknown key in an entry, two entries with one `id`,
+  and naming a list together with one of its own flat fields are `validation_error`.
+- The flat fields describe one entry. On an item with at most one entry of the function they
+  create, change or remove it; a check-out they create takes the whole quantity
+  (`checkout_none_left` when that is 0). On an item with several, a flat value equal to the
+  soonest entry's changes nothing and any other is `function_has_several`.
+- `checked_out: false`, with no `due_date` or `checkout_note` value beside it, checks in
+  every check-out, however many there are.
+- A write that leaves more checked out than `quantity` is `checkouts_over_stock`, and one
+  that lowers `quantity` below what is out is `quantity_below_checked_out`.
+
 `ItemUpdate` (all optional; `null` clears a nullable field):
 
 - the `ItemCreate` fields except `custom_fields`, with `status` non-nullable and
@@ -201,7 +249,7 @@ and the anchor equal to the date.
 - `related_add?: uuid-v4[]`, `related_remove?: uuid-v4[]` in place of `related_ids`: the
   links to add and to take away. A link to the item itself is `related_self`.
 
-Neither shape carries `attachments` or `reminder_anchor`.
+Neither shape carries `attachments` or a flat `reminder_anchor`.
 
 ### Status definitions
 
@@ -319,7 +367,7 @@ keeps.
 
 - `q?: string`: case- and accent-insensitive substring match, mid-word included. Every word
   of the query must appear in one of name, description, category, tags, the location
-  display path or the check-out, inspection and reminder notes. The fold works in every script: only combining marks are dropped, so `é`
+  display path or the notes of its check-outs, inspections and reminders. The fold works in every script: only combining marks are dropped, so `é`
   matches `e` and `й` matches `и`, while Cyrillic, Greek, Arabic, Hebrew and CJK text is
   matched on its own letters. The Latin letters that carry no separable mark are folded by
   name: `ø`→`o`, `ł`→`l`, `đ`/`ð`→`d`, `ħ`→`h`, `ı`→`i`, `þ`→`th`, `æ`→`ae`, `œ`→`oe`,
@@ -327,7 +375,7 @@ keeps.
 - `tags_any?: string[]`, `tags_all?: string[]`
 - `category?: string`, `categories?: string[]` (one selection; see the multi-select rule)
 - `status?: <status slug>` (exact match; an undefined slug is `validation_error`)
-- `checked_out?: boolean`
+- `checked_out?: boolean`: items with any check-out, or with none
 - `low_stock_only?: boolean`
 - `orphaned_only?: boolean`: items not placed, with no location, area or container
 - `overdue_only?: boolean`: `due_date` strictly before today
@@ -345,6 +393,8 @@ keeps.
 - `low_stock_first?: boolean`: not a filter; sorts the low-stock items first
 - `updated_after?`, `created_after?`: `ISO8601Z`, strictly greater-than
 - `updated_before?`, `created_before?`: `ISO8601Z`, strictly less-than
+
+The date filters read the flat fields, so the soonest entry decides.
 
 Throughout, *overdue* excludes today and *due* includes it, and "today" is the day Home
 Assistant is configured for, read once per query.
@@ -374,8 +424,8 @@ well-formed id that no location resolves to is an empty answer, not a refusal.
 
 - Without a sort, `item/list` orders by `updated_at` descending.
 - `due_date`, `inspection_date` and `reminder_date` put items without the date last in both
-  orders; ties break by id ascending. `reminder_date` orders on the next occurrence, not on
-  the anchor.
+  orders; ties break by id ascending. Each orders on the item's soonest entry, and
+  `reminder_date` on its next occurrence, not on the anchor.
 - `name` and `location` order on the same fold `q` uses, compared by code point, so
   scripts group together and Latin sorts ahead of the others. `location` reads the item's
   `location_path.sort_key`, which is derived from `display_path` and rebuilt whenever the
@@ -419,7 +469,7 @@ Each count is the population of the filter of the same name:
 | Count | Items | Filter |
 |---|---|---|
 | `low_stock_count` | at or below their threshold | `low_stock_only` |
-| `checked_out_count` | checked out | `checked_out` |
+| `checked_out_count` | with any check-out, counted once however many | `checked_out` |
 | `overdue_count` | checked out, `due_date` before today | `overdue_only` |
 | `checked_out_due_count` | checked out, `due_date` on or before today | `checked_out_due_only` |
 | `inspection_overdue_count` | `inspection_date` before today, whole inventory | `inspection_overdue_only` |
@@ -466,7 +516,7 @@ browser views and custom-field key suggestions:
 ```json
 {
   "haventory_export_version": 1,
-  "schema_version": 5,
+  "schema_version": 6,
   "exported_at": "YYYY-MM-DDTHH:MM:SSZ",
   "integration_version": "X.Y.Z",
   "items": [ <Item>, ... ],
@@ -477,21 +527,26 @@ browser views and custom-field key suggestions:
 
 - `haventory_export_version` versions the envelope; `schema_version` is the storage schema
   of the install that wrote the document. Import takes any stamp up to its own and refuses
-  a newer one. The rows are the same at every stamp: schema 2 stopped saving each item's
-  path in the store, not in the document. Schema 3 added the item's `area_id`; a row without
+  a newer one. Schema 2 stopped saving each item's path in the store, not in the document.
+  Schema 3 added the item's `area_id`; a row without
   one reads as `null`, so older documents import unchanged, and there is no data step between
   the two. The stamp exists so a build that knows only schema 2 refuses the store instead of
   loading it, dropping every `area_id` and saving that back. Schema 4 added `container_id`
   and `related_ids`, on the same terms: an older row reads as in no container and linked to
   nothing. Schema 5 added `checkout_note`, `inspection_note` and `reminder_note`, likewise: an
-  older row reads as carrying no note.
+  older row reads as carrying no note. Schema 6 replaced the flat check-out, inspection and
+  reminder fields with `checkouts`, `inspections` and `reminders`. A row without one of the
+  lists is read from its flat fields, as a stored row is; a row with a list ignores the flat
+  fields of that function.
 - A container must be an item of the import's result, and its chain must neither loop nor
   run more than five deep; either is an error. A link to an item the result does not hold
   is dropped, and a link either side names is kept on both. On `merge`, a document that
   names any of `location_id`, `area_id` or `container_id` sets the whole placement, and
-  `related_ids` are unioned with the stored ones.
-- `items` and `locations` are the `<Item>` and `<Location>` shapes above without
-  `effective_area_id`, every key and the paths included, so a document stays readable on
+  `related_ids` are unioned with the stored ones. A list the document names replaces the
+  stored one whole. Flat fields do too, and an item with exactly one stored entry keeps its
+  `id` and whatever the document does not name.
+- `items` and `locations` are the `<Item>` and `<Location>` shapes above without the
+  fields the API adds, every key and the paths included, so a document stays readable on
   its own and a round trip reproduces the data. A `merge` import overlays only the keys a
   document carries, so a document that left a default out would keep a later edit to it
   instead of restoring it. Paths are recomputed on import, so a hand-edited document need
@@ -510,7 +565,7 @@ browser views and custom-field key suggestions:
   "warnings": [ <ImportWarning>, ... ],
   "policy": "merge",
   "document": {
-    "haventory_export_version": 1, "schema_version": 5,
+    "haventory_export_version": 1, "schema_version": 6,
     "exported_at": "…", "integration_version": "…"
   },
   "items":     { "add": ["uuid"], "update": [], "conflict": [], "unchanged": [] },
@@ -537,12 +592,14 @@ browser views and custom-field key suggestions:
   `location_id` naming no location) all land here.
 - A document is held to what the store's own load accepts, not to the write path's input
   caps: the 120-character name limit, UUID v4 ids, canonical timestamps, real calendar
-  dates, `due_date` only on a checked-out item, notes held to the rule of "Notes" (the only
+  dates, check-out quantities of at least 1, a date on every inspection and reminder, a flat
+  `due_date` only on a checked-out item, notes held to the rule of "Notes" (the only
   free-text field checked against its cap, because no store holds a note that rule refuses), the
   `reminder_interval` shape (a misspelled
   unit is a refused row, not a silent loss) and its need for a date, and statuses the
-  document can name. The free-text and collection caps are not applied, because an export of
-  a store holding over-cap data must import back.
+  document can name. The free-text and collection caps and the rule that no more is checked
+  out than is owned are not applied, because an export of a store holding such data must
+  import back.
 - `warnings` is present on every preview, empty or not, valid or not.
 
 `ImportWarning`, a non-blocking finding about an otherwise usable document:
@@ -610,6 +667,7 @@ When they fire is the contract's "Home Assistant bus events".
   "item_id": "uuid-v4",
   "name": "string",
   "quantity": 0,
+  "checked_out_quantity": 0,
   "location_id": "uuid-v4|null",
   "location_path": "Garage / Shelf A",
   "effective_area_id": "string|null",
@@ -630,6 +688,8 @@ When they fire is the contract's "Home Assistant bus events".
 }
 ```
 
+- `checked_out_quantity` is the sum of the item's check-outs. `checked_out` and `checked_in`
+  name the command that ran, so after a `checked_in` some units can still be out.
 - `location_path` is the **display path string**, not the object an `<Item>` carries,
   because a trigger template wants one readable value.
 - The payloads omit `description`, `tags`, `custom_fields` and the rest; an automation that
@@ -658,11 +718,14 @@ WebSocket shapes; there is no service-only shape:
 - A service takes the field names the WebSocket command doing the same thing takes, so
   `item_move` names `location_id`, `area_id` and `container_id`, and `location_update`
   names `parent_id`.
-- Reminders need no services of their own: `item_create` and `item_update` carry
-  `reminder_date`, `reminder_interval` and `reminder_note` (`null` clears each), and `reminder_bump`
-  answers the item as the bump left it, so a script can read the new `reminder_date` from
-  the response. The rule is `Repository.bump_reminder`, which the WebSocket command reaches
-  through the same `ops.py` entry.
+- `item_check_out` takes `quantity`, `due_date` and `checkout_note`, `item_check_in` takes
+  `checkout_id`, and `reminder_bump` takes `reminder_id`, each as its command does.
+- Reminders need no other services: `item_create` and `item_update` carry `reminders`, or
+  `reminder_date`, `reminder_interval` and `reminder_note` for an item with at most one, and
+  `reminder_bump` answers the item as the bump left it, so a script can read the new date
+  from the response. `checkouts` and `inspections` are written the same way. The bump rule is
+  `Repository.bump_reminder`, which the WebSocket command reaches through the same `ops.py`
+  entry.
 - `item_delete` and `location_delete` return the entity as it last stood. Deleting an unknown
   id is `not_found`. `item_delete` frees the item's attachment files after the write, as
   `item/delete` does.
@@ -683,18 +746,25 @@ A service refusal the caller can fix (`validation_error`, `not_found`, `conflict
 no traceback for it. A storage fault is a plain `HomeAssistantError`.
 
 Keyed: the refusals a card user or an automation author can meet with values they would
-write. That is a missing item, location, status or attachment, a version conflict, a
+write. That is a missing item, location, status, attachment, check-out or reminder, a version conflict, a
 location that still has sub-locations or items, a move under itself or its own subtree, a
 status that exists or is in use, a stale reorder, the attachment caps and types, an upload
 that is gone, an invalid import, no entry loaded, and the field rules a service's schema
-cannot check (names, caps, dates, quantities, reminder rules, area and id values). An
+cannot check (names, caps, dates, quantities, reminder rules, area and id values). The
+check-out, inspection and reminder refusals are `checkout_none_left`,
+`checkout_over_stock` (`left`, `quantity`), `checkouts_over_stock` (`out`, `quantity`),
+`quantity_below_checked_out` (`out`), `checkout_quantity_too_small`, `checkouts_too_many`,
+`inspections_too_many` and `reminders_too_many` (`max`), `checkout_not_found`,
+`reminder_not_found`, `entry_date_required` (`field`) and `function_has_several` (`field`).
+An
 import row that breaks an item's chain of containers carries the key a write would refuse
 the same placement with: merging an unedited backup can nest an item too deep, when the
 store has since put more items inside one the backup places in a box.
 
 Not keyed, and English only: what only a client ignoring this contract can send (the
 `item/bulk` envelope, subscription topics and ids, list cursors and limits, filter and sort
-shapes, a slug change), storage and setup faults, and the import rules only a hand-edited
+shapes, a slug change, a malformed list entry), storage and setup faults, and the import
+rules only a hand-edited
 document breaks (status slug, colour, icon and order, attachment metadata, the location
 chain). An import row for one of those carries its `path` and English `message` alone.
 
@@ -708,7 +778,8 @@ chain). An import row for one of those carries its `path` and English `message` 
 - `custom_fields` keys are non-empty strings and values are scalars.
 - Every collection a caller writes whole is checked on type and refused, naming the key the
   caller sent, when it is not a list (or, for `custom_fields`, `custom_fields_set` and
-  `set`, an object): `tags`, `custom_fields`, `custom_fields_set`, `custom_fields_unset`,
+  `set`, an object): `checkouts`, `inspections`, `reminders`, `tags`, `custom_fields`,
+  `custom_fields_set`, `custom_fields_unset`,
   `update_custom_fields`'s `set` and `unset`, `attachment_ids` and `slugs`. A bare string
   would otherwise iterate as its characters. `null` clears `tags`.
 - `attachment_ids` and `slugs` name a whole set as a permutation, so nothing is trimmed or
@@ -724,7 +795,10 @@ rewritten in full on every mutation. Over a cap is `validation_error`; at a cap 
 | `name` (item and location) | 120 characters |
 | status `label` | 120 characters |
 | attachment `title` | 200 characters |
-| `checkout_note`, `inspection_note`, `reminder_note` | 200 characters, one line |
+| each entry's `note`, and `checkout_note`, `inspection_note`, `reminder_note` | 200 characters, one line |
+| `checkouts` | 20 entries |
+| `inspections` | 10 entries |
+| `reminders` | 10 entries |
 | `description` | 4000 characters |
 | `category` | 120 characters |
 | each entry of `tags` | 64 characters |

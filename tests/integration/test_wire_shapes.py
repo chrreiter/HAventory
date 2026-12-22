@@ -30,6 +30,19 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 WIRE_SHAPES = FIXTURES / "wire_shapes.json"
 GOLDEN = FIXTURES / "stored_payload.json"
 GOLDEN_SCHEMA_1 = FIXTURES / "stored_payload_schema1.json"
+GOLDEN_SCHEMA_5 = FIXTURES / "stored_payload_schema5.json"
+#: What the wire answers beside the lists: the soonest entry of each.
+FLAT_KEYS = (
+    "checked_out",
+    "due_date",
+    "checkout_note",
+    "inspection_date",
+    "inspection_note",
+    "reminder_date",
+    "reminder_anchor",
+    "reminder_interval",
+    "reminder_note",
+)
 REGENERATE_ENV = "HAVENTORY_WRITE_WIRE_SHAPES"
 REGENERATE_COMMAND = f"{REGENERATE_ENV}=1 scripts/test.sh tests/integration/test_wire_shapes.py"
 
@@ -140,6 +153,9 @@ async def collect_samples(
             *(loc["path"] for loc in locations),
         ],
         "Attachment": [att for item in items for att in item["attachments"]],
+        "Checkout": [entry for item in items for entry in item["checkouts"]],
+        "Inspection": [entry for item in items for entry in item["inspections"]],
+        "Reminder": [entry for item in items for entry in item["reminders"]],
         "ReminderInterval": [i["reminder_interval"] for i in items if i["reminder_interval"]],
         "Location": locations,
         "LocationTreeNode": list(_walk_tree(trees)),
@@ -257,6 +273,7 @@ async def test_a_wire_item_is_the_stored_item_plus_what_the_tree_derives(
     """
 
     golden = json.loads(GOLDEN.read_text())
+    flat_rows = json.loads(GOLDEN_SCHEMA_5.read_text())["items"]
     saved_paths = {
         row["id"]: row["location_path"]
         for row in json.loads(GOLDEN_SCHEMA_1.read_text())["items"].values()
@@ -276,8 +293,14 @@ async def test_a_wire_item_is_the_stored_item_plus_what_the_tree_derives(
             "location_path",
             "container_path",
             "content_count",
+            *FLAT_KEYS,
         }
         assert {key: sent[key] for key in stored} == stored
+        # The flat fields read what the row said before it held lists.
+        flat = flat_rows[stored["id"]]
+        assert {key: sent[key] for key in FLAT_KEYS} == {
+            key: flat.get(key, False if key == "checked_out" else None) for key in FLAT_KEYS
+        }
         assert (sent["container_id"], sent["related_ids"]) == (None, [])
         assert (sent["container_path"], sent["content_count"]) == ([], 0)
         assert sent["location_path"] == saved_paths[stored["id"]]

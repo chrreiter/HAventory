@@ -79,9 +79,12 @@ describe('hv-checkout-popover: check-out', () => {
     expect(q(el, '[data-testid="checkout-date-label"]')?.textContent).toBe(formatDate(addDays(7)));
   });
 
-  it('starts from the existing due date when there is one', async () => {
-    const el = await mount({ checked_out: true, due_date: '2030-01-15' });
-    expect(q(el, '[data-testid="checkout-date-label"]')?.textContent).toBe('Jan 15, 2030');
+  it('starts a date change from the existing due date, and a further check-out from +7 days', async () => {
+    const out = { quantity: 2, checkouts: [{ id: 'a', quantity: 1, due_date: '2030-01-15', note: null }] };
+    const label = (el: HVCheckoutPopover) => q(el, '[data-testid="checkout-date-label"]')?.textContent;
+
+    expect(label(await mount(out, { mode: 'set-due-date' }))).toBe('Jan 15, 2030');
+    expect(label(await mount(out))).toBe(formatDate(addDays(7)));
   });
 
   it('checks out with the chosen date', async () => {
@@ -272,5 +275,87 @@ describe('hv-checkout-popover: where it draws and how big it is are separate ask
     const el = await mount({}, { touch: true });
     expect(q(el, '.actions .spacer')).toBe(null);
     expect(q(await mount({}, { inline: true }), '.actions .spacer')).not.toBe(null);
+  });
+});
+
+describe('hv-checkout-popover: how many', () => {
+  const button = (el: HVCheckoutPopover, testid: string) =>
+    q<HTMLButtonElement>(el, `[data-testid="${testid}"]`)!;
+  const box = (el: HVCheckoutPopover) => q<HTMLInputElement>(el, '[data-testid="checkout-quantity"]')!;
+  const detailsOf = (el: HVCheckoutPopover, name: string) => {
+    const seen: Record<string, unknown>[] = [];
+    el.addEventListener(name, (e) => seen.push((e as CustomEvent).detail));
+    return seen;
+  };
+  async function press(el: HVCheckoutPopover, testid: string) {
+    button(el, testid).click();
+    await el.updateComplete;
+  }
+  async function typeCount(el: HVCheckoutPopover, value: string) {
+    box(el).value = value;
+    box(el).dispatchEvent(new Event('input'));
+    await el.updateComplete;
+  }
+
+  it('is not asked with one left', async () => {
+    const el = await mount({ quantity: 1 });
+    const seen = detailsOf(el, 'check-out');
+    expect(box(el)).toBe(null);
+    // With no number above it, the date needs no label of its own.
+    expect(all(el, '.hv-label').map((l) => l.textContent?.trim())).not.toContain('Due date');
+    await press(el, 'checkout-confirm');
+    expect(seen[0]).not.toHaveProperty('quantity');
+  });
+
+  it('starts at one, steps, takes all that is left and sends the number', async () => {
+    const el = await mount({ quantity: 5, checkouts: [{ id: 'a', quantity: 1, due_date: null, note: null }] });
+    const seen = detailsOf(el, 'check-out');
+    expect(box(el).value).toBe('1');
+    expect(all(el, '.hv-label').map((l) => l.textContent?.trim())).toContain('Due date');
+    expect(button(el, 'checkout-fewer').disabled).toBe(true);
+    expect(q(el, '[data-testid="checkout-left"]')?.textContent).toBe('of 4');
+
+    await press(el, 'checkout-more');
+    expect(box(el).value).toBe('2');
+    await press(el, 'checkout-all');
+    expect(box(el).value).toBe('4');
+    expect(button(el, 'checkout-more').disabled).toBe(true);
+    await press(el, 'checkout-fewer');
+    await press(el, 'checkout-no-date');
+    expect(seen).toMatchObject([{ quantity: 3, dueDate: null }]);
+  });
+
+  it.each(['', '0', '1.5', '5'])('offers no way to check out "%s" of four', async (typed) => {
+    const el = await mount({ quantity: 4 });
+    await typeCount(el, typed);
+    expect(button(el, 'checkout-confirm').disabled).toBe(true);
+    expect(button(el, 'checkout-no-date').disabled).toBe(true);
+  });
+
+  it('lists several check-outs to pick from, one or all', async () => {
+    const item = {
+      id: 'i1',
+      name: 'Ladder',
+      quantity: 3,
+      checkouts: [
+        { id: 'a', quantity: 1, due_date: null, note: 'Tom' },
+        { id: 'b', quantity: 2, due_date: null, note: 'Ann' },
+      ],
+    };
+    const one = await mount(item, { mode: 'check-in' });
+    const seenOne = detailsOf(one, 'check-in');
+    expect(q(one, '[data-testid="checkout-title"]')?.textContent).toBe('Check in Ladder');
+    expect(all(one, '[data-testid="checkin-entry"] .what').map((e) => e.textContent)).toEqual([
+      '1 out · Tom',
+      '2 out · Ann',
+    ]);
+    (all(one, '[data-testid="checkin-one"]')[1] as HTMLButtonElement).click();
+    expect(seenOne).toEqual([{ itemId: 'i1', checkoutId: 'b' }]);
+    expect(one.open).toBe(false);
+
+    const every = await mount(item, { mode: 'check-in' });
+    const seenAll = detailsOf(every, 'check-in');
+    await press(every, 'checkin-all');
+    expect(seenAll).toEqual([{ itemId: 'i1' }]);
   });
 });

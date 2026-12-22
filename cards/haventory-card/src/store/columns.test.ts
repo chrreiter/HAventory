@@ -217,8 +217,8 @@ describe('table column widths', () => {
   // Pinned as a number so that adding a column, or widening one, shows up here
   // as a deliberate change rather than as another phone-width overflow.
   it('cannot lay the default table out narrower than a phone', () => {
-    expect(minWidthOf(tableTemplateFor([...DEFAULT_COLUMNS], { selectable: false }))).toBe(1254);
-    expect(minWidthOf(tableTemplateFor([...DEFAULT_COLUMNS], { selectable: true }))).toBe(1294);
+    expect(minWidthOf(tableTemplateFor([...DEFAULT_COLUMNS], { selectable: false }))).toBe(1266);
+    expect(minWidthOf(tableTemplateFor([...DEFAULT_COLUMNS], { selectable: true }))).toBe(1306);
   });
 
   // With every column on, the name keeps room beside the tags (it also carries the inline chips).
@@ -265,8 +265,8 @@ describe('table column widths', () => {
 
   // The name is fed from Category, so Location and Tags stay above their floors.
   it('leaves Location and Tags growing while the name takes its floor', () => {
-    expect(widthOf(PANEL_GRID_AT_1920, 'location')).toBeGreaterThan(150);
-    expect(widthOf(PANEL_GRID_AT_1920, 'tags')).toBeGreaterThan(150);
+    expect(widthOf(PANEL_GRID_AT_1920, 'location')).toBeGreaterThan(140);
+    expect(widthOf(PANEL_GRID_AT_1920, 'tags')).toBeGreaterThan(140);
     expect(widthOf(PANEL_GRID_AT_1920, 'category')).toBeLessThan(widthOf(PANEL_GRID_AT_1920, 'location'));
   });
 
@@ -285,15 +285,15 @@ describe('table column widths', () => {
   it('serves the name to its floor before the surplus moves on', () => {
     const tracks = resolveTracks(tableTemplateFor([...DEFAULT_COLUMNS], { selectable: false }), 1400);
     expect(tracks[0]).toBeGreaterThanOrEqual(220);
-    expect(widthOf(1400, 'location')).toBeGreaterThan(170);
-    expect(widthOf(1400, 'tags')).toBeGreaterThan(170);
+    expect(widthOf(1400, 'location')).toBeGreaterThan(160);
+    expect(widthOf(1400, 'tags')).toBeGreaterThan(160);
   });
 
   // Below the template minimum every track sits on its floor and the table scrolls sideways.
   it('puts every track on its floor once the table is scrolling', () => {
     const template = tableTemplateFor([...DEFAULT_COLUMNS], { selectable: false });
     const tracks = resolveTracks(template, 1016);
-    expect(tracks).toEqual([250, 70, 112, 92, 140, 130, 100, 124, 96, 140]);
+    expect(tracks).toEqual([250, 70, 112, 92, 140, 130, 112, 124, 96, 140]);
     expect(tracks.reduce((a, b) => a + b, 0)).toBe(minWidthOf(template));
   });
 
