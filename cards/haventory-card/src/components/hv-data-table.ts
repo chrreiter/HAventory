@@ -496,11 +496,17 @@ export class HVDataTable extends LitElement {
       class="sort ${active ? 'sorted' : ''}"
       data-testid="table-sort"
       data-field=${field}
-      aria-sort=${active ? (this.sort.order === 'asc' ? 'ascending' : 'descending') : 'none'}
       @click=${() => this._onSort(field)}
     >
       ${label}${active ? icon(this.sort.order === 'asc' ? 'chevronUp' : 'chevronDown', 14) : null}
     </button>`;
+  }
+
+  /** A sortable column's `aria-sort`, which belongs on the header cell and not on the button in it. */
+  private _ariaSort(field: SortField | undefined) {
+    if (!field) return undefined;
+    if (this.sort?.field !== field) return 'none';
+    return this.sort.order === 'asc' ? 'ascending' : 'descending';
   }
 
   /** `rowKeyAction`, except Enter selects in selection mode, as a click does. */
@@ -636,13 +642,13 @@ export class HVDataTable extends LitElement {
             >`
             : null
         }
-        <span class="name-head" role="columnheader"
+        <span class="name-head" role="columnheader" aria-sort=${ifDefined(this._ariaSort('name'))}
           >${this._sortHeader('name', t('hv.field.name'))}</span
         >
         ${columns.map((key) => {
           const def = COLUMN_DEFS.find((d) => d.key === key)!;
           const label = columnLabel(key);
-          return html`<span role="columnheader"
+          return html`<span role="columnheader" aria-sort=${ifDefined(this._ariaSort(def.sortField))}
             >${def.sortField ? this._sortHeader(def.sortField, label) : label}</span
           >`;
         })}

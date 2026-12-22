@@ -47,6 +47,7 @@ const IDENTICAL_TO_ENGLISH: Readonly<Record<string, readonly string[]>> = {
     'hv.field.name',
     'hv.field.status',
     'hv.term.id',
+    'hv.organize.glyph.hand',
     // Nothing but placeholders and punctuation — there is no word to move.
     'hv.editor.upload.progress',
     'hv.sheet.updatedValue',

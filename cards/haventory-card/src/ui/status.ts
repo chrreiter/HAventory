@@ -54,7 +54,7 @@ export const STATUS_COLORS: readonly StatusColor[] = [
 ];
 
 /** Every glyph a status may take, pinned to the backend's `STATUS_ICONS`. */
-export const STATUS_ICONS: readonly IconName[] = [
+export const STATUS_ICONS = [
   'check',
   'alert',
   'wrench',
@@ -65,7 +65,7 @@ export const STATUS_ICONS: readonly IconName[] = [
   'cancel',
   'star',
   'help',
-];
+] as const satisfies readonly IconName[];
 
 /** Definitions to render from: the backend's, or the built-ins until it answers. */
 export function statusList(defs: readonly StatusDefinition[] | null | undefined): readonly StatusDefinition[] {

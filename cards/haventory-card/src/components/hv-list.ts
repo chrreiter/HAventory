@@ -134,11 +134,11 @@ export class HVList extends LitElement {
           transform: translateX(250%);
         }
       }
-      /* The form stays open on a row that no longer matches the filter. */
       /* A spacer is never the scroll anchor, or the browser would scroll past freshly rendered rows. */
       .gap {
         overflow-anchor: none;
       }
+      /* The form stays open on a row that no longer matches the filter. */
       .pinned-hint {
         margin: 0;
         padding: 6px var(--hv-gutter);

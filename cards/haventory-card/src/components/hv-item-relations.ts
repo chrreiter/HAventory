@@ -13,15 +13,15 @@ import { emitter } from '../events';
 import type { AreaRef, Item } from '../store/types';
 import { focusItemPicker, itemPicker } from './hv-item-search';
 
+/** How long a burst of item events waits before the section reloads once. */
+const REFRESH_MS = 120;
+
 /**
  * The read sheet's view of related items: the container (when it is checked out), contents and links. An empty
  * part is a single text action.
  *
  * - **Out**: `open-item`, `link`, `put-inside`, `add-inside`. The host writes; the next `item` is the answer.
  */
-/** How long a burst of item events waits before the section reloads once. */
-const REFRESH_MS = 120;
-
 @customElement('hv-item-relations')
 export class HVItemRelations extends LitElement {
   static override styles = [

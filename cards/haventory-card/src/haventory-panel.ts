@@ -117,10 +117,9 @@ export class HAventoryPanel extends StoreHostElement {
   @property({ attribute: false }) route?: unknown;
 
   /**
-   * No `onItemDeleted` or `onBrowse`: the embedded view handles both. `onAddItem` hands Organize's "Add item
-   * here" to it.
+   * Built from the lazy runtime before the first render; a render never sees it absent. No `onItemDeleted` or
+   * `onBrowse`: the embedded view handles both. `onAddItem` hands Organize's "Add item here" to it.
    */
-  /** Built from the lazy runtime before the first render; a render never sees it absent. */
   surfaces!: HostSurfaces;
 
   protected override runtimeReady(rt: Runtime): void {
