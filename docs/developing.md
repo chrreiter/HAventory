@@ -195,7 +195,7 @@ created.
 ## Frontend
 
 The card is one bundle, `custom_components/haventory/www/haventory-card.js`, git-ignored and
-built into the integration package because that is the only tree HACS copies. It draws the
+built into the integration package because that is the only tree the Marketplace copies. It draws the
 dashboard card and the sidebar page and registers the icon set the backend's `PANEL_ICON`
 names; `tests/test_frontend_registration.py` holds the two sides together.
 
@@ -217,14 +217,14 @@ names; `tests/test_frontend_registration.py` holds the two sides together.
 How the card is built (the component map, the store, the shared `ui/` layer, the Home
 Assistant contact surface, the phone breakpoints and the known gaps) is
 [`frontend_architecture.md`](frontend_architecture.md). What it does for a household is the
-[README](../README.md#what-it-is) and [`installing.md`](installing.md).
+[README](../README.md#what-it-does) and [`installing.md`](installing.md).
 
 ## CI and repository automation
 
 - **CI** (`.github/workflows/ci.yml`) runs the backend gate, tests with coverage and the type
   check against the pinned Home Assistant, in one `backend` job, the card gate on every Node
   major `engines` names, `actionlint` (through its pre-commit hook), hassfest and HACS
-  validation. CodeQL, dependency review and the
+  validation. It also runs monthly, because the last two follow upstream. CodeQL, dependency review and the
   Conventional-Commit PR-title check run as their own workflows.
 - **Action pinning.** Third-party actions, `docker://` images included, name an immutable
   revision (a commit SHA or an image digest), because a tag can be repointed by whoever owns

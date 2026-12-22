@@ -310,7 +310,7 @@ rewritten in full on every mutation.
 - Caps: 10 pictures and 10 manuals per item, 8 MB per file. `haventory/config` reports them.
 - Files live at `<config>/haventory/attachments/<item_id>/<attachment_id><ext>`: inside the
   config directory so Home Assistant backups carry them, and outside both the integration
-  package (which HACS replaces on upgrade) and `<config>/www` (which is `/local`, served
+  package (which the Marketplace replaces on upgrade) and `<config>/www` (which is `/local`, served
   without authentication). They are served only through the authenticated media view, which
   also serves a derived row tile; both are in the contract under "Attachments".
 - An item's directory is removed once its last file is deleted. At setup, a file no stored

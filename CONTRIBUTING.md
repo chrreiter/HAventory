@@ -30,7 +30,7 @@ there:
 
 | Floor | Declared in |
 |---|---|
-| Home Assistant | `hacs.json` (`homeassistant`), which HACS enforces at install |
+| Home Assistant | `hacs.json` (`homeassistant`), which the Marketplace enforces at install |
 | Python | `pyproject.toml` (`requires-python`) |
 | Node | `cards/haventory-card/package.json` (`engines`) |
 
@@ -119,11 +119,10 @@ carries its reason on the same line.
   are inlined in `ui/icons` for the same reason. `cards/haventory-card/src/ha-contract.ts`
   names everything the card *does* ask of Home Assistant, and its test enforces this rule.
 - **Deleting or renaming a file inside `custom_components/haventory/`?** Add its old path to
-  `RETIRED_PATHS` in `custom_components/haventory/stale_files.py` in the same PR. A HACS
-  upgrade of an installed integration deletes the directory before it extracts the release,
-  but a manual install copies the release over the old files, and so does a HACS install over
-  a directory HACS did not track. There the file survives until the setup-time sweep removes
-  it.
+  `RETIRED_PATHS` in `custom_components/haventory/stale_files.py` in the same PR. A
+  Marketplace upgrade deletes the directory before it extracts the release, but a manual
+  install copies the release over the old files, and so does a Marketplace install over a
+  directory it did not track. There the file survives until the setup-time sweep removes it.
 - **User-facing text is never a literal.** The card reads every string through `t()` /
   `tn()` from `cards/haventory-card/src/i18n/`, and the integration through `strings.json`
   plus `translations/<tag>.json`. See "Adding a language" below for the shape, and
@@ -278,9 +277,9 @@ version by hand.
    `scripts/check_release_zip.py` asserts the archive would extract to a working
    integration, the asset is attached to the release, and the draft is published last.
 
-That order is what makes a release safe to install. `zip_release` in `hacs.json` means HACS
-installs the attached zip and nothing else, so a release whose asset is missing or wrongly
-nested installs an integration that does nothing. HACS never shows a draft, so the release
+That order is what makes a release safe to install. `zip_release` in `hacs.json` means the
+Marketplace installs the attached zip and nothing else, so a release whose asset is missing or wrongly
+nested installs an integration that does nothing. The Marketplace never shows a draft, so the release
 only becomes installable once its bundle is on it. The tag exists that early because
 `force-tag-creation` makes release-please push it explicitly.
 
