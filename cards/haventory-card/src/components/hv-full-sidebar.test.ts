@@ -220,6 +220,21 @@ describe('hv-full-sidebar: locations', () => {
     expect(behind).not.toHaveBeenCalled();
   });
 
+  it('creates one location for a double-click', async () => {
+    const { el, store, sr } = await mount({ items: [], locations });
+    const create = vi.spyOn(store, 'createLocation');
+
+    (q(sr, '[data-testid="sidebar-new-location"]') as HTMLButtonElement).click();
+    await settle(el);
+    (q(sr, '[data-testid="sidebar-new-location-name"]') as HTMLInputElement).value = 'Attic';
+    const save = q(sr, '[data-testid="sidebar-new-location-save"]') as HTMLButtonElement;
+    save.click();
+    save.click();
+    await settle(el);
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it('reports a failed create inline instead of throwing it away', async () => {
     const { el, store, sr } = await mount({ items: [], locations });
     store.createLocation = async () => {

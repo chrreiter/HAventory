@@ -33,6 +33,7 @@ import {
   renderToolbar,
   reveal,
 } from '../ui/organize-tab';
+import { SingleFlight } from '../ui/single-flight';
 import { SliceWatch } from '../ui/slice-watch';
 import type { Store } from '../store/store';
 import type { StatusColorValue, StatusDefinition, StoreState } from '../store/types';
@@ -297,7 +298,11 @@ export class HVOrganizeStatuses extends LitElement {
     this._statusGuard = null;
   };
 
-  private async _saveStatus() {
+  private readonly _saves = new SingleFlight();
+
+  private _saveStatus = () => this._saves.run(() => this._writeStatus());
+
+  private async _writeStatus() {
     const label = this._statusLabel.trim();
     if (!label) return;
     const editing = this._editingStatus;

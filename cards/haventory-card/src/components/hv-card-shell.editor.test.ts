@@ -383,6 +383,23 @@ describe('hv-card-shell: inline editor reactivity', () => {
     ).toBe('Save');
   });
 
+  it('makes one item however often Ctrl+Enter is pressed', async () => {
+    const { el, store, sr } = await mountShell({ items: [] });
+    const create = vi.spyOn(store, 'createItem');
+    (sr.querySelector('[data-testid="add-item"]') as HTMLButtonElement).click();
+    await settle(el);
+    const form = editor(sr)?.shadowRoot;
+    const nameInput = form?.querySelector('[data-testid="editor-name"]') as HTMLInputElement;
+    nameInput.value = 'Drill';
+    nameInput.dispatchEvent(new Event('input'));
+    for (let i = 0; i < 3; i += 1) {
+      nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+    }
+    await settle(el);
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it('says a conflict in the same words the card banner uses', async () => {
     const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'Old' })] });
     store['ws'].updateItem = async () => {

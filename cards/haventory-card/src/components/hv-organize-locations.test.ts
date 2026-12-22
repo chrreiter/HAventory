@@ -117,6 +117,21 @@ describe('hv-organize-locations: locations', () => {
     expect(q(sr, '[data-testid="location-editor"]')).toBe(null);
   });
 
+  it('creates one location for a double-click', async () => {
+    const { el, store, sr } = await newLocation();
+    const create = vi.spyOn(store, 'createLocation');
+    const name = q(sr, '[data-testid="location-name"]') as HTMLInputElement;
+    name.value = 'Attic';
+    name.dispatchEvent(new Event('input'));
+
+    const save = q(sr, '[data-testid="location-save"]') as HTMLButtonElement;
+    save.click();
+    save.click();
+    await settle(el);
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   describe('a top-level location whose Home Assistant area was deleted', () => {
     const orphaned = [loc('cellar', 'Cellar', null, 'area-gone'), loc('rack', 'Rack', 'cellar')];
 

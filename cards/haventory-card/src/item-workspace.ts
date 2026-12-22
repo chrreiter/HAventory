@@ -431,6 +431,8 @@ export class ItemWorkspace implements ReactiveController {
   readonly onEditorSave = async (
     e: HvEvent<'hv-item-editor', 'save'> | HvEvent<'hv-detail-sheet', 'save'>,
   ): Promise<void> => {
+    // Ctrl+Enter reaches here while a save runs; a second create would make a second item.
+    if (this.editorBusy) return;
     const detail = e.detail;
     this.ui.set({ editorBusy: true, editorError: null });
     const before = this.st?.errorQueue.length ?? 0;

@@ -107,11 +107,14 @@ describe('hv-organize-statuses: the tab', () => {
     await settle(el);
     expect(q(sr, '[data-testid="status-slug-preview"]')?.textContent?.trim()).toBe('lent_out');
 
-    (q(sr, '[data-testid="status-save"]') as HTMLButtonElement).click();
+    // A double-click creates it once.
+    const save = q(sr, '[data-testid="status-save"]') as HTMLButtonElement;
+    save.click();
+    save.click();
     await settle(el);
 
-    const sent = hass.__messages.find((m) => m.type === 'haventory/status/create');
-    expect(sent).toMatchObject({ slug: 'lent_out', label: 'Lent out' });
+    const sent = hass.__messages.filter((m) => m.type === 'haventory/status/create');
+    expect(sent).toMatchObject([{ slug: 'lent_out', label: 'Lent out' }]);
   });
 
   it('renames without touching any item', async () => {
