@@ -219,7 +219,7 @@ describe('haventory-panel: host-owned surfaces', () => {
     }
   });
 
-  it('keeps the panel up when an export fails', async () => {
+  it('says so when an export fails', async () => {
     const { el, view } = await mountPanel();
     const store = (el as unknown as { store: { exportDocument: () => Promise<unknown> } }).store;
     store.exportDocument = () => Promise.reject(new Error('storage_error'));
@@ -228,7 +228,7 @@ describe('haventory-panel: host-owned surfaces', () => {
     await settle(el);
     await settle(el);
 
-    expect(view()).toBeTruthy();
+    expect(view().shadowRoot?.querySelector('[data-testid="banner-entry"]')).toBeTruthy();
   });
 
   it('refreshes the caches when the menu asks', async () => {

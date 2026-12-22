@@ -292,6 +292,19 @@ describe('hv-organize-values: tags and categories', () => {
     expect(store.state.value.items.filter((i) => i.category === 'Instruments')).toHaveLength(2);
   });
 
+  it('says the items could not be read rather than that there was nothing to do', async () => {
+    const { el, store, sr } = await mount({ items, kind: 'tag' });
+    store.listAllMatching = () => Promise.reject({});
+    const row = all(sr, '[data-testid="value-row"]').find((r) => r.dataset.value === 'batery')!;
+    (row.querySelector('[data-testid="value-merge"]') as HTMLButtonElement).click();
+    await settle(el);
+    (q(sr, '[data-testid="value-apply"]') as HTMLButtonElement).click();
+    await settle(el);
+
+    expect(q(sr, '[data-testid="rewrite-error"]')?.textContent).toContain('Could not read the items');
+    expect(q(sr, '[data-testid="value-editor"]'), 'the form stays, to try again').toBeTruthy();
+  });
+
   it('reports the rows a rewrite could not touch', async () => {
     const { el, store, sr } = await mount({ items, kind: 'tag' });
     const realBulk = store['ws'].bulk.bind(store['ws']);
