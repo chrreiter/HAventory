@@ -418,6 +418,28 @@ describe('hv-item-editor: saving', () => {
     const el = await mount(makeItem({ id: '1', name: 'A' }), { errorMessage: 'Storage is full' });
     expect(q(el, '[data-testid="editor-error"]')?.textContent).toContain('Storage is full');
   });
+
+  // Some fields have no error line of their own, and any field can be scrolled away.
+  it('says beside Save why it refused, in place of an older server message', async () => {
+    const el = await mount(makeItem({ id: '1', name: 'A' }), { errorMessage: 'Storage is full' });
+    const saves = onSave(el);
+    const refusal = () => q(el, '.actions-cell [data-testid="editor-error"]')?.textContent;
+    const type = async (value: string) => {
+      const field = q(el, '[data-testid="editor-description"]') as HTMLTextAreaElement;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await el.updateComplete;
+    };
+
+    await type('x'.repeat(4001));
+    (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
+    await el.updateComplete;
+    expect(saves).toEqual([]);
+    expect(refusal()).toBe('Description is limited to 4000 characters.');
+
+    await type('short');
+    expect(refusal()).toBe('Storage is full');
+  });
 });
 
 describe('hv-item-editor: location and tags', () => {
