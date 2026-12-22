@@ -65,7 +65,8 @@ async def test_german_service_refusals_resolve(hass: HomeAssistant) -> None:
     exceptions = await _catalog(hass, "de", "exceptions")
     key = f"component.{DOMAIN}.exceptions.location_has_items.message"
     assert exceptions[key] == (
-        "An diesem Ort befinden sich noch Gegenstände. Verschiebe oder lösche sie zuerst."
+        "An diesem Ort befinden sich noch Gegenstände. "
+        "Verschiebe oder lösche sie zuerst."  # codespell:ignore
     )
 
 

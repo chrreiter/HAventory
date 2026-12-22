@@ -45,18 +45,20 @@ jobs:
         run: |
           uv venv --python 3.14 .venv-integration
           uv pip install --python .venv-integration/bin/python pytest-homeassistant-custom-component
-      - name: Install the frontend wheel this core asks for
-        # The harness does not install component requirements and `frontend` needs
-        # its wheel, so it is read from the resolved core's own manifest.
+      - name: Install the component wheels this core asks for
+        # The harness does not install component requirements. `frontend` needs its
+        # wheel, and an unpinned `habluetooth` resolves past the API the harness's
+        # fixtures use, so both are read from the resolved core's own manifests.
         run: |
-          wheel=$(.venv-integration/bin/python -c "
+          .venv-integration/bin/python -c "
           import json, pathlib
-          from homeassistant.components import frontend
-          manifest = pathlib.Path(frontend.__file__).with_name('manifest.json')
-          print(json.loads(manifest.read_text(encoding='utf-8'))['requirements'][0])
-          ")
-          echo "Derived frontend wheel: ${wheel}"
-          uv pip install --python .venv-integration/bin/python "${wheel}"
+          from homeassistant import components
+          for domain, package in (('frontend', 'home-assistant-frontend'), ('bluetooth', 'habluetooth')):
+              manifest = pathlib.Path(components.__path__[0], domain, 'manifest.json')
+              requirements = json.loads(manifest.read_text(encoding='utf-8'))['requirements']
+              print(next(r for r in requirements if r.startswith(package + '==')))
+          " | tee component-wheels.txt
+          uv pip install --python .venv-integration/bin/python -r component-wheels.txt
       - name: Report what "latest" resolved to
         id: resolved
         run: |
