@@ -46,6 +46,33 @@ describe('Store', () => {
     expect(store.state.value.connected.stats).toBe(true);
   });
 
+  it('shows the first page while another first read is still unanswered', async () => {
+    const hass = makeMockHass({ items: [makeItem({ id: '1' })] });
+    const callWS = hass.callWS.bind(hass);
+    hass.callWS = (msg: { type: string }) =>
+      msg.type === 'haventory/stats' ? new Promise(() => undefined) : callWS(msg);
+    const store = new Store(hass);
+    void store.init();
+    await flush(5);
+
+    expect(store.state.value.items.map((i) => i.id)).toEqual(['1']);
+    expect(store.state.value.loading).toBe(false);
+  });
+
+  it('reports a first page refused on its own', async () => {
+    const hass = makeMockHass({ items: [makeItem({ id: '1' })] });
+    const callWS = hass.callWS.bind(hass);
+    hass.callWS = (msg: { type: string }) =>
+      msg.type === 'haventory/item/list'
+        ? Promise.reject({ code: 'validation_error', message: 'no' })
+        : callWS(msg);
+    const store = new Store(hass);
+    await store.init();
+
+    expect(store.state.value.errorQueue.map((e) => e.code)).toEqual(['validation_error']);
+    expect(store.state.value.loading).toBe(false);
+  });
+
   it('creates item and updates state optimistically', async () => {
     const { store } = await mountStore({ items: [] });
 

@@ -126,14 +126,15 @@ export class Store {
 
   // ---------- Initialization and subscriptions ----------
   /**
-   * Load everything, then start the staleness watches.
+   * Load everything, then start the staleness watches. The list goes out with the rest, so the rows wait for no
+   * other answer.
    *
    * The watches are wired in a `finally`: on reconnect the first load can be refused while the integration
    * restarts, and the refused subscribe is what retries and re-reads.
    */
   async init() {
     try {
-      await Promise.all([
+      const reference = Promise.all([
         this.refreshStats(),
         this.refreshAreas(),
         this.refreshLocationTree(),
@@ -142,7 +143,7 @@ export class Store {
         this.refreshVersion(),
         this.refreshConfig(),
       ]);
-      await this.listItems(true);
+      await Promise.all([reference, this.list.listItems(true, reference)]);
     } finally {
       // The element can be unmounted while the first load is in flight, and
       // nobody would be left to close subscriptions opened then.
