@@ -160,6 +160,14 @@ def _parse_status_section(
     return parsed
 
 
+def _require_backup(doc: Any) -> dict[str, Any]:
+    """The document, or a refusal of any other JSON file: every export carries both versions."""
+
+    if not isinstance(doc, dict) or not doc.keys() & {"haventory_export_version", "schema_version"}:
+        raise ValidationError("document is not a HAventory export", key="import_not_a_backup")
+    return doc
+
+
 def _parse_envelope(
     doc: Any,
     *,
@@ -170,8 +178,8 @@ def _parse_envelope(
     """
 
     errors: list[dict[str, Any]] = []
-    if not isinstance(doc, dict):
-        return None, None, [error_at("document", "document must be a JSON object")]
+    if _collect(errors, "document", _require_backup, doc) is None:
+        return None, None, errors
 
     version = doc.get("haventory_export_version")
     if version is None:

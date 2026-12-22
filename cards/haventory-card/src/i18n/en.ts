@@ -342,8 +342,6 @@ export const en = {
   'hv.editor.preflight.tooManyDocuments': '{cap} documents is the limit for one item.',
   'hv.editor.preflight.tooManyPhotos': '{cap} photos is the limit for one item.',
   'hv.editor.preflight.tooBig': '{size} is over the {limit} limit.',
-  'hv.editor.preflight.badDocumentType': '{type} is not an accepted document type.',
-  'hv.editor.preflight.badImageType': '{type} is not an accepted image type.',
   'hv.editor.removePhoto.heading': 'Remove this photo?',
   'hv.editor.removePhoto.message': 'The photo file is deleted with it, and there is no way back.',
   'hv.editor.removeDocument.heading': 'Remove this document?',
@@ -396,7 +394,7 @@ export const en = {
   // host-surfaces — the ⋮ menu both full-screen surfaces serve, and the
   // dialogs they own.
   'hv.surfaces.delete.heading': 'Delete "{name}"?',
-  'hv.surfaces.delete.message': 'This cannot be undone. The item is removed for every connected client.',
+  'hv.surfaces.delete.message': 'This cannot be undone. The item is deleted for everyone.',
   'hv.surfaces.delete.holds.one':
     'This cannot be undone. {count} item is inside it: leave it where this item was, or delete it too.',
   'hv.surfaces.delete.holds.other':
@@ -514,6 +512,7 @@ export const en = {
   'hv.serverError.name_too_long': 'The name can be at most {max} characters long.',
   'hv.serverError.text_too_long': '{field} can be at most {max} characters long.',
   'hv.serverError.quantity_negative': 'The quantity must be a whole number, 0 or more.',
+  'hv.serverError.quantity_below_zero': '{wanted} cannot be taken away: the quantity is {quantity}.',
   'hv.serverError.low_stock_threshold_negative': 'The low-stock threshold must be a whole number, 0 or more.',
   'hv.serverError.tag_too_long': 'A tag can be at most {max} characters long.',
   'hv.serverError.tags_too_many': 'An item can have at most {max} tags.',
@@ -569,6 +568,8 @@ export const en = {
   'hv.serverError.attachment_order_stale': 'The attachments changed in the meantime. Reload and sort again.',
   'hv.serverError.upload_not_found': 'The uploaded file is gone. Upload it again.',
   'hv.serverError.import_document_invalid': 'The import file is not valid. The list below names each problem.',
+  'hv.serverError.import_not_a_backup':
+    'This is not a HAventory backup. Choose a file that HAventory exported.',
 
   // hv-overflow-menu, hv-column-picker.
   'hv.menu.label': 'More actions',
@@ -650,7 +651,7 @@ export const en = {
   'hv.bulk.succeeded': '{done} of {total} succeeded.',
   'hv.bulk.selectionKept': 'Selection kept to the {rows}',
   'hv.bulk.retryFailed': 'Retry {count} failed',
-  'hv.bulk.failure.conflict': 'Conflict — changed by another client since you loaded it.',
+  'hv.bulk.failure.conflict': 'Conflict — someone else changed it in the meantime.',
   'hv.bulk.failure.notFound': 'Not found — deleted before this ran.',
   'hv.bulk.failure.rejected': 'Rejected — {message}',
   'hv.bulk.failure.storage': "Couldn't save — the integration failed to write to storage.",
@@ -690,7 +691,7 @@ export const en = {
   'hv.fullView.scrollToLoadMore': ' · scroll to load more',
   'hv.fullView.deleteHeading': 'Delete {items}?',
   'hv.fullView.deleteMessage':
-    'This cannot be undone. Items are removed for every connected client. Locations and tags are not affected.',
+    'This cannot be undone. The items are deleted for everyone. Locations and tags are not affected.',
   'hv.fullView.deleteHolds.one':
     'This cannot be undone. {count} of them holds other items: keep its contents where it was, or delete them too.',
   'hv.fullView.deleteHolds.other':
@@ -737,7 +738,7 @@ export const en = {
   'hv.import.policy.replaceDescription': 'Overwrite items with the same id from the file; add the rest',
   'hv.import.policy.skip': 'Skip',
   'hv.import.policy.skipDescription': 'Add only items with a new id; existing ones stay as they are',
-  'hv.import.appliesEverywhere': 'Import applies for every connected client',
+  'hv.import.appliesEverywhere': 'The import changes the inventory for everyone',
   'hv.import.checking': 'Checking…',
   'hv.import.preview': 'Preview',
   'hv.import.invalidTitle': "This file can't be imported",

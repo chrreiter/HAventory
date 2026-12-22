@@ -156,7 +156,7 @@ describe('hv-editor-attachments: pictures', () => {
       'refuses a type the backend does not accept before it is sent',
       [],
       new File(['x'], 'drawing.svg', { type: 'image/svg+xml' }),
-      'not an accepted image',
+      'Accepted: JPEG, PNG, WEBP, GIF',
     ],
     [
       'refuses a file past the per-item cap before it is sent',
@@ -411,7 +411,7 @@ describe('hv-editor-attachments: documents', () => {
     await el.updateComplete;
 
     expect(media.uploads).toHaveLength(0);
-    expect(q(el, '[data-testid="editor-upload"]')?.textContent).toContain('not an accepted document type');
+    expect(q(el, '[data-testid="editor-upload"]')?.textContent).toContain('Accepted: PDF');
   });
 
   it('sends a document cap the config never mentioned to the backend to judge', async () => {
@@ -1054,7 +1054,7 @@ describe('hv-editor-attachments: dropping files onto the sections', () => {
     await dropOn(el, 'editor-documents', [new File(['x'], 'notes.txt', { type: 'text/plain' })]);
 
     expect(media.uploads).toHaveLength(0);
-    expect(q(el, '[data-testid="editor-upload"]')?.textContent).toContain('not an accepted');
+    expect(q(el, '[data-testid="editor-upload"]')?.textContent).toContain('not accepted here');
   });
 
   it('cancels dragover so the browser does not navigate to the file', async () => {

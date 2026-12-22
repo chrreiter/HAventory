@@ -117,9 +117,15 @@ def validate_upload(*, kind: str, head: bytes, size: int) -> str:
         raise ValidationError(
             f"file content is not one of the accepted types for '{kind}': {', '.join(allowed)}",
             key="attachment_type",
-            placeholders={"types": ", ".join(allowed)},
+            placeholders={"types": ", ".join(map(_type_name, allowed))},
         )
     return mime
+
+
+def _type_name(mime: str) -> str:
+    """What a person calls the type: ``JPEG`` for ``image/jpeg``."""
+
+    return mime.rpartition("/")[2].upper()
 
 
 def max_per_item(kind: str) -> int:

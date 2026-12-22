@@ -753,7 +753,7 @@ that is gone, an invalid import, no entry loaded, and the field rules a service'
 cannot check (names, caps, dates, quantities, reminder rules, area and id values). The
 check-out, inspection and reminder refusals are `checkout_none_left` (`out`),
 `checkout_no_stock`, `checkout_over_stock` (`wanted`, `left`, `quantity`), `checkouts_over_stock` (`out`, `quantity`),
-`quantity_below_checked_out` (`out`), `checkout_quantity_too_small`, `checkouts_too_many`,
+`quantity_below_checked_out` (`out`), `quantity_below_zero` (`wanted`, `quantity`), `checkout_quantity_too_small`, `checkouts_too_many`,
 `inspections_too_many` and `reminders_too_many` (`max`), `checkout_not_found`,
 `reminder_not_found`, `entry_date_required` (`field`) and `function_has_several` (`field`).
 An

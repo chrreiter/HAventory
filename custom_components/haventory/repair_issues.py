@@ -56,11 +56,7 @@ def create_corrupt_store_issue(hass: HomeAssistant, report: LoadReport, *, store
         severity=ir.IssueSeverity.WARNING,
         translation_key=ISSUE_CORRUPT_STORE,
         translation_placeholders={
-            "items": str(len(report.dropped_item_ids)),
-            "locations": str(len(report.dropped_location_ids)),
-            "cyclic_locations": str(len(report.cyclic_location_ids)),
-            "locations_missing_parent": str(len(report.locations_missing_parent)),
-            "items_missing_location": str(len(report.items_missing_location)),
+            "count": str(report.damaged_count),
             "storage_key": store_key,
             "backup_key": CORRUPT_BACKUP_STORAGE_KEY,
         },

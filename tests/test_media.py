@@ -49,6 +49,13 @@ def test_an_upload_is_judged_by_its_leading_bytes_and_kind(
             media.validate_upload(kind=kind, head=head, size=size)
 
 
+def test_a_refused_type_names_the_accepted_ones_as_people_do() -> None:
+    with pytest.raises(ValidationError) as refused:
+        media.validate_upload(kind="picture", head=PDF, size=32)
+
+    assert refused.value.translation_placeholders == {"types": "JPEG, PNG, WEBP, GIF"}
+
+
 def test_a_path_is_refused_when_it_resolves_outside_the_media_root(tmp_path: Path) -> None:
     root = tmp_path / "media"
     with pytest.raises(ValidationError, match="outside the media root"):

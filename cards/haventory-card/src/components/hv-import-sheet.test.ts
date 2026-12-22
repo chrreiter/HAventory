@@ -105,19 +105,23 @@ describe('hv-import-sheet: step 1', () => {
     expect((q(el, '[data-testid="import-preview"]') as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('reports bad JSON before bothering the backend', async () => {
+  it.each([
+    ['{ not json', 'not valid JSON'],
+    ['null', 'not a HAventory backup'],
+    ['[{"name": "Ladder"}]', 'not a HAventory backup'],
+  ])('refuses %s before bothering the backend', async (text, message) => {
     const el = await mount();
     let previews = 0;
     el.addEventListener('preview', () => {
       previews += 1;
     });
 
-    await type(el, '{ not json');
+    await type(el, text);
     (q(el, '[data-testid="import-preview"]') as HTMLButtonElement).click();
     await el.updateComplete;
 
     expect(previews).toBe(0);
-    expect(q(el, '[data-testid="import-parse-error"]')?.textContent).toContain('not valid JSON');
+    expect(q(el, '[data-testid="import-parse-error"]')?.textContent).toContain(message);
   });
 
   it('emits the parsed document and the chosen policy', async () => {

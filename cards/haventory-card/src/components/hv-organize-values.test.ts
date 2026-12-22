@@ -327,7 +327,7 @@ describe('hv-organize-values: tags and categories', () => {
     await settle(el);
 
     expect(q(sr, '[data-testid="rewrite-failed"]')?.textContent).toContain('1 failed');
-    expect(q(sr, '[data-testid="rewrite-failure"]')?.textContent).toContain('changed by another client');
+    expect(q(sr, '[data-testid="rewrite-failure"]')?.textContent).toContain('someone else changed it');
   });
 
   it('confirms before removing a value from every item', async () => {
