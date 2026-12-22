@@ -5,6 +5,30 @@ device**, **two events** on the bus, **`haventory.*` actions** to change the inv
 **reminders**, and a **to-do list** it can keep in step with what has run low. Nothing
 polls: every change reaches the sensors, the calendar and every open card at once.
 
+## Notifications without YAML
+
+The **HAventory notifications** blueprint covers what most households want from an
+inventory:
+
+- **Low stock**: a message when an item reaches its low-stock threshold.
+- **Daily summary**: once a day, the check-outs, inspections and reminders that are overdue,
+  due today or coming up. A day with nothing to report sends nothing.
+- **Check-outs and returns**: a message each time, if you switch it on.
+
+[![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrreiter%2FHAventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhaventory%2Fnotifications.yaml)
+
+Press the button, choose **Import blueprint**, then **Create automation** and tick what you
+want to hear about. Messages appear in Home Assistant's own notifications until you replace
+the action under **Notification**. For a phone, pick its notification action and put
+`{{ title }}` and `{{ message }}` in its two fields.
+
+To hear about different things in different ways, make one automation for each. The words
+around the dates can be changed under **Wording**. A blueprint does not update with
+HAventory: to get a newer version, open **Settings → Automations & scenes → Blueprints** and
+choose **Re-import blueprint** in its menu.
+
+Everything below is for automations of your own.
+
 ## The sensors
 
 The HAventory device under **Settings → Devices & services** carries:

@@ -55,8 +55,9 @@ counters that knows nothing about where a thing is. HAventory is neither.
   check-out, inspection and reminder carries its own short note ("lent to Tom", "DGUV V3",
   "yearly maintenance").
 - **Inspection dates and repeating reminders** ("change the filter every three months"),
-  shown on `calendar.haventory`. HAventory sends no notifications itself: your automations
-  decide who hears about what.
+  shown on `calendar.haventory`. A ready-made
+  [notifications blueprint](docs/automations.md#notifications-without-yaml) tells you about
+  them.
 - **Photos and PDF manuals** on each item.
 - **Items that belong together.** Link the vacuum cleaner to its spare bags, wherever each
   is kept, and open one from the other. Put the multimeter in the toolbox, and when the
@@ -127,8 +128,12 @@ removing: [`docs/installing.md`](docs/installing.md).
 5. **Tune it** under **Settings → Devices & services → HAventory → Configure**: the title,
    the sidebar entry, which quick-filter pills show, and the to-do list low stock goes to.
 
-Then see [`docs/automations.md`](docs/automations.md) for what Home Assistant can do with
-it, with copy-paste examples.
+6. **Get told when something needs you** (optional). The
+   [notifications blueprint](docs/automations.md#notifications-without-yaml) sends low-stock
+   messages and a daily summary of what is overdue or due, with nothing to write.
+
+For automations of your own, [`docs/automations.md`](docs/automations.md) has every sensor,
+event and action, with copy-paste examples.
 
 ## Good to know
 

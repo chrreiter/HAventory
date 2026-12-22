@@ -100,6 +100,10 @@ the entry, and setup deletes the chunks the build manifest does not name
 `PANEL_ICON` names, which `tests/test_frontend_registration.py` pins across a language
 boundary neither side can check alone. Details in `docs/frontend_architecture.md`.
 
+### Blueprint: `blueprints/automation/haventory/`
+The notifications blueprint users import from `main` by URL, so moving the file breaks their
+re-import. `tests/integration/test_blueprint.py` runs it on Home Assistant's automation engine.
+
 ### Docs: link here, don't duplicate
 `docs/` is what a user or contributor of the shipped integration needs: `installing.md`,
 `automations.md`, `developing.md`, `backend_api_contract.md`, `data_shapes.md`,

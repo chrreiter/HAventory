@@ -1,0 +1,222 @@
+blueprint:
+  name: HAventory notifications
+  description: >-
+    Sends a message when something runs low, a summary each day of what is overdue and due,
+    and, if you like, a message whenever something is checked out or comes back. Pick what
+    you want to hear about and how it reaches you.
+  domain: automation
+  source_url: https://github.com/chrreiter/HAventory/blob/main/blueprints/automation/haventory/notifications.yaml
+  author: chrreiter
+  input:
+    what:
+      name: What to hear about
+      input:
+        low_stock:
+          name: Low stock
+          description: When an item reaches its low-stock threshold.
+          default: true
+          selector:
+            boolean:
+        digest:
+          name: Daily summary
+          description: >-
+            Check-outs, inspections and reminders that are overdue or due. Days with nothing
+            to report send nothing.
+          default: true
+          selector:
+            boolean:
+        digest_time:
+          name: Time of the daily summary
+          default: "08:00:00"
+          selector:
+            time:
+        days_ahead:
+          name: Days to look ahead
+          description: How far ahead the summary looks. 0 is today only.
+          default: 1
+          selector:
+            number:
+              min: 0
+              max: 30
+              unit_of_measurement: days
+        include_overdue:
+          name: Repeat what is overdue
+          description: >-
+            Names what has been overdue for up to a year, every day until it is dealt with.
+          default: true
+          selector:
+            boolean:
+        checkouts:
+          name: Check-outs and returns
+          description: Every time an item is checked out or checked in.
+          default: false
+          selector:
+            boolean:
+    how:
+      name: How to be told
+      input:
+        notify_actions:
+          name: Notification
+          description: >-
+            What to do with a message. Without a change it appears in Home Assistant's own
+            notifications. For a phone, replace it with that phone's notification action and
+            put `{{ title }}` and `{{ message }}` in its two fields.
+          default:
+            - action: persistent_notification.create
+              data:
+                title: "{{ title }}"
+                message: "{{ message }}"
+          selector:
+            action:
+    wording:
+      name: Wording
+      description: >-
+        For another language. The daily summary names the dates in Home Assistant's own
+        language already; these are the words around them.
+      icon: mdi:translate
+      collapsed: true
+      input:
+        text_low_stock:
+          name: Low stock
+          description: "`{name}`, `{quantity}` and `{threshold}` are filled in."
+          default: "{name} is running low: {quantity} left, threshold {threshold}"
+          selector:
+            text:
+        text_checked_out:
+          name: Checked out
+          description: >-
+            `{name}` is filled in. If only part of the quantity is out, how many are out
+            follows, as in (2/5).
+          default: "{name} was checked out"
+          selector:
+            text:
+        text_checked_in:
+          name: Checked in
+          description: "`{name}` is filled in, and what is still out follows, as above."
+          default: "{name} is back"
+          selector:
+            text:
+        text_overdue:
+          name: Heading for what is overdue
+          default: Overdue
+          selector:
+            text:
+        text_today:
+          name: Heading for today
+          default: Today
+          selector:
+            text:
+        text_upcoming:
+          name: Heading for the days after
+          default: Coming up
+          selector:
+            text:
+    advanced:
+      name: Advanced
+      icon: mdi:cog
+      collapsed: true
+      input:
+        calendar:
+          name: Calendar
+          description: Only to change if you renamed HAventory's calendar entity.
+          default: calendar.haventory
+          selector:
+            entity:
+              filter:
+                - integration: haventory
+                  domain: calendar
+
+# A bulk edit can push several items below their threshold at once.
+mode: queued
+max: 50
+
+triggers:
+  - trigger: event
+    id: low_stock
+    enabled: !input low_stock
+    event_type: haventory_low_stock
+    event_data:
+      action: entered
+  - trigger: event
+    id: checked_out
+    enabled: !input checkouts
+    event_type: haventory_item_changed
+    event_data:
+      action: checked_out
+  - trigger: event
+    id: checked_in
+    enabled: !input checkouts
+    event_type: haventory_item_changed
+    event_data:
+      action: checked_in
+  - trigger: time
+    id: digest
+    enabled: !input digest
+    at: !input digest_time
+
+variables:
+  days_ahead: !input days_ahead
+  include_overdue: !input include_overdue
+  calendar: !input calendar
+  text_low_stock: !input text_low_stock
+  text_checked_out: !input text_checked_out
+  text_checked_in: !input text_checked_in
+  text_overdue: !input text_overdue
+  text_today: !input text_today
+  text_upcoming: !input text_upcoming
+  title: HAventory
+  # Declared here so the calendar's answer, read inside the `if`, is seen after it.
+  agenda: {}
+
+actions:
+  - alias: Read the calendar for the daily summary
+    if:
+      - condition: trigger
+        id: digest
+    then:
+      # An overdue date still sits on its own day in the calendar, so the past is read too.
+      - action: calendar.get_events
+        target:
+          entity_id: !input calendar
+        data:
+          start_date_time: "{{ today_at() - timedelta(days=365 if include_overdue else 0) }}"
+          end_date_time: "{{ today_at() + timedelta(days=(days_ahead | int) + 1) }}"
+        response_variable: agenda
+  - alias: Write the message
+    variables:
+      message: >-
+        {%- if trigger.id == 'low_stock' -%}
+          {%- set data = trigger.event.data -%}
+          {{- text_low_stock | replace('{quantity}', data.quantity)
+              | replace('{threshold}', data.low_stock_threshold) | replace('{name}', data.name) -}}
+        {%- elif trigger.id in ('checked_out', 'checked_in') -%}
+          {%- set data = trigger.event.data -%}
+          {%- set text = text_checked_out if trigger.id == 'checked_out' else text_checked_in -%}
+          {{- text | replace('{name}', data.name) -}}
+          {%- if 0 < data.checked_out_quantity < data.quantity %} ({{ data.checked_out_quantity }}/{{ data.quantity }}){% endif -%}
+        {%- else -%}
+          {%- set today = now().date() | string -%}
+          {%- set ns = namespace(overdue=[], today=[], upcoming=[], seen=[]) -%}
+          {%- for event in agenda[calendar].events -%}
+            {%- set line = event.summary ~ (' (' ~ event.description ~ ')' if event.description | default('', true) else '') -%}
+            {#- A repeating reminder nobody marked done is in the past once per repeat. -#}
+            {%- if event.start < today and line not in ns.seen -%}
+              {%- set ns.seen = ns.seen + [line] -%}
+              {%- set ns.overdue = ns.overdue + ['- ' ~ event.start ~ ': ' ~ line] -%}
+            {%- elif event.start == today -%}
+              {%- set ns.today = ns.today + ['- ' ~ line] -%}
+            {%- elif event.start > today -%}
+              {%- set ns.upcoming = ns.upcoming + ['- ' ~ event.start ~ ': ' ~ line] -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {%- set blocks = namespace(all=[]) -%}
+          {%- for heading, lines in [(text_overdue, ns.overdue), (text_today, ns.today), (text_upcoming, ns.upcoming)] if lines -%}
+            {%- set blocks.all = blocks.all + [heading ~ '\n' ~ lines | join('\n')] -%}
+          {%- endfor -%}
+          {{- blocks.all | join('\n\n') -}}
+        {%- endif -%}
+  - alias: Stop on a day with nothing to report
+    condition: template
+    value_template: "{{ message != '' }}"
+  - alias: Send it
+    sequence: !input notify_actions
