@@ -43,7 +43,7 @@ def test_is_canonical_accepts_only_the_canonical_form() -> None:
 def test_filter_rejects_non_canonical_bounds() -> None:
     repo = Repository()
     repo.create_item(ItemCreate(name="Widget", quantity=1))
-    items = list(repo._items_by_id.values())
+    items = list(repo.iter_items())
 
     with pytest.raises(ValidationError):
         filter_items(
@@ -58,7 +58,7 @@ def test_filter_rejects_non_canonical_bounds() -> None:
 def test_filter_accepts_canonical_bounds() -> None:
     repo = Repository()
     item = repo.create_item(ItemCreate(name="Widget", quantity=1))
-    items = list(repo._items_by_id.values())
+    items = list(repo.iter_items())
 
     past = "2000-01-01T00:00:00Z"
     future = "2999-01-01T00:00:00Z"
@@ -111,7 +111,7 @@ def test_import_backfills_omitted_timestamp() -> None:
     assert target is not None
 
     repo.load_state(target)
-    loaded = next(iter(repo._items_by_id.values()))
+    loaded = next(repo.iter_items())
     assert is_canonical_utc_timestamp(loaded.created_at)
     assert is_canonical_utc_timestamp(loaded.updated_at)
 
@@ -128,6 +128,6 @@ def test_load_state_backfills_non_canonical_timestamps() -> None:
     payload["items"][item_key].pop("created_at")  # missing entirely
 
     repo.load_state(payload)
-    loaded = repo._items_by_id[item_key]
+    loaded = repo.get_item(item_key)
     assert is_canonical_utc_timestamp(loaded.created_at)
     assert is_canonical_utc_timestamp(loaded.updated_at)

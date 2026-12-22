@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
+from custom_components.haventory.inventory_index import derive_containment
 from custom_components.haventory.models import DEFAULT_ITEM_STATUS, Item, Location
 from custom_components.haventory.repository import Repository
 from custom_components.haventory.text import normalize_text_for_sort
@@ -34,16 +35,16 @@ def internal_indexes(repo: Repository) -> InternalIndexes:
     """The live index objects, not copies: a check reads what the repository uses."""
 
     return {
-        "items_by_id": repo._items_by_id,
-        "locations_by_id": repo._locations_by_id,
-        "tags_to_item_ids": repo._tags_to_item_ids,
-        "category_to_item_ids": repo._category_to_item_ids,
-        "status_to_item_ids": repo._status_to_item_ids,
-        "checked_out_item_ids": repo._checked_out_item_ids,
-        "low_stock_item_ids": repo._low_stock_item_ids,
-        "items_by_location_id": repo._items_by_location_id,
-        "items_by_area_id": repo._items_by_area_id,
-        "contents_by_container_id": repo._contents_by_container_id,
+        "items_by_id": repo._index.items_by_id,
+        "locations_by_id": repo._index.locations_by_id,
+        "tags_to_item_ids": repo._index.tags_to_item_ids,
+        "category_to_item_ids": repo._index.category_to_item_ids,
+        "status_to_item_ids": repo._index.status_to_item_ids,
+        "checked_out_item_ids": repo._index.checked_out_item_ids,
+        "low_stock_item_ids": repo._index.low_stock_item_ids,
+        "items_by_location_id": repo._index.items_by_location_id,
+        "items_by_area_id": repo._index.items_by_area_id,
+        "contents_by_container_id": repo._index.contents_by_container_id,
     }
 
 
@@ -248,7 +249,7 @@ def _check_containers(idx: InternalIndexes) -> list[str]:
             cursor = items_by_id.get(str(cursor.container_id))
             if cursor is None:
                 issues.append("item_references_missing_container")
-        if Repository._derive_containment(item, items_by_id) is not item:
+        if derive_containment(item, items_by_id) is not item:
             issues.append("containment_differs_from_its_containers")
     if expected != idx["contents_by_container_id"]:
         issues.append("contents_index_differs_from_the_items")

@@ -281,17 +281,17 @@ async def test_a_write_repaints_the_calendar_without_sorting_the_inventory(
     and unsorted.
     """
 
-    from custom_components.haventory import repository as repository_mod  # noqa: PLC0415
+    from custom_components.haventory import repository_reads as reads_mod  # noqa: PLC0415
 
     await setup_entry()
     sorts: list[None] = []
-    original = repository_mod.sort_items
+    original = reads_mod.sort_items
 
     def _counted(*args, **kwargs):  # type: ignore[no-untyped-def]
         sorts.append(None)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(repository_mod, "sort_items", _counted)
+    monkeypatch.setattr(reads_mod, "sort_items", _counted)
     today = dt_util.now().date().isoformat()
 
     await hass.services.async_call(
