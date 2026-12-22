@@ -45,8 +45,7 @@ export const COLUMN_DEFS: readonly ColumnDef[] = [
   // A path and a tag set have no natural end and wrap, so surplus width goes here.
   { key: 'location', tableSize: 'minmax(140px, 2fr)', sortField: 'location' },
   { key: 'tags', tableSize: 'minmax(130px, 2fr)' },
-  // A date with a year and how many more there are: "Jan 11, 2027 +2".
-  { key: 'due_date', tableSize: '112px', sortField: 'due_date' },
+  { key: 'due_date', tableSize: '100px', sortField: 'due_date' },
   // The header, not the date below it, sets this floor.
   { key: 'inspection_date', tableSize: '124px', sortField: 'inspection_date' },
   // The cell shows the repeat beside the date: "Aug 31 · every 3 months".

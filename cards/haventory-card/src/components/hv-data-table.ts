@@ -284,6 +284,13 @@ export class HVDataTable extends LitElement {
         color: var(--hv-error);
         font-weight: 500;
       }
+      /* "+2" takes a second line where the date fills the column. */
+      .cell.several {
+        white-space: normal;
+      }
+      .cell.several > .date {
+        white-space: nowrap;
+      }
       .cell.updated {
         font-size: var(--hv-font-meta);
         color: var(--hv-text-tertiary);
@@ -511,7 +518,13 @@ export class HVDataTable extends LitElement {
       >`;
     /** A date column: `only` for one entry; for several the soonest date, how many more, and each in the tooltip. */
     const dated = (cls: string, date: string | null, only: string, each: readonly string[]) =>
-      each.length > 1 ? cell(cls, `${formatDate(date)} +${each.length - 1}`, each.join('\n')) : cell(cls, only);
+      each.length > 1
+        ? cell(
+            `${cls} several`,
+            html`<span class="date">${formatDate(date)}</span> +${each.length - 1}`,
+            each.join('\n'),
+          )
+        : cell(cls, only);
     const noted = (text: string, note: string | null) => (note ? `${text} · ${note}` : text);
     switch (key) {
       case 'quantity':
