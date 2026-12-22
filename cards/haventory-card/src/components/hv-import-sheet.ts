@@ -46,7 +46,7 @@ function importButtonLabel(itemWrites: number, locationWrites: number): string {
 }
 
 /** What the completed import did, as one sentence naming only what moved. */
-export function importSummaryLine(summary: ImportSummary): string {
+function importSummaryLine(summary: ImportSummary): string {
   const added = countedKinds(summary.items.add, summary.locations.add);
   const updated = countedKinds(summary.items.update, summary.locations.update);
   const parts: string[] = [];

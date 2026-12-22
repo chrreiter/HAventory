@@ -62,7 +62,7 @@ export interface ContainerPick {
 }
 
 /** The container `item` sits in, as the location field shows it; null when it is in none. */
-export function containerOf(item: Item): ContainerPick | null {
+function containerOf(item: Item): ContainerPick | null {
   const refs = item.container_path ?? [];
   const nearest = refs[refs.length - 1];
   if (!nearest) return null;

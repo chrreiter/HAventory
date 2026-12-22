@@ -11,7 +11,7 @@ export const DOWNSCALE_THRESHOLD_BYTES = 2 * 1024 * 1024;
 /** Longest edge of the re-encoded image — still more than any card surface shows. */
 export const MAX_IMAGE_EDGE = 2048;
 
-export const DOWNSCALE_QUALITY = 0.85;
+const DOWNSCALE_QUALITY = 0.85;
 
 /** No GIF: a canvas holds one frame, so an animation would lose the rest. */
 const RECODABLE: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];

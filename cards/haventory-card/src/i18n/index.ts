@@ -11,7 +11,6 @@ import { de } from './de';
 import { FALLBACK_LANGUAGE, resolveTag } from './resolve';
 
 export type { CompleteDictionary, Dictionary, PluralForm, PluralKey, TranslationKey };
-export { FALLBACK_LANGUAGE };
 
 export type TranslationParams = Readonly<Record<string, string | number>>;
 
