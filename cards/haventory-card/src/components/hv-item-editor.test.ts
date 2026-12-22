@@ -1049,6 +1049,15 @@ describe('hv-item-editor: same-item refreshes', () => {
     expect(el.dirty).toBe(true);
   });
 
+  it('stays clean when only another member changed the item, until something is typed', async () => {
+    const el = await mount(makeItem({ id: 'i-1', name: 'Drill', quantity: 1, version: 3 }));
+    await refreshed(el, { quantity: 5, version: 4 });
+    expect(el.dirty).toBe(false);
+
+    await type(el, 'editor-name', 'Drill bit');
+    expect(el.dirty).toBe(true);
+  });
+
   // The phone form's description survives the refresh too, on screen.
   it('keeps typing on the phone form when the same item comes back', async () => {
     const el = await mount(makeItem({ id: 'i-1', name: 'Drill', version: 3 }), { mobile: true });

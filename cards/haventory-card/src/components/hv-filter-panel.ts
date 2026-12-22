@@ -78,12 +78,14 @@ const toggled = (list: string[], value: string) =>
   list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
 /** The "Show only" facets: filter key, label, the tone an applied chip takes, and its tally. */
-type ShowOnlyKey = 'lowStockOnly' | 'checkedOutOnly' | 'overdueOnly' | 'inspectionDueOnly' | 'orphansOnly';
+type ShowOnlyKey =
+  'lowStockOnly' | 'checkedOutOnly' | 'overdueOnly' | 'inspectionDueOnly' | 'reminderDueOnly' | 'orphansOnly';
 const SHOW_ONLY: [ShowOnlyKey, TranslationKey, '' | 'warning' | 'error', keyof StatsCounts, string][] = [
   ['lowStockOnly', 'hv.term.lowStock', 'warning', 'low_stock_count', 'filter-low-stock-only'],
   ['checkedOutOnly', 'hv.term.checkedOut', '', 'checked_out_count', 'filter-checked-out'],
   ['overdueOnly', 'hv.term.overdue', 'error', 'overdue_count', 'filter-overdue'],
   ['inspectionDueOnly', 'hv.term.inspectionDue', 'warning', 'inspection_due_count', 'filter-inspection-due'],
+  ['reminderDueOnly', 'hv.term.reminderDue', 'warning', 'reminder_due_count', 'filter-reminder-due'],
   ['orphansOnly', 'hv.term.noLocation', '', 'no_location_count', 'filter-orphans'],
 ];
 

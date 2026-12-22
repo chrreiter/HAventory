@@ -460,9 +460,14 @@ export class HVItemEditor extends LitElement {
     }
   }
 
-  /** True when the user has typed something they would lose. */
+  /**
+   * True when the user has typed something they would lose: a value that is neither what the form was filled
+   * from nor what another member has saved since.
+   */
   get dirty(): boolean {
-    return isDirty(this._model, this.item, this._seedLocationId, this._seedAreaId, this._seedContainer);
+    const differsFrom = (item: Item | null) =>
+      isDirty(this._model, item, this._seedLocationId, this._seedAreaId, this._seedContainer);
+    return differsFrom(this._formItem) && (this.item === this._formItem || differsFrom(this.item));
   }
 
   private _patch(patch: Partial<ItemFormModel>) {

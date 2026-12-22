@@ -24,6 +24,7 @@ export type FilterChipKey =
   | 'lowStockFirst'
   | 'overdueOnly'
   | 'inspectionDueOnly'
+  | 'reminderDueOnly'
   | 'status'
   | 'categories'
   | 'tags'
@@ -108,6 +109,7 @@ export function chipsFor(
     ['checkedOutOnly', 'hv.term.checkedOut', 'primary'],
     ['overdueOnly', 'hv.term.overdue', 'warning'],
     ['inspectionDueOnly', 'hv.term.inspectionDue', 'warning'],
+    ['reminderDueOnly', 'hv.term.reminderDue', 'warning'],
   ];
   for (const [key, label, tone] of flags) if (filters[key]) chips.push({ key, label: t(label), tone });
   if (filters.status) {

@@ -177,6 +177,7 @@ export const de: CompleteDictionary = {
   'hv.term.quantityOut': '{count} ausgeliehen',
   'hv.term.overdue': 'Überfällig',
   'hv.term.inspectionDue': 'Prüfung fällig',
+  'hv.term.reminderDue': 'Erinnerung fällig',
   'hv.term.low': 'Niedrig',
   'hv.term.lowStock': 'Niedriger Bestand',
   'hv.term.lowStockFirst': 'Niedriger Bestand zuerst',
@@ -780,6 +781,7 @@ export const de: CompleteDictionary = {
   'hv.organize.locationDeleteFailed': 'Der Ort konnte nicht gelöscht werden.',
   'hv.organize.locationStillHolds':
     '„{name}“ enthält noch {contents}. Verschiebe oder lösche den Inhalt zuerst.',
+  'hv.organize.valueReadFailed': 'Die Gegenstände mit „{value}“ konnten nicht gelesen werden.',
   'hv.organize.locationReadFailed': 'Die Gegenstände dieses Ortes konnten nicht gelesen werden.',
   'hv.organize.mergeKeptSource': '„{name}“ wurde behalten – nicht verschoben: {items}.',
   'hv.organize.mergeMovedNotRemoved':

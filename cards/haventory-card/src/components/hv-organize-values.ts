@@ -17,6 +17,7 @@ import { closestMatch } from '../ui/fuzzy';
 import { describeRewrite, filterForValue, rewriteOps } from '../ui/value-rewrite';
 import type { ValueKind } from '../ui/value-rewrite';
 import {
+  errorText,
   formEscape,
   organizeTab,
   renderActionSheet,
@@ -184,8 +185,9 @@ export class HVOrganizeValues extends LitElement {
     let items;
     try {
       items = (await this.store?.listAllMatching(filterForValue(kind, from))) ?? [];
-    } catch {
-      this._rewrite = rewriteState(rewrite, 0, 0, true);
+    } catch (err) {
+      const text = errorText(err, 'hv.organize.valueReadFailed', { value: from });
+      this._rewrite = rewriteState(rewrite, 0, 0, true, [], text);
       return;
     }
     const ops = rewriteOps(kind, items, from, to);

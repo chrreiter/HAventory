@@ -579,7 +579,8 @@ export class Store {
   }
 
   // ---------- Errors ----------
-  private pushError(err: unknown, details?: ErrorDetails) {
+  /** Queue a failure as a banner; public for the hosts, whose own work can fail too. */
+  pushError(err: unknown, details?: ErrorDetails) {
     this.errors.push(err, details);
   }
 

@@ -331,7 +331,7 @@ describe('haventory-card: host surfaces through the real element', () => {
     }
   });
 
-  it('keeps the card up when an export fails', async () => {
+  it('says so when an export fails', async () => {
     const { el, sr } = await mountCard();
     const store = (el as unknown as { store: { exportDocument: () => Promise<unknown> } }).store;
     store.exportDocument = () => Promise.reject(new Error('storage_error'));
@@ -340,7 +340,7 @@ describe('haventory-card: host surfaces through the real element', () => {
     await settle(el);
     await settle(el);
 
-    expect(sr.querySelector('[data-testid="card-shell"]')).toBeTruthy();
+    expect(shellOf(sr).shadowRoot?.querySelector('[data-testid="banner-entry"]')).toBeTruthy();
   });
 
   it('opens the organize dialog inside the shell', async () => {

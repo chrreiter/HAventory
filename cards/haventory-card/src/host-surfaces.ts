@@ -327,7 +327,7 @@ export class HostSurfaces {
       const stamp = (doc.exported_at ?? '').replace(/[:]/g, '-') || 'backup';
       this.download(`haventory-export-${stamp}.json`, json);
     } catch (err: unknown) {
-      console.error('HAventory export failed', err);
+      this.getStore()?.pushError(err);
     }
   }
 

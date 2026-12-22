@@ -1041,7 +1041,7 @@ describe('hv-filter-panel: inspection due', () => {
 });
 
 /**
- * The seven on/off filter chips and the filter each turns on. The location chip and "More…" chips are
+ * The eight on/off filter chips and the filter each turns on. The location chip and "More…" chips are
  * disclosures.
  */
 const STATEFUL_CHIPS: { name: string; sel: string; on: Partial<StoreFilters> }[] = [
@@ -1059,6 +1059,7 @@ const STATEFUL_CHIPS: { name: string; sel: string; on: Partial<StoreFilters> }[]
     sel: '[data-testid="filter-inspection-due"]',
     on: { inspectionDueOnly: true },
   },
+  { name: 'reminder due', sel: '[data-testid="filter-reminder-due"]', on: { reminderDueOnly: true } },
   { name: 'no location', sel: '[data-testid="filter-orphans"]', on: { orphansOnly: true } },
 ];
 
@@ -1139,7 +1140,12 @@ describe('hv-filter-panel: pressed state', () => {
     const el = await mount({}, { mobile: true });
     const chipOf = (testid: string) => q(el, `[data-testid="${testid}"]`)!;
 
-    for (const testid of ['filter-low-stock-only', 'filter-overdue', 'filter-inspection-due']) {
+    for (const testid of [
+      'filter-low-stock-only',
+      'filter-overdue',
+      'filter-inspection-due',
+      'filter-reminder-due',
+    ]) {
       expect(chipOf(testid).classList.contains('warning'), testid).toBe(false);
     }
 

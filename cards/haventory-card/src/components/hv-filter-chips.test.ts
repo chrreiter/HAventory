@@ -155,9 +155,11 @@ describe('chipsFor', () => {
   });
 
   // An app-bar pill filter shows a chip, so the narrowing is visible and clearable.
-  it('shows the inspection filter as its own removable chip', () => {
-    const chips = chipsFor({ ...defaultFilters(), inspectionDueOnly: true });
-    expect(chips).toEqual([{ key: 'inspectionDueOnly', label: 'Inspection due', tone: 'warning' }]);
+  it.each([
+    ['inspectionDueOnly', 'Inspection due'],
+    ['reminderDueOnly', 'Reminder due'],
+  ] as const)('shows %s as its own removable chip', (key, label) => {
+    expect(chipsFor({ ...defaultFilters(), [key]: true })).toEqual([{ key, label, tone: 'warning' }]);
   });
 
   // Non-default statuses use their own colour, not the chore amber.
@@ -249,7 +251,15 @@ describe('clearedValueFor', () => {
     ['clears the multi-select filters to an empty selection', ['locationIds', 'categories'], []],
     [
       'clears the boolean toggles to false',
-      ['checkedOutOnly', 'orphansOnly', 'lowStockOnly', 'lowStockFirst', 'overdueOnly', 'inspectionDueOnly'],
+      [
+        'checkedOutOnly',
+        'orphansOnly',
+        'lowStockOnly',
+        'lowStockFirst',
+        'overdueOnly',
+        'inspectionDueOnly',
+        'reminderDueOnly',
+      ],
       false,
     ],
   ] as const)('%s', (_title, keys, cleared) => {
