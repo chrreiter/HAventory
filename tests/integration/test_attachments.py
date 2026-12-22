@@ -30,6 +30,7 @@ from custom_components.haventory.const import (
 from custom_components.haventory.runtime import find_runtime
 from custom_components.haventory.storage import CURRENT_SCHEMA_VERSION, STORAGE_KEY
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import STORAGE_DIR
 from PIL import Image, ImageDraw
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
@@ -900,7 +901,7 @@ async def test_setup_keeps_the_files_of_every_item_the_backup_holds_a_row_for(
 async def test_setup_keeps_every_file_when_the_store_holds_no_items(
     hass: HomeAssistant, hass_storage: dict, setup_entry, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """With no items stored, nothing is protected: every file is swept."""
+    """With no items stored, no file can be told apart from one whose metadata was lost."""
 
     hass_storage[STORAGE_KEY] = stored_payload(
         {"schema_version": CURRENT_SCHEMA_VERSION, "items": {}, "locations": {}}
@@ -916,6 +917,33 @@ async def test_setup_keeps_every_file_when_the_store_holds_no_items(
     kept = [r for r in caplog.records if "op=attachment_sweep" in r.getMessage()]
     assert [r.levelname for r in kept] == ["WARNING"]
     assert "files=1" in kept[0].getMessage()
+
+
+async def test_setup_keeps_every_file_while_a_damaged_store_lies_aside(
+    hass: HomeAssistant, hass_storage: dict, setup_entry
+) -> None:
+    """Home Assistant moves a cut-off store away and HAventory starts empty; the first new item
+    must not cost the old ones their photos.
+    """
+
+    item_id = "5c4b3a29-1d0e-4f8a-9b7c-6d5e4f3a2b1c"
+    hass_storage[STORAGE_KEY] = stored_payload(
+        {
+            "schema_version": CURRENT_SCHEMA_VERSION,
+            "items": {item_id: {"id": item_id, "name": "First new item"}},
+            "locations": {},
+        }
+    )
+    aside = Path(hass.config.path(STORAGE_DIR, f"{STORAGE_KEY}.corrupt.2026-12-22T20:49:23+00:00"))
+    aside.parent.mkdir(parents=True, exist_ok=True)
+    await hass.async_add_executor_job(aside.write_bytes, b'{"data": {"items"')
+    photo = media.media_root(hass) / "an-old-item" / "some-attachment.png"
+    photo.parent.mkdir(parents=True, exist_ok=True)
+    photo.write_bytes(PNG_BYTES)
+
+    await setup_entry()
+
+    assert photo.read_bytes() == PNG_BYTES
 
 
 async def test_a_pdf_round_trips_as_a_manual_and_can_be_retitled(
