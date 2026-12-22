@@ -238,6 +238,12 @@ def _list_is_available(hass: HomeAssistant, entity_id: str) -> bool:
     return state is not None and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
 
 
+def _line_is_gone(exc: HomeAssistantError) -> bool:
+    """Whether the list refused because somebody deleted the line, which is theirs to do."""
+
+    return exc.translation_key == "item_not_found"
+
+
 async def _async_add_line(hass: HomeAssistant, entity_id: str, summary: str) -> bool:
     """Put one line on the list. False leaves it unlinked, so the next pass retries."""
 
@@ -286,7 +292,9 @@ async def _async_remove_line(hass: HomeAssistant, link: dict[str, str]) -> bool:
             {"entity_id": link["entity_id"], "item": link["summary"]},
             blocking=True,
         )
-    except HomeAssistantError:
+    except HomeAssistantError as exc:
+        if _line_is_gone(exc):
+            return True
         LOGGER.warning(
             "Could not remove a line from the to-do list; dropping the link and "
             "leaving the line to be cleared by hand",
@@ -303,7 +311,9 @@ async def _async_remove_line(hass: HomeAssistant, link: dict[str, str]) -> bool:
 async def _async_rename_line(
     hass: HomeAssistant, entity_id: str, previous: str, summary: str
 ) -> bool:
-    """Restate a line in place. False keeps the link on the text already there."""
+    """Restate a line in place. False keeps the link on the text already there, which also stops
+    a line deleted by hand from coming back while the item is still low.
+    """
 
     try:
         await hass.services.async_call(
@@ -312,7 +322,9 @@ async def _async_rename_line(
             {"entity_id": entity_id, "item": previous, "rename": summary},
             blocking=True,
         )
-    except HomeAssistantError:
+    except HomeAssistantError as exc:
+        if _line_is_gone(exc):
+            return False
         LOGGER.warning(
             "Could not restate a line on the to-do list; it keeps the count it was written with",
             extra={

@@ -20,7 +20,6 @@ from typing import (
     Any,
     Final,
     Literal,
-    TypeIs,
 )
 
 from .const import (
@@ -52,6 +51,7 @@ from .validation import (
     ATTACHMENT_TITLE_MAX_LENGTH,
     NAME_MAX_LENGTH,
     ScalarValue,
+    is_int_not_bool,
     parse_uuid4,
     validate_required_name,
     validate_status_color,
@@ -628,12 +628,12 @@ def validate_status_definition(value: object) -> StatusDefinition:
         )
     if len(label.strip()) > NAME_MAX_LENGTH:
         raise ValidationError(
-            "status label must be at most 120 characters",
+            f"status label must be at most {NAME_MAX_LENGTH} characters",
             key="status_label_too_long",
             placeholders={"max": NAME_MAX_LENGTH},
         )
     order = value.get("order", 0)
-    if not _is_int_not_bool(order):
+    if not is_int_not_bool(order):
         raise ValidationError("status order must be an integer")
     color = validate_status_color(value.get("color", DEFAULT_STATUS_COLOR))
     icon = value.get("icon", DEFAULT_STATUS_ICON)
@@ -698,7 +698,7 @@ def validate_attachment_meta(value: object) -> AttachmentMeta:
     if not isinstance(mime, str) or not mime.strip():
         raise ValidationError("attachment mime is required and must be a non-empty string")
     size = value.get("size")
-    if not _is_int_not_bool(size) or size < 0:
+    if not is_int_not_bool(size) or size < 0:
         raise ValidationError("attachment size must be an integer >= 0")
     uploaded_at = value.get("uploaded_at")
     if not is_canonical_utc_timestamp(uploaded_at):
@@ -713,7 +713,7 @@ def validate_attachment_meta(value: object) -> AttachmentMeta:
             f"attachment title must be at most {ATTACHMENT_TITLE_MAX_LENGTH} characters"
         )
     order = value.get("order", 0)
-    if not _is_int_not_bool(order) or int(order) < 0:
+    if not is_int_not_bool(order) or int(order) < 0:
         raise ValidationError("attachment order must be an integer >= 0")
     return AttachmentMeta(
         id=att_id,
@@ -766,10 +766,6 @@ def load_attachments(value: object) -> tuple[AttachmentMeta, ...]:
     if not isinstance(value, list):
         return ()
     return tuple(validate_attachment_meta(entry) for entry in value)
-
-
-def _is_int_not_bool(value: object) -> TypeIs[int]:
-    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _coerce_canonical_ts(value: object, *, fallback: str | None = None) -> str:

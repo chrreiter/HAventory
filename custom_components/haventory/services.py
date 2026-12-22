@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Callable, Coroutine
+from datetime import date
 from typing import Any
 
 import voluptuous as vol
@@ -22,13 +23,25 @@ from .logs import context_logger
 LOGGER = context_logger(__name__)
 
 
-_SCALAR = vol.Any(str, int, float, bool)
+def _date_as_text(value: Any) -> Any:
+    """A YAML automation's unquoted ``2027-01-15`` arrives as a date; the ops take ISO text."""
+
+    return value.isoformat() if isinstance(value, date) else value
+
+
+def _entry_dates_as_text(entry: dict[Any, Any]) -> dict[Any, Any]:
+    return {key: _date_as_text(value) for key, value in entry.items()}
+
+
+_DATE = vol.All(_date_as_text, vol.Any(str, None))
+_ENTRIES = vol.Any([vol.All(dict, _entry_dates_as_text)], None)
+_SCALAR = vol.All(_date_as_text, vol.Any(str, int, float, bool))
 
 # Permissive inside on purpose: the `parse_*` readers name what is wrong with an entry.
 _FUNCTION_LISTS: dict[Any, Any] = {
-    vol.Optional("checkouts"): vol.Any([dict], None),
-    vol.Optional("inspections"): vol.Any([dict], None),
-    vol.Optional("reminders"): vol.Any([dict], None),
+    vol.Optional("checkouts"): _ENTRIES,
+    vol.Optional("inspections"): _ENTRIES,
+    vol.Optional("reminders"): _ENTRIES,
 }
 
 # Separate from `ws.py`'s schemas on purpose: these type each field for HA's
@@ -41,12 +54,12 @@ SCHEMA_ITEM_CREATE = vol.Schema(
         vol.Optional("status"): str,
         **_FUNCTION_LISTS,
         vol.Optional("checked_out"): bool,
-        vol.Optional("due_date"): str,
+        vol.Optional("due_date"): vol.All(_date_as_text, str),
         vol.Optional("checkout_note"): vol.Any(str, None),
-        vol.Optional("inspection_date"): str,
+        vol.Optional("inspection_date"): vol.All(_date_as_text, str),
         vol.Optional("inspection_note"): vol.Any(str, None),
         # Permissive on purpose: `validate_reminder_rules` names what is wrong.
-        vol.Optional("reminder_date"): vol.Any(str, None),
+        vol.Optional("reminder_date"): _DATE,
         vol.Optional("reminder_interval"): vol.Any(dict, None),
         vol.Optional("reminder_note"): vol.Any(str, None),
         vol.Optional("location_id"): vol.Any(str, None),
@@ -70,11 +83,11 @@ SCHEMA_ITEM_UPDATE = vol.Schema(
         vol.Optional("status"): str,
         **_FUNCTION_LISTS,
         vol.Optional("checked_out"): bool,
-        vol.Optional("due_date"): vol.Any(str, None),
+        vol.Optional("due_date"): _DATE,
         vol.Optional("checkout_note"): vol.Any(str, None),
-        vol.Optional("inspection_date"): vol.Any(str, None),
+        vol.Optional("inspection_date"): _DATE,
         vol.Optional("inspection_note"): vol.Any(str, None),
-        vol.Optional("reminder_date"): vol.Any(str, None),
+        vol.Optional("reminder_date"): _DATE,
         vol.Optional("reminder_interval"): vol.Any(dict, None),
         vol.Optional("reminder_note"): vol.Any(str, None),
         vol.Optional("location_id"): vol.Any(str, None),
@@ -128,7 +141,7 @@ SCHEMA_ITEM_CHECK_OUT = vol.Schema(
     {
         vol.Required("item_id"): str,
         vol.Optional("quantity"): int,
-        vol.Optional("due_date"): vol.Any(str, None),
+        vol.Optional("due_date"): _DATE,
         vol.Optional("checkout_note"): vol.Any(str, None),
         vol.Optional("expected_version"): int,
     }

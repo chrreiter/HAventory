@@ -460,7 +460,7 @@ async def test_an_unbuilt_bundle_registers_nothing_and_setup_goes_on(
     hass: HomeAssistant, setup_entry, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Without the bundle there is nothing to serve, load or open, and the inventory still runs."""
-    monkeypatch.setattr(frontend_registration, "_CARD_BUNDLE_PATH", tmp_path / "missing.js")
+    monkeypatch.setattr(frontend_registration, "CARD_BUNDLE_PATH", tmp_path / "missing.js")
 
     entry = await setup_entry()
 

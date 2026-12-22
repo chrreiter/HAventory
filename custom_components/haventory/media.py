@@ -24,6 +24,7 @@ from urllib.parse import quote
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.http import KEY_HASS
 
 from .const import (
     ATTACHMENT_MANUAL_MIME_TYPES,
@@ -484,7 +485,7 @@ class HaventoryMediaView(HomeAssistantView):
         other size is a 400.
         """
 
-        hass: HomeAssistant = request.app["hass"]
+        hass = request.app[KEY_HASS]
         size = request.query.get(MEDIA_SIZE_PARAM)
         if size is not None and size != MEDIA_SIZE_THUMB:
             return web.Response(status=HTTPStatus.BAD_REQUEST)
