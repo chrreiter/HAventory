@@ -194,7 +194,11 @@ export class ItemList {
     this.slice.set({ total });
   }
 
-  async listItems(reset = false): Promise<void> {
+  /**
+   * Fetch the first page (`reset`) or the next one. A refusal is reported unless `alongside`, the reads sent
+   * with it, is refused too: the backend is away then, and the list stays loading until it is back.
+   */
+  async listItems(reset = false, alongside?: Promise<unknown>): Promise<void> {
     const st = this.slice.value;
     const filter = toWireFilter(st.filters);
     const sort = st.filters.sort;
@@ -224,8 +228,12 @@ export class ItemList {
           loading: false,
         });
       })
-      .catch((err: unknown) => {
-        if (!current()) return;
+      .catch(async (err: unknown) => {
+        const backendAway = await alongside?.then(
+          () => false,
+          () => true,
+        );
+        if (backendAway || !current()) return;
         this.slice.set({ loading: false });
         this.pushError(err);
       })

@@ -779,7 +779,7 @@ notifies only for the slices named, which is how each container below the root (
 
 | Method | Notes |
 |---|---|
-| `init()` | Parallel cache warm-up, first list, then subscribe. |
+| `init()` | First list and cache warm-up in parallel, then subscribe. |
 | `listItems(reset)` | Page size 50. Keeps `total`, the filtered match count across all pages. |
 | `countMatching(filters)` | Prices an unapplied filter with a `limit: 1` probe. Powers the mobile sheet's "Show N items". |
 | `listAllMatching(filter)` / `loadAll()` | Omitting `limit` returns every match in one request; used by "Load all N to select" and by tag/category rewrites. |
@@ -833,7 +833,9 @@ reported immediately, never retried.
 load was refused outright still has them. Home Assistant rebuilds the Lovelace view when
 its socket reconnects and does so before a restarting instance has set the integration up,
 so that card is the common case, and without the watches it would keep its loading skeleton
-for as long as the page stayed open.
+for as long as the page stayed open. The first list is sent beside the other reads; when both
+are refused the list stays loading and queues no error, and a list refused on its own is
+reported.
 
 **The day turning over.** Every date the card renders (the overdue and inspection chips, the
 table's tones, the sheet's facts) is a pure function of the item and the clock, read at
@@ -1036,9 +1038,9 @@ Any other key in that record is ignored, so an older or newer payload never brea
 ## Data flow
 
 **Startup**: the host's `connectedCallback` starts the runtime download, then on the first
-`hass` once it is in, `new Store(hass)`, `init()` warms stats, areas, tree, flat
-locations, distinct values, version and config in parallel, then `listItems(true)`, then
-opens the four topic subscriptions (items, stats, locations, statuses), HA's
+`hass` once it is in, `new Store(hass)`, `init()` sends
+`listItems(true)` in parallel with the reads of stats, areas, tree, flat locations, distinct
+values, version and config, then opens the four topic subscriptions (items, stats, locations, statuses), HA's
 `area_registry_updated`, the connection watch and the day clock.
 
 **A user action**: the container calls the store, the store applies the change

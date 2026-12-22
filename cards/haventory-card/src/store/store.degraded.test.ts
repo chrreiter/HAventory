@@ -377,8 +377,8 @@ describe('Store: a card built while the backend cannot answer', () => {
         items: [makeItem({ id: '1' })],
         areas: [{ id: 'kitchen', name: 'Kitchen' }],
       });
-      // Exactly the loads `init` starts in parallel; the empty-list assertion below catches this going stale.
-      hass.__failNext(7, REFUSED);
+      // Exactly the commands `init` sends at once; the empty-list assertion below catches this going stale.
+      hass.__failNext(9, REFUSED);
       // The subscribe is refused the same way the commands were: a restarting
       // instance has no `haventory/subscribe` registered yet either.
       hass.__failSubscribeNext(4, REFUSED);
@@ -386,6 +386,9 @@ describe('Store: a card built while the backend cannot answer', () => {
       await store.init().catch(() => undefined);
       expect(store.state.value.items).toEqual([]);
       expect(store.state.value.areasCache).toBeNull();
+      // Still loading and silent: a restart is waited out, not shown as an error over an empty inventory.
+      expect(store.state.value.loading).toBe(true);
+      expect(store.state.value.errorQueue).toEqual([]);
 
       await vi.advanceTimersByTimeAsync(60_000);
 
