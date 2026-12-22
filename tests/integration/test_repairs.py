@@ -5,10 +5,10 @@ and reload.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from copy import deepcopy
 
 import pytest
-from custom_components.haventory import repairs as repairs_module
 from custom_components.haventory.const import (
     CONF_ALLOW_LOSSY_LOAD,
     CONF_CARD_TITLE,
@@ -133,9 +133,9 @@ async def test_a_corrupt_row_offers_a_fix_that_backs_up_reloads_and_clears(
     assert CONF_ALLOW_LOSSY_LOAD not in entry.options
 
 
-@pytest.mark.parametrize("how", ["the_copy_raises", "the_store_file_is_gone"])
+@pytest.mark.parametrize("how", ["the_copy_is_not_written", "the_store_file_is_gone"])
 async def test_a_failed_copy_aborts_the_fix_and_loads_nothing_lossily(
-    hass: HomeAssistant, hass_storage: dict, monkeypatch: pytest.MonkeyPatch, how: str
+    hass: HomeAssistant, hass_storage: dict, fail_next_save: Callable[..., None], how: str
 ) -> None:
     assert await async_setup_component(hass, "repairs", {})
     hass_storage[STORAGE_KEY] = _stored(_corrupt_store_data())
@@ -143,12 +143,8 @@ async def test_a_failed_copy_aborts_the_fix_and_loads_nothing_lossily(
     assert await hass.config_entries.async_setup(entry.entry_id) is False
     await hass.async_block_till_done()
 
-    if how == "the_copy_raises":
-
-        async def _boom(_hass: HomeAssistant) -> bool:
-            raise RuntimeError("unreadable")
-
-        monkeypatch.setattr(repairs_module, "async_backup_store", _boom)
+    if how == "the_copy_is_not_written":
+        fail_next_save(key=CORRUPT_BACKUP_STORAGE_KEY)
     else:
         # Nothing to copy: no guard can be offered, so the fix must not go on.
         hass_storage.pop(STORAGE_KEY)

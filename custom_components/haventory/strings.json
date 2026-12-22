@@ -538,6 +538,9 @@
     "not_loaded": {
       "message": "HAventory is not loaded right now. Wait for it to finish starting, or enable the integration again."
     },
+    "save_failed": {
+      "message": "The change could not be saved, so nothing was changed. Check that your Home Assistant has free disk space, then try again."
+    },
     "item_not_found": {
       "message": "This item no longer exists. Someone may have deleted it."
     },

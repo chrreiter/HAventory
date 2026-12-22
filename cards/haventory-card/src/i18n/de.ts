@@ -428,6 +428,8 @@ export const de: CompleteDictionary = {
 
   'hv.serverError.not_loaded':
     'HAventory ist gerade nicht geladen. Warte, bis es fertig gestartet ist, oder aktiviere die Integration erneut.',
+  'hv.serverError.save_failed':
+    'Die Änderung konnte nicht gespeichert werden, deshalb wurde nichts geändert. Prüfe, ob dein Home Assistant noch freien Speicherplatz hat, und versuche es dann erneut.',
   'hv.serverError.item_not_found': 'Diesen Gegenstand gibt es nicht mehr. Vielleicht hat ihn jemand gelöscht.',
   'hv.serverError.version_conflict':
     'Dieser Gegenstand wurde zwischenzeitlich geändert (erwartete Version {expected}, aktuell {actual}). Lade ihn neu und wiederhole die Änderung.',

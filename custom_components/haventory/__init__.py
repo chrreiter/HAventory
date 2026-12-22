@@ -214,16 +214,23 @@ async def _async_settle_load(
     references, or a migration).
     """
 
-    if not repository.last_load_report.has_corruption:
-        if store.loaded_older_schema:
-            await async_persist_immediate(hass)
-            LOGGER.info(
-                "Rewrote the HAventory store in the current schema",
-                extra={"op": "settle_migration", "schema_version": store.schema_version},
-            )
+    has_corruption = repository.last_load_report.has_corruption
+    if not has_corruption and not store.loaded_older_schema:
         return
 
-    await async_persist_immediate(hass)
+    try:
+        await async_persist_immediate(hass)
+    except StorageError:
+        # Already logged. The inventory is complete in memory, and the next write saves all of it.
+        return
+
+    if not has_corruption:
+        LOGGER.info(
+            "Rewrote the HAventory store in the current schema",
+            extra={"op": "settle_migration", "schema_version": store.schema_version},
+        )
+        return
+
     LOGGER.warning(
         "Rewrote the HAventory store without the rows this build cannot read",
         extra={

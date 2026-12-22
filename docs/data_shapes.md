@@ -749,7 +749,7 @@ Keyed: the refusals a card user or an automation author can meet with values the
 write. That is a missing item, location, status, attachment, check-out or reminder, a version conflict, a
 location that still has sub-locations or items, a move under itself or its own subtree, a
 status that exists or is in use, a stale reorder, the attachment caps and types, an upload
-that is gone, an invalid import, no entry loaded, and the field rules a service's schema
+that is gone, an invalid import, no entry loaded, a save that failed, and the field rules a service's schema
 cannot check (names, caps, dates, quantities, reminder rules, area and id values). The
 check-out, inspection and reminder refusals are `checkout_none_left` (`out`),
 `checkout_no_stock`, `checkout_over_stock` (`wanted`, `left`, `quantity`), `checkouts_over_stock` (`out`, `quantity`),
