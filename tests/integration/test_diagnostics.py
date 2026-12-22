@@ -88,7 +88,7 @@ async def test_the_download_reports_shape_and_never_content(
     assert payload["repository"]["counts"]["items_total"] == 1
     assert payload["repository"]["health_issues"] == []
     assert "repository" in payload["runtime"]["data_keys"]
-    bundle = diagnostics._CARD_BUNDLE_PATH
+    bundle = diagnostics.CARD_BUNDLE_PATH
     if bundle.is_file():
         # A zero-byte or truncated bundle looks the same as a missing one to a browser.
         assert payload["frontend_bundle"] == {
@@ -123,7 +123,7 @@ async def test_an_entry_whose_setup_failed_still_downloads(
 
     data = {**_store_data(), "schema_version": CURRENT_SCHEMA_VERSION + 1}
     hass_storage[STORAGE_KEY] = stored_payload(data)
-    monkeypatch.setattr(diagnostics, "_CARD_BUNDLE_PATH", tmp_path / "haventory-card.js")
+    monkeypatch.setattr(diagnostics, "CARD_BUNDLE_PATH", tmp_path / "haventory-card.js")
     entry = MockConfigEntry(domain=DOMAIN, data={}, title="HAventory")
     entry.add_to_hass(hass)
     assert not await hass.config_entries.async_setup(entry.entry_id)

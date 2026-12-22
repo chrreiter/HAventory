@@ -524,3 +524,28 @@ async def test_a_service_takes_the_fields_the_websocket_command_takes(
 
     drill = await call("item_check_out", {"item_id": drill["id"]})
     assert (drill["checked_out"], drill["due_date"]) == (True, None)
+
+
+async def test_unquoted_yaml_dates_are_taken_as_dates(setup_entry, call_service) -> None:
+    """YAML reads an unquoted ``2030-01-01`` as a date, and nobody quotes it in an automation."""
+
+    await setup_entry()
+    created = yaml.safe_load("""
+        name: Ladder
+        checked_out: true
+        due_date: 2030-01-01
+        inspection_date: 2031-06-30
+        reminders:
+          - date: 2030-02-01
+        custom_fields:
+          bought: 2024-05-06
+    """)
+    item = (await call_service("item_create", **created))["item"]
+
+    assert (item["due_date"], item["inspection_date"]) == ("2030-01-01", "2031-06-30")
+    assert [r["date"] for r in item["reminders"]] == ["2030-02-01"]
+    assert item["custom_fields"] == {"bought": "2024-05-06"}
+
+    moved = yaml.safe_load("inspection_date: 2032-01-01")
+    item = (await call_service("item_update", item_id=item["id"], **moved))["item"]
+    assert item["inspection_date"] == "2032-01-01"

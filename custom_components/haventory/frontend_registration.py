@@ -45,7 +45,7 @@ LOGGER = context_logger(__name__)
 # copies for an integration-category repo — and is served from there.
 _CARD_FILENAME = "haventory-card.js"
 _WWW_DIR = Path(__file__).parent / "www"
-_CARD_BUNDLE_PATH = _WWW_DIR / _CARD_FILENAME
+CARD_BUNDLE_PATH = _WWW_DIR / _CARD_FILENAME
 _STATIC_URL_PATH = "/haventory_static"
 _CARD_URL_PATH = f"{_STATIC_URL_PATH}/{_CARD_FILENAME}"
 
@@ -204,13 +204,13 @@ async def async_apply_sidebar_panel(hass: HomeAssistant, entry: ConfigEntry) -> 
         return
 
     # The panel element lives in the card bundle.
-    if not os.path.isfile(_CARD_BUNDLE_PATH):  # noqa: ASYNC240
+    if not os.path.isfile(CARD_BUNDLE_PATH):  # noqa: ASYNC240
         give_back()
         LOGGER.debug(
             "Card bundle not built; skipping sidebar panel registration",
             extra={
                 "op": "panel_register",
-                "path": str(_CARD_BUNDLE_PATH),
+                "path": str(CARD_BUNDLE_PATH),
             },
         )
         return
@@ -365,12 +365,12 @@ async def _async_register_lovelace_resource(hass: HomeAssistant, url: str) -> No
 async def async_register_frontend_module(hass: HomeAssistant) -> None:
     """Serve the built card and hand the same URL to both frontend loaders."""
     # A single stat at setup is not worth an executor round-trip.
-    if not os.path.isfile(_CARD_BUNDLE_PATH):  # noqa: ASYNC240
+    if not os.path.isfile(CARD_BUNDLE_PATH):  # noqa: ASYNC240
         LOGGER.debug(
             "Card bundle not built; skipping frontend registration",
             extra={
                 "op": "frontend_register",
-                "path": str(_CARD_BUNDLE_PATH),
+                "path": str(CARD_BUNDLE_PATH),
             },
         )
         return

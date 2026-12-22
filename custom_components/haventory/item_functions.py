@@ -12,7 +12,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any, Final, Protocol, TypeIs
+from typing import Any, Final, Protocol
 
 from .exceptions import ValidationError
 from .validation import (
@@ -21,6 +21,7 @@ from .validation import (
     REMINDER_COUNT_MAX,
     REMINDER_UNITS,
     REMINDERS_MAX_COUNT,
+    is_int_not_bool,
     parse_uuid4,
     validate_note,
     validate_optional_date,
@@ -109,12 +110,8 @@ def serialize_reminder(reminder: Reminder) -> dict[str, Any]:
     }
 
 
-def _is_int_not_bool(value: object) -> TypeIs[int]:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
 def validate_checkout_quantity(value: object) -> int:
-    if not _is_int_not_bool(value) or value < 1:
+    if not is_int_not_bool(value) or value < 1:
         raise ValidationError(
             "a check-out's quantity must be an integer >= 1", key="checkout_quantity_too_small"
         )
@@ -287,7 +284,7 @@ def validate_reminder_interval(value: object) -> ReminderInterval | None:
             key="reminder_unit_invalid",
             placeholders={"units": ", ".join(REMINDER_UNITS)},
         )
-    if not _is_int_not_bool(interval.count) or interval.count < 1:
+    if not is_int_not_bool(interval.count) or interval.count < 1:
         raise ValidationError(
             "reminder_interval.count must be an integer >= 1", key="reminder_count_too_small"
         )

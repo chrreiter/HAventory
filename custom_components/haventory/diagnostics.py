@@ -15,7 +15,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import CONF_CARD_TITLE, CONF_TODO_ENTITY_ID, DOMAIN, INTEGRATION_VERSION
-from .frontend_registration import _CARD_BUNDLE_PATH
+from .frontend_registration import CARD_BUNDLE_PATH
 from .models import ITEM_STATUSES
 from .repository import Repository
 from .runtime import find_runtime
@@ -71,7 +71,7 @@ async def async_get_config_entry_diagnostics(
     store = runtime.store if runtime is not None else None
     repo = runtime.repository if runtime is not None else None
 
-    bundle = await hass.async_add_executor_job(_bundle_state, _CARD_BUNDLE_PATH)
+    bundle = await hass.async_add_executor_job(_bundle_state, CARD_BUNDLE_PATH)
 
     return {
         "integration": {"version": INTEGRATION_VERSION},

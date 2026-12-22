@@ -12,7 +12,7 @@ import re
 import uuid
 from collections.abc import Collection, Container, Iterable, Mapping
 from datetime import datetime
-from typing import Final
+from typing import Final, TypeIs
 
 from .const import STATUS_COLORS
 from .exceptions import ValidationError
@@ -257,6 +257,11 @@ def normalize_string_list(value: object, *, field_name: str, casefold: bool = Fa
     """Normalize a list of strings a caller writes whole: trim, drop blanks, dedupe."""
 
     return _trimmed_unique(require_string_list(value, field_name=field_name), casefold=casefold)
+
+
+def is_int_not_bool(value: object) -> TypeIs[int]:
+    """Whether ``value`` is an int; Python counts a bool as one, a JSON client does not."""
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def require_int(value: object, *, field_name: str, minimum: int | None = None) -> int:

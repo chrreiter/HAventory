@@ -338,6 +338,27 @@ async def test_a_refused_removal_gives_up_the_link(
     assert todo_list.summaries == [f"Peanut butter {TIMES}2"]
 
 
+async def test_a_line_deleted_by_hand_stays_deleted_and_is_no_warning(  # noqa: PLR0913, PLR0917 - one fixture per step
+    hass: HomeAssistant,
+    caplog: pytest.LogCaptureFixture,
+    todo_list: _TestTodoList,
+    setup_entry,
+    create_low_item,
+    call_service,
+) -> None:
+    """Clearing a bought line is everyday use, so neither the next count nor the restock logs."""
+
+    await setup_entry({CONF_TODO_ENTITY_ID: LIST_ENTITY_ID})
+    item_id = await create_low_item()
+    todo_list.delete_by_hand()
+
+    await set_quantity(hass, call_service, item_id, 0)
+    assert todo_list.summaries == []
+    await set_quantity(hass, call_service, item_id, THRESHOLD + 1)
+
+    assert [r.getMessage() for r in caplog.records if r.name.endswith("todo_bridge")] == []
+
+
 async def test_a_refused_restatement_keeps_the_link_on_the_text_already_there(
     hass: HomeAssistant,
     todo_list: _TestTodoList,
