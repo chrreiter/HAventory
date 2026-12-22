@@ -325,13 +325,25 @@ def _flat_checkout(write: _ItemWrite) -> tuple[Checkout, ...]:
     if base.checkouts:
         return (replace(base.checkouts[0], due_date=due_date, note=note),)
     if write.draft.quantity < 1:
-        raise nothing_to_check_out()
+        raise nothing_to_check_out(out=0)
     # The item's own id, as an item loaded from before the lists has.
     return (Checkout(base.id, write.draft.quantity, due_date, note),)
 
 
-def nothing_to_check_out() -> ValidationError:
-    return ValidationError("nothing is left to check out", key="checkout_none_left")
+def nothing_to_check_out(*, out: int) -> ValidationError:
+    """The refusal when nothing is left: all of it is out, or there was none to begin with."""
+
+    if out == 0:
+        return ValidationError(
+            "the item's quantity is 0, so there is nothing to check out; raise the quantity first",
+            key="checkout_no_stock",
+        )
+    return ValidationError(
+        f"all of the item is already checked out ({out} in total); check it in first, or use "
+        "item_update to change the due date or note",
+        key="checkout_none_left",
+        placeholders={"out": out},
+    )
 
 
 def _require_stock_for_checkouts(write: _ItemWrite) -> None:
@@ -350,7 +362,7 @@ def _require_stock_for_checkouts(write: _ItemWrite) -> None:
             placeholders={"out": out, "quantity": draft.quantity},
         )
     raise ValidationError(
-        f"{out} are checked out, so the quantity cannot be {draft.quantity}",
+        f"checked out now: {out}; the quantity cannot be {draft.quantity}, check in first",
         key="quantity_below_checked_out",
         placeholders={"out": out},
     )

@@ -399,8 +399,8 @@ An item holds lists of `checkouts`, `inspections` and `reminders`, and the flat 
 - `item/check_out` **adds** a check-out. Without `quantity` it takes everything not yet out.
   `due_date` and `checkout_note` belong to the new check-out, and omitting one (or sending
   `null`) leaves it empty. It does not change an earlier check-out.
-  - Refusals, all `validation_error`: `checkout_none_left` when nothing is left,
-    `checkout_over_stock` when `quantity` is more than is left, `checkout_quantity_too_small`
+  - Refusals, all `validation_error`: `checkout_none_left` when all of it is out,
+    `checkout_no_stock` when the quantity is 0, `checkout_over_stock` when `quantity` is more than is left, `checkout_quantity_too_small`
     below 1, and `checkouts_too_many` at 20 check-outs.
 - `item/check_in` ends the check-out named by `checkout_id`, or every check-out without one.
   An unknown id is `not_found` (`checkout_not_found`). With no `checkout_id`, an item with

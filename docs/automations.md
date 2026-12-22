@@ -210,6 +210,9 @@ script:
 `haventory.item_create` and `haventory.item_update` also take `checkouts`, `inspections`
 and `reminders`, each the whole list ([shapes](data_shapes.md#input-shapes)).
 
+`item_check_out` fails when everything is already out or the quantity is 0. To move the due
+date of an item that is out, use `item_update` with `due_date`.
+
 Lend two of an item, and take the same two back later. The answer lists the check-outs with
 their ids:
 

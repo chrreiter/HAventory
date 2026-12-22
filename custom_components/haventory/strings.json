@@ -650,16 +650,19 @@
       "message": "A check-out note can only be set on an item that is checked out."
     },
     "checkout_none_left": {
-      "message": "There is nothing left in stock to check out."
+      "message": "All of this item is already checked out ({out} in total). Check it in before checking it out again."
+    },
+    "checkout_no_stock": {
+      "message": "The quantity of this item is 0, so there is nothing to check out. Raise the quantity first."
     },
     "checkout_over_stock": {
-      "message": "Only {left} of {quantity} are left to check out."
+      "message": "{wanted} cannot be checked out: only {left} of {quantity} left."
     },
     "checkouts_over_stock": {
       "message": "{out} would be checked out, but there are only {quantity}."
     },
     "quantity_below_checked_out": {
-      "message": "{out} are checked out, so the quantity cannot be lower than that. Check them in first."
+      "message": "Checked out at the moment: {out}. The quantity cannot be lower than that, so check in first."
     },
     "checkout_quantity_too_small": {
       "message": "A check-out needs a whole number of at least 1."

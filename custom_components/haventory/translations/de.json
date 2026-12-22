@@ -650,16 +650,19 @@
       "message": "Eine Notiz zur Ausleihe kann nur bei einem ausgeliehenen Gegenstand gesetzt werden."
     },
     "checkout_none_left": {
-      "message": "Es ist nichts mehr da, was ausgeliehen werden könnte."
+      "message": "Von diesem Gegenstand ist schon alles ausgeliehen (insgesamt {out}). Vor dem nächsten Ausleihen zuerst zurückgeben."
+    },
+    "checkout_no_stock": {
+      "message": "Die Menge dieses Gegenstands ist 0, es gibt also nichts auszuleihen. Zuerst die Menge erhöhen."
     },
     "checkout_over_stock": {
-      "message": "Es sind nur noch {left} von {quantity} zum Ausleihen da."
+      "message": "{wanted} auszuleihen geht nicht: Es sind nur noch {left} von {quantity} da."
     },
     "checkouts_over_stock": {
       "message": "Es wären {out} ausgeliehen, vorhanden sind aber nur {quantity}."
     },
     "quantity_below_checked_out": {
-      "message": "{out} sind ausgeliehen, die Menge kann deshalb nicht kleiner sein. Zuerst zurückgeben."
+      "message": "Zurzeit ausgeliehen: {out}. Die Menge kann nicht kleiner sein, also zuerst zurückgeben."
     },
     "checkout_quantity_too_small": {
       "message": "Eine Ausleihe braucht eine ganze Zahl ab 1."

@@ -886,12 +886,12 @@ class Repository:
         current = self._item_at_version(item_id, expected_version)
         left = current.quantity - current.quantity_out
         if left < 1:
-            raise nothing_to_check_out()
+            raise nothing_to_check_out(out=current.quantity_out)
         if wanted is not None and wanted > left:
             raise ValidationError(
-                f"only {left} of {current.quantity} are left to check out",
+                f"{wanted} cannot be checked out: only {left} of {current.quantity} left",
                 key="checkout_over_stock",
-                placeholders={"left": left, "quantity": current.quantity},
+                placeholders={"wanted": wanted, "left": left, "quantity": current.quantity},
             )
         if len(current.checkouts) >= CHECKOUTS_MAX_COUNT:
             raise too_many_checkouts()

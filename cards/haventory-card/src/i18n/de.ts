@@ -474,11 +474,15 @@ export const de: CompleteDictionary = {
   'hv.serverError.due_date_not_checked_out':
     'Ein Rückgabedatum kann nur bei einem ausgeliehenen Gegenstand gesetzt werden.',
   'hv.serverError.note_line_break': '{field} muss aus einer einzigen Zeile bestehen.',
-  'hv.serverError.checkout_none_left': 'Es ist nichts mehr da, was ausgeliehen werden könnte.',
-  'hv.serverError.checkout_over_stock': 'Es sind nur noch {left} von {quantity} zum Ausleihen da.',
+  'hv.serverError.checkout_none_left':
+    'Von diesem Gegenstand ist schon alles ausgeliehen (insgesamt {out}). Vor dem nächsten Ausleihen zuerst zurückgeben.',
+  'hv.serverError.checkout_no_stock':
+    'Die Menge dieses Gegenstands ist 0, es gibt also nichts auszuleihen. Zuerst die Menge erhöhen.',
+  'hv.serverError.checkout_over_stock':
+    '{wanted} auszuleihen geht nicht: Es sind nur noch {left} von {quantity} da.',
   'hv.serverError.checkouts_over_stock': 'Es wären {out} ausgeliehen, vorhanden sind aber nur {quantity}.',
   'hv.serverError.quantity_below_checked_out':
-    '{out} sind ausgeliehen, die Menge kann deshalb nicht kleiner sein. Zuerst zurückgeben.',
+    'Zurzeit ausgeliehen: {out}. Die Menge kann nicht kleiner sein, also zuerst zurückgeben.',
   'hv.serverError.checkout_quantity_too_small': 'Eine Ausleihe braucht eine ganze Zahl ab 1.',
   'hv.serverError.checkouts_too_many': 'Ein Gegenstand kann höchstens {max} Ausleihen gleichzeitig haben.',
   'hv.serverError.checkout_not_found':

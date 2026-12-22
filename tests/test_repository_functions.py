@@ -114,11 +114,18 @@ def test_a_check_out_beyond_what_is_left_is_refused_with_the_numbers() -> None:
 
     _refused(
         "checkout_over_stock",
-        {"left": "2", "quantity": "5"},
+        {"wanted": "3", "left": "2", "quantity": "5"},
         lambda: repo.check_out(item.id, quantity=3),
     )
     repo.check_out(item.id, quantity=2)
-    _refused("checkout_none_left", None, lambda: repo.check_out(item.id))
+    _refused("checkout_none_left", {"out": "5"}, lambda: repo.check_out(item.id))
+
+
+def test_a_check_out_with_none_in_stock_says_so() -> None:
+    repo = Repository()
+    item = _create(repo, quantity=0)
+
+    _refused("checkout_no_stock", None, lambda: repo.check_out(item.id))
 
 
 def test_the_check_out_past_the_cap_is_refused() -> None:
@@ -460,7 +467,7 @@ def test_an_item_out_with_none_in_stock_stays_editable_and_can_be_checked_in() -
     renamed = repo.update_item(item_id, {"name": "Saw", "due_date": "2027-02-01"})
 
     assert (renamed.name, renamed.quantity, renamed.due_date) == ("Saw", 0, "2027-02-01")
-    _refused("checkout_none_left", None, lambda: repo.check_out(item_id))
+    _refused("checkout_none_left", {"out": "1"}, lambda: repo.check_out(item_id))
     assert Repository.from_state(repo.export_state()).get_item(item_id) == renamed
     assert repo.check_in(item_id).checkouts == ()
 

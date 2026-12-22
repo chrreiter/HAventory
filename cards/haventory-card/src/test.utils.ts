@@ -580,7 +580,7 @@ export function makeMockHass(initial?: MockConfig): MockHass {
         case 'haventory/item/check_out': {
           const it = findItem(msg);
           const left = quantityLeft(it);
-          if (left < 1) throw refusal('checkout_none_left');
+          if (left < 1) throw refusal(it.quantity > 0 ? 'checkout_none_left' : 'checkout_no_stock');
           const quantity = typeof msg.quantity === 'number' ? msg.quantity : left;
           if (quantity > left) throw refusal('checkout_over_stock');
           const added: Checkout = {

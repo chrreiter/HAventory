@@ -229,7 +229,7 @@ The three lists and the flat fields write the same data:
   and naming a list together with one of its own flat fields are `validation_error`.
 - The flat fields describe one entry. On an item with at most one entry of the function they
   create, change or remove it; a check-out they create takes the whole quantity
-  (`checkout_none_left` when that is 0). On an item with several, a flat value equal to the
+  (`checkout_no_stock` when that is 0). On an item with several, a flat value equal to the
   soonest entry's changes nothing and any other is `function_has_several`.
 - `checked_out: false`, with no `due_date` or `checkout_note` value beside it, checks in
   every check-out, however many there are.
@@ -751,8 +751,8 @@ location that still has sub-locations or items, a move under itself or its own s
 status that exists or is in use, a stale reorder, the attachment caps and types, an upload
 that is gone, an invalid import, no entry loaded, and the field rules a service's schema
 cannot check (names, caps, dates, quantities, reminder rules, area and id values). The
-check-out, inspection and reminder refusals are `checkout_none_left`,
-`checkout_over_stock` (`left`, `quantity`), `checkouts_over_stock` (`out`, `quantity`),
+check-out, inspection and reminder refusals are `checkout_none_left` (`out`),
+`checkout_no_stock`, `checkout_over_stock` (`wanted`, `left`, `quantity`), `checkouts_over_stock` (`out`, `quantity`),
 `quantity_below_checked_out` (`out`), `checkout_quantity_too_small`, `checkouts_too_many`,
 `inspections_too_many` and `reminders_too_many` (`max`), `checkout_not_found`,
 `reminder_not_found`, `entry_date_required` (`field`) and `function_has_several` (`field`).
