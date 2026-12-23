@@ -545,6 +545,33 @@ describe('Store: bulk operations', () => {
 
     expect(store.state.value.items.map((i) => i.id)).toEqual(['3']);
   });
+
+  // Too few rows leave nothing to scroll, and scrolling is what loads the next page.
+  describe.each([
+    ['every loaded row', 50],
+    ['most of the loaded rows', 45],
+  ])('loads the next page once %s went', (_, count) => {
+    it.each(['here', 'in another window'])('%s', async (where) => {
+      const many = Array.from({ length: 60 }, (_, i) => makeItem({ id: `i${i}` }));
+      const { hass, store } = await mountStore({ items: many });
+      const loaded = store.state.value.items;
+      const rest = many.filter((i) => !loaded.includes(i));
+      const passthrough = hass.callWS.bind(hass);
+      hass.callWS = async <T>(msg: Record<string, unknown>): Promise<T> =>
+        msg.cursor ? ({ items: rest, next_cursor: null, total: rest.length } as T) : passthrough<T>(msg);
+
+      const gone = loaded.slice(0, count);
+      if (where === 'here') {
+        await store.bulkExecute(gone.map((i) => makeBulkOp('item_delete', { item_id: i.id })));
+      } else gone.forEach((item) => hass.__emit('items', 'deleted', { item }));
+      // An emptied list is loading, not "No items match".
+      expect(store.state.value.loading).toBe(count === loaded.length);
+
+      const left = [...loaded.slice(count), ...rest].map((i) => i.id);
+      await vi.waitFor(() => expect(store.state.value.items.map((i) => i.id)).toEqual(left));
+      expect(store.state.value.loading).toBe(false);
+    });
+  });
 });
 
 describe('Store: location tree and diagnostics data', () => {

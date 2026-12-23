@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { LitElement, css, html } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { onEscape } from '../ui/keyboard';
 import { OverlayLayer } from '../ui/modal';
@@ -103,8 +103,9 @@ export class HVBottomSheet extends LitElement {
   /** Hide the drag handle when the sheet has its own header affordance. */
   @property({ type: Boolean }) noHandle = false;
 
-  /** The sheet's host moves focus into its form, so the layer only stacks. */
-  private readonly _layer = new OverlayLayer(this, { open: () => this.open });
+  /** Focus moves to the panel, where Escape is bound; a form in the sheet then takes it to its first field. */
+  private readonly _layer = new OverlayLayer(this, { open: () => this.open, panel: () => this._panel });
+  @query('.sheet') private _panel!: HTMLElement | null;
   /** How far the sheet has been dragged down, in px. 0 when not dragging. */
   @state() private _dragY = 0;
 
@@ -190,7 +191,7 @@ export class HVBottomSheet extends LitElement {
     this._dragFrom = null;
     this._dragY = 0;
 
-    const height = this.renderRoot.querySelector<HTMLElement>('.sheet')?.offsetHeight ?? 0;
+    const height = this._panel?.offsetHeight ?? 0;
     // Dragged far enough, or flicked: a short fast throw dismisses too.
     const farEnough = travelled > Math.max(80, height * 0.25);
     const flicked = travelled > 24 && travelled / elapsed > 0.5;
@@ -199,7 +200,7 @@ export class HVBottomSheet extends LitElement {
 
   /** Put focus on the dialog panel, where Escape is bound, rather than the host. */
   focusPanel(): void {
-    focusPanel(this.renderRoot.querySelector<HTMLElement>('.sheet'));
+    focusPanel(this._panel);
   }
 
   /** Back to the top, for a host that swaps the content in place: the scroll box keeps its offset. */

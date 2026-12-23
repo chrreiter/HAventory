@@ -414,6 +414,14 @@ check("the sheet: done, undo, copy, swipe away, delete", TOUCH, async (ui, N) =>
   await ui.click("sheet-back");
   await ui.click("sheet-close");
   await ui.gone("sheet-name");
+  // Escape first leaves the form, then the sheet.
+  await ui.openSheet(`${N} boiler`);
+  await ui.click("sheet-edit");
+  await ui.see("editor-name");
+  await ui.page.keyboard.press("Escape");
+  await ui.see("sheet-name");
+  await ui.page.keyboard.press("Escape");
+  await ui.gone("sheet-name");
   await ui.openSheet(`${N} boiler`);
   await ui.click("sheet-delete");
   await ui.click("confirm-accept");
@@ -862,6 +870,20 @@ check("many: load all, select all, stop half-way; long lists of tags", ["page", 
     must(total > 0 && total < 150 && total % 25 === 0, `${total} left after stopping`);
     while ((await api.items(N)).length) await api.clean(N);
   });
+});
+
+check("deleting every loaded row brings the next ones", ["page", "phone"], async (ui, N) => {
+  await Promise.all(Array.from({ length: 60 }, (_, k) => api.create(`${N} ${k + 10}`)));
+  await ui.search(N);
+  // Until the search answers, the rows on screen are other checks' own.
+  await until(async () => /of 60 matching/.test(await ui.text("full-footer")), () => ui.text("full-footer"));
+  await ui.menu("select-items");
+  await ui.selectAll();
+  await ui.click("bulk-action", { data: { action: "delete" } });
+  await ui.click("confirm-accept");
+  await ui.click("bulk-result-dismiss");
+  await until(async () => (await ui.either("table-row", "list-row").count()) === 10, () => ui.text("full-footer"));
+  await ui.click("exit-selection");
 });
 
 // --- Organize ----------------------------------------------------------------------

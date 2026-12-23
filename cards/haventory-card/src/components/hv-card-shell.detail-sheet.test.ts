@@ -50,6 +50,29 @@ describe('hv-card-shell: mobile detail sheet', () => {
     expect((sr.querySelector('hv-list') as HTMLElement).shadowRoot?.querySelector('hv-item-editor')).toBe(null);
   });
 
+  it('holds the focus through its form, so Escape closes it and gives the focus back', async () => {
+    const { el, sr } = await mountShell({ items: [makeItem({ id: '1' })], mobile: true });
+    const row = firstRow(sr).shadowRoot?.querySelector('[data-testid="list-row"]') as HTMLElement;
+    const at = () => deepActiveElement()?.dataset.testid;
+    const press = async (key: string) => {
+      deepActiveElement()?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+      await settle(el);
+    };
+    row.focus();
+    await press('Enter');
+    expect(at()).toBe('bottom-sheet');
+
+    (sheet(sr).shadowRoot?.querySelector('[data-testid="sheet-edit"]') as HTMLButtonElement).click();
+    await settle(el);
+    expect(at()).toBe('editor-name');
+    await press('Escape');
+    expect(at()).toBe('bottom-sheet');
+
+    await press('Escape');
+    expect(sheet(sr).open).toBe(false);
+    expect(deepActiveElement()).toBe(row);
+  });
+
   it('is not rendered at all on desktop', async () => {
     const { sr } = await mountShell({ items: [makeItem({ id: '1' })], mobile: false });
     expect(sr.querySelector('[data-testid="card-detail-sheet"]')).toBe(null);

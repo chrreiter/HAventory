@@ -1,6 +1,7 @@
 import './hv-bottom-sheet';
 import type { HVBottomSheet } from './hv-bottom-sheet';
 import { mountComponent } from '../test.utils';
+import { deepActiveElement } from '../ui/dialog-focus';
 
 async function mount(props: Partial<HVBottomSheet> = {}) {
   const { el } = await mountComponent<HVBottomSheet>(
@@ -155,17 +156,18 @@ describe('hv-bottom-sheet: drag to dismiss', () => {
     expect(el.open).toBe(true);
   });
 
-  // Pins current behaviour: unlike `ui/dialog-focus` surfaces, the sheet never moves focus into itself, so
-  // Escape fires only once focus is inside.
-  it('leaves focus where it was when it opens', async () => {
+  // Escape is bound on the panel, so it is heard only with the focus in there.
+  it('takes the focus when it opens and gives it back when it closes', async () => {
     const opener = document.createElement('button');
     document.body.appendChild(opener);
     opener.focus();
 
     const el = await mount();
+    expect(deepActiveElement()?.dataset.testid).toBe('bottom-sheet');
 
+    el.open = false;
+    await el.updateComplete;
     expect(document.activeElement).toBe(opener);
-    expect(el.shadowRoot?.activeElement).toBe(null);
     opener.remove();
   });
 

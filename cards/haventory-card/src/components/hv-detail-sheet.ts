@@ -468,10 +468,13 @@ export class HVDetailSheet extends LitElement {
     }
   }
 
-  /** Another view or another item starts at its own heading, not where the last one was scrolled to. */
+  /** Another view or another item starts at its own heading, and takes the focus the last one left. */
   protected override updated(changed: Map<string, unknown>) {
     const last = changed.get('item') as Item | null | undefined;
-    if (changed.has('_mode') || (last && last.id !== this.item?.id)) this._sheet?.scrollToTop();
+    if (changed.has('_mode') || (last && last.id !== this.item?.id)) {
+      this._sheet?.scrollToTop();
+      this._holdFocus();
+    }
   }
 
   /** True when the edit form is open with unsaved changes. */
@@ -511,11 +514,8 @@ export class HVDetailSheet extends LitElement {
     this._send('cancel');
   };
 
-  /**
-   * A used banner leaves the footer, so the panel takes focus back where Escape is bound. Closing clears
-   * banners.
-   */
-  private _onConflictsChange = () => {
+  /** What held the focus left the sheet, a used banner say: the panel takes it, where Escape is bound. */
+  private _holdFocus = () => {
     if (this.open && focusStranded()) this._sheet?.focusPanel();
   };
 
@@ -1012,7 +1012,7 @@ export class HVDetailSheet extends LitElement {
         }}
       >
         ${item ? (this._mode === 'edit' ? this._renderEdit() : this._renderRead(item)) : null}
-        <slot name="conflicts" slot="footer" @slotchange=${this._onConflictsChange}></slot>
+        <slot name="conflicts" slot="footer" @slotchange=${this._holdFocus}></slot>
       </hv-bottom-sheet>
 
       ${renderLightboxHost({
