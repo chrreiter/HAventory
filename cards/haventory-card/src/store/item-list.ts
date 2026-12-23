@@ -54,6 +54,7 @@ export class ItemList {
   /** The deferred work: every one of these is cancelled by `dispose`. */
   private readonly totalRefresh = new Coalesced();
   private readonly relist = new Coalesced();
+  private readonly refill = new Coalesced();
   private readonly latestTotal = new Latest();
   private readonly latestList = new Latest();
   /** The load-all in flight, with the check that says whether it still counts. */
@@ -69,6 +70,7 @@ export class ItemList {
   dispose() {
     this.totalRefresh.cancel();
     this.relist.cancel();
+    this.refill.cancel();
   }
 
   /** Swap in new filters and reset paging and selection; the caller refetches. */
@@ -144,6 +146,7 @@ export class ItemList {
     const total = this.slice.value.total;
     const delta = items.length - loadedBefore;
     this.slice.set(total !== null && delta !== 0 ? { items, total: Math.max(0, total + delta) } : { items });
+    if (evt.action === 'deleted') this.scheduleRefill();
     if (unmatched) this.scheduleRelist();
     else if (activeFilterCount(this.slice.value.filters) > 0) this.scheduleTotalRefresh();
   }
@@ -177,6 +180,17 @@ export class ItemList {
         ? new Set([...selection].filter((id) => listed.has(id)))
         : selection,
     });
+  }
+
+  /**
+   * After a delete: fewer rows than a page may leave nothing to scroll, and scrolling is what loads the next one.
+   * An emptied list counts as loading until then. Coalesced, so a batch asks once.
+   */
+  private scheduleRefill(delayMs = 250) {
+    const { items, cursor } = this.slice.value;
+    if (cursor === null || items.length >= PAGE_LIMIT) return;
+    if (items.length === 0) this.slice.set({ loading: true });
+    this.refill.schedule(delayMs, () => void this.prefetchIfNeeded(1));
   }
 
   /** Coalesced, so a burst of events asks once. */
@@ -510,6 +524,7 @@ export class ItemList {
     const items = this.slice.value.items.filter((x) => x.id !== itemId);
     this.noteRemoved(itemId, true);
     this.slice.set({ items });
+    this.scheduleRefill();
   }
 
   /** Run a batch with its deletes counted as this store's; their events land while it runs. */

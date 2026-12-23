@@ -864,6 +864,18 @@ check("many: load all, select all, stop half-way; long lists of tags", ["page", 
   });
 });
 
+check("deleting every loaded row brings the next ones", ["page", "phone"], async (ui, N) => {
+  await Promise.all(Array.from({ length: 60 }, (_, k) => api.create(`${N} ${k + 10}`)));
+  await ui.search(N);
+  await ui.menu("select-items");
+  await ui.selectAll();
+  await ui.click("bulk-action", { data: { action: "delete" } });
+  await ui.click("confirm-accept");
+  await ui.click("bulk-result-dismiss");
+  await until(async () => (await ui.either("table-row", "list-row").count()) === 10, () => ui.text("full-footer"));
+  await ui.click("exit-selection");
+});
+
 // --- Organize ----------------------------------------------------------------------
 check("organize locations", ["page", "phone"], async (ui, N) => {
   const named = async (name) => (await locations()).find((location) => location.name === name);
