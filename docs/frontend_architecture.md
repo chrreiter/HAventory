@@ -217,6 +217,11 @@ cannot tell whether an item still matches, so it reads the list again.
 
 - **Typed edits are never dropped silently.** Cancel, Escape, another row, a swipe on a sheet
   and closing the view all go through `confirmDiscard`.
+- **Home Assistant replaces the card and the page while the user stays on them**: every dashboard
+  card when the connection returns, the sidebar page after five minutes in the background, both
+  when it restarts. The new element takes over the store and the drawn view of the old one
+  (`remains` in `store-host.ts`), so an open form, the search and the filters stay. Going to
+  another address drops them.
 - **A form stays in the surface it opened in** when a phone is turned, because moving it would
   build a new form.
 - **An item deleted elsewhere closes what is open on it and says so.** A delete made here closes

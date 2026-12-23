@@ -34,7 +34,7 @@ import type { ConfigSlice, LocationsSlice, StatsSlice } from './reference-data';
 import { ErrorQueue } from './error-queue';
 import type { ErrorDetails, ErrorsSlice } from './error-queue';
 import { activeFilterCount, defaultFilters, toWireFilter } from './filters';
-import { LiveSubscriptions } from './live-subscriptions';
+import { LiveSubscriptions, backendAway } from './live-subscriptions';
 import { combineSlices } from './slice';
 import type { Observable } from './slice';
 
@@ -153,7 +153,10 @@ export class Store {
         this.health.watchConnectionGaps(() => {
           // The events fired while the socket was down went nowhere, the area
           // registry's included.
-          void this.reloadAll().catch(() => undefined);
+          void this.reloadAll().catch((err: unknown) => {
+            // After a restart HA's own re-subscribe was refused as well, without telling anybody.
+            if (backendAway(err)) this.subscribeTopics();
+          });
         });
         this.reference.watchDayChange();
       }

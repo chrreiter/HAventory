@@ -165,23 +165,28 @@ export class HAventoryPanel extends StoreHostElement {
     this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true }));
   };
 
+  /** The listeners sit around the view, not on it: it may have come from an earlier host. */
   protected override renderReady() {
+    const view = this.ownBody('hv-full-view');
+    view.dataset.testid = 'panel-full-view';
+    view.embedded = true;
+    view.open = true;
+    view.narrow = this.narrow;
+    if (this.store) view.store = this.store;
+    view.heading = this._heading();
+    view.quickFilters = this._quickFilters();
+    view.columns = this.surfaces.columns;
+    view.menuEntries = this.surfaces.menuEntries();
+    view.confirmDiscard = this.surfaces.confirmDiscard;
     return html`
-      <hv-full-view
-        data-testid="panel-full-view"
-        embedded
-        open
-        ?narrow=${this.narrow}
-        .store=${this.store}
-        .heading=${this._heading()}
-        .quickFilters=${this._quickFilters()}
-        .columns=${this.surfaces.columns}
-        .menuEntries=${this.surfaces.menuEntries()}
-        .confirmDiscard=${this.surfaces.confirmDiscard}
+      <div
+        style="display: contents"
         @menu-action=${this._onMenuAction}
         @request-delete=${(e: HvEvent<'hv-full-view', 'request-delete'>) =>
           this.surfaces.requestDeleteById(e.detail.itemId)}
-      ></hv-full-view>
+      >
+        ${view}
+      </div>
 
       ${this.surfaces.renderSurfaces()}
     `;
