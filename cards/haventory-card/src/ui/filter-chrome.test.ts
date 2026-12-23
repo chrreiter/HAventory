@@ -18,9 +18,11 @@ function fakeStore(count: number | null = 7) {
   const priced: StoreFilters[] = [];
   const store = {
     setFilters: (patch: Partial<StoreFilters>) => patches.push(patch),
-    countMatching: (filters: StoreFilters) => {
-      priced.push(filters);
-      return Promise.resolve(count);
+    list: {
+      countMatching: (filters: StoreFilters) => {
+        priced.push(filters);
+        return Promise.resolve(count);
+      },
     },
   };
   return { patches, priced, store: store as unknown as Store };

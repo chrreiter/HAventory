@@ -361,7 +361,7 @@ export class HVFullAppBar extends LitElement {
               @click=${async () => {
                 this._loadingAll = true;
                 try {
-                  await this.store?.loadAllThenSelectAll();
+                  await this.store?.list.loadAllThenSelectAll();
                 } finally {
                   this._loadingAll = false;
                 }
@@ -375,7 +375,7 @@ export class HVFullAppBar extends LitElement {
           class="ghost plain clear"
           data-testid="selection-clear"
           ?disabled=${selected === 0}
-          @click=${() => this.store?.clearSelection()}
+          @click=${() => this.store?.list.clearSelection()}
         >
           ${t('hv.fullView.clearSelection')}
         </button>

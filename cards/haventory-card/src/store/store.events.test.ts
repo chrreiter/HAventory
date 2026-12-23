@@ -180,7 +180,7 @@ describe('Store: the filtered total after an event-inserted row', () => {
         return item;
       };
 
-      await store.createItem({ name: 'Hammer' });
+      await store.list.createItem({ name: 'Hammer' });
       const shown = () => store.state.value.items.map((i) => i.name);
       expect(shown()).toEqual(['Hammer', 'Spanner']);
 
@@ -283,8 +283,8 @@ describe('Store: the filtered total after an event-inserted row', () => {
     withFakeTimers(async () => {
       const other = makeItem({ id: 'sp2', name: 'Spanner, small' });
       const { hass, store } = await searched('spanner', [spanner, other]);
-      store.toggleSelected('sp');
-      store.toggleSelected('sp2');
+      store.list.toggleSelected('sp');
+      store.list.toggleSelected('sp2');
       const renamed = { ...spanner, name: 'Wrench' };
       hass.__setItems([renamed, other]);
       hass.__emit('items', 'updated', { item: renamed });
@@ -292,7 +292,7 @@ describe('Store: the filtered total after an event-inserted row', () => {
       await vi.advanceTimersByTimeAsync(300);
       expect(store.state.value.items.map((i) => i.id)).toEqual(['sp2']);
       expect([...store.state.value.selection]).toEqual(['sp2']);
-      expect(store.itemById('sp')?.name).toBe('Wrench');
+      expect(store.list.find('sp')?.name).toBe('Wrench');
     }),
   );
 
@@ -317,7 +317,7 @@ describe('Store: the filtered total after an event-inserted row', () => {
 
       if (how === 'a batch') {
         await store.bulkExecute([makeBulkOp('item_update', { item_id: 'sp', name: 'Wrench' })]);
-      } else await store.updateItem('sp', { name: 'Wrench' });
+      } else await store.list.updateItem('sp', { name: 'Wrench' });
       await vi.advanceTimersByTimeAsync(300);
       expect(store.state.value.items.map((i) => i.name)).toEqual(shown);
       expect(store.state.value.total).toBe(0);

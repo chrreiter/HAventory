@@ -145,9 +145,9 @@ describe('subscribeRetryDelayMs', () => {
     const { hass, store } = await mountStore({ items: [] });
 
     hass.__failNext(2, new Error('socket closed'));
-    await store.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
     expect(store.state.value.degraded.connectionLost).toBe(false); // one failure is not an outage
-    await store.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
     expect(store.state.value.degraded.connectionLost).toBe(true);
   });
 
@@ -155,9 +155,9 @@ describe('subscribeRetryDelayMs', () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1' })] });
 
     hass.__failNext(3, { code: 'validation_error', message: 'nope' });
-    await store.adjustQuantity('1', 1);
-    await store.adjustQuantity('1', 1);
-    await store.adjustQuantity('1', 1);
+    await store.list.adjustQuantity('1', 1);
+    await store.list.adjustQuantity('1', 1);
+    await store.list.adjustQuantity('1', 1);
 
     expect(store.state.value.degraded.connectionLost).toBe(false);
   });
@@ -166,8 +166,8 @@ describe('subscribeRetryDelayMs', () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1' })] });
 
     hass.__failNext(2, new Error('socket closed'));
-    await store.refreshStats().catch(() => undefined);
-    await store.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
     expect(store.state.value.degraded.connectionLost).toBe(true);
 
     await store.refreshAll();
@@ -189,9 +189,9 @@ describe('subscribeRetryDelayMs', () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1' })] });
 
     hass.__failNext(3, { code: 'unknown_error', message: 'boom' });
-    await store.adjustQuantity('1', 1);
-    await store.adjustQuantity('1', 1);
-    await store.adjustQuantity('1', 1);
+    await store.list.adjustQuantity('1', 1);
+    await store.list.adjustQuantity('1', 1);
+    await store.list.adjustQuantity('1', 1);
 
     expect(store.state.value.degraded.connectionLost).toBe(false);
     expect(store.state.value.errorQueue.map((e) => e.message)).toEqual(['boom', 'boom', 'boom']);
@@ -202,7 +202,7 @@ describe('subscribeRetryDelayMs', () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1' })] });
 
     hass.__failNext(1, { type: 'result', success: false, error: { code: 3, message: 'Connection lost' } });
-    await store.adjustQuantity('1', 1);
+    await store.list.adjustQuantity('1', 1);
 
     expect(store.state.value.errorQueue).toHaveLength(1);
     expect(store.state.value.errorQueue[0]?.code).toBe('connection_lost');
@@ -214,18 +214,18 @@ describe('subscribeRetryDelayMs', () => {
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1' })] });
 
     hass.__failNext(4, new Error('socket closed'));
-    await store.adjustQuantity('1', 1);
-    await store.adjustQuantity('1', 1);
-    await store.refreshStats().catch(() => undefined);
-    await store.refreshVersion().catch(() => undefined);
+    await store.list.adjustQuantity('1', 1);
+    await store.list.adjustQuantity('1', 1);
+    await store.reference.refreshStats().catch(() => undefined);
+    await store.reference.refreshVersion().catch(() => undefined);
 
     expect(store.state.value.errorQueue.map((e) => e.code)).toEqual(['connection_lost']);
     expect(store.state.value.degraded.connectionLost).toBe(true);
 
     // Dismissing it is not a permanent silence: the next failure says so again.
-    store.dismissError(defined(store.state.value.errorQueue[0], 'queued error').id);
+    store.errors.dismiss(defined(store.state.value.errorQueue[0], 'queued error').id);
     hass.__failNext(1, new Error('socket closed'));
-    await store.adjustQuantity('1', 1);
+    await store.list.adjustQuantity('1', 1);
     expect(store.state.value.errorQueue.map((e) => e.code)).toEqual(['connection_lost']);
   });
 });

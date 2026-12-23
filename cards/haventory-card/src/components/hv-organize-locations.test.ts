@@ -70,8 +70,8 @@ async function newLocation(opts: MountOpts = {}) {
 /** Every `updateLocation` the store is asked for, in order, still passed through. */
 function recordUpdates(store: Awaited<ReturnType<typeof mount>>['store']) {
   const calls: { id: string; changes: Record<string, unknown> }[] = [];
-  const real = store.updateLocation.bind(store);
-  store.updateLocation = (id, changes) => {
+  const real = store.reference.updateLocation.bind(store);
+  store.reference.updateLocation = (id, changes) => {
     calls.push({ id, changes });
     return real(id, changes);
   };
@@ -119,7 +119,7 @@ describe('hv-organize-locations: locations', () => {
 
   it('creates one location for a double-click', async () => {
     const { el, store, sr } = await newLocation();
-    const create = vi.spyOn(store, 'createLocation');
+    const create = vi.spyOn(store.reference, 'createLocation');
     const name = q(sr, '[data-testid="location-name"]') as HTMLInputElement;
     name.value = 'Attic';
     name.dispatchEvent(new Event('input'));

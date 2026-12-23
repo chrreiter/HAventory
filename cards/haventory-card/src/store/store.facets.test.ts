@@ -34,7 +34,7 @@ describe('Store', () => {
     const { hass, store } = await mountStore({ items: [] });
     expect(store.state.value.distinctValuesCache?.categories).toEqual([]);
 
-    await store.createItem({ name: 'Drill', category: 'Tools' });
+    await store.list.createItem({ name: 'Drill', category: 'Tools' });
     // The items subscription event triggers a distinct-values refresh.
     hass.__emit('items', 'created', {
       item: makeItem({ id: '99', name: 'Drill', category: 'Tools' }),
@@ -48,7 +48,7 @@ describe('Store', () => {
   it('lists a newly named category alongside the ones in use, at zero', async () => {
     const { store } = await mountStore({ items: [makeItem({ id: '1', category: 'Tools' })] });
 
-    expect(store.addDraftValue('category', 'Consumables')).toBe(true);
+    expect(store.facets.addDraftValue('category', 'Consumables')).toBe(true);
     expect(store.state.value.distinctValuesCache?.categories).toEqual([
       { value: 'Consumables', count: 0 },
       { value: 'Tools', count: 1 },
@@ -64,30 +64,30 @@ describe('Store', () => {
     const listed = () => store.state.value.distinctValuesCache?.categories.map((c) => c.value);
 
     expect(listed()).toEqual(['Tools', 'Überraschung', 'Zange']);
-    store.addDraftValue('category', 'Verbrauch');
+    store.facets.addDraftValue('category', 'Verbrauch');
     expect(listed()).toEqual(['Tools', 'Überraschung', 'Verbrauch', 'Zange']);
   });
 
   it('normalizes a new tag the way the backend would', async () => {
     const { store } = await mountStore({ items: [] });
 
-    store.addDraftValue('tag', '  Power Tools  ');
+    store.facets.addDraftValue('tag', '  Power Tools  ');
     expect(store.state.value.distinctValuesCache?.tags).toEqual([{ value: 'power tools', count: 0 }]);
   });
 
   it('refuses a name that already exists, whatever its casing', async () => {
     const { store } = await mountStore({ items: [makeItem({ id: '1', category: 'Tools' })] });
 
-    expect(store.addDraftValue('category', 'tools')).toBe(false);
-    expect(store.addDraftValue('category', '   ')).toBe(false);
+    expect(store.facets.addDraftValue('category', 'tools')).toBe(false);
+    expect(store.facets.addDraftValue('category', '   ')).toBe(false);
     expect(store.state.value.distinctValuesCache?.categories).toEqual([{ value: 'Tools', count: 1 }]);
   });
 
   it('stops carrying the draft once an item actually uses it', async () => {
     const { hass, store } = await mountStore({ items: [] });
-    store.addDraftValue('category', 'Consumables');
+    store.facets.addDraftValue('category', 'Consumables');
 
-    await store.createItem({ name: 'Sponges', category: 'Consumables' });
+    await store.list.createItem({ name: 'Sponges', category: 'Consumables' });
     hass.__emit('items', 'created', {
       item: makeItem({ id: '99', name: 'Sponges', category: 'Consumables' }),
     });
@@ -99,8 +99,8 @@ describe('Store', () => {
 
   it('discards a draft again', async () => {
     const { store } = await mountStore({ items: [] });
-    store.addDraftValue('tag', 'seasonal');
-    store.removeDraftValue('tag', 'seasonal');
+    store.facets.addDraftValue('tag', 'seasonal');
+    store.facets.removeDraftValue('tag', 'seasonal');
 
     expect(store.state.value.distinctValuesCache?.tags).toEqual([]);
   });
@@ -286,8 +286,8 @@ describe('Store', () => {
       return original(msg);
     }) as typeof hass.callWS;
 
-    const first = store.refreshDistinctValues();
-    const second = store.refreshDistinctValues();
+    const first = store.facets.refresh();
+    const second = store.facets.refresh();
     await second;
     expect(store.state.value.distinctValuesCache?.categories).toEqual([{ value: 'Fresh', count: 1 }]);
 
@@ -335,8 +335,8 @@ describe('Store', () => {
       return original(msg);
     }) as typeof hass.callWS;
 
-    const first = store.refreshLocationTree();
-    const second = store.refreshLocationTree();
+    const first = store.reference.refreshLocationTree();
+    const second = store.reference.refreshLocationTree();
     await second;
     expect(store.state.value.locationTreeCache?.map((n) => n.name)).toEqual(['Garage']);
 
@@ -355,7 +355,7 @@ describe('Store', () => {
     await vi.waitUntil(
       () => hass.__messages.filter((m) => m.type === 'haventory/item/distinct_values').length > 1,
     );
-    store.addDraftValue('category', 'Consumables');
+    store.facets.addDraftValue('category', 'Consumables');
 
     // A draft has no items, so it matches nothing — said in the same shape the
     // priced rows use, rather than reading as an unpriced row among them.

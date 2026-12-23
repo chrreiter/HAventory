@@ -205,7 +205,9 @@ export class HVFullSidebar extends LitElement {
     // New locations go under the selected one.
     const parentId = soleLocationId(this._view.state?.filters ?? defaultFilters());
     await this._saves.run(async () => {
-      const { error } = await createLocationInline(() => this.store?.createLocation(trimmed, parentId, null));
+      const { error } = await createLocationInline(() =>
+        this.store?.reference.createLocation(trimmed, parentId, null),
+      );
       if (error === null) this._creatingLocation = false;
       else this._locationError = error;
     });

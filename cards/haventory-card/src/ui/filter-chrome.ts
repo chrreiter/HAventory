@@ -96,7 +96,7 @@ export function priceStaged(
   // Not cancelled: a late count lands on whatever the host shows by then.
   const delay = new Coalesced();
   return (filters: StoreFilters) =>
-    delay.schedule(STAGED_PRICE_MS, () => void getStore()?.countMatching(filters).then(set));
+    delay.schedule(STAGED_PRICE_MS, () => void getStore()?.list.countMatching(filters).then(set));
 }
 
 /** What a filter control does to the store it is pointed at. */

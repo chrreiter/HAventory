@@ -182,7 +182,8 @@ recipe for a new language.
 ## Store
 
 `src/store/`. `Store` is the one object components talk to. It is put together from parts that
-do not know it:
+do not know it, and callers use them directly (`store.list.createItem(…)`). What needs more than
+one part is a method of `Store` itself:
 
 | Part | Owns |
 |---|---|

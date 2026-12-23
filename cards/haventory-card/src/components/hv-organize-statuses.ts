@@ -315,14 +315,14 @@ export class HVOrganizeStatuses extends LitElement {
     if (this._labelTaken) return;
     try {
       if (editing === 'new') {
-        await this.store?.createStatus({
+        await this.store?.reference.createStatus({
           slug: slugFromLabel(label, this.st?.statuses),
           label,
           color: this._statusColor,
           icon: this._statusIcon,
         });
       } else if (editing) {
-        await this.store?.updateStatus(editing, {
+        await this.store?.reference.updateStatus(editing, {
           label,
           color: this._statusColor,
           icon: this._statusIcon,
@@ -346,7 +346,7 @@ export class HVOrganizeStatuses extends LitElement {
     slugs[from] = displaced;
     slugs[to] = moved;
     try {
-      await this.store?.reorderStatuses(slugs);
+      await this.store?.reference.reorderStatuses(slugs);
     } catch (err) {
       this._statusError = errorText(err, 'hv.organize.statusReorderFailed');
     }

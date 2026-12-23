@@ -222,7 +222,7 @@ describe('hv-full-sidebar: locations', () => {
 
   it('creates one location for a double-click', async () => {
     const { el, store, sr } = await mount({ items: [], locations });
-    const create = vi.spyOn(store, 'createLocation');
+    const create = vi.spyOn(store.reference, 'createLocation');
 
     (q(sr, '[data-testid="sidebar-new-location"]') as HTMLButtonElement).click();
     await settle(el);
@@ -237,7 +237,7 @@ describe('hv-full-sidebar: locations', () => {
 
   it('reports a failed create inline instead of throwing it away', async () => {
     const { el, store, sr } = await mount({ items: [], locations });
-    store.createLocation = async () => {
+    store.reference.createLocation = async () => {
       throw { code: 'validation_error', message: 'name already used here' };
     };
 
@@ -254,7 +254,7 @@ describe('hv-full-sidebar: locations', () => {
   // The same failure wording as the editor's inline creator.
   it('falls back to the card own sentence when the failure carries no message', async () => {
     const { el, store, sr } = await mount({ items: [], locations });
-    store.createLocation = async () => {
+    store.reference.createLocation = async () => {
       throw { code: 'storage_error' };
     };
 

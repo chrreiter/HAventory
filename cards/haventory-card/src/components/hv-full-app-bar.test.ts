@@ -67,7 +67,7 @@ describe('hv-full-app-bar: phone-width app bar', () => {
     expect(q(sr, '[data-testid="selection-count"]')?.textContent).toContain('0 selected');
     expect(clear().disabled).toBe(true);
 
-    store.toggleSelected('1');
+    store.list.toggleSelected('1');
     await settle(el);
     expect(clear().disabled).toBe(false);
   });

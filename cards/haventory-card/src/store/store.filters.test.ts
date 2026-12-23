@@ -172,7 +172,7 @@ describe('Store: filtered total and loading', () => {
     ];
     const { store } = await mountStore({ items });
 
-    const count = await store.countMatching({ ...defaultFilters(), categories: ['Hardware'] });
+    const count = await store.list.countMatching({ ...defaultFilters(), categories: ['Hardware'] });
     expect(count).toBe(2);
     // The staged filter must not have touched the applied one.
     expect(store.state.value.filters.categories).toEqual([]);
@@ -182,7 +182,7 @@ describe('Store: filtered total and loading', () => {
   it('reports null rather than throwing when the count probe fails', async () => {
     const { hass, store } = await mountStore({ items: [] });
     hass.__failNext(1);
-    expect(await store.countMatching(defaultFilters())).toBe(null);
+    expect(await store.list.countMatching(defaultFilters())).toBe(null);
   });
 });
 
@@ -193,9 +193,9 @@ describe('Store', () => {
     expect(store.state.value.items.length).toBeGreaterThan(0);
     // First page default 50
     expect(store.state.value.items.length).toBe(50);
-    await store.prefetchIfNeeded(0.69);
+    await store.list.prefetchIfNeeded(0.69);
     expect(store.state.value.items.length).toBe(50);
-    await store.prefetchIfNeeded(0.71);
+    await store.list.prefetchIfNeeded(0.71);
     expect(store.state.value.items.length).toBe(80);
   });
 

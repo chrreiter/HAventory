@@ -26,7 +26,7 @@ async function mount(opts: {
     opts.mobile ? { mobile: true } : {},
     { renders: 2 },
   );
-  mounted.store.setSelected(opts.items.map((i) => i.id));
+  mounted.store.list.setSelected(opts.items.map((i) => i.id));
   await settle(mounted.el);
   return mounted;
 }
