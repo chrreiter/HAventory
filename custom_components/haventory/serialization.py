@@ -7,9 +7,16 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import area_registry as ar
 
 from .models import Item, Location, full_item_row
 from .runtime import find_runtime
+
+
+def area_names(hass: HomeAssistant) -> dict[str, str]:
+    """Home Assistant's area names by id, as of this read, so a rename shows at once."""
+
+    return {area.id: area.name for area in ar.async_get(hass).async_list_areas()}
 
 
 def effective_area_id_for_item(hass: HomeAssistant, item: Item) -> str | None:

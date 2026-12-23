@@ -368,8 +368,9 @@ keeps.
 `ItemFilter`:
 
 - `q?: string`: case- and accent-insensitive substring match, mid-word included. Every word
-  of the query must appear in one of name, description, category, tags, the location
-  display path or the notes of its check-outs, inspections and reminders. The fold works in every script: only combining marks are dropped, so `é`
+  of the query must appear in one of name, description, category, tags, custom field values,
+  the location display path, the name of the item's effective area or the notes of its
+  check-outs, inspections and reminders. A `#` in front of a word is ignored. The fold works in every script: only combining marks are dropped, so `é`
   matches `e` and `й` matches `и`, while Cyrillic, Greek, Arabic, Hebrew and CJK text is
   matched on its own letters. The Latin letters that carry no separable mark are folded by
   name: `ø`→`o`, `ł`→`l`, `đ`/`ð`→`d`, `ħ`→`h`, `ı`→`i`, `þ`→`th`, `æ`→`ae`, `œ`→`oe`,

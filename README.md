@@ -43,9 +43,10 @@ counters that knows nothing about where a thing is. HAventory is neither.
 
 - **Items** with a quantity, category, tags, status, notes and your own extra fields. Only
   the name is required.
-- **Search and filters.** Search ignores case and accents. Filter by location (with or
-  without what is inside it), area, category, tags, status, low stock, check-outs and dates.
-  One-tap pills show what is low, overdue, due for inspection or checked out.
+- **Search and filters.** Search looks at everything you wrote on an item and where it is,
+  and ignores case and accents. Filter by location (with or without what is inside it),
+  area, category, tags, status, low stock, check-outs and dates. One-tap pills show what is
+  low, overdue, due for inspection or checked out.
 - **Low stock.** Give an item a threshold and HAventory can write it onto any Home
   Assistant to-do list when it runs low, and take it off again when you restock.
 - **Check-outs.** Lend something out with a due date; it is marked overdue once the date

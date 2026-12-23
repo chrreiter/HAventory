@@ -247,6 +247,29 @@ def test_latin_letters_without_a_decomposition_match_their_plain_spelling() -> N
         assert [x.id for x in results] == [expected.id], query
 
 
+def test_a_custom_field_value_is_searchable() -> None:
+    repo = Repository()
+    drill = repo.create_item(
+        {"name": "Drill", "custom_fields": {"Serial": "SN-4711", "Year": 2019, "Cordless": True}}
+    )
+    repo.create_item({"name": "Hammer"})
+
+    for query in ("sn-4711", "drill 2019"):
+        results = repo.list_items(flt={"q": query})["items"]
+        assert [x.id for x in results] == [drill.id], query
+    # A yes or no is no text a person typed.
+    assert repo.list_items(flt={"q": "true"})["items"] == []
+
+
+def test_a_tag_is_found_as_the_card_shows_it() -> None:
+    repo = Repository()
+    rope = repo.create_item({"name": "Rope", "tags": ["camping"]})
+    repo.create_item({"name": "Hammer"})
+
+    assert [x.id for x in repo.list_items(flt={"q": "#Camping"})["items"]] == [rope.id]
+    assert repo.list_items(flt={"q": "#"})["items"] == []
+
+
 def test_a_query_of_nothing_but_marks_and_spaces_narrows_nothing() -> None:
     """With no word left to test, the filter excludes nobody."""
     repo = Repository()

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
 
 from .exceptions import NotFoundError
@@ -26,7 +26,7 @@ from .query import (
     selected_tags,
     sort_items,
 )
-from .text import category_key
+from .text import category_key, normalize_text_for_sort
 from .timestamps import today_local_date
 
 
@@ -35,6 +35,9 @@ class RepositoryReads:
 
     def __init__(self) -> None:
         self._index = InventoryIndex()
+        #: Area id to name, read afresh for each search. Home Assistant owns the names, so setup
+        #: sets this.
+        self.area_names: Callable[[], Mapping[str, str]] = dict
 
     def status_slugs(self) -> frozenset[str]:
         return frozenset(self._index.statuses_by_slug)
@@ -178,8 +181,23 @@ class RepositoryReads:
             ids = buckets[0].intersection(*buckets[1:])
             source = [index.items_by_id[i] for i in ids]
         return filter_items(
-            source, flt, today=today_local_date(), known_statuses=self.status_slugs()
+            source,
+            flt,
+            today=today_local_date(),
+            known_statuses=self.status_slugs(),
+            ids_in_area_named=self._item_ids_in_area_named,
         )
+
+    def _item_ids_in_area_named(self, word: str) -> set[str]:
+        """The ids of the items in every area whose folded name holds ``word``."""
+
+        names = self.area_names()
+        return {
+            item_id
+            for area_id, item_ids in self._index.items_by_area_id.items()
+            if word in normalize_text_for_sort(names.get(area_id, ""))
+            for item_id in item_ids
+        }
 
     def list_items(
         self,

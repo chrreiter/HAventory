@@ -10,7 +10,6 @@ from typing import Final, override
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_change
@@ -28,6 +27,7 @@ from .const import CALENDAR_UNIQUE_ID, DOMAIN, SIGNAL_INVENTORY_CHANGED
 from .models import Item
 from .runtime import find_runtime
 from .sensor import device_info
+from .serialization import area_names
 from .timestamps import today_local_date
 
 
@@ -116,7 +116,7 @@ class HaventoryCalendar(CalendarEntity):
         if items is None:
             return None
         upcoming = next_event(
-            items, today_local_date(), summaries=self._summaries, area_names=self._area_names()
+            items, today_local_date(), summaries=self._summaries, area_names=area_names(self.hass)
         )
         return _as_calendar_event(upcoming) if upcoming is not None else None
 
@@ -132,14 +132,9 @@ class HaventoryCalendar(CalendarEntity):
         return [
             _as_calendar_event(event)
             for event in build_events(
-                items, start, end, summaries=self._summaries, area_names=self._area_names()
+                items, start, end, summaries=self._summaries, area_names=area_names(self.hass)
             )
         ]
-
-    def _area_names(self) -> dict[str, str]:
-        """Home Assistant's area names as of this read, so a rename shows at once."""
-
-        return {area.id: area.name for area in ar.async_get(self.hass).async_list_areas()}
 
     def _items(self) -> list[Item] | None:
         """Every item, or none while the entry is unloaded."""
