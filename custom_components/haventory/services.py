@@ -29,12 +29,25 @@ def _date_as_text(value: Any) -> Any:
     return value.isoformat() if isinstance(value, date) else value
 
 
-def _entry_dates_as_text(entry: dict[Any, Any]) -> dict[Any, Any]:
-    return {key: _date_as_text(value) for key, value in entry.items()}
+def _whole_as_int(value: Any) -> Any:
+    """An `input_number` holding three gives an automation ``3.0``; the ops take an int."""
+
+    return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
+def _plain_entry(entry: dict[Any, Any]) -> dict[Any, Any]:
+    """An entry of a list, or the interval inside it, with its dates and counts made plain."""
+
+    return {
+        key: _plain_entry(value) if isinstance(value, dict) else _whole_as_int(_date_as_text(value))
+        for key, value in entry.items()
+    }
+
+
+_WHOLE = vol.All(_whole_as_int, int)
 _DATE = vol.All(_date_as_text, vol.Any(str, None))
-_ENTRIES = vol.Any([vol.All(dict, _entry_dates_as_text)], None)
+_ENTRY = vol.All(dict, _plain_entry)
+_ENTRIES = vol.Any([_ENTRY], None)
 _SCALAR = vol.All(_date_as_text, vol.Any(str, int, float, bool))
 
 # Permissive inside on purpose: the `parse_*` readers name what is wrong with an entry.
@@ -50,7 +63,7 @@ SCHEMA_ITEM_CREATE = vol.Schema(
     {
         vol.Required("name"): str,
         vol.Optional("description"): vol.Any(str, None),
-        vol.Optional("quantity", default=1): int,
+        vol.Optional("quantity", default=1): _WHOLE,
         vol.Optional("status"): str,
         **_FUNCTION_LISTS,
         vol.Optional("checked_out"): bool,
@@ -60,14 +73,14 @@ SCHEMA_ITEM_CREATE = vol.Schema(
         vol.Optional("inspection_note"): vol.Any(str, None),
         # Permissive on purpose: `validate_reminder_rules` names what is wrong.
         vol.Optional("reminder_date"): _DATE,
-        vol.Optional("reminder_interval"): vol.Any(dict, None),
+        vol.Optional("reminder_interval"): vol.Any(_ENTRY, None),
         vol.Optional("reminder_note"): vol.Any(str, None),
         vol.Optional("location_id"): vol.Any(str, None),
         vol.Optional("area_id"): vol.Any(str, None),
         vol.Optional("container_id"): vol.Any(str, None),
         vol.Optional("tags", default=[]): [str],
         vol.Optional("category"): vol.Any(str, None),
-        vol.Optional("low_stock_threshold"): vol.Any(int, None),
+        vol.Optional("low_stock_threshold"): vol.Any(_WHOLE, None),
         vol.Optional("custom_fields", default={}): {str: _SCALAR},
         vol.Optional("related_ids"): [str],
     }
@@ -76,10 +89,10 @@ SCHEMA_ITEM_CREATE = vol.Schema(
 SCHEMA_ITEM_UPDATE = vol.Schema(
     {
         vol.Required("item_id"): str,
-        vol.Optional("expected_version"): int,
+        vol.Optional("expected_version"): _WHOLE,
         vol.Optional("name"): str,
         vol.Optional("description"): vol.Any(str, None),
-        vol.Optional("quantity"): int,
+        vol.Optional("quantity"): _WHOLE,
         vol.Optional("status"): str,
         **_FUNCTION_LISTS,
         vol.Optional("checked_out"): bool,
@@ -88,14 +101,14 @@ SCHEMA_ITEM_UPDATE = vol.Schema(
         vol.Optional("inspection_date"): _DATE,
         vol.Optional("inspection_note"): vol.Any(str, None),
         vol.Optional("reminder_date"): _DATE,
-        vol.Optional("reminder_interval"): vol.Any(dict, None),
+        vol.Optional("reminder_interval"): vol.Any(_ENTRY, None),
         vol.Optional("reminder_note"): vol.Any(str, None),
         vol.Optional("location_id"): vol.Any(str, None),
         vol.Optional("area_id"): vol.Any(str, None),
         vol.Optional("container_id"): vol.Any(str, None),
         vol.Optional("tags"): vol.Any([str], None),
         vol.Optional("category"): vol.Any(str, None),
-        vol.Optional("low_stock_threshold"): vol.Any(int, None),
+        vol.Optional("low_stock_threshold"): vol.Any(_WHOLE, None),
         vol.Optional("custom_fields_set"): {str: _SCALAR},
         vol.Optional("custom_fields_unset"): [str],
         vol.Optional("related_add"): [str],
@@ -107,7 +120,7 @@ SCHEMA_ITEM_DELETE = vol.Schema(
     {
         vol.Required("item_id"): str,
         vol.Optional("contents"): str,
-        vol.Optional("expected_version"): int,
+        vol.Optional("expected_version"): _WHOLE,
     }
 )
 
@@ -117,33 +130,33 @@ SCHEMA_ITEM_MOVE = vol.Schema(
         vol.Optional("location_id"): vol.Any(str, None),
         vol.Optional("area_id"): vol.Any(str, None),
         vol.Optional("container_id"): vol.Any(str, None),
-        vol.Optional("expected_version"): int,
+        vol.Optional("expected_version"): _WHOLE,
     }
 )
 
 SCHEMA_ITEM_ADJUST_QTY = vol.Schema(
     {
         vol.Required("item_id"): str,
-        vol.Required("delta"): int,
-        vol.Optional("expected_version"): int,
+        vol.Required("delta"): _WHOLE,
+        vol.Optional("expected_version"): _WHOLE,
     }
 )
 
 SCHEMA_ITEM_SET_QTY = vol.Schema(
     {
         vol.Required("item_id"): str,
-        vol.Required("quantity"): int,
-        vol.Optional("expected_version"): int,
+        vol.Required("quantity"): _WHOLE,
+        vol.Optional("expected_version"): _WHOLE,
     }
 )
 
 SCHEMA_ITEM_CHECK_OUT = vol.Schema(
     {
         vol.Required("item_id"): str,
-        vol.Optional("quantity"): int,
+        vol.Optional("quantity"): _WHOLE,
         vol.Optional("due_date"): _DATE,
         vol.Optional("checkout_note"): vol.Any(str, None),
-        vol.Optional("expected_version"): int,
+        vol.Optional("expected_version"): _WHOLE,
     }
 )
 
@@ -151,7 +164,7 @@ SCHEMA_ITEM_CHECK_IN = vol.Schema(
     {
         vol.Required("item_id"): str,
         vol.Optional("checkout_id"): str,
-        vol.Optional("expected_version"): int,
+        vol.Optional("expected_version"): _WHOLE,
     }
 )
 
@@ -159,7 +172,7 @@ SCHEMA_REMINDER_BUMP = vol.Schema(
     {
         vol.Required("item_id"): str,
         vol.Optional("reminder_id"): str,
-        vol.Optional("expected_version"): int,
+        vol.Optional("expected_version"): _WHOLE,
     }
 )
 

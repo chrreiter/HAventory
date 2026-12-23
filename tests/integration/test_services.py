@@ -549,3 +549,32 @@ async def test_unquoted_yaml_dates_are_taken_as_dates(setup_entry, call_service)
     moved = yaml.safe_load("inspection_date: 2032-01-01")
     item = (await call_service("item_update", item_id=item["id"], **moved))["item"]
     assert item["inspection_date"] == "2032-01-01"
+
+
+async def test_a_whole_number_may_arrive_as_a_float(setup_entry, call_service) -> None:
+    """An `input_number` reads ``3.0``, and a template hands exactly that to the action."""
+
+    await setup_entry()
+    monthly = {"date": "2030-02-01", "interval": {"unit": "months", "count": 2.0}}
+    item = (
+        await call_service(
+            "item_create",
+            name="Batteries",
+            quantity=6.0,
+            low_stock_threshold=2.0,
+            checkouts=[{"quantity": 1.0}],
+            reminders=[monthly],
+        )
+    )["item"]
+    assert (item["quantity"], item["low_stock_threshold"]) == (6, 2)
+    assert item["checkouts"][0]["quantity"] == 1
+    assert item["reminders"][0]["interval"] == {"unit": "months", "count": 2}
+
+    at = {"item_id": item["id"], "expected_version": float(item["version"])}
+    item = (await call_service("item_adjust_quantity", delta=-1.0, **at))["item"]
+    assert repr(item["quantity"]) == "5"
+    item = (await call_service("item_set_quantity", item_id=item["id"], quantity=9.0))["item"]
+    assert repr(item["quantity"]) == "9"
+
+    with pytest.raises(vol.Invalid):
+        await call_service("item_set_quantity", item_id=item["id"], quantity=2.5)

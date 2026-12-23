@@ -187,7 +187,8 @@ the same way an edit in the card does.
 | `haventory.location_update` | `location_id` | Renames it (`name`) or moves it inside another location (`parent_id`). |
 | `haventory.location_delete` | `location_id` | Deletes a location that holds no items and no other locations. |
 
-Dates are written `YYYY-MM-DD`. `area_id` on the two location actions sets the Home
+Dates are written `YYYY-MM-DD`. Amounts are whole numbers, and `3.0`, as an `input_number`
+gives it, counts as one. `area_id` on the two location actions sets the Home
 Assistant area of the whole tree the location belongs to, because an area always sits on the
 top location of a tree. Every action on an existing item also takes an optional
 `expected_version`: if the item has changed since that version, the call fails instead of
