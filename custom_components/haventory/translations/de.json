@@ -538,6 +538,9 @@
     "not_loaded": {
       "message": "HAventory ist gerade nicht geladen. Warte, bis es fertig gestartet ist, oder aktiviere die Integration erneut."
     },
+    "save_failed": {
+      "message": "Die Änderung konnte nicht gespeichert werden, deshalb wurde nichts geändert. Prüfe, ob dein Home Assistant noch freien Speicherplatz hat, und versuche es dann erneut."
+    },
     "item_not_found": {
       "message": "Diesen Gegenstand gibt es nicht mehr. Vielleicht hat ihn jemand gelöscht."
     },

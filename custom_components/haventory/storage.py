@@ -103,7 +103,7 @@ async def async_backup_store(
     backup_key: str = CORRUPT_BACKUP_STORAGE_KEY,
 ) -> bool:
     """Copy the stored payload verbatim to a second key, bypassing `DomainStore` so unreadable
-    rows are kept. Returns whether there was one.
+    rows are kept. Returns whether there was one; a failed copy raises.
     """
 
     source: Store[dict[str, Any]] = Store(hass, DomainStore.HA_STORE_VERSION, source_key)
@@ -111,7 +111,7 @@ async def async_backup_store(
     if raw is None:
         return False
 
-    backup: Store[dict[str, Any]] = Store(hass, DomainStore.HA_STORE_VERSION, backup_key)
+    backup = CheckedStore(hass, DomainStore.HA_STORE_VERSION, backup_key)
     await backup.async_save(raw)
     _LOGGER.warning(
         "Copied the HAventory store aside before loading it with unreadable rows",
@@ -147,6 +147,25 @@ async def async_backup_item_ids(
     return frozenset(ids)
 
 
+class CheckedStore(Store[dict[str, Any]]):
+    """A Store whose save raises when the write failed; Home Assistant's own only logs it."""
+
+    _write_error: Exception | None = None
+
+    async def async_save(self, data: dict[str, Any]) -> None:
+        self._write_error = None
+        await super().async_save(data)
+        if self._write_error is not None:
+            raise self._write_error
+
+    async def _async_write_data(self, data: dict[str, Any]) -> None:
+        try:
+            await super()._async_write_data(data)
+        except Exception as exc:
+            self._write_error = exc
+            raise
+
+
 class DomainStore:
     """Schema-aware wrapper around Home Assistant's Store, one per config entry."""
 
@@ -158,7 +177,7 @@ class DomainStore:
         self, hass: HomeAssistant, *, key: str = STORAGE_KEY, version: int = CURRENT_SCHEMA_VERSION
     ) -> None:
         self._hass = hass
-        self._store: Store[dict[str, Any]] = Store(hass, self.HA_STORE_VERSION, key)
+        self._store = CheckedStore(hass, self.HA_STORE_VERSION, key)
         self._schema_version = version
         self._loaded_older_schema = False
 
@@ -250,7 +269,6 @@ async def async_persist_repo(hass: HomeAssistant) -> None:
     payload = runtime.repository.export_state()
     try:
         await runtime.store.async_save(payload)
-    # Store logs WriteError itself; whatever it lets through answers storage_error.
     except Exception as exc:
         _LOGGER.error(
             "Failed to persist repository",
@@ -260,7 +278,7 @@ async def async_persist_repo(hass: HomeAssistant) -> None:
             },
             exc_info=True,
         )
-        raise StorageError("failed to persist repository") from exc
+        raise StorageError("failed to persist repository", key="save_failed") from exc
     _LOGGER.debug(
         "Repository persisted successfully",
         extra={

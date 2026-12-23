@@ -5,15 +5,17 @@ first:
 * ``ws_connect`` opens a WebSocket; ``send`` returns the result, event frames are kept on the
   client.
 * ``call_service`` calls a ``haventory.*`` service and returns its response.
-* ``fail_next_save`` makes the next store save raise, optionally held open.
+* ``fail_next_save`` makes the next store write fail, optionally held open.
 * ``add_areas`` creates areas in Home Assistant's registry.
 """
 
 from __future__ import annotations
 
 import asyncio
+import tempfile
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 from custom_components.haventory.const import DOMAIN
@@ -22,12 +24,14 @@ from custom_components.haventory.storage import STORAGE_KEY
 from homeassistant.core import SupportsResponse
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.storage import Store
+from homeassistant.util.file import WriteError
 from pytest_homeassistant_custom_component.common import CLIENT_ID, MockConfigEntry
 
 from record_helpers import stored_payload
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Iterator
+    from pathlib import Path
 
     from homeassistant.core import HomeAssistant, ServiceResponse
 
@@ -151,37 +155,43 @@ def call_service(hass: HomeAssistant) -> Callable[..., Awaitable[ServiceResponse
 
 
 @pytest.fixture
-def fail_next_save(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
-    """Make the next save of the integration's store raise; call again to fail more.
+def fail_next_save(hass_storage: dict[str, Any]) -> Iterator[Callable[..., None]]:
+    """Make the next write of ``key`` fail like a full disk; call again to fail more.
 
-    Patches ``Store.async_save`` for this key only. Defaults to a bare ``OSError``, what ``Store``
-    lets through. ``started`` / ``until`` hold the save open so a second write can queue.
+    Patches the write below ``Store.async_save``, because ``Store`` logs a failed write and
+    returns. ``started`` / ``until`` hold the save open so a second write can queue.
     """
 
-    pending: list[tuple[BaseException, asyncio.Event | None, asyncio.Event | None]] = []
-    real_save = Store.async_save
+    pending: dict[str, list[tuple[asyncio.Event | None, asyncio.Event | None]]] = {}
+    real_write = Store._async_write_data
 
-    async def _save(self: Store[Any], data: Any) -> None:
-        if self.key == STORAGE_KEY and pending:
-            error, started, until = pending.pop(0)
+    async def _write(self: Store[Any], data: Any) -> None:
+        if pending.get(self.key):
+            started, until = pending[self.key].pop(0)
             if started is not None:
                 started.set()
             if until is not None:
                 await until.wait()
-            raise error
-        await real_save(self, data)
-
-    monkeypatch.setattr(Store, "async_save", _save)
+            raise WriteError(OSError("disk full"))
+        await real_write(self, data)
 
     def _arm(
-        error: BaseException | None = None,
         *,
+        key: str = STORAGE_KEY,
         started: asyncio.Event | None = None,
         until: asyncio.Event | None = None,
     ) -> None:
-        pending.append((error if error is not None else OSError("disk full"), started, until))
+        pending.setdefault(key, []).append((started, until))
 
-    return _arm
+    with patch.object(Store, "_async_write_data", _write):
+        yield _arm
+
+
+@pytest.fixture(autouse=True)
+def own_temp_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``file_upload`` empties one fixed folder at start, so parallel workers would share it."""
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
 
 
 @pytest.fixture

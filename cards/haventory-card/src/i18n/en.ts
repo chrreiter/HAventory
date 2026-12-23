@@ -485,6 +485,8 @@ export const en = {
   // sentences, held together by `tests/test_exception_translations.py`; the suffix stays snake_case.
   'hv.serverError.not_loaded':
     'HAventory is not loaded right now. Wait for it to finish starting, or enable the integration again.',
+  'hv.serverError.save_failed':
+    'The change could not be saved, so nothing was changed. Check that your Home Assistant has free disk space, then try again.',
   'hv.serverError.item_not_found': 'This item no longer exists. Someone may have deleted it.',
   'hv.serverError.version_conflict':
     'This item was changed in the meantime (expected version {expected}, now {actual}). Load it again and repeat the change.',

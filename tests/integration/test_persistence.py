@@ -93,3 +93,24 @@ async def test_setup_after_unload_reads_back_what_the_flush_wrote(
     assert second_runtime is not first_runtime
     names = [item.name for item in second_runtime.repository.list_items()["items"]]
     assert names == ["Across the reload"]
+
+
+async def test_an_older_store_loads_though_its_rewrite_fails(
+    hass: HomeAssistant, hass_storage: dict, setup_entry, ws_connect, fail_next_save
+) -> None:
+    """A full disk at the first start of a new version: the inventory opens, and the next write
+    that lands carries the current schema.
+    """
+
+    source = Repository()
+    source.create_item({"name": "Drill"})
+    older = {**source.export_state(), "schema_version": CURRENT_SCHEMA_VERSION - 1}
+    fail_next_save()
+    await setup_entry(stored=older)
+    assert hass_storage[STORAGE_KEY]["data"]["schema_version"] == CURRENT_SCHEMA_VERSION - 1
+
+    ws = await ws_connect()
+    assert (await ws.send("haventory/item/create", name="Saw"))["success"] is True
+    saved = hass_storage[STORAGE_KEY]["data"]
+    assert saved["schema_version"] == CURRENT_SCHEMA_VERSION
+    assert sorted(i["name"] for i in saved["items"].values()) == ["Drill", "Saw"]
