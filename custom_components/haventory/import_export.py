@@ -53,6 +53,8 @@ from .repository import Repository
 from .timestamps import iso_utc_now, monotonic_timestamp_after
 from .validation import (
     CONTAINER_MAX_DEPTH,
+    container_cycle,
+    container_too_deep,
     normalize_tags,
     require_reference,
 )
@@ -293,16 +295,9 @@ def _settle_item_references(items: dict[str, dict[str, Any]], errors: list[dict[
                     key="container_not_found",
                 )
                 if parent in seen:
-                    raise ValidationError(
-                        "an item cannot be put inside itself or inside an item it holds",
-                        key="container_cycle",
-                    )
+                    raise container_cycle()
                 if len(seen) > CONTAINER_MAX_DEPTH:
-                    raise ValidationError(
-                        f"items can be nested at most {CONTAINER_MAX_DEPTH} containers deep",
-                        key="container_too_deep",
-                        placeholders={"max": CONTAINER_MAX_DEPTH},
-                    )
+                    raise container_too_deep()
             except ValidationError as refusal:
                 broken.setdefault(seen[-1], refusal)
                 break

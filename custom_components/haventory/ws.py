@@ -32,7 +32,6 @@ from .const import (
 )
 from .exceptions import (
     DOMAIN_ERRORS,
-    ConflictError,
     ImportRejectedError,
     NotFoundError,
     ValidationError,
@@ -606,13 +605,7 @@ async def ws_item_attachment_add(hass: HomeAssistant, conn: _Conn, msg: _Msg) ->
     expected = msg.get("expected_version")
     # Check the version before consuming the upload: the temp file is destroyed
     # either way, so failing afterwards would cost the user the upload too.
-    current = repo.get_item(item_id)
-    if expected is not None and current.version != expected:
-        raise ConflictError(
-            f"version conflict: expected {expected}, actual {current.version}",
-            key="version_conflict",
-            placeholders={"expected": expected, "actual": current.version},
-        )
+    current = repo.item_at_version(item_id, expected)
 
     attachment_id = new_uuid4()
     async with _opened_upload(hass, msg["file_id"]) as source:
