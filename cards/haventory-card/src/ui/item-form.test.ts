@@ -484,6 +484,29 @@ describe('several entries in the form', () => {
     expect(toCreatePayload({ ...model, name: 'A' })).toMatchObject({ inspections: [], reminders: [] });
   });
 
+  it('refuses a year typed with two digits, which the browser hands over as 0026', () => {
+    const date = '0026-12-24';
+    const checkout = newCheckoutRow({ quantity: 1, dueDate: date });
+    const inspection = { ...newInspectionRow(), date };
+    const remind = reminder({ date });
+    const custom = newCustomFieldRow({ key: 'warranty', type: 'date', value: date });
+    const old = newCustomFieldRow({ key: 'built', type: 'date', value: '1885-05-01' });
+    const errors = validateForm({
+      ...base(),
+      name: 'A',
+      checkouts: [checkout],
+      inspections: [inspection],
+      reminders: [remind],
+      customFields: [custom, old],
+    });
+    expect(errors).toEqual([
+      { field: `due:${checkout.key}`, message: '"Due date" needs a year with four digits.' },
+      { field: `inspection:${inspection.key}`, message: '"Next inspection" needs a year with four digits.' },
+      { field: `reminder:${remind.key}`, message: '"Reminder" needs a year with four digits.' },
+      { field: `custom:${custom.id}`, message: '"warranty" needs a year with four digits.' },
+    ]);
+  });
+
   it.each([null, 0, 1.5])('refuses a check-out quantity of %s on its own row', (quantity) => {
     const row = newCheckoutRow({ quantity });
     const errors = validateForm({ ...base(), name: 'A', quantity: 3, checkouts: [row] });

@@ -163,6 +163,7 @@ export const en = {
   'hv.form.error.customFieldKeyTooLong': 'Field names are limited to {max} characters.',
   'hv.form.error.customFieldNotNumber': '"{key}" must be a number.',
   'hv.form.error.customFieldNotDate': '"{key}" must be a date.',
+  'hv.form.error.dateYear': '"{key}" needs a year with four digits.',
   'hv.form.error.customFieldValueTooLong': '"{key}" is limited to {max} characters.',
   'hv.form.error.tooManyCustomFields': 'An item can carry at most {max} custom fields.',
 

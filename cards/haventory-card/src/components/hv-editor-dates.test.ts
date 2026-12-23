@@ -620,16 +620,29 @@ describe('hv-editor-dates: several entries', () => {
   });
 
   it('shows the problems it is handed inside their rows', async () => {
-    const item = makeItem({ quantity: 3, checkouts: [out('a', 1)], reminder_date: '2099-01-01' });
+    const item = makeItem({
+      quantity: 3,
+      checkouts: [out('a', 1)],
+      inspection_date: '2099-01-01',
+      reminder_date: '2099-01-01',
+    });
     const { el } = await mount(item, {
       errors: [
         { field: 'checkout:a', message: 'bad count' },
+        { field: 'due:a', message: 'bad due date' },
+        { field: `inspection:${item.id}`, message: 'bad inspection' },
         { field: `reminder:${item.id}`, message: 'bad repeat' },
         { field: 'checkouts', message: 'too many out' },
       ],
     });
     const shown = all(el, '[data-testid="editor-dates-error"]');
-    expect(shown.map((e) => e.textContent)).toEqual(['bad count', 'too many out', 'bad repeat']);
+    expect(shown.map((e) => e.textContent)).toEqual([
+      'bad count',
+      'bad due date',
+      'too many out',
+      'bad inspection',
+      'bad repeat',
+    ]);
     expect(shown[0]?.closest('.group')).toBeTruthy();
   });
 });

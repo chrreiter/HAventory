@@ -73,8 +73,8 @@ export function formatDate(date: string | null | undefined, now: number = Date.n
   const [, y, mo, d] = m;
   // From the parts: `Date.parse` reads a bare date as UTC, the previous day west of Greenwich.
   const parsed = new Date(Number(y), Number(mo) - 1, Number(d));
-  // `Date` rolls 31 February forward into March.
-  if (parsed.getMonth() !== Number(mo) - 1 || parsed.getDate() !== Number(d)) return date;
+  // `Date` rolls 31 February forward into March, and reads the year 26 as 1926.
+  if (toIsoDate(parsed.getTime()) !== date) return date;
   return dateFormatter(Number(y) !== new Date(now).getFullYear()).format(parsed);
 }
 

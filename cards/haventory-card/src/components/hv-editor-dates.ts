@@ -228,7 +228,7 @@ export class HVEditorDates extends LitElement {
       <label class="hv-label ${disabled ? 'muted' : ''}" for=${`${id}-${row.key}`}>${t('hv.field.note')}</label>
       <input
         id=${`${id}-${row.key}`}
-        class="hv-input"
+        class="hv-input note"
         type="text"
         maxlength=${NOTE_MAX_LENGTH}
         placeholder=${t(`hv.editor.notePlaceholder.${kind}`)}
@@ -358,6 +358,7 @@ export class HVEditorDates extends LitElement {
     const due = `editor-due-${row.key}`;
     const quantity = `editor-checkout-quantity-${row.key}`;
     const error = this._renderError(`checkout:${row.key}`);
+    const dueError = this._renderError(`due:${row.key}`);
     return html`<div class="group" role="group" aria-labelledby=${caption}>
       <div class="group-head">
         <span class="hv-label group-caption" id=${caption} data-testid="editor-checkout-caption">
@@ -396,7 +397,7 @@ export class HVEditorDates extends LitElement {
               ${error}
             </div>`
         }
-        <div class="note-field">
+        <div class="note-field ${dueError ? 'invalid' : ''}">
           <label class="hv-label" for=${due}>${t('hv.field.due_date')}</label>
           <input
             id=${due}
@@ -406,6 +407,7 @@ export class HVEditorDates extends LitElement {
             .value=${row.dueDate}
             @input=${(e: Event) => this._patchCheckout(row.key, { dueDate: (e.target as HTMLInputElement).value })}
           />
+          ${dueError}
         </div>
         ${this._renderNote('checkout', row, (note) => this._patchCheckout(row.key, { note }))}
       </div>
@@ -414,7 +416,8 @@ export class HVEditorDates extends LitElement {
 
   private _renderInspection(row: InspectionRow) {
     const id = `editor-inspection-${row.key}`;
-    return html`<div class="group">
+    const error = this._renderError(`inspection:${row.key}`);
+    return html`<div class="group ${error ? 'invalid' : ''}">
       <div class="group-head">
         <label class="hv-label group-caption" for=${id} data-testid="editor-inspection-caption">
           ${icon('calendar', 14)} ${t('hv.field.inspection_date')}
@@ -440,6 +443,7 @@ export class HVEditorDates extends LitElement {
           .value=${row.date}
           @input=${(e: Event) => this._patchInspection(row.key, { date: (e.target as HTMLInputElement).value })}
         />
+        ${error}
         ${this._renderInspectionOffsets(row)}
         ${this._renderNote('inspection', row, (note) => this._patchInspection(row.key, { note }), !row.date)}
       </div>
