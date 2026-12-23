@@ -7,7 +7,7 @@ Indexes are maintained by hand: a new one goes in ``InventoryIndex.__init__``, `
 from __future__ import annotations
 
 import uuid
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Iterable
 from dataclasses import replace
 from typing import TypeVar
@@ -90,6 +90,15 @@ class InventoryIndex:
                 self._add_to_bucket(self.items_by_area_id, eff_area_id, item_key)
         elif item.placed_area_id is not None:
             self._add_to_bucket(self.items_by_area_id, item.placed_area_id, item_key)
+
+    def category_spelling(self, category: str | None) -> str | None:
+        """How the items of this category spell it: the most frequent casing, ties broken
+        alphabetically. ``None`` when no item is in it.
+        """
+
+        members = self.category_to_item_ids.get(category_key(category), ())
+        spellings = Counter((self.items_by_id[key].category or "").strip() for key in members)
+        return max(sorted(spellings), key=spellings.__getitem__, default=None)
 
     def unindex_item(self, item: Item) -> None:
         item_key = str(item.id)

@@ -609,8 +609,9 @@ def test_distinct_values_priced_against_a_filter_folds_case_variants() -> None:
 
     repo = Repository()
     repo.create_item(ItemCreate(name="A", category="Books", quantity=0, low_stock_threshold=1))
-    repo.create_item(ItemCreate(name="B", category="books", quantity=5))
     repo.create_item(ItemCreate(name="C", category="Books", quantity=5))
+    respelled = repo.create_item(ItemCreate(name="B", category="Books", quantity=5))
+    repo.update_item(respelled.id, ItemUpdate(category="books"))
 
     result = repo.get_distinct_field_values(ItemFilter(low_stock_only=True))
     categories = result["categories"]
@@ -622,6 +623,19 @@ def test_distinct_values_priced_against_a_filter_folds_case_variants() -> None:
     assert entry["value"] == "Books"
     assert entry["count"] == BOOKS_TOTAL
     assert entry["matching_count"] == 1
+
+
+def test_an_item_joining_a_category_takes_its_spelling() -> None:
+    repo = Repository()
+    first = repo.create_item(ItemCreate(name="A", category="Tools"))
+    second = repo.create_item(ItemCreate(name="B", category=" tOOls "))
+    third = repo.create_item(ItemCreate(name="C", category="Garden"))
+    assert second.category == "Tools"
+    assert repo.update_item(third.id, ItemUpdate(category="TOOLS")).category == "Tools"
+
+    # Organize renames a category item by item, so an item may respell its own.
+    for item in (first, second, third):
+        assert repo.update_item(item.id, ItemUpdate(category="TOOLS")).category == "TOOLS"
 
 
 def test_distinct_values_counts_an_excluded_item_towards_count_only() -> None:

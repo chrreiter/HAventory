@@ -330,13 +330,10 @@ class RepositoryReads:
 
         categories: list[dict[str, object]] = []
         for key, item_ids in self._index.category_to_item_ids.items():
-            originals: dict[str, int] = {}
-            for item_id in item_ids:
-                raw = (self._index.items_by_id[item_id].category or "").strip()
-                if raw:
-                    originals[raw] = originals.get(raw, 0) + 1
-            display = max(sorted(originals), key=lambda o: originals[o]) if originals else key
-            entry: dict[str, object] = {"value": display, "count": len(item_ids)}
+            entry: dict[str, object] = {
+                "value": self._index.category_spelling(key),
+                "count": len(item_ids),
+            }
             if matching_categories is not None:
                 entry["matching_count"] = matching_categories.get(key, 0)
             categories.append(entry)
