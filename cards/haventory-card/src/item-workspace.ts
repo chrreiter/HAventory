@@ -4,7 +4,12 @@ import { keyed } from 'lit/directives/keyed.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 import type { ReactiveController, ReactiveControllerHost, TemplateResult } from 'lit';
 import { t } from './i18n';
-import { isRecoverableConflict, renderErrorBanner } from './ui/banners';
+import {
+  isRecoverableConflict,
+  renderDegradedBanners,
+  renderErrorBanner,
+  renderErrorBanners,
+} from './ui/banners';
 import type { BannerHooks } from './ui/banners';
 import { endClickSeries } from './ui/after-press';
 import { focusStranded } from './ui/dialog-focus';
@@ -25,7 +30,7 @@ import type { CreateLocation, ErrorEntry, Item, ItemUpdate, StoreState } from '.
 import type { HVBanner } from './components/hv-banner';
 import type { EditorActions, HVDetailSheet } from './components/hv-detail-sheet';
 import type { HVItemEditor } from './components/hv-item-editor';
-import type { CheckinDetail, HvEvent, MarkDoneDetail, RowEventDetail } from './events';
+import type { CheckinDetail, HvEvent, HvEventName, MarkDoneDetail, RowEventDetail } from './events';
 import './components/hv-banner';
 import './components/hv-bottom-sheet';
 import './components/hv-checkout-popover';
@@ -50,6 +55,8 @@ export interface WorkspaceHooks {
   openItem: (itemId: string) => void;
   /** The row menu's Edit entry. */
   editItem: (itemId: string) => void;
+  /** Read everything again, from a banner. */
+  refresh: () => void;
   /** A delete was asked for, from a row menu, the open form or the read sheet. */
   requestDelete: (detail: { itemId: string; name?: string }) => void;
   /** Whether this host opens items and the create form in sheets, which it does where it lays out for a phone. */
@@ -414,7 +421,7 @@ export class ItemWorkspace implements ReactiveController {
    * "View latest" loaded the server's copy of `itemId`: a form on it restarts from that copy; forms on other
    * items keep their state.
    */
-  showLatest(itemId: string): void {
+  private showLatest(itemId: string): void {
     const { editing, detailItemId, formResets } = this.ui.value;
     if (editing !== itemId && detailItemId !== itemId) return;
     this.ui.set({
@@ -427,7 +434,7 @@ export class ItemWorkspace implements ReactiveController {
    * The refusal on `itemId` is dismissed, or "Re-apply" saved its changes: a form on it keeps its typing and
    * drops the message.
    */
-  refusalSettled(itemId: string): void {
+  private refusalSettled(itemId: string): void {
     const { editing, detailItemId } = this.ui.value;
     if (editing !== itemId && detailItemId !== itemId) return;
     this.ui.set({ editorError: null });
@@ -488,9 +495,7 @@ export class ItemWorkspace implements ReactiveController {
   };
 
   /** What a row's ⋮ entry means, the same wherever it was reached. */
-  onRowAction(detail: RowEventDetail): void {
-    const item = this.itemById(detail.itemId);
-    if (!item) return;
+  private onRowAction(item: Item, detail: RowEventDetail): void {
     switch (detail.action) {
       case 'check-out':
       case 'set-due-date':
@@ -555,15 +560,13 @@ export class ItemWorkspace implements ReactiveController {
     if (item) void this.getStore()?.list.updateItem(item.id, undo, item.version);
   }
 
-  /** Everything a row or the read sheet can raise about one item. */
-  onRowEvent(
-    name: 'increment' | 'decrement' | 'check-in' | 'request-delete' | 'row-action' | 'edit' | 'open-item',
-    detail: RowEventDetail,
-  ): void {
+  /** Everything a row or the read sheet can raise about one item: bind it to each of the row events. */
+  readonly onRowEvent = (e: CustomEvent<RowEventDetail>): void => {
+    const { detail } = e;
     const item = this.itemById(detail.itemId);
     if (!item) return;
     const store = this.getStore();
-    switch (name) {
+    switch (e.type as HvEventName<'hv-list-row'>) {
       case 'increment':
         void store?.list.adjustQuantity(item.id, +1);
         break;
@@ -580,14 +583,14 @@ export class ItemWorkspace implements ReactiveController {
         this.hooks.requestDelete({ itemId: item.id });
         break;
       case 'row-action':
-        this.onRowAction(detail);
+        this.onRowAction(item, detail);
         break;
       case 'edit':
       case 'open-item':
         this.hooks.openItem(item.id);
         break;
     }
-  }
+  };
 
   /**
    * The form for `item`, or the create form for null: the same in a row, the add sheet and the read sheet. Keyed by
@@ -643,10 +646,9 @@ export class ItemWorkspace implements ReactiveController {
     );
   }
 
-  /** The edit form; `noHeader` for the phone add sheet. `banners` puts conflicts about its item beside Save. */
-  renderEditor(opts: SurfaceOptions & { noHeader?: boolean; banners?: BannerHooks }): unknown {
+  /** The edit form; `noHeader` for the phone add sheet. Conflicts about its item go beside Save. */
+  renderEditor(opts: SurfaceOptions & { noHeader?: boolean }): unknown {
     const item = this.editorItem;
-    const { banners } = opts;
     const conflicts = this.conflictsOn(item?.id ?? null);
     return this.form(
       item,
@@ -655,16 +657,33 @@ export class ItemWorkspace implements ReactiveController {
         cancel: () => this.setEditing(null),
         deleteItem: (e) => this.hooks.requestDelete(e.detail),
       },
-      banners && conflicts.length
+      conflicts.length
         ? html`<div slot="conflicts" data-testid="editor-conflicts">
-            ${conflicts.map((e) => renderErrorBanner(e, banners))}
+            ${conflicts.map((e) => renderErrorBanner(e, this.bannerHooks))}
           </div>`
         : null,
     );
   }
 
-  /** The host's notice when a form or read sheet closed because a delete elsewhere took its item. */
-  renderDeletedNotice(): TemplateResult | null {
+  /** What the banner stacks act through. */
+  private get bannerHooks(): BannerHooks {
+    return {
+      store: this.getStore(),
+      onRefresh: this.hooks.refresh,
+      onLatestShown: (itemId) => this.showLatest(itemId),
+      onRefusalSettled: (itemId) => this.refusalSettled(itemId),
+      drawnElsewhere: (entry) => this.drawsConflict(entry),
+    };
+  }
+
+  /** The problem stacks over the host's list. What the open form or the read sheet draws itself is left out. */
+  renderBanners(): TemplateResult {
+    return html`${renderDegradedBanners(this.st, this.bannerHooks)}
+    ${renderErrorBanners(this.st, this.bannerHooks)} ${this.renderDeletedNotice()}`;
+  }
+
+  /** The notice when a form or read sheet closed because a delete elsewhere took its item. */
+  private renderDeletedNotice(): TemplateResult | null {
     const notice = this.ui.value.deletedElsewhere;
     if (notice === null) return null;
     const unsaved = notice === 'unsaved';
@@ -705,7 +724,7 @@ export class ItemWorkspace implements ReactiveController {
    * Whether the open form or the read sheet draws `entry` instead of the host: a conflict about the item it
    * shows. The form can be scrolled past the host's stack, and the sheet's scrim covers it.
    */
-  drawsConflict(entry: ErrorEntry): boolean {
+  private drawsConflict(entry: ErrorEntry): boolean {
     return [this.editingInline, this.sheetItemId].some((id) => this.conflictsOn(id).includes(entry));
   }
 
@@ -740,7 +759,7 @@ export class ItemWorkspace implements ReactiveController {
    * The phone read sheet; its footer carries the conflicts `drawsConflict` takes from the host. An open one stays
    * up at any width: a rotated phone would otherwise drop what is typed in its form.
    */
-  renderDetailSheet(opts: Pick<SurfaceOptions, 'testid'> & { banners: BannerHooks }): TemplateResult | null {
+  renderDetailSheet(opts: Pick<SurfaceOptions, 'testid'>): TemplateResult | null {
     const st = this.st;
     const { detailItemId } = this.ui.value;
     const done = this.ui.value.done?.itemId === detailItemId ? this.ui.value.done : null;
@@ -764,11 +783,11 @@ export class ItemWorkspace implements ReactiveController {
       .busy=${this.editorBusy}
       .errorMessage=${this.editorError}
       @cancel=${() => this.closeDetail()}
-      @increment=${(e: HvEvent<'hv-detail-sheet', 'increment'>) => this.onRowEvent('increment', e.detail)}
-      @decrement=${(e: HvEvent<'hv-detail-sheet', 'decrement'>) => this.onRowEvent('decrement', e.detail)}
+      @increment=${this.onRowEvent}
+      @decrement=${this.onRowEvent}
       @check-in=${(e: HvEvent<'hv-detail-sheet', 'check-in'>) => this.onCheckIn(e.detail)}
       @mark-done=${(e: HvEvent<'hv-detail-sheet', 'mark-done'>) => void this.onMarkDone(e.detail)}
-      @request-delete=${(e: HvEvent<'hv-detail-sheet', 'request-delete'>) => this.onRowEvent('request-delete', e.detail)}
+      @request-delete=${this.onRowEvent}
       @check-out-confirmed=${(e: HvEvent<'hv-detail-sheet', 'check-out-confirmed'>) => this.onCheckOut(e)}
       @set-due-date=${(e: HvEvent<'hv-detail-sheet', 'set-due-date'>) => this.onSetDueDate(e)}
       @open-related=${(e: HvEvent<'hv-detail-sheet', 'open-related'>) => void this.openRelated(e.detail.itemId)}
@@ -781,7 +800,7 @@ export class ItemWorkspace implements ReactiveController {
       ${
         conflicts.length || done?.landed
           ? html`<div class="banners in-sheet" slot="conflicts" data-testid="sheet-banners">
-            ${conflicts.map((e) => renderErrorBanner(e, opts.banners))}
+            ${conflicts.map((e) => renderErrorBanner(e, this.bannerHooks))}
             ${done?.landed ? this.renderDoneNotice(done) : null}
           </div>`
           : null

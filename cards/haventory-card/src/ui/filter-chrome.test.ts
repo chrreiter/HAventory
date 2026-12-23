@@ -1,10 +1,8 @@
 import { html, render } from 'lit';
 import {
+  FilterSurface,
   SEARCH_DEBOUNCE_MS,
-  priceStaged,
-  renderFilterHead,
   renderSearch,
-  renderStagedFooter,
   searchDebounce,
   searchDraftFor,
 } from './filter-chrome';
@@ -17,6 +15,7 @@ function fakeStore(count: number | null = 7) {
   const patches: Partial<StoreFilters>[] = [];
   const priced: StoreFilters[] = [];
   const store = {
+    state: { value: { filters: defaultFilters() } },
     setFilters: (patch: Partial<StoreFilters>) => patches.push(patch),
     list: {
       countMatching: (filters: StoreFilters) => {
@@ -97,51 +96,6 @@ describe('searchDebounce', () => {
   });
 });
 
-describe('priceStaged', () => {
-  it('counts the staged set once the edits have stopped landing', async () => {
-    const { priced, store } = fakeStore(2);
-    const counts: (number | null)[] = [];
-    const price = priceStaged(
-      () => store,
-      (count) => counts.push(count),
-    );
-    const staged = { ...defaultFilters(), lowStockOnly: true };
-
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      price({ ...defaultFilters() });
-      price(staged);
-      expect(priced).toEqual([]);
-
-      await vi.advanceTimersByTimeAsync(150);
-      expect(priced).toEqual([staged]);
-      expect(counts).toEqual([2]);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  // A store that cannot answer leaves the button on its uncounted wording
-  // rather than claiming a number.
-  it('passes on a count the store could not give', async () => {
-    const { store } = fakeStore(null);
-    const counts: (number | null)[] = [];
-    const price = priceStaged(
-      () => store,
-      (count) => counts.push(count),
-    );
-
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      price(defaultFilters());
-      await vi.advanceTimersByTimeAsync(150);
-      expect(counts).toEqual([null]);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-});
-
 describe('renderSearch', () => {
   const box = (total: number | null, onInput: (q: string) => void = () => undefined) =>
     draw(renderSearch({ testid: 'search-input', draft: 'glue', total, onInput }));
@@ -176,83 +130,130 @@ describe('renderSearch', () => {
   });
 });
 
-describe('renderFilterHead', () => {
-  it('counts the staged set and names each surface the way that surface asked', () => {
-    const cleared: string[] = [];
-    const sheet = draw(
-      renderFilterHead({
-        rowClass: 'sheet-head',
-        testids: { clear: 'sheet-clear-all' },
-        staged: 1,
-        onClear: () => cleared.push('sheet'),
-      }),
-    );
-    const panel = draw(
-      renderFilterHead({
-        rowClass: 'panel-head',
-        testids: { row: 'full-panel-head', count: 'full-panel-count', clear: 'full-panel-clear' },
-        staged: 0,
-        onClear: () => cleared.push('panel'),
-      }),
-    );
+describe('FilterSurface', () => {
+  const lowStock = { ...defaultFilters(), lowStockOnly: true };
 
-    expect([...(sheet.firstElementChild as HTMLElement).classList]).toEqual([
-      'hv-sheet-head',
-      'filters',
-      'sheet-head',
-    ]);
-    expect(sheet.querySelector('[data-testid="full-panel-head"]')).toBe(null);
-    expect(sheet.textContent).toContain('1 active');
-    expect(panel.querySelector('[data-testid="full-panel-count"]')?.textContent).toBe('0 active');
-
-    (sheet.querySelector('[data-testid="sheet-clear-all"]') as HTMLButtonElement).click();
-    (panel.querySelector('[data-testid="full-panel-clear"]') as HTMLButtonElement).click();
-    expect(cleared).toEqual(['sheet', 'panel']);
-  });
-});
-
-describe('renderStagedFooter', () => {
-  function foot(stagedCount: number | null, panel: { apply: () => void } | null) {
-    const cancelled: string[] = [];
-    const host = draw(
-      renderStagedFooter({
-        prefix: 'sheet',
-        rowClass: 'sheet-footer',
-        slot: 'footer',
-        cancelClass: 'cancel',
-        applyClass: 'hv-pill large apply',
-        stagedCount,
-        panel: () => panel as never,
-        onCancel: () => cancelled.push('cancel'),
-      }),
+  /** A phone surface over a panel that records what is asked of it. */
+  function phone(count: number | null = 7) {
+    const calls: string[] = [];
+    const { patches, priced, store } = fakeStore(count);
+    let panel: object | null = null;
+    const host = {
+      addController: () => undefined,
+      removeController: () => undefined,
+      requestUpdate: () => undefined,
+      updateComplete: Promise.resolve(true),
+      renderRoot: { querySelector: () => panel } as unknown as ParentNode,
+    };
+    const filters = new FilterSurface(
+      host,
+      () => store,
+      () => calls.push('closed'),
     );
-    return { host, cancelled };
+    const drawPanel = () => {
+      panel = {
+        clearAll: () => calls.push('clearAll'),
+        apply: () => calls.push('apply'),
+        resetDraft: () => calls.push('resetDraft'),
+      };
+    };
+    const head = () => draw(filters.renderHead({ rowClass: 'sheet-head', testids: { clear: 'clear' } }));
+    const foot = () =>
+      draw(
+        filters.renderFooter({
+          prefix: 'sheet',
+          rowClass: 'sheet-footer',
+          slot: 'footer',
+          cancelClass: 'cancel',
+          applyClass: 'hv-pill large apply',
+        }),
+      );
+    const panelEvent = (name: string, detail: unknown) =>
+      draw(filters.renderPanel({ mobile: true })).firstElementChild?.dispatchEvent(
+        new CustomEvent(name, { detail }),
+      );
+    return { filters, patches, priced, calls, drawPanel, head, foot, panelEvent };
   }
 
-  it('says what committing would show, and nothing it cannot count', () => {
-    expect(
-      (foot(null, null).host.querySelector('[data-testid="sheet-apply"]') as HTMLElement).textContent?.trim(),
-    ).toBe('Show items');
-    expect(
-      (foot(2, null).host.querySelector('[data-testid="sheet-apply"]') as HTMLElement).textContent?.trim(),
-    ).toBe('Show 2 items');
+  const press = (host: HTMLElement, testid: string) =>
+    (host.querySelector(`[data-testid="${testid}"]`) as HTMLButtonElement).click();
+  const applyText = (host: HTMLElement) =>
+    host.querySelector('[data-testid="sheet-apply"]')?.textContent?.trim();
+
+  it('counts the staged set once the edits have stopped landing', async () => {
+    const { filters, priced, head, foot, panelEvent } = phone(2);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      filters.startStaging();
+      expect(head().textContent).toContain('0 active');
+      panelEvent('stage', { filters: lowStock });
+      expect(head().textContent).toContain('1 active');
+      expect(priced).toEqual([]);
+      expect(applyText(foot())).toBe('Show items');
+
+      await vi.advanceTimersByTimeAsync(150);
+      expect(priced).toEqual([lowStock]);
+      expect(applyText(foot())).toBe('Show 2 items');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  // The panel does not exist on the render that first draws this row, so a
-  // reference captured here would leave the button doing nothing.
-  it('resolves the panel it commits per click', () => {
-    const applied: string[] = [];
-    const { host, cancelled } = foot(2, { apply: () => applied.push('apply') });
-    (host.querySelector('[data-testid="sheet-apply"]') as HTMLButtonElement).click();
-    (host.querySelector('[data-testid="sheet-cancel"]') as HTMLButtonElement).click();
-    expect(applied).toEqual(['apply']);
-    expect(cancelled).toEqual(['cancel']);
+  // A store that cannot answer leaves the button on its uncounted wording
+  // rather than claiming a number.
+  it('claims no count the store could not give', async () => {
+    const { filters, priced, foot } = phone(null);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      filters.startStaging();
+      await vi.advanceTimersByTimeAsync(150);
+      expect(priced).toHaveLength(1);
+      expect(applyText(foot())).toBe('Show items');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('takes the slot and the classes its surface hands it', () => {
-    const row = foot(2, null).host.firstElementChild as HTMLElement;
+  // The panel does not exist on the render that first draws these rows, so a
+  // reference captured there would leave the buttons doing nothing.
+  it('resolves the panel its buttons act on per click', () => {
+    const { calls, drawPanel, head, foot } = phone();
+    const rows = { head: head(), foot: foot() };
+    drawPanel();
+
+    press(rows.head, 'clear');
+    press(rows.foot, 'sheet-apply');
+    press(rows.foot, 'sheet-cancel');
+
+    expect(calls).toEqual(['clearAll', 'apply', 'resetDraft', 'closed']);
+  });
+
+  it('writes an applied set, forgets the staged one and closes', () => {
+    const { filters, patches, calls, head, panelEvent } = phone();
+    filters.startStaging();
+    panelEvent('stage', { filters: lowStock });
+    panelEvent('apply', lowStock);
+
+    expect(patches).toEqual([lowStock]);
+    expect(calls).toEqual(['closed']);
+    expect(head().textContent).toContain('0 active');
+  });
+
+  it('names and dresses each surface the way that surface asked', () => {
+    const { filters, foot, head } = phone();
+    const row = foot().firstElementChild as HTMLElement;
     expect(row.getAttribute('slot')).toBe('footer');
     expect([...row.classList]).toEqual(['sheet-footer']);
     expect(row.hasAttribute('data-testid')).toBe(false);
+
+    const sheet = head().firstElementChild as HTMLElement;
+    expect([...sheet.classList]).toEqual(['hv-sheet-head', 'filters', 'sheet-head']);
+    expect(sheet.hasAttribute('data-testid')).toBe(false);
+    const panel = draw(
+      filters.renderHead({ rowClass: 'panel-head', testids: { row: 'row', count: 'count', clear: 'clear' } }),
+    );
+    expect(panel.querySelector('[data-testid="row"] [data-testid="count"]')?.textContent).toBe('0 active');
   });
 });
