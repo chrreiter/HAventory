@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from datetime import date, timedelta
-from typing import Any, Final, NotRequired, TypedDict
+from typing import Any, Final, TypedDict
 
 from .calendar_projection import next_occurrence_after
 from .exceptions import ValidationError
@@ -59,8 +59,8 @@ from .validation import (
 )
 
 
-class ItemCreate(TypedDict, total=False):
-    """Creation input for Item. Only 'name' is required."""
+class _ItemFields(TypedDict, total=False):
+    """What a create and an update both take. None clears a nullable field."""
 
     name: str
     description: str | None
@@ -81,42 +81,26 @@ class ItemCreate(TypedDict, total=False):
     location_id: str | None
     area_id: str | None
     container_id: str | None
-    tags: list[str]
     category: str | None
     low_stock_threshold: int | None
+
+
+class ItemCreate(_ItemFields, total=False):
+    """Creation input for Item. Only 'name' is required."""
+
+    tags: list[str]
     custom_fields: dict[str, ScalarValue]
     related_ids: list[str]
 
 
-class ItemUpdate(TypedDict, total=False):
-    """Update input for Item. All fields are optional; None clears nullable fields."""
+class ItemUpdate(_ItemFields, total=False):
+    """Update input for Item. Every field is optional."""
 
-    name: str
-    description: str | None
-    quantity: int
-    status: ItemStatus
-    # The whole lists. The flat fields below write the same thing for an item with one entry.
-    checkouts: list[dict[str, Any]] | None
-    inspections: list[dict[str, Any]] | None
-    reminders: list[dict[str, Any]] | None
-    checked_out: bool
-    due_date: str | None
-    checkout_note: str | None
-    inspection_date: str | None
-    inspection_note: str | None
-    reminder_date: str | None
-    reminder_interval: dict[str, Any] | None
-    reminder_note: str | None
-    location_id: str | None
-    area_id: str | None
-    container_id: str | None
     tags: list[str] | None
-    category: str | None
-    low_stock_threshold: int | None
-    custom_fields_set: NotRequired[dict[str, ScalarValue]]
-    custom_fields_unset: NotRequired[list[str]]
-    related_add: NotRequired[list[str]]
-    related_remove: NotRequired[list[str]]
+    custom_fields_set: dict[str, ScalarValue]
+    custom_fields_unset: list[str]
+    related_add: list[str]
+    related_remove: list[str]
 
 
 @dataclass(slots=True)
@@ -143,47 +127,10 @@ class _ItemDraft:
 
     @classmethod
     def of(cls, item: Item) -> _ItemDraft:
-        return cls(
-            name=item.name,
-            description=item.description,
-            quantity=item.quantity,
-            status=item.status,
-            checkouts=item.checkouts,
-            inspections=item.inspections,
-            reminders=item.reminders,
-            location_id=item.location_id,
-            area_id=item.area_id,
-            container_id=item.container_id,
-            location_path=item.location_path,
-            tags=item.tags,
-            category=item.category,
-            low_stock_threshold=item.low_stock_threshold,
-            custom_fields=item.custom_fields,
-        )
+        return cls(**{f.name: getattr(item, f.name) for f in fields(cls)})
 
-    def build(self, base: Item, *, updated_at: str, version: int) -> Item:
-        """``base`` with the drafted fields, as a new item."""
-
-        return replace(
-            base,
-            name=self.name,
-            description=self.description,
-            quantity=self.quantity,
-            status=self.status,
-            checkouts=self.checkouts,
-            inspections=self.inspections,
-            reminders=self.reminders,
-            location_id=self.location_id,
-            area_id=self.area_id,
-            container_id=self.container_id,
-            location_path=self.location_path,
-            tags=self.tags,
-            category=self.category,
-            low_stock_threshold=self.low_stock_threshold,
-            custom_fields=self.custom_fields,
-            updated_at=updated_at,
-            version=version,
-        )
+    def values(self) -> dict[str, Any]:
+        return {f.name: getattr(self, f.name) for f in fields(self)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -601,7 +548,7 @@ def create_item_from_create(
     write = _ItemWrite(defaults, draft, payload, True, locations_by_id, known_statuses, items_by_id)
     for rule in _ITEM_FIELD_RULES:
         rule(write)
-    return draft.build(defaults, updated_at=created_ts, version=defaults.version)
+    return replace(defaults, **draft.values())
 
 
 def apply_item_update(
@@ -618,9 +565,7 @@ def apply_item_update(
     write = _ItemWrite(item, draft, update, False, locations_by_id, known_statuses, items_by_id)
     for rule in _ITEM_FIELD_RULES:
         rule(write)
-    return draft.build(
-        item, updated_at=monotonic_timestamp_after(item.updated_at), version=item.version + 1
-    )
+    return bumped(item, **draft.values())
 
 
 def bumped(item: Item, **changes: Any) -> Item:
