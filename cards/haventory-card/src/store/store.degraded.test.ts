@@ -314,6 +314,42 @@ describe('Store: an idle surface going offline', () => {
   );
 });
 
+describe('Store: a card that stays open while Home Assistant restarts', () => {
+  // HA re-issues the subscriptions itself on reconnect, and keeps it to itself when they are refused.
+  it(
+    'opens its subscriptions again once the integration answers',
+    withFakeTimers(async () => {
+      const { hass, store } = await mountStoreWith({ items: [makeItem({ id: '1' })] }, { retryBaseMs: 10 });
+      const REFUSED = { code: 'unknown_command', message: 'Unknown command.' };
+      const before = hass.__subscribeCalls.length;
+
+      hass.__failNext(6, REFUSED);
+      hass.__failSubscribeNext(4, REFUSED);
+      hass.__setItems([makeItem({ id: '1' }), makeItem({ id: '2' })]);
+      hass.__reconnect();
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(hass.__subscribeCalls.length).toBeGreaterThan(before);
+      expect(store.state.value.degraded.liveUpdates).toBe('live');
+      expect(store.state.value.items.map((i) => i.id).sort()).toEqual(['1', '2']);
+      expect(store.state.value.errorQueue).toEqual([]);
+    }),
+  );
+
+  it(
+    'keeps the subscriptions Home Assistant restored after a dropped connection',
+    withFakeTimers(async () => {
+      const { hass } = await mountStoreWith({ items: [makeItem({ id: '1' })] }, { retryBaseMs: 10 });
+      const before = hass.__subscribeCalls.length;
+
+      hass.__reconnect();
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(hass.__subscribeCalls.length).toBe(before);
+    }),
+  );
+});
+
 describe('Store: a card built while the backend cannot answer', () => {
   const backoff = { retryBaseMs: 10 };
   // On reconnect a restarting instance refuses every command, so the first load fails and the recovery routes

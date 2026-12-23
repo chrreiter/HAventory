@@ -20,6 +20,12 @@ const AREA_REGISTRY_RETRY_ATTEMPTS = 3;
 /** Event action the backend sends every open subscription as its entry tears down. */
 const BACKEND_UNAVAILABLE_ACTION = 'unavailable';
 
+/** Whether a refusal says the integration is not up yet, after a restart or a reload, and is waited out. */
+export function backendAway(err: unknown): boolean {
+  const code = errorCode(err);
+  return code === 'storage_error' || code === 'unknown_command';
+}
+
 /** Exponential backoff off the base delay, capped. */
 export function subscribeRetryDelayMs(attempt: number, baseMs: number): number {
   return Math.min(baseMs * 2 ** attempt, SUBSCRIBE_RETRY_MAX_MS);
@@ -168,15 +174,13 @@ export class LiveSubscriptions {
   }
 
   /**
-   * A refused subscribe silently ends live updates. `storage_error` and `unknown_command` (restart or reload)
-   * are waited out; anything else is reported at once.
+   * A refused subscribe silently ends live updates. A backend that is away is waited out; anything else is
+   * reported at once.
    */
   private onSubscribeRefused(err: unknown) {
     this.health.setConnected(false);
 
-    const code = errorCode(err);
-    const reason: LiveUpdatePause | null =
-      code === 'storage_error' || code === 'unknown_command' ? 'unavailable' : null;
+    const reason: LiveUpdatePause | null = backendAway(err) ? 'unavailable' : null;
     if (reason === null) {
       this.health.setDegraded({
         connectionLost: true,

@@ -19,9 +19,17 @@ const TOPICS_PER_STORE = 4;
 /** `store` is protected on the shared base, and the test is about its identity. */
 const storeOf = (el: HTMLElement): Store | undefined => (el as unknown as { store?: Store }).store;
 
+/** Go to another address, as Home Assistant does before it takes the old page's elements away. */
+function goTo(path: string) {
+  history.pushState(null, '', path);
+  window.dispatchEvent(new CustomEvent('location-changed'));
+}
+
 afterEach(() => {
   document.body.innerHTML = '';
   localStorage.clear();
+  goTo('/elsewhere');
+  goTo('/');
 });
 
 // HA unmounts and recreates hosts on every navigation while the connection survives, so the element must
@@ -63,6 +71,7 @@ describe.each(['haventory-card', 'haventory-panel'])('%s: the store lifecycle', 
     const el = await mountHost(hass);
     const gone = storeOf(el)!;
 
+    goTo('/calendar');
     el.remove();
     await el.updateComplete;
 
@@ -80,8 +89,10 @@ describe.each(['haventory-card', 'haventory-panel'])('%s: the store lifecycle', 
     const el = await mountHost(hass);
     const first = storeOf(el);
 
+    goTo('/calendar');
     el.remove();
     await el.updateComplete;
+    goTo('/');
     document.body.appendChild(el);
     await settle(el);
 
@@ -106,8 +117,10 @@ describe.each(['haventory-card', 'haventory-panel'])('%s: the store lifecycle', 
     const el = await mountHost(hass);
 
     for (let visit = 0; visit < 3; visit++) {
+      goTo('/calendar');
       el.remove();
       await el.updateComplete;
+      goTo('/');
       document.body.appendChild(el);
       await settle(el);
     }
@@ -115,6 +128,88 @@ describe.each(['haventory-card', 'haventory-panel'])('%s: the store lifecycle', 
     expect(hass.__topicSubscriberCount('items')).toBe(1);
     expect(hass.__topicSubscriberCount()).toBe(TOPICS_PER_STORE);
     expect(hass.__haEventSubscriberCount(AREA_EVENT)).toBe(1);
+  });
+});
+
+// HA puts a new element in the old one's place while the user stays on the page: a dashboard card after every
+// reconnect, the sidebar page after five minutes in the background. An open form must not lose its typing.
+describe.each(['haventory-card', 'haventory-panel'])('%s: replaced while its page stays open', (tag) => {
+  const deep = (root: ParentNode, sel: string): HTMLElement | null => {
+    for (const node of root.querySelectorAll<HTMLElement>('*')) {
+      if (node.matches(sel)) return node;
+      const inside = node.shadowRoot && deep(node.shadowRoot, sel);
+      if (inside) return inside;
+    }
+    return null;
+  };
+  const nameField = () => deep(document, '[data-testid="editor-name"]') as HTMLInputElement | null;
+
+  /** A host with the create form open and a name typed into it. */
+  async function typing(hass: MockHass, name: string): Promise<Host> {
+    const { el } = await mountComponent<Host>(tag, { hass });
+    await settle(el);
+    deep(document, '[data-testid="add-item"], [data-testid="full-add-item"]')!.click();
+    await settle(el);
+    const field = nameField()!;
+    field.value = name;
+    field.dispatchEvent(new Event('input'));
+    await settle(el);
+    return el;
+  }
+
+  it('keeps the open form and what is typed in it', async () => {
+    const hass = makeMockHass({ items: [makeItem({ id: '1' })] });
+    const old = await typing(hass, 'Tent pegs');
+    const store = storeOf(old);
+
+    old.remove();
+    const { el } = await mountComponent<Host>(tag, { hass });
+    await settle(el);
+
+    expect(nameField()?.value).toBe('Tent pegs');
+    expect(storeOf(el)).toBe(store);
+    expect(hass.__topicSubscriberCount()).toBe(TOPICS_PER_STORE);
+    // The new element draws from here on.
+    hass.__emit('items', 'created', { item: makeItem({ id: '2', name: 'Wrench' }) });
+    expect(storeOf(el)!.state.value.items.some((i) => i.id === '2')).toBe(true);
+  });
+
+  it('keeps it when the same element is put back', async () => {
+    const hass = makeMockHass();
+    const el = await typing(hass, 'Tent pegs');
+
+    el.remove();
+    await settle(el);
+    document.body.appendChild(el);
+    await settle(el);
+
+    expect(nameField()?.value).toBe('Tent pegs');
+    expect(hass.__topicSubscriberCount()).toBe(TOPICS_PER_STORE);
+  });
+
+  it('starts afresh after the user went to another page', async () => {
+    const hass = makeMockHass();
+    const old = await typing(hass, 'Tent pegs');
+
+    old.remove();
+    expect(hass.__topicSubscriberCount()).toBe(TOPICS_PER_STORE);
+    goTo('/calendar');
+    expect(hass.__topicSubscriberCount()).toBe(0);
+    goTo('/');
+    const { el } = await mountComponent<Host>(tag, { hass });
+    await settle(el);
+
+    expect(nameField()).toBeNull();
+  });
+
+  it('takes nothing over from another connection', async () => {
+    const old = await typing(makeMockHass(), 'Tent pegs');
+
+    old.remove();
+    const { el } = await mountComponent<Host>(tag, { hass: makeMockHass() });
+    await settle(el);
+
+    expect(nameField()).toBeNull();
   });
 });
 

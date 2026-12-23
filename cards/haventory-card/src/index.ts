@@ -156,14 +156,17 @@ export class HAventoryCard extends StoreHostElement {
 
   /** This element owns the `Store` and the Lovelace interface; the shell owns the rest. */
   protected override renderReady() {
-    return html`
-      <hv-card-shell
-        data-testid="card-shell"
-        .store=${this.store}
-        .heading=${this._heading()}
-        .quickFilters=${this._quickFilters()}
-      ></hv-card-shell>
-    `;
+    const shell = this.ownBody('hv-card-shell');
+    shell.dataset.testid = 'card-shell';
+    if (this.store) shell.store = this.store;
+    shell.heading = this._heading();
+    shell.quickFilters = this._quickFilters();
+    return shell;
+  }
+
+  /** Two cards on one page can be set up differently, and neither may continue as the other. */
+  protected override remainsKey(): string {
+    return `${super.remainsKey()} ${JSON.stringify(this.config)}`;
   }
 
   /**

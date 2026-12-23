@@ -362,6 +362,28 @@ describe('haventory-card: store lifecycle', () => {
     expect(shell.store).toBeTruthy();
   });
 
+  // Two cards on one page leave and come back together after a reconnect.
+  it('takes over only from a card set up the same way', async () => {
+    const hass = makeMockHass();
+    const shellOf = (el: Card) => el.shadowRoot!.querySelector('[data-testid="card-shell"]');
+    async function card(title: string): Promise<Card> {
+      const el = document.createElement('haventory-card') as Card;
+      el.setConfig({ title });
+      el.hass = hass;
+      document.body.appendChild(el);
+      await settle(el);
+      return el;
+    }
+    const [pantry, garage] = [await card('Pantry'), await card('Garage')];
+    const [pantryShell, garageShell] = [shellOf(pantry), shellOf(garage)];
+
+    pantry.remove();
+    garage.remove();
+
+    expect(shellOf(await card('Garage'))).toBe(garageShell);
+    expect(shellOf(await card('Pantry'))).toBe(pantryShell);
+  });
+
   it('drops its state subscription when it leaves the DOM', async () => {
     const { el } = await mountCard();
     el.remove();
