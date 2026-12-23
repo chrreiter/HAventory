@@ -331,8 +331,8 @@ item with several takes the whole `reminders` list instead.
 
 Pick a to-do list under **Settings → Devices & services → HAventory → Configure → Shopping
 list**, and low stock writes itself onto it. An item at or below its low-stock threshold
-appears as `Peanut butter ×2`: the name, and how many it takes to reach the threshold, at
-least one. Restock it and the line goes away.
+appears as `Peanut butter ×2`: the name, and how many to buy so that it is above the threshold
+again. Restock it and the line goes away.
 
 The field is empty by default, which means off. Any to-do list that can have lines deleted
 works: Home Assistant's own **Local to-do** lists, or a shared Google Tasks or CalDAV list.
