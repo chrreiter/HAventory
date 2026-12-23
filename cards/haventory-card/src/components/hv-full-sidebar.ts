@@ -9,6 +9,7 @@ import { icon, ICON_SIZE } from '../ui/icons';
 import { t } from '../i18n';
 import { defaultFilters, soleLocationId } from '../store/store';
 import { countLocations } from '../store/location-tree';
+import { SingleFlight } from '../ui/single-flight';
 import { SliceWatch } from '../ui/slice-watch';
 import { statusCount, statusLabel, statusList, statusMatchingCount } from '../ui/status';
 import { emitter } from '../events';
@@ -195,15 +196,19 @@ export class HVFullSidebar extends LitElement {
     next.focus();
   }
 
+  private readonly _saves = new SingleFlight();
+
   private async _createLocation(name: string) {
     const trimmed = name.trim();
     if (!trimmed) return;
     this._locationError = null;
     // New locations go under the selected one.
     const parentId = soleLocationId(this._view.state?.filters ?? defaultFilters());
-    const { error } = await createLocationInline(() => this.store?.createLocation(trimmed, parentId, null));
-    if (error === null) this._creatingLocation = false;
-    else this._locationError = error;
+    await this._saves.run(async () => {
+      const { error } = await createLocationInline(() => this.store?.createLocation(trimmed, parentId, null));
+      if (error === null) this._creatingLocation = false;
+      else this._locationError = error;
+    });
   }
 
   private _organize(tab: OrganizeTab) {

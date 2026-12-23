@@ -32,6 +32,7 @@ import {
   reveal,
   rewriteState,
 } from '../ui/organize-tab';
+import { SingleFlight } from '../ui/single-flight';
 import { SliceWatch } from '../ui/slice-watch';
 import type { RewriteState } from '../ui/organize-tab';
 import { makeBulkOp } from '../store/store';
@@ -167,7 +168,11 @@ export class HVOrganizeLocations extends LitElement {
     if (!this._locAreaPicked) this._locArea = this._locAreaUntouched;
   }
 
-  private async _saveLocation() {
+  private readonly _saves = new SingleFlight();
+
+  private _saveLocation = () => this._saves.run(() => this._writeLocation());
+
+  private async _writeLocation() {
     const name = this._locName.trim();
     if (!name) {
       this._locError = t('hv.organize.locationNeedsName');

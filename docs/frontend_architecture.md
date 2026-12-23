@@ -175,7 +175,8 @@ recipe for a new language.
 | `filter-chrome.ts`, `quick-filters.ts`, `stat-badges.ts` | Search and filter rows, which pills a dashboard shows, the pills |
 | `banners.ts`, `empty-state.ts`, `load-failure.ts` | Errors and connection state, empty lists, the failed download |
 | `organize-tab.ts`, `value-rewrite.ts`, `fuzzy.ts` | The organize tabs, renaming a tag on many items, near-duplicate names |
-| `slice-watch.ts`, `host-state.ts`, `theme.ts`, `clipboard.ts` | Re-render for some store slices, state that always renders, light or dark, copying |
+| `slice-watch.ts`, `host-state.ts`, `single-flight.ts` | Re-render for some store slices, state that always renders, one save at a time |
+| `theme.ts`, `clipboard.ts` | Light or dark, copying |
 
 ## Store
 
