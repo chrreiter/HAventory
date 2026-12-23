@@ -1,5 +1,68 @@
 # Changelog
 
+## [0.15.0](https://github.com/chrreiter/HAventory/compare/v0.14.1...v0.15.0) (2026-12-23)
+
+
+### Features
+
+* add a notifications blueprint ([#1056](https://github.com/chrreiter/HAventory/issues/1056)) ([ce37b2f](https://github.com/chrreiter/HAventory/commit/ce37b2fc9afb7f6f43c3c120fdfdd228ed64ccd4))
+* **card:** lend, return and edit several check-outs per item ([#1049](https://github.com/chrreiter/HAventory/issues/1049)) ([c74cb71](https://github.com/chrreiter/HAventory/commit/c74cb710d2b9daa6a0b50179485abc8512b2c708))
+* check out part of an item's quantity ([#1048](https://github.com/chrreiter/HAventory/issues/1048)) ([63dcae1](https://github.com/chrreiter/HAventory/commit/63dcae1e6ea30b5844a0e752862e28d598284e79))
+
+
+### Bug Fixes
+
+* accept unquoted YAML dates in actions ([#1054](https://github.com/chrreiter/HAventory/issues/1054)) ([c0fc44d](https://github.com/chrreiter/HAventory/commit/c0fc44d5eaed878f24d202189f0e6ab6be54a4b1))
+* ask before leaving the page with unsaved text ([#1078](https://github.com/chrreiter/HAventory/issues/1078)) ([a778668](https://github.com/chrreiter/HAventory/commit/a7786682a3933e19eea7a1fe00d5b9860e660053))
+* ask the shopping list for enough to clear the low mark ([#1072](https://github.com/chrreiter/HAventory/issues/1072)) ([cc624ba](https://github.com/chrreiter/HAventory/commit/cc624ba497ab78d30ebab166b61b057888f8bd0c))
+* **card:** do not bring a discarded form back after another page ([#1084](https://github.com/chrreiter/HAventory/issues/1084)) ([a5137a8](https://github.com/chrreiter/HAventory/commit/a5137a801e68e501d13866fb312835192ccaab1a))
+* **card:** do not freeze when a large backup is chosen for import ([#1081](https://github.com/chrreiter/HAventory/issues/1081)) ([e99937a](https://github.com/chrreiter/HAventory/commit/e99937a5795f8da50b5b8392ffe385fd4fc887e9))
+* **card:** do not lose a press right after typing a category or tag ([#1083](https://github.com/chrreiter/HAventory/issues/1083)) ([9392d78](https://github.com/chrreiter/HAventory/commit/9392d781e7bb5a0fd5ee666deeb25895f261efc5))
+* **card:** draw every picker, select and list row from one definition ([#1039](https://github.com/chrreiter/HAventory/issues/1039)) ([fd2d004](https://github.com/chrreiter/HAventory/commit/fd2d0047a8b26301d79852122b6f2a25af1ea608))
+* **card:** fix focus, Escape and form placement found in a walkthrough ([#1041](https://github.com/chrreiter/HAventory/issues/1041)) ([27672d8](https://github.com/chrreiter/HAventory/commit/27672d84032259578b90a1744a0e16a15ef002c7))
+* **card:** hide the low-stock row on the detail sheet when no threshold is set ([#1033](https://github.com/chrreiter/HAventory/issues/1033)) ([d5d6cff](https://github.com/chrreiter/HAventory/commit/d5d6cffcb38b277ceaff603f5b7570976a2d4299))
+* **card:** keep a double click on Save away from the row beneath ([#1087](https://github.com/chrreiter/HAventory/issues/1087)) ([4c7395c](https://github.com/chrreiter/HAventory/commit/4c7395cbec1da73355e3346b7e30b2a3fb5b5170))
+* **card:** keep an open form when the connection drops or the app sleeps ([#1082](https://github.com/chrreiter/HAventory/issues/1082)) ([919d175](https://github.com/chrreiter/HAventory/commit/919d175f092b8ecb8d9f4814b4e6ebd4a61308df))
+* **card:** keep the sidebar page as wide as the screen on iPhones ([#1079](https://github.com/chrreiter/HAventory/issues/1079)) ([fc332ac](https://github.com/chrreiter/HAventory/commit/fc332ac72b791a3996bcb0c7a1c33616763a6b7a))
+* **card:** list only areas in use in the area filter ([#1035](https://github.com/chrreiter/HAventory/issues/1035)) ([0df7cbd](https://github.com/chrreiter/HAventory/commit/0df7cbd154fa396d8540fa12fa9360e0478ed742))
+* **card:** load the next items after a delete, and close sheets with Escape ([#1106](https://github.com/chrreiter/HAventory/issues/1106)) ([d3437ed](https://github.com/chrreiter/HAventory/commit/d3437eda4a2429ec0baea378d4e420d9b2cd6bd8))
+* **card:** offer existing categories when setting one on many items ([#1095](https://github.com/chrreiter/HAventory/issues/1095)) ([2561679](https://github.com/chrreiter/HAventory/commit/256167998254cef72591f839398a701485419bf4))
+* **card:** pick the filter's area from a list like the location picker ([#1036](https://github.com/chrreiter/HAventory/issues/1036)) ([faa6357](https://github.com/chrreiter/HAventory/commit/faa63572f15ddf00655c4fe17afd2a48b0daeb98))
+* **card:** pick the sort field from a list like the area filter ([#1040](https://github.com/chrreiter/HAventory/issues/1040)) ([aa1a5c0](https://github.com/chrreiter/HAventory/commit/aa1a5c048e38218257553bab38e8b1de9a573de7))
+* **card:** put the location right after the name in the table ([#1105](https://github.com/chrreiter/HAventory/issues/1105)) ([e07d7b5](https://github.com/chrreiter/HAventory/commit/e07d7b51f1a36cdce6f9172f016fbec624fd540c))
+* **card:** refuse a year typed with two digits ([#1070](https://github.com/chrreiter/HAventory/issues/1070)) ([d66c885](https://github.com/chrreiter/HAventory/commit/d66c88586b4dec2a655cb5772afee8d75ecab3ff))
+* **card:** save once however often Save is pressed ([#1068](https://github.com/chrreiter/HAventory/issues/1068)) ([d526910](https://github.com/chrreiter/HAventory/commit/d5269105ba282ffcbe04033ce84adaf51750448d))
+* **card:** say a refused save once, beside Save ([#1069](https://github.com/chrreiter/HAventory/issues/1069)) ([9c2ece5](https://github.com/chrreiter/HAventory/commit/9c2ece5e0b8fd95d870846618bee4178326c0a6a))
+* **card:** show failures and the reminder filter ([#1053](https://github.com/chrreiter/HAventory/issues/1053)) ([001a28f](https://github.com/chrreiter/HAventory/commit/001a28f2c2f19bb4f267bc42b487cbe6e73c4832))
+* **card:** show the list instead of the table on an upright phone ([#1104](https://github.com/chrreiter/HAventory/issues/1104)) ([f147a60](https://github.com/chrreiter/HAventory/commit/f147a608ca80fe3d6f1953cf0ee584f31b15d30b)), refs [#1102](https://github.com/chrreiter/HAventory/issues/1102)
+* **card:** show when the check-out button does nothing ([#1086](https://github.com/chrreiter/HAventory/issues/1086)) ([bee331c](https://github.com/chrreiter/HAventory/commit/bee331c1d9a7323c45005bc8bb3220ef78851931))
+* **card:** translate the remaining labels ([#1055](https://github.com/chrreiter/HAventory/issues/1055)) ([9ce8068](https://github.com/chrreiter/HAventory/commit/9ce8068b24c0df0f1a2da9e55570a874167710b5))
+* find items by area, custom field value and #tag ([#1076](https://github.com/chrreiter/HAventory/issues/1076)) ([37166bb](https://github.com/chrreiter/HAventory/commit/37166bbe896cbbf39e13bcd18eb06a6fca2bcde5))
+* keep one spelling for categories, tags and statuses ([#1075](https://github.com/chrreiter/HAventory/issues/1075)) ([16c4306](https://github.com/chrreiter/HAventory/commit/16c430693ae18bcd781ba5ec19a73c308186f8ff))
+* keep photos when Home Assistant sets a damaged store aside ([#1067](https://github.com/chrreiter/HAventory/issues/1067)) ([bc27877](https://github.com/chrreiter/HAventory/commit/bc27877f92ff8f2907f3eb181b62104a5072afeb))
+* plan an import under the write lock ([#1052](https://github.com/chrreiter/HAventory/issues/1052)) ([e7b4e42](https://github.com/chrreiter/HAventory/commit/e7b4e42b32192b60ade815e0b9398b1c335d44c8))
+* put a new status last after another one was deleted ([#1085](https://github.com/chrreiter/HAventory/issues/1085)) ([c457aaa](https://github.com/chrreiter/HAventory/commit/c457aaad514eaf432d5e415469e886663c6d8cc8))
+* report a change that could not be saved ([#1066](https://github.com/chrreiter/HAventory/issues/1066)) ([0b78f85](https://github.com/chrreiter/HAventory/commit/0b78f850c1cd3abeadfbdef1e8b449f757fd2b27))
+* require Home Assistant 2026.12.2 ([#1051](https://github.com/chrreiter/HAventory/issues/1051)) ([a7b7e61](https://github.com/chrreiter/HAventory/commit/a7b7e61147a19fbb9eb8a11192a86f1d7145ea7f))
+* say in plain words what went wrong ([#1074](https://github.com/chrreiter/HAventory/issues/1074)) ([8e926cd](https://github.com/chrreiter/HAventory/commit/8e926cd9e7f4955734de5ab20d5f0760e36c9a7b))
+* say when a photo or manual does not fit on the disk ([#1080](https://github.com/chrreiter/HAventory/issues/1080)) ([a0ebb02](https://github.com/chrreiter/HAventory/commit/a0ebb026681bc47f4c19ae932bf702dbaf90b716))
+* take a whole number written as 3.0 in actions ([#1073](https://github.com/chrreiter/HAventory/issues/1073)) ([e0edde3](https://github.com/chrreiter/HAventory/commit/e0edde3429b5c6c0ddb52ce527aeb8c131228822))
+* undo "Mark done", and offer it for inspections ([#1077](https://github.com/chrreiter/HAventory/issues/1077)) ([3e27eb4](https://github.com/chrreiter/HAventory/commit/3e27eb48930def1a56abe0deaf78279668566d86))
+
+
+### Performance Improvements
+
+* **calendar:** build only the earliest day's events for the next event ([#1043](https://github.com/chrreiter/HAventory/issues/1043)) ([d092966](https://github.com/chrreiter/HAventory/commit/d0929661da12e2a806a846b0548a93442f0904cd))
+* **card:** load the first items beside the other startup reads ([#1044](https://github.com/chrreiter/HAventory/issues/1044)) ([8eb5faf](https://github.com/chrreiter/HAventory/commit/8eb5faf7f552ee7a9fe197d107016845dfc5783b))
+* **card:** minify the css and html templates in the build ([#1045](https://github.com/chrreiter/HAventory/issues/1045)) ([6491e28](https://github.com/chrreiter/HAventory/commit/6491e2839ac70d0a7cb8c76c69c3760d5e575c40))
+
+
+### Documentation
+
+* describe the Marketplace install and retake the screenshots ([#1057](https://github.com/chrreiter/HAventory/issues/1057)) ([486acef](https://github.com/chrreiter/HAventory/commit/486acef35131f9f28b5e44a31acb759fbd13b621))
+* shorten the development documents ([#1058](https://github.com/chrreiter/HAventory/issues/1058)) ([00267d5](https://github.com/chrreiter/HAventory/commit/00267d5edb195fe75bae90d002e17fc22174354c))
+* shorten the test skill and drop its Windows notes ([#1098](https://github.com/chrreiter/HAventory/issues/1098)) ([63363a3](https://github.com/chrreiter/HAventory/commit/63363a3e0ee8cb9395a4f33b32633a7951e30979))
+
 ## [0.14.1](https://github.com/chrreiter/HAventory/compare/v0.14.0...v0.14.1) (2026-12-20)
 
 
