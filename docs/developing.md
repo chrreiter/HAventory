@@ -64,6 +64,12 @@ npx playwright install chromium   # one-time; playwright itself is a dev depende
 npm run test:e2e                  # skips cleanly when RUN_ONLINE is unset
 ```
 
+### Release test
+
+The `release-test` skill starts a throwaway Home Assistant and runs every action and every known
+misuse on it, in Chromium, Firefox and WebKit. Its `coverage.mjs` names each control, command and
+action that no step uses.
+
 ## Backend architecture
 
 **A write, end to end.** A WebSocket command (`ws.py`) or a service (`services.py`) checks its
