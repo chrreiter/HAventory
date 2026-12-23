@@ -1,7 +1,7 @@
 import { setLanguage } from '../i18n';
 import './hv-chip-input';
 import type { HVChipInput } from './hv-chip-input';
-import { all, mountComponent, q } from '../test.utils';
+import { all, mountComponent, pressAway, q } from '../test.utils';
 
 async function mount(props: Partial<HVChipInput> = {}) {
   const { el } = await mountComponent<HVChipInput>('hv-chip-input', {
@@ -71,6 +71,31 @@ describe('hv-chip-input', () => {
     const seen = changes(el);
     commit(el, '  Battery  ');
     expect(seen).toEqual([['battery']]);
+  });
+
+  // A chip added at mouse-down moves the button under the pointer away, and the press on it is no click.
+  it('adds what was typed once a press on something else is over', async () => {
+    const el = await mount();
+    const seen = changes(el);
+    const input = q(el, '[data-testid="chip-input"]') as HTMLInputElement;
+    input.focus();
+    input.value = 'metric';
+    input.dispatchEvent(new Event('input'));
+    pressAway(input);
+    expect(seen).toEqual([]);
+    window.dispatchEvent(new MouseEvent('mouseup'));
+    expect(seen).toEqual([['metric']]);
+  });
+
+  it('adds what was typed at once when the keyboard moves on', async () => {
+    const el = await mount();
+    const seen = changes(el);
+    const input = q(el, '[data-testid="chip-input"]') as HTMLInputElement;
+    input.focus();
+    input.value = 'metric';
+    input.dispatchEvent(new Event('input'));
+    input.blur();
+    expect(seen).toEqual([['metric']]);
   });
 
   it.each([',', ';'])('accepts %s as a separator too', async (key) => {

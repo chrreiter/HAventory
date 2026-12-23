@@ -8,6 +8,7 @@ import { editorFields } from '../ui/editor-fields';
 import { selectChevron } from '../ui/select';
 import { pickerChrome } from '../ui/picker';
 import { browseRow, renderCheckLead } from '../ui/browse-row';
+import { AfterPress } from '../ui/after-press';
 
 /** The holder `aria-controls` names, so it can point at it while closed. */
 const CATEGORY_LIST_ID = 'editor-category-list';
@@ -70,6 +71,7 @@ export class HVEditorCategory extends LitElement {
   @state() private _index = -1;
 
   private readonly _emit = emitter<'hv-editor-category'>(this);
+  private readonly _left = new AfterPress(this, () => this.close());
 
   /** Whether the list is showing, for the editor deciding what Escape takes back. */
   get open(): boolean {
@@ -171,7 +173,7 @@ export class HVEditorCategory extends LitElement {
             this._openList(false);
           }}
           @keydown=${this._onKeydown}
-          @blur=${() => this.close()}
+          @blur=${this._left.blur}
         />
         ${
           this.suggestions.length

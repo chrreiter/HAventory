@@ -12,6 +12,7 @@ import { locationPathParts, pathLabel, renderAreaChip } from '../ui/location-pat
 import { icon, ICON_SIZE } from '../ui/icons';
 import { LocationPicker } from '../ui/location-picker';
 import { Picker, pickerChrome } from '../ui/picker';
+import { AfterPress } from '../ui/after-press';
 import { browseRow, renderCheckLead, renderTally } from '../ui/browse-row';
 import { areaNameById } from '../ui/area';
 import { areaTally } from '../store/location-tree';
@@ -292,6 +293,7 @@ export class HVFilterPanel extends LitElement {
   /** Shares the Where row with the tree, so opening either shuts the other. */
   private readonly _area = new Picker(this, { onOpen: () => this._location.close() });
   private readonly _sort = new Picker(this);
+  private readonly _tagLeft = new AfterPress(this, () => this._commitTagDraft());
 
   /** The filter set the controls are bound to. */
   get working(): StoreFilters {
@@ -609,7 +611,7 @@ export class HVFilterPanel extends LitElement {
                 this._tagDraft = (e.target as HTMLInputElement).value;
               }}
               @keydown=${onEnter(() => this._commitTagDraft())}
-              @blur=${() => this._commitTagDraft()}
+              @blur=${this._tagLeft.blur}
             />
           </label>
         </div>
