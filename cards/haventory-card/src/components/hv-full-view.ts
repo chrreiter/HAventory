@@ -24,7 +24,7 @@ import type { QuickFilterKey } from '../ui/quick-filters';
 import type { ConfirmDiscard } from '../ui/discard';
 import { bannerStack } from '../ui/banners';
 import { FilterSurface, sheetHead } from '../ui/filter-chrome';
-import { ViewportNarrow } from '../ui/responsive';
+import { LIST_QUERY, ViewportNarrow } from '../ui/responsive';
 import { ItemWorkspace } from '../item-workspace';
 import { emitter } from '../events';
 import type { HvEvent, MenuActionDetail } from '../events';
@@ -32,19 +32,26 @@ import type { EmptyOffer } from '../ui/empty-state';
 import type { Store } from '../store/store';
 import type { ColumnKey } from '../store/columns';
 import type { StoreState } from '../store/types';
+import { withoutColumns } from './hv-overflow-menu';
 import type { OverflowMenuEntry } from './hv-overflow-menu';
 import './hv-data-table';
 import './hv-full-app-bar';
 import './hv-full-bulk';
 import './hv-full-sidebar';
+import './hv-list';
+import type { HVDataTable } from './hv-data-table';
 import type { HVItemEditor } from './hv-item-editor';
+import type { HVList } from './hv-list';
 import type { HVFullAppBar } from './hv-full-app-bar';
 import type { SidebarSection } from './hv-full-sidebar';
 
 /** What the context bar's Filters button discloses, on the same terms. */
 const FILTER_PANEL_ID = 'full-view-filter-panel';
 
-/** The expanded workspace: a coloured app bar, a sidebar of locations and facets, and the item table. */
+/**
+ * The expanded workspace: a coloured app bar, a sidebar of locations and facets, and the item table, or on an
+ * upright phone the card's list.
+ */
 @customElement('hv-full-view')
 export class HVFullView extends LitElement {
   static override styles = [
@@ -125,15 +132,15 @@ export class HVFullView extends LitElement {
           --hv-tap-min: 44px;
           --hv-input-font: 16px;
         }
-        /* Undoes the mobile panel's own gutter, so its content aligns with the heading. */
-        .panel-scroll {
-          margin-inline: calc(-1 * var(--hv-gutter));
-        }
       }
       .main {
         display: flex;
         flex-direction: column;
         min-width: 0;
+        min-height: 0;
+      }
+      hv-list {
+        flex: 1 1 0;
         min-height: 0;
       }
       .context {
@@ -196,11 +203,9 @@ export class HVFullView extends LitElement {
         /* At most about half, so the rows a live filter changes stay in view beside it. */
         max-height: max(50%, min(240px, calc(100% - 116px)));
       }
-      /* A phone stages its edits, so the rows change only once the panel closes. */
-      @media (max-width: 700px) {
-        .panel-holder {
-          max-height: min(80dvh, calc(100% - 116px));
-        }
+      /* Staged edits change the rows only once the panel closes. */
+      .panel-holder.staged {
+        max-height: min(80dvh, calc(100% - 116px));
       }
       /* The display above would otherwise beat the browser's [hidden] rule. */
       .panel-holder[hidden] {
@@ -213,7 +218,11 @@ export class HVFullView extends LitElement {
         overflow-y: auto;
         overscroll-behavior-y: contain;
       }
-      /* Phone only, where the panel stages its edits; ui/filter-chrome shapes them. */
+      /* Undoes the mobile panel's own gutter, so its content aligns with the heading. */
+      .staged > .panel-scroll {
+        margin-inline: calc(-1 * var(--hv-gutter));
+      }
+      /* Only while the panel stages its edits; ui/filter-chrome shapes them. */
       .panel-head {
         flex: none;
         padding: 2px 0 8px;
@@ -279,8 +288,9 @@ export class HVFullView extends LitElement {
     drawsSheet: () => this._viewport.narrow,
     focusOpener: (from) => {
       if (from === 'new') this._bar?.focusAdd();
-      else this.renderRoot.querySelector('hv-data-table')?.focusRow(from);
+      else this._rows?.focusRow(from);
     },
+    focusSheetRow: (itemId) => this._rows?.focusRow(itemId),
   });
 
   private readonly _emit = emitter<'hv-full-view'>(this);
@@ -317,8 +327,25 @@ export class HVFullView extends LitElement {
     categories: true,
     tags: true,
   };
-  /** True on a phone-width viewport (`NARROW_QUERY`); leaving it drops the phone panel's draft. */
-  private readonly _viewport = new ViewportNarrow(this, () => this._filters.stopStaging());
+  /**
+   * An upright phone (`LIST_QUERY`). Turning it swaps list and table, and the new one goes on at the same row. Ahead of
+   * `_viewport`, whose render at the new width makes the table forget its row heights.
+   */
+  private readonly _upright = new ViewportNarrow(
+    this,
+    () => {
+      this._topRow = this._rows?.topRow ?? null;
+    },
+    LIST_QUERY,
+  );
+  private _topRow: string | null = null;
+  /**
+   * True on a phone-width viewport (`NARROW_QUERY`). A filter panel stages its edits from there on, also once the
+   * phone is turned.
+   */
+  private readonly _viewport = new ViewportNarrow(this, (narrow) => {
+    if (narrow && this._filtersOpen && !this._filters.staging) this._filters.startStaging();
+  });
   private readonly _filters = new FilterSurface(
     this,
     () => this.store,
@@ -332,6 +359,16 @@ export class HVFullView extends LitElement {
 
   private get st(): StoreState | null {
     return this.store?.state.value ?? null;
+  }
+
+  /** Whether the items show as the card's list instead of the table. The only place that decides it. */
+  private get _showsList(): boolean {
+    return this._upright.narrow;
+  }
+
+  /** The list or the table, whichever is drawn. */
+  private get _rows(): HVList | HVDataTable | null {
+    return this.renderRoot.querySelector<HVList | HVDataTable>('hv-list, hv-data-table');
   }
 
   protected override willUpdate(changed: Map<string, unknown>) {
@@ -352,6 +389,12 @@ export class HVFullView extends LitElement {
   }
 
   protected override updated(changed: Map<string, unknown>) {
+    const topRow = this._topRow;
+    if (topRow !== null) {
+      this._topRow = null;
+      const rows = this._rows;
+      void rows?.updateComplete.then(() => rows.showRow(topRow));
+    }
     if (changed.has('open')) {
       if (this.open) {
         // Embedded there is no trap, and focusing search would raise a phone keyboard. The close button is in a
@@ -437,17 +480,11 @@ export class HVFullView extends LitElement {
     this.store?.list.clearSelection();
   }
 
-  private _renderEmpty() {
-    const st = this.st;
-    return renderEmptyState(emptyKindFor(this.st), {
-      locationName: emptyPlaceFor(st).name,
-      onAction: (id: EmptyOffer['id']) => {
-        if (id === 'clear-filters') this.store?.clearFilters();
-        else if (id === 'add-item') this.addItem();
-        else if (id === 'refresh') void this.store?.refreshAll();
-        else this._menuAction({ id });
-      },
-    });
+  private _onEmptyAction(id: EmptyOffer['id']) {
+    if (id === 'clear-filters') this.store?.clearFilters();
+    else if (id === 'add-item') this.addItem();
+    else if (id === 'refresh') void this.store?.refreshAll();
+    else this._menuAction({ id });
   }
 
   private _renderContextBar() {
@@ -545,7 +582,7 @@ export class HVFullView extends LitElement {
           .store=${this.store}
           .heading=${this.heading}
           .quickFilters=${this.quickFilters}
-          .menuEntries=${this.menuEntries}
+          .menuEntries=${this._showsList ? withoutColumns(this.menuEntries) : this.menuEntries}
           .embedded=${this.embedded}
           .narrow=${this.narrow}
           .mobile=${this._viewport.narrow}
@@ -577,11 +614,85 @@ export class HVFullView extends LitElement {
     `;
   }
 
+  private readonly _onNearEnd = (e: HvEvent<'hv-list', 'near-end'>) =>
+    void this.store?.list.prefetchIfNeeded(e.detail.ratio);
+
+  private readonly _onToggleSelect = (e: HvEvent<'hv-list', 'toggle-select'>) =>
+    this.store?.list.toggleSelected(e.detail.itemId);
+
+  private readonly _onSelectAll = () => this.store?.list.selectAllLoaded();
+
+  private readonly _onClearSelection = () => this.store?.list.clearSelection();
+
+  /** The items, as list or table. A row's Delete key goes past here to the host, which asks. */
+  private _renderItems() {
+    const st = this.st;
+    const items = st?.items ?? [];
+    const statuses = st?.statuses ?? null;
+    const areas = st?.areasCache ?? AREAS_NOT_LOADED;
+    const selection = st?.selection ?? new Set<string>();
+    const emptyKind = emptyKindFor(st);
+    const emptyName = emptyPlaceFor(st).name;
+    const { media, onRowEvent } = this._workspace;
+    if (this._showsList) {
+      return html`<hv-list
+        data-testid="full-list"
+        .statuses=${statuses}
+        .areas=${areas}
+        .media=${media}
+        .items=${items}
+        .loading=${st?.loading ?? true}
+        .emptyKind=${emptyKind}
+        .emptyLocationName=${emptyName}
+        mobile
+        ?selectable=${this._selecting}
+        .selection=${selection}
+        @near-end=${this._onNearEnd}
+        @increment=${onRowEvent}
+        @decrement=${onRowEvent}
+        @check-in=${onRowEvent}
+        @edit=${onRowEvent}
+        @open-item=${onRowEvent}
+        @row-action=${onRowEvent}
+        @toggle-select=${this._onToggleSelect}
+        @select-all-loaded=${this._onSelectAll}
+        @clear-selection=${this._onClearSelection}
+        @empty-action=${(e: HvEvent<'hv-list', 'empty-action'>) => this._onEmptyAction(e.detail.id)}
+      ></hv-list>`;
+    }
+    return html`<hv-data-table
+      .statuses=${statuses}
+      .areas=${areas}
+      .media=${media}
+      data-testid="full-table"
+      .items=${items}
+      .columns=${this.columns}
+      .sort=${(st?.filters ?? defaultFilters()).sort}
+      ?selectable=${this._selecting}
+      ?narrow=${this._viewport.narrow}
+      .selection=${selection}
+      .total=${st?.total ?? null}
+      @sort-change=${(e: HvEvent<'hv-data-table', 'sort-change'>) => this.store?.setFilters({ sort: e.detail.sort })}
+      @near-end=${this._onNearEnd}
+      @increment=${onRowEvent}
+      @decrement=${onRowEvent}
+      @edit=${onRowEvent}
+      @open-item=${onRowEvent}
+      @row-action=${onRowEvent}
+      @toggle-select=${this._onToggleSelect}
+      @select-all-loaded=${this._onSelectAll}
+      @clear-selection=${this._onClearSelection}
+    >
+      <div slot="empty">
+        ${renderEmptyState(emptyKind, { locationName: emptyName, onAction: (id) => this._onEmptyAction(id) })}
+      </div>
+    </hv-data-table>`;
+  }
+
   private _renderBody() {
     const st = this.st;
     const filters = st?.filters ?? defaultFilters();
     const loaded = st?.items.length ?? 0;
-    const selection = st?.selection ?? new Set<string>();
 
     return html`
         <div class="body">
@@ -604,12 +715,16 @@ export class HVFullView extends LitElement {
             ${this._renderContextBar()}
             <!-- A save failure is the open form's to say; everything else is this queue's. -->
             ${this._workspace.renderBanners()}
-            <div class="panel-holder" id=${FILTER_PANEL_ID} ?hidden=${!this._filtersOpen}>
+            <div
+              class="panel-holder ${this._filters.staging ? 'staged' : ''}"
+              id=${FILTER_PANEL_ID}
+              ?hidden=${!this._filtersOpen}
+            >
               ${
                 this._filtersOpen
                   ? html`
                   ${
-                    this._viewport.narrow
+                    this._filters.staging
                       ? this._filters.renderHead({
                           rowClass: 'panel-head',
                           testids: {
@@ -621,10 +736,10 @@ export class HVFullView extends LitElement {
                       : null
                   }
                   <div class="panel-scroll">
-                  ${this._filters.renderPanel({ testid: 'full-filter-panel', mobile: this._viewport.narrow })}
+                  ${this._filters.renderPanel({ testid: 'full-filter-panel', mobile: this._filters.staging })}
                   </div>
                   ${
-                    this._viewport.narrow
+                    this._filters.staging
                       ? this._filters.renderFooter({
                           prefix: 'full-panel',
                           rowClass: 'panel-foot',
@@ -666,31 +781,7 @@ export class HVFullView extends LitElement {
                 : null
             }
 
-            <hv-data-table
-              .statuses=${this.st?.statuses ?? null}
-              .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
-              .media=${this._workspace.media}
-              data-testid="full-table"
-              .items=${st?.items ?? []}
-              .columns=${this.columns}
-              .sort=${filters.sort}
-              ?selectable=${this._selecting}
-              ?narrow=${this._viewport.narrow}
-              .selection=${selection}
-              .total=${st?.total ?? null}
-              @sort-change=${(e: HvEvent<'hv-data-table', 'sort-change'>) => this.store?.setFilters({ sort: e.detail.sort })}
-              @near-end=${(e: HvEvent<'hv-data-table', 'near-end'>) => void this.store?.list.prefetchIfNeeded(e.detail.ratio)}
-              @increment=${this._workspace.onRowEvent}
-              @decrement=${this._workspace.onRowEvent}
-              @edit=${this._workspace.onRowEvent}
-              @open-item=${this._workspace.onRowEvent}
-              @row-action=${this._workspace.onRowEvent}
-              @toggle-select=${(e: HvEvent<'hv-data-table', 'toggle-select'>) => this.store?.list.toggleSelected(e.detail.itemId)}
-              @select-all-loaded=${() => this.store?.list.selectAllLoaded()}
-              @clear-selection=${() => this.store?.list.clearSelection()}
-            >
-              <div slot="empty">${this._renderEmpty()}</div>
-            </hv-data-table>
+            ${this._renderItems()}
 
             ${
               this._selecting

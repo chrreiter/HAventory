@@ -4,6 +4,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { tokens, base } from '../ui/tokens';
+import { AllSelected, renderSelectBox, rowChrome } from '../ui/row-chrome';
 import { renderEmptyState } from '../ui/empty-state';
 import type { EmptyKind, EmptyOffer } from '../ui/empty-state';
 import type { AreaRef, Item, StatusDefinition } from '../store/types';
@@ -26,6 +27,7 @@ export class HVList extends LitElement {
   static override styles = [
     tokens,
     base,
+    rowChrome,
     css`
       /* As tall as the card's frame leaves it; what it holds scrolls inside. */
       :host {
@@ -44,6 +46,7 @@ export class HVList extends LitElement {
       /* Each end with rows past it fades the last row and casts a shadow, since phones show no scroll bar. On
          the host because the shadows sit outside the scroller's mask. */
       :host {
+        --hv-select-all-height: 44px;
         --hv-fade-size: 56px;
         --hv-fade-edge: 0.1;
         --hv-edge-shadow-size: 16px;
@@ -138,6 +141,23 @@ export class HVList extends LitElement {
       .gap {
         overflow-anchor: none;
       }
+      /* "Select all", above the scroller as the table's header is; its box stands over the rows' boxes. */
+      .select-all {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: var(--hv-select-all-height);
+        padding: 0 14px;
+        box-sizing: border-box;
+        border-bottom: 1px solid var(--hv-row-divider);
+        font-size: var(--hv-font-body);
+        color: var(--hv-text-secondary);
+        cursor: pointer;
+      }
+      :host([selectable])::before {
+        top: var(--hv-select-all-height);
+      }
       /* The form stays open on a row that no longer matches the filter. */
       .pinned-hint {
         margin: 0;
@@ -229,8 +249,12 @@ export class HVList extends LitElement {
   @property({ attribute: false }) pinnedItem: Item | null = null;
   /** Pin an empty editor at the top of the list ("Add item"). */
   @property({ type: Boolean }) addingNew = false;
+  /** Rows carry checkboxes under a "Select all"; reflected for the edge shadow, which starts below that. */
+  @property({ type: Boolean, reflect: true }) selectable = false;
+  @property({ attribute: false }) selection: Set<string> = new Set();
 
   private readonly _emit = emitter<'hv-list'>(this);
+  private readonly _allSelected = new AllSelected();
 
   private _scroller(): HTMLElement | null {
     return this.renderRoot.querySelector<HTMLElement>('.scroller[role="rowgroup"]');
@@ -302,6 +326,16 @@ export class HVList extends LitElement {
     });
   }
 
+  /** The row at the top edge, for the table that takes over; null at the very top. */
+  get topRow(): string | null {
+    return this._window.topKey;
+  }
+
+  /** Scroll a row to the top edge, to go on where the table was. */
+  showRow(itemId: string): void {
+    this._window.scrollTo(itemId);
+  }
+
   /** Give a drawn row focus, for a form that was opened from it. */
   focusRow(itemId: string): void {
     this._scroller()
@@ -330,6 +364,17 @@ export class HVList extends LitElement {
       locationName: this.emptyLocationName,
       onAction: (id: EmptyOffer['id']) => this._emit('empty-action', { id }),
     });
+  }
+
+  private _renderSelectAll() {
+    const all = this._allSelected.of(this.items, this.selection);
+    return html`<label class="select-all"
+      >${renderSelectBox(all, {
+        testid: 'list-select-all',
+        label: t('hv.table.selectAll'),
+        onToggle: () => this._emit(all === true ? 'clear-selection' : 'select-all-loaded'),
+      })}${t('hv.table.selectAll')}</label
+    >`;
   }
 
   /**
@@ -381,6 +426,7 @@ export class HVList extends LitElement {
 
     return html`
       ${this.loading ? html`<div class="refreshing" data-testid="list-refreshing"></div>` : null}
+      ${this.selectable ? this._renderSelectAll() : null}
       <div
         class="scroller"
         role="rowgroup"
@@ -415,6 +461,8 @@ export class HVList extends LitElement {
                   .areas=${this.areas}
                   .media=${this.media}
                   ?mobile=${this.mobile}
+                  ?selectable=${this.selectable}
+                  ?selected=${this.selection.has(it.id)}
                   ?first=${entry.index === firstRow}
                 ></hv-list-row>`;
           },

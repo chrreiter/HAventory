@@ -1319,25 +1319,27 @@ export function makeMediaBindings(
 }
 
 /** The restore a {@link stubViewport} hands back, and the flip it can announce. */
-export type ViewportStub = (() => void) & { announce: (matches: boolean) => void };
+export type ViewportStub = (() => void) & { announce: (width: number) => void };
 
 /**
- * Pin `window.matchMedia` to one answer and return the restore (call it in a `finally`). jsdom answers `false`
- * to everything otherwise. `announce` changes the answer and notifies listeners.
+ * Give `window.matchMedia` a viewport width for the `max-width` queries, and return the restore (call it in a
+ * `finally`). jsdom answers `false` to everything otherwise. `announce` changes the width and notifies the
+ * listeners whose answer that flips.
  */
-export function stubViewport(matches: boolean): ViewportStub {
+export function stubViewport(width: number): ViewportStub {
   const original = window.matchMedia;
-  const listeners: ((e: MediaQueryListEvent) => void)[] = [];
-  let current = matches;
+  const listeners: { media: string; fn: (e: MediaQueryListEvent) => void }[] = [];
+  let current = width;
+  const answer = (media: string, at = current) => at <= Number(/max-width: (\d+)px/.exec(media)?.[1] ?? -1);
   window.matchMedia = ((media: string) => ({
     get matches() {
-      return current;
+      return answer(media);
     },
     media,
     onchange: null,
-    addEventListener: (_: string, fn: (e: MediaQueryListEvent) => void) => listeners.push(fn),
+    addEventListener: (_: string, fn: (e: MediaQueryListEvent) => void) => listeners.push({ media, fn }),
     removeEventListener: (_: string, fn: (e: MediaQueryListEvent) => void) => {
-      const at = listeners.indexOf(fn);
+      const at = listeners.findIndex((l) => l.fn === fn);
       if (at >= 0) listeners.splice(at, 1);
     },
     addListener: () => {},
@@ -1348,9 +1350,13 @@ export function stubViewport(matches: boolean): ViewportStub {
     window.matchMedia = original;
   };
   return Object.assign(restore, {
-    announce(next: boolean) {
+    announce(next: number) {
+      const before = current;
       current = next;
-      for (const fn of [...listeners]) fn({ matches: next } as MediaQueryListEvent);
+      for (const { media, fn } of [...listeners]) {
+        const matches = answer(media);
+        if (matches !== answer(media, before)) fn({ matches } as MediaQueryListEvent);
+      }
     },
   });
 }

@@ -1,4 +1,10 @@
-import { MOBILE_BREAKPOINT, NARROW_QUERY, ResponsiveController, ViewportNarrow } from './responsive';
+import {
+  LIST_QUERY,
+  MOBILE_BREAKPOINT,
+  NARROW_QUERY,
+  ResponsiveController,
+  ViewportNarrow,
+} from './responsive';
 
 function makeHost() {
   const el = document.createElement('div') as HTMLDivElement & {
@@ -59,11 +65,12 @@ describe('ResponsiveController', () => {
   });
 });
 
-// The card's width decides in-card layout; the viewport decides overlay behaviour.
-describe('NARROW_QUERY', () => {
+// The card's width decides in-card layout; the viewport decides overlay behaviour, and list or table.
+describe('the viewport queries', () => {
   it('is a viewport query, distinct from the card-element breakpoint', () => {
     expect(NARROW_QUERY).toBe('(max-width: 700px)');
     expect(NARROW_QUERY).not.toContain(String(MOBILE_BREAKPOINT));
+    expect(LIST_QUERY).toBe('(max-width: 600px)');
   });
 });
 
@@ -118,6 +125,16 @@ describe('ViewportNarrow', () => {
 
       c.hostDisconnected();
       expect(media.listeners).toBe(0);
+    } finally {
+      media.restore();
+    }
+  });
+
+  it('follows another query when told one', () => {
+    const media = stub(true);
+    try {
+      new ViewportNarrow(makeHost() as never, undefined, LIST_QUERY).hostConnected();
+      expect(media.query).toBe(LIST_QUERY);
     } finally {
       media.restore();
     }

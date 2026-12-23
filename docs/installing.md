@@ -22,7 +22,7 @@ Configure**, without a restart:
 
 **The sidebar entry** opens the full view as a page of its own: the location tree, the item
 table, and the ⋮ menu with **Select items…**, **Organize…**, **Columns…**, export and
-import.
+import. On a phone held upright it shows the card's list instead of the tree and the table.
 
 - **Reload the browser page once after installing or updating.** Home Assistant hands an
   integration's JavaScript to a page when the page loads, so a tab that was already open

@@ -224,10 +224,21 @@ export class Ui {
     await box.fill(q);
     await this.page.waitForTimeout(700);
   }
+  /** Whichever is drawn: the table and the list name the same control differently. */
+  either = (...ids) => this.page.locator(ids.map((id) => `[data-testid="${id}"]`).join(", "));
+  selectAll = () => this.either("table-select-all", "list-select-all").first().click();
   /** A row by the item's own name; its box or its location may carry the same words. */
   row(name) {
-    const title = this.page.getByText(name, { exact: true }).and(this.page.locator('[data-testid="table-name"], [data-testid="row-name"]'));
-    return this.at(this.onPage ? "table-row" : "list-row").filter({ has: title }).first();
+    const title = this.page.getByText(name, { exact: true }).and(this.either("table-name", "row-name"));
+    return this.either("table-row", "list-row").filter({ has: title }).first();
+  }
+  /** Hold a phone sideways or upright; the page then shows the table or the list. */
+  async turn(sideways) {
+    const [width, height] = SURFACES[this.surface].size;
+    await this.page.setViewportSize(sideways ? { width: height, height: width } : { width, height });
+    // Not `see`: an open filter panel leaves the rows no height.
+    await this.at(sideways ? "full-table" : "full-list").first().waitFor({ state: "attached" });
+    await this.page.waitForTimeout(400);
   }
   /** Find an item by its name and return its row, with the hover actions showing on a wide screen. */
   async find(name) {
@@ -249,7 +260,7 @@ export class Ui {
   add = () => this.click(this.onPage ? "full-add-item" : "add-item");
   /** Open the read sheet, which only a phone has. */
   async openSheet(name) {
-    await (await this.find(name)).locator('[data-testid="table-name"], [data-testid="row-name"]').click();
+    await (await this.find(name)).locator('[data-testid="row-name"]').click();
     await this.see("sheet-name");
   }
   /** Close the sheet, from however many items deep. */

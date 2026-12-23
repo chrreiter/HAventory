@@ -24,6 +24,10 @@ export interface OverflowMenuItem {
 
 export type OverflowMenuEntry = OverflowMenuItem | { divider: true } | { caption: string };
 
+/** The entries minus "Columns…", which only the table uses. */
+export const withoutColumns = (entries: readonly OverflowMenuEntry[]): OverflowMenuEntry[] =>
+  entries.filter((entry) => !('id' in entry && entry.id === 'columns'));
+
 /** The sides of the trigger's rect that the placement reads. */
 export interface MenuAnchorRect {
   top: number;

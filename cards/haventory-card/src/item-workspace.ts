@@ -63,6 +63,8 @@ export interface WorkspaceHooks {
   drawsSheet: () => boolean;
   /** Focus what the closed form was opened from: its row, or the add button for `'new'`. */
   focusOpener: (from: string | 'new') => void;
+  /** Focus the row of the item the read sheet showed, once it has closed and focus went with it. */
+  focusSheetRow?: (itemId: string) => void;
 }
 
 type CheckoutStep = {
@@ -133,6 +135,8 @@ export class ItemWorkspace implements ReactiveController {
   private noticeRaised = false;
   /** The form drawn by the last update, to see one close. */
   private lastEditing: string | 'new' | null = null;
+  /** The item the read sheet showed at the last update. */
+  private lastDetail: string | null = null;
 
   constructor(
     host: ReactiveControllerHost & EventTarget,
@@ -220,6 +224,15 @@ export class ItemWorkspace implements ReactiveController {
       // A frame later the form and a discard dialog over it are gone, and whether focus went with them shows.
       requestAnimationFrame(() => {
         if (this.editing === null && focusStranded()) this.hooks.focusOpener(closed);
+      });
+    }
+    const { detailItemId } = this.ui.value;
+    const left = detailItemId === null ? this.lastDetail : null;
+    this.lastDetail = detailItemId;
+    if (left !== null) {
+      requestAnimationFrame(() => {
+        const open = this.editing ?? this.ui.value.detailItemId;
+        if (open === null && focusStranded()) this.hooks.focusSheetRow?.(left);
       });
     }
     if (!this.noticeRaised) return;

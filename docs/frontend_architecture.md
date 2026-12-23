@@ -85,7 +85,8 @@ haventory-card
     └── hv-full-view               the full view, and the whole sidebar page
         ├── hv-full-app-bar        search, pills, add; the selection bar while selecting
         ├── hv-full-sidebar        locations, statuses, categories, tags with counts
-        ├── hv-data-table          sortable table with a pinned name column
+        ├── hv-data-table          sortable table with a pinned name column; on an
+        │                          upright phone hv-list, the card's own, takes its place
         └── hv-full-bulk           a run over the selection: progress, failures, retry
             └── hv-bulk-bar
 
@@ -109,7 +110,12 @@ sidebar and bulk element, and the organize tabs. They subscribe to it themselves
 - **Two questions, two answers.** How wide is the *card*? `ResponsiveController`, handed down as
   `mobile`, for what is drawn inside the card's box. How wide is the *window*? `NARROW_QUERY`,
   for everything `position: fixed`. A card in a narrow column on a wide monitor is a phone
-  layout with desktop dialogs. Both are in `ui/responsive.ts`.
+  layout with desktop dialogs. The full view is as wide as the window, so the window also
+  decides whether it lists or tables its items: `LIST_QUERY`, asked in one getter of
+  `hv-full-view`. All are in `ui/responsive.ts`.
+- **Turning a phone loses nothing.** What opened in a sheet stays in it, a filter panel that
+  stages its edits goes on staging them, and the list and the table hand over the row at the
+  top.
 - **The parent keeps the model, a child keeps its own surface.** An editor field with state of
   its own is an element that sends a `change` with the part of the model it edited. Markup
   without state stays a render method.
@@ -165,7 +171,7 @@ recipe for a new language.
 | `chip.ts`, `browse-row.ts`, `row-chrome.ts` | Chips; rows in pickers and trees; item rows |
 | `modal.ts`, `dialog-focus.ts`, `keyboard.ts` | Dialog frame, focus trap, Escape |
 | `picker.ts`, `location-picker.ts`, `select.ts` | A trigger with a box under it; the same around the location tree; the native select's arrow |
-| `responsive.ts`, `roving-list.ts`, `row-window.ts` | Width checks, arrow-key lists, rendering only the visible rows |
+| `responsive.ts`, `roving-list.ts`, `row-window.ts` | Width checks, arrow-key lists, rendering only the visible rows and scrolling to one |
 | `item-form.ts`, `editor-fields.ts`, `editor-error.ts`, `discard.ts`, `leave-guard.ts` | The form's model, styles, failed saves, and the question before typing is lost, on the page or by leaving it |
 | `after-press.ts` | What waits for a mouse press to end: a field's `blur`, and the second click on a Save that closed its form |
 | `day-clock.ts`, `day-offsets.ts`, `relative-time.ts`, `reminder.ts` | Midnight, "+7 days" chips, "2 h ago", a reminder in words |

@@ -161,6 +161,11 @@ export class FilterSurface {
     );
   }
 
+  /** Whether the open panel stages its edits, which it goes on doing when a phone is turned. */
+  get staging(): boolean {
+    return this.ui.value.staged !== null;
+  }
+
   /** The panel opened on a phone: count from the start what is applied now. */
   startStaging(): void {
     this.stage(this.filters);

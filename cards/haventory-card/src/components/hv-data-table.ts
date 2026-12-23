@@ -27,11 +27,13 @@ import { RowWindow } from '../ui/row-window';
 import type { AreaRef, StatusDefinition } from '../store/types';
 import type { ColumnKey } from '../store/columns';
 import {
+  AllSelected,
   checkoutLine,
   dueState,
   renderContentsBadge,
   renderNameChips,
   renderRowThumb,
+  renderSelectBox,
   rowChrome,
   rowKeyAction,
   rowMenuEntries,
@@ -312,29 +314,6 @@ export class HVDataTable extends LitElement {
       .row:focus-within .actions {
         visibility: visible;
       }
-      .box {
-        display: inline-grid;
-        place-items: center;
-        position: relative;
-        width: 16px;
-        height: 16px;
-        border-radius: 3px;
-        border: 1.5px solid var(--hv-text-tertiary);
-        background: none;
-        color: var(--hv-text-on-primary);
-        padding: 0;
-      }
-      /* A touch-sized hit area around a checkbox-sized box. */
-      .box::after {
-        content: '';
-        position: absolute;
-        inset: calc((var(--hv-tap-min, 16px) - 16px) / -2);
-      }
-      .box.on,
-      .box.mixed {
-        background: var(--hv-primary);
-        border-color: var(--hv-primary);
-      }
       .empty {
         padding: 32px var(--hv-gutter-page);
         text-align: center;
@@ -445,6 +424,16 @@ export class HVDataTable extends LitElement {
     return null;
   }
 
+  /** The row at the top edge, for the list that takes over; null at the very top. */
+  get topRow(): string | null {
+    return this._window.topKey;
+  }
+
+  /** Scroll a row to the top edge, to go on where the list was. */
+  showRow(itemId: string): void {
+    this._window.scrollTo(itemId);
+  }
+
   /** Give a drawn row focus, for a form that was opened from it. */
   focusRow(itemId: string): void {
     this.renderRoot
@@ -466,16 +455,7 @@ export class HVDataTable extends LitElement {
     this._focusKey = null;
   };
 
-  private _countFor: { items: Item[]; selection: Set<string>; count: number } | null = null;
-
-  /** How many loaded rows are selected; counted again only when the rows or the selection change. */
-  private _selectedLoaded(): number {
-    const memo = this._countFor;
-    if (memo && memo.items === this.items && memo.selection === this.selection) return memo.count;
-    const count = this.items.reduce((n, i) => (this.selection.has(i.id) ? n + 1 : n), 0);
-    this._countFor = { items: this.items, selection: this.selection, count };
-    return count;
-  }
+  private readonly _allSelected = new AllSelected();
 
   private get _columns(): ColumnKey[] {
     return normalizeColumns(this.columns);
@@ -509,12 +489,9 @@ export class HVDataTable extends LitElement {
     return this.sort.order === 'asc' ? 'ascending' : 'descending';
   }
 
-  /** `rowKeyAction`, except Enter selects in selection mode, as a click does. */
   private _onRowKeydown(e: KeyboardEvent, item: Item) {
-    const action = rowKeyAction(e);
-    if (!action) return;
-    const name = action === 'open-item' && this.selectable ? 'toggle-select' : action;
-    this._emit(name, { itemId: item.id });
+    const action = rowKeyAction(e, this.selectable);
+    if (action) this._emit(action, { itemId: item.id });
   }
 
   private _cell(item: Item, key: ColumnKey) {
@@ -620,25 +597,18 @@ export class HVDataTable extends LitElement {
     // With a Status column shown, the name cell's status chip stands down.
     const statusColumn = columns.includes('status');
     const template = tableTemplateFor(columns, { selectable: this.selectable });
-    const selectedCount = this._selectedLoaded();
-    const allSelected = this.items.length > 0 && selectedCount === this.items.length;
-    const someSelected = selectedCount > 0 && !allSelected;
+    const allSelected = this._allSelected.of(this.items, this.selection);
 
     return html`
       <div class="head" role="row" aria-rowindex="1" style="grid-template-columns: ${template}">
         ${
           this.selectable
             ? html`<span class="select-cell"
-              ><button
-                class="box ${allSelected ? 'on' : someSelected ? 'mixed' : ''}"
-                role="checkbox"
-                aria-checked=${allSelected ? 'true' : someSelected ? 'mixed' : 'false'}
-                aria-label=${t('hv.table.selectAll')}
-                data-testid="table-select-all"
-                @click=${() => this._emit(allSelected ? 'clear-selection' : 'select-all-loaded')}
-              >
-                ${allSelected ? icon('check', 13) : someSelected ? icon('minus', 13) : null}
-              </button></span
+              >${renderSelectBox(allSelected, {
+                testid: 'table-select-all',
+                label: t('hv.table.selectAll'),
+                onToggle: () => this._emit(allSelected === true ? 'clear-selection' : 'select-all-loaded'),
+              })}</span
             >`
             : null
         }
@@ -682,19 +652,11 @@ export class HVDataTable extends LitElement {
                   ${
                     this.selectable
                       ? html`<span class="select-cell"
-                        ><button
-                          class="box ${this.selection.has(item.id) ? 'on' : ''}"
-                          role="checkbox"
-                          aria-checked=${String(this.selection.has(item.id))}
-                          aria-label=${t('hv.table.select', { name: item.name })}
-                          data-testid="table-row-select"
-                          @click=${(e: Event) => {
-                            e.stopPropagation();
-                            this._emit('toggle-select', { itemId: item.id });
-                          }}
-                        >
-                          ${this.selection.has(item.id) ? icon('check', 13) : null}
-                        </button></span
+                        >${renderSelectBox(this.selection.has(item.id), {
+                          testid: 'table-row-select',
+                          label: t('hv.table.select', { name: item.name }),
+                          onToggle: () => this._emit('toggle-select', { itemId: item.id }),
+                        })}</span
                       >`
                       : null
                   }
