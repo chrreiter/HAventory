@@ -22,16 +22,8 @@ import {
 import { DEFAULT_CARD_TITLE } from '../ui/card-title';
 import type { QuickFilterKey } from '../ui/quick-filters';
 import type { ConfirmDiscard } from '../ui/discard';
-import { bannerStack, renderDegradedBanners, renderErrorBanners } from '../ui/banners';
-import type { BannerHooks } from '../ui/banners';
-import {
-  priceStaged,
-  renderFilterChips,
-  renderFilterHead,
-  renderFilterPanel,
-  renderStagedFooter,
-  sheetHead,
-} from '../ui/filter-chrome';
+import { bannerStack } from '../ui/banners';
+import { FilterSurface, sheetHead } from '../ui/filter-chrome';
 import { ViewportNarrow } from '../ui/responsive';
 import { ItemWorkspace } from '../item-workspace';
 import { emitter } from '../events';
@@ -39,7 +31,7 @@ import type { HvEvent, MenuActionDetail } from '../events';
 import type { EmptyOffer } from '../ui/empty-state';
 import type { Store } from '../store/store';
 import type { ColumnKey } from '../store/columns';
-import type { StoreFilters, StoreState } from '../store/types';
+import type { StoreState } from '../store/types';
 import type { OverflowMenuEntry } from './hv-overflow-menu';
 import './hv-data-table';
 import './hv-full-app-bar';
@@ -48,7 +40,6 @@ import './hv-full-sidebar';
 import type { HVItemEditor } from './hv-item-editor';
 import type { HVFullAppBar } from './hv-full-app-bar';
 import type { SidebarSection } from './hv-full-sidebar';
-import type { HVFilterPanel } from './hv-filter-panel';
 
 /** What the context bar's Filters button discloses, on the same terms. */
 const FILTER_PANEL_ID = 'full-view-filter-panel';
@@ -283,6 +274,7 @@ export class HVFullView extends LitElement {
     editor: () => this._editor,
     openItem: (itemId) => this._openItem(itemId),
     editItem: (itemId) => this._openItem(itemId),
+    refresh: () => this._menuAction({ id: 'refresh' }),
     requestDelete: (detail) => this._emit('request-delete', detail),
     drawsSheet: () => this._viewport.narrow,
     focusOpener: (from) => {
@@ -326,13 +318,14 @@ export class HVFullView extends LitElement {
     tags: true,
   };
   /** True on a phone-width viewport (`NARROW_QUERY`); leaving it drops the phone panel's draft. */
-  private readonly _viewport = new ViewportNarrow(this, () => {
-    this._stagedFilters = null;
-  });
-  /** The staged filter set's match count, for the phone footer's button. */
-  @state() private _stagedCount: number | null = null;
-  /** The phone panel's staged filter set, which its head row counts. */
-  @state() private _stagedFilters: StoreFilters | null = null;
+  private readonly _viewport = new ViewportNarrow(this, () => this._filters.stopStaging());
+  private readonly _filters = new FilterSurface(
+    this,
+    () => this.store,
+    () => {
+      this._filtersOpen = false;
+    },
+  );
   @state() private _selecting = false;
 
   private _prevFocus: HTMLElement | null = null;
@@ -340,14 +333,6 @@ export class HVFullView extends LitElement {
   private get st(): StoreState | null {
     return this.store?.state.value ?? null;
   }
-
-  /** Price a staged (not yet applied) filter set, so the footer can be honest. */
-  private _priceStaged = priceStaged(
-    () => this.store,
-    (count) => {
-      this._stagedCount = count;
-    },
-  );
 
   protected override willUpdate(changed: Map<string, unknown>) {
     this._workspace.syncPinnedItem();
@@ -358,7 +343,7 @@ export class HVFullView extends LitElement {
         this._selecting = this.startSelecting;
       } else {
         this._filtersOpen = false;
-        this._stagedFilters = null;
+        this._filters.stopStaging();
         this._workspace.setEditing(null);
         this._workspace.closeDetail();
         this._selecting = false;
@@ -398,17 +383,6 @@ export class HVFullView extends LitElement {
   /** Hand an action to the host's `HostSurfaces`, as its ⋮ menu entries do. */
   private _menuAction(detail: MenuActionDetail) {
     this._emit('menu-action', detail);
-  }
-
-  /** What the shared banner stacks act through; Refresh is the host's menu action. */
-  private get _bannerHooks(): BannerHooks {
-    return {
-      store: this.store,
-      onRefresh: () => this._menuAction({ id: 'refresh' }),
-      onLatestShown: (itemId) => this._workspace.showLatest(itemId),
-      onRefusalSettled: (itemId) => this._workspace.refusalSettled(itemId),
-      drawnElsewhere: (entry) => this._workspace.drawsConflict(entry),
-    };
   }
 
   /**
@@ -463,41 +437,6 @@ export class HVFullView extends LitElement {
     this.store?.clearSelection();
   }
 
-  /** The phone panel's head row, as the card's filter sheet has. */
-  private _renderPanelHead(filters: StoreFilters) {
-    return renderFilterHead({
-      rowClass: 'panel-head',
-      testids: { row: 'full-panel-head', count: 'full-panel-count', clear: 'full-panel-clear' },
-      staged: activeFilterCount(this._stagedFilters ?? filters),
-      onClear: () => this._panel()?.clearAll(),
-    });
-  }
-
-  // Resolved per click: on the render that first draws the panel it does not exist yet.
-  private _panel() {
-    return this.renderRoot?.querySelector<HVFilterPanel>('hv-filter-panel');
-  }
-
-  /** The phone panel's commit row, without which its staged edits have no way out. */
-  private _renderPanelFoot() {
-    const panel = this._panel.bind(this);
-    return renderStagedFooter({
-      prefix: 'full-panel',
-      rowClass: 'panel-foot',
-      rowTestid: 'full-panel-foot',
-      cancelClass: 'hv-text-button',
-      applyClass: 'hv-pill',
-      lead: html`<span class="spacer"></span>`,
-      stagedCount: this._stagedCount,
-      panel,
-      onCancel: () => {
-        panel()?.resetDraft();
-        this._filtersOpen = false;
-        this._stagedFilters = null;
-      },
-    });
-  }
-
   private _renderEmpty() {
     const st = this.st;
     return renderEmptyState(emptyKindFor(this.st), {
@@ -542,14 +481,7 @@ export class HVFullView extends LitElement {
         </span>
         <!-- One flex item, so the chips and buttons wrap to the next line together. -->
         <span class="context-actions">
-          ${
-            filterCount > 0
-              ? renderFilterChips(st, {
-                  setFilters: (patch) => this.store?.setFilters(patch),
-                  clearFilters: () => this.store?.clearFilters(),
-                })
-              : null
-          }
+          ${filterCount > 0 ? this._filters.renderChips() : null}
           <button
             class="hv-pill outline filters-button ${this._filtersOpen ? 'on' : ''}"
             data-testid="full-filters-toggle"
@@ -558,8 +490,8 @@ export class HVFullView extends LitElement {
             @click=${() => {
               this._filtersOpen = !this._filtersOpen;
               // The phone panel stages its edits and counts them from the start.
-              this._stagedFilters = this._filtersOpen && this._viewport.narrow ? filters : null;
-              if (this._filtersOpen && this._viewport.narrow) this._priceStaged(filters);
+              if (this._filtersOpen && this._viewport.narrow) this._filters.startStaging();
+              else this._filters.stopStaging();
             }}
           >
             ${icon('tune', 16)}${t('hv.card.filters')}
@@ -671,31 +603,38 @@ export class HVFullView extends LitElement {
           <div class="main">
             ${this._renderContextBar()}
             <!-- A save failure is the open form's to say; everything else is this queue's. -->
-            ${renderDegradedBanners(st, this._bannerHooks)} ${renderErrorBanners(st, this._bannerHooks)}
-            ${this._workspace.renderDeletedNotice()}
+            ${this._workspace.renderBanners()}
             <div class="panel-holder" id=${FILTER_PANEL_ID} ?hidden=${!this._filtersOpen}>
               ${
                 this._filtersOpen
                   ? html`
-                  ${this._viewport.narrow ? this._renderPanelHead(filters) : null}
+                  ${
+                    this._viewport.narrow
+                      ? this._filters.renderHead({
+                          rowClass: 'panel-head',
+                          testids: {
+                            row: 'full-panel-head',
+                            count: 'full-panel-count',
+                            clear: 'full-panel-clear',
+                          },
+                        })
+                      : null
+                  }
                   <div class="panel-scroll">
-                  ${renderFilterPanel(st, {
-                    testid: 'full-filter-panel',
-                    mobile: this._viewport.narrow,
-                    setFilters: (patch) => this.store?.setFilters(patch),
-                    clearFilters: () => this.store?.clearFilters(),
-                    onStage: (staged) => {
-                      this._stagedFilters = staged;
-                      this._priceStaged(staged);
-                    },
-                    onApply: (applied) => {
-                      this.store?.setFilters(applied);
-                      this._filtersOpen = false;
-                      this._stagedFilters = null;
-                    },
-                  })}
+                  ${this._filters.renderPanel({ testid: 'full-filter-panel', mobile: this._viewport.narrow })}
                   </div>
-                  ${this._viewport.narrow ? this._renderPanelFoot() : null}
+                  ${
+                    this._viewport.narrow
+                      ? this._filters.renderFooter({
+                          prefix: 'full-panel',
+                          rowClass: 'panel-foot',
+                          rowTestid: 'full-panel-foot',
+                          cancelClass: 'hv-text-button',
+                          applyClass: 'hv-pill',
+                          lead: html`<span class="spacer"></span>`,
+                        })
+                      : null
+                  }
                 `
                   : null
               }
@@ -714,7 +653,6 @@ export class HVFullView extends LitElement {
                   ${this._workspace.renderEditor({
                     testid: 'full-editor',
                     mobile: this._viewport.narrow,
-                    banners: this._bannerHooks,
                   })}
                 </div>`
                 : null
@@ -742,11 +680,11 @@ export class HVFullView extends LitElement {
               .total=${st?.total ?? null}
               @sort-change=${(e: HvEvent<'hv-data-table', 'sort-change'>) => this.store?.setFilters({ sort: e.detail.sort })}
               @near-end=${(e: HvEvent<'hv-data-table', 'near-end'>) => void this.store?.prefetchIfNeeded(e.detail.ratio)}
-              @increment=${(e: HvEvent<'hv-data-table', 'increment'>) => this._workspace.onRowEvent('increment', e.detail)}
-              @decrement=${(e: HvEvent<'hv-data-table', 'decrement'>) => this._workspace.onRowEvent('decrement', e.detail)}
-              @edit=${(e: HvEvent<'hv-data-table', 'edit'>) => this._workspace.onRowEvent('edit', e.detail)}
-              @open-item=${(e: HvEvent<'hv-data-table', 'open-item'>) => this._workspace.onRowEvent('open-item', e.detail)}
-              @row-action=${(e: HvEvent<'hv-data-table', 'row-action'>) => this._workspace.onRowAction(e.detail)}
+              @increment=${this._workspace.onRowEvent}
+              @decrement=${this._workspace.onRowEvent}
+              @edit=${this._workspace.onRowEvent}
+              @open-item=${this._workspace.onRowEvent}
+              @row-action=${this._workspace.onRowEvent}
               @toggle-select=${(e: HvEvent<'hv-data-table', 'toggle-select'>) => this.store?.toggleSelected(e.detail.itemId)}
               @select-all-loaded=${() => this.store?.selectAllLoaded()}
               @clear-selection=${() => this.store?.clearSelection()}
@@ -769,7 +707,7 @@ export class HVFullView extends LitElement {
         </div>
 
         ${this._workspace.renderAddSheet({ testid: 'full-editor' })}
-        ${this._workspace.renderDetailSheet({ testid: 'full-detail-sheet', banners: this._bannerHooks })}
+        ${this._workspace.renderDetailSheet({ testid: 'full-detail-sheet' })}
 
         ${this._workspace.renderCheckoutPopover({
           testid: 'full-checkout',

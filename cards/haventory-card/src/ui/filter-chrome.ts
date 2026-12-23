@@ -1,12 +1,13 @@
 import { AREAS_NOT_LOADED } from './area';
 import { css, html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import type { TemplateResult } from 'lit';
+import type { ReactiveControllerHost, TemplateResult } from 'lit';
 import { t, tn } from '../i18n';
+import { HostState } from './host-state';
 import { icon } from './icons';
 import { Coalesced } from '../store/scheduling';
 import type { HvEvent } from '../events';
-import { defaultFilters } from '../store/store';
+import { activeFilterCount, defaultFilters } from '../store/store';
 import type { Store } from '../store/store';
 import type { StoreFilters, StoreState } from '../store/types';
 // Registers the elements this file emits, so no host renders them unregistered.
@@ -88,23 +89,6 @@ export function searchDraftFor(draft: string, q: string | undefined, writer: Sea
   return writer.pending || q === undefined ? draft : q;
 }
 
-/** Price a staged filter set for its commit button; null leaves the uncounted wording. */
-export function priceStaged(
-  getStore: () => Store | undefined,
-  set: (count: number | null) => void,
-): (filters: StoreFilters) => void {
-  // Not cancelled: a late count lands on whatever the host shows by then.
-  const delay = new Coalesced();
-  return (filters: StoreFilters) =>
-    delay.schedule(STAGED_PRICE_MS, () => void getStore()?.countMatching(filters).then(set));
-}
-
-/** What a filter control does to the store it is pointed at. */
-export interface FilterActions {
-  setFilters: (patch: Partial<StoreFilters>) => void;
-  clearFilters: () => void;
-}
-
 export interface SearchOptions {
   /** `search-input` on the card, `full-search` in the expanded view. */
   testid: string;
@@ -131,110 +115,164 @@ export function renderSearch(opts: SearchOptions): TemplateResult {
   </label>`;
 }
 
-/** The applied filters, each with the way to take it back off. */
-export function renderFilterChips(st: StoreState | null, opts: FilterActions): TemplateResult {
-  return html`<hv-filter-chips
-    .statuses=${st?.statuses ?? null}
-    .filters=${st?.filters ?? defaultFilters()}
-    .locations=${st?.locationsFlatCache ?? null}
-    .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
-    @remove-filter=${(e: HvEvent<'hv-filter-chips', 'remove-filter'>) => opts.setFilters(e.detail.patch)}
-    @clear-filters=${opts.clearFilters}
-  ></hv-filter-chips>`;
-}
-
-export interface FilterPanelOptions extends FilterActions {
-  /** The expanded view names its panel; the card finds its own by tag. */
-  testid?: string;
-  /** Stage the edits and commit them on a button, instead of applying live. */
-  mobile: boolean;
-  /** A staged edit landed: the host holds it so its head row can count it. */
-  onStage: (filters: StoreFilters) => void;
-  /** The staged set was committed; the surface holding the panel closes. */
-  onApply: (filters: StoreFilters) => void;
-}
-
-export function renderFilterPanel(st: StoreState | null, opts: FilterPanelOptions): TemplateResult {
-  return html`<hv-filter-panel
-    .statuses=${st?.statuses ?? null}
-    data-testid=${ifDefined(opts.testid)}
-    .filters=${st?.filters ?? defaultFilters()}
-    .distinct=${st?.distinctValuesCache ?? null}
-    .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
-    .locations=${st?.locationsFlatCache ?? null}
-    .locationTree=${st?.locationTreeCache ?? []}
-    .areaItemCounts=${st?.areaItemCountsCache ?? null}
-    .total=${st?.total ?? null}
-    .grandTotal=${st?.statsCounts?.items_total ?? null}
-    .counts=${st?.statsCounts ?? null}
-    ?mobile=${opts.mobile}
-    @change=${(e: HvEvent<'hv-filter-panel', 'change'>) => opts.setFilters(e.detail)}
-    @stage=${(e: HvEvent<'hv-filter-panel', 'stage'>) => opts.onStage(e.detail.filters)}
-    @apply=${(e: HvEvent<'hv-filter-panel', 'apply'>) => opts.onApply(e.detail)}
-    @clear-filters=${opts.clearFilters}
-  ></hv-filter-panel>`;
-}
-
-export interface FilterHeadOptions {
-  /** The row's own class, beside the shared one. */
-  rowClass: string;
-  /** Per-surface test ids; the card's sheet names only its clear button. */
-  testids: { row?: string; count?: string; clear: string };
-  /** How many filters the staged set carries. */
-  staged: number;
-  onClear: () => void;
-}
-
 /**
- * The staged filter head. Clear all lives here because three controls do not fit the 375px commit row in
- * German.
+ * A host's filter chips and filter panel. On a phone the panel stages its edits: this holds the staged set and its
+ * match count for the rows above and below, and `onClose` takes the host's surface away once they are applied or
+ * cancelled.
  */
-export function renderFilterHead(opts: FilterHeadOptions): TemplateResult {
-  return html`<div class="hv-sheet-head filters ${opts.rowClass}" data-testid=${ifDefined(opts.testids.row)}>
-    <span class="hv-sheet-title">${t('hv.card.filters')}</span>
-    <span class="staged" data-testid=${ifDefined(opts.testids.count)}
-      >${t('hv.card.filtersActive', { count: opts.staged })}</span
-    >
-    <button class="hv-text-button" data-testid=${opts.testids.clear} @click=${opts.onClear}>
-      ${t('hv.action.clearAll')}
-    </button>
-  </div>`;
-}
+export class FilterSurface {
+  private readonly ui: HostState<{ staged: StoreFilters | null; count: number | null }>;
+  private readonly pricing = new Coalesced();
 
-export interface StagedFooterOptions {
-  /** `sheet` on the card, `full-panel` in the expanded view. */
-  prefix: string;
-  /** How each surface dresses the row; `lead` goes first, `slot` is for a bottom sheet. */
-  rowClass: string;
-  rowTestid?: string;
-  slot?: string;
-  cancelClass: string;
-  applyClass: string;
-  lead?: TemplateResult;
-  /** The staged set's match count, or null while it is still being counted. */
-  stagedCount: number | null;
-  /** Resolved per click: the panel does not exist yet on the render that first draws it. */
-  panel: () => HVFilterPanel | null | undefined;
-  onCancel: () => void;
-}
+  constructor(
+    private readonly host: ReactiveControllerHost & { readonly renderRoot: ParentNode },
+    private readonly getStore: () => Store | undefined,
+    private readonly onClose: () => void,
+  ) {
+    this.ui = new HostState<{ staged: StoreFilters | null; count: number | null }>(host, {
+      staged: null,
+      count: null,
+    });
+  }
 
-/** The commit row a staged (phone) `hv-filter-panel` leaves to its host. */
-export function renderStagedFooter(opts: StagedFooterOptions): TemplateResult {
-  return html`<div
-    class=${opts.rowClass}
-    data-testid=${ifDefined(opts.rowTestid)}
-    slot=${ifDefined(opts.slot)}
-  >
-    ${opts.lead ?? null}
-    <button class=${opts.cancelClass} data-testid=${`${opts.prefix}-cancel`} @click=${opts.onCancel}>
-      ${t('hv.action.cancel')}
-    </button>
-    <button
-      class=${opts.applyClass}
-      data-testid=${`${opts.prefix}-apply`}
-      @click=${() => opts.panel()?.apply()}
+  private get st(): StoreState | null {
+    return this.getStore()?.state.value ?? null;
+  }
+
+  private get filters(): StoreFilters {
+    return this.st?.filters ?? defaultFilters();
+  }
+
+  // Resolved per click: on the render that first draws the panel it does not exist yet.
+  private get panel(): HVFilterPanel | null {
+    return this.host.renderRoot.querySelector('hv-filter-panel');
+  }
+
+  /** Take the staged set and price it for the commit button. */
+  private stage(staged: StoreFilters): void {
+    this.ui.set({ staged });
+    // Not cancelled: a late count lands on whatever the host shows by then.
+    this.pricing.schedule(
+      STAGED_PRICE_MS,
+      () =>
+        void this.getStore()
+          ?.countMatching(staged)
+          .then((count) => this.ui.set({ count })),
+    );
+  }
+
+  /** The panel opened on a phone: count from the start what is applied now. */
+  startStaging(): void {
+    this.stage(this.filters);
+  }
+
+  stopStaging(): void {
+    this.ui.set({ staged: null });
+  }
+
+  readonly cancel = (): void => {
+    this.panel?.resetDraft();
+    this.stopStaging();
+    this.onClose();
+  };
+
+  private apply(filters: StoreFilters): void {
+    this.getStore()?.setFilters(filters);
+    this.stopStaging();
+    this.onClose();
+  }
+
+  /** The applied filters, each with the way to take it back off. */
+  renderChips(): TemplateResult {
+    const st = this.st;
+    return html`<hv-filter-chips
+      .statuses=${st?.statuses ?? null}
+      .filters=${this.filters}
+      .locations=${st?.locationsFlatCache ?? null}
+      .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
+      @remove-filter=${(e: HvEvent<'hv-filter-chips', 'remove-filter'>) => this.getStore()?.setFilters(e.detail.patch)}
+      @clear-filters=${() => this.getStore()?.clearFilters()}
+    ></hv-filter-chips>`;
+  }
+
+  /** `mobile` stages the edits and commits them on a button, instead of applying live. */
+  renderPanel(opts: { testid?: string; mobile: boolean }): TemplateResult {
+    const st = this.st;
+    return html`<hv-filter-panel
+      .statuses=${st?.statuses ?? null}
+      data-testid=${ifDefined(opts.testid)}
+      .filters=${this.filters}
+      .distinct=${st?.distinctValuesCache ?? null}
+      .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
+      .locations=${st?.locationsFlatCache ?? null}
+      .locationTree=${st?.locationTreeCache ?? []}
+      .areaItemCounts=${st?.areaItemCountsCache ?? null}
+      .total=${st?.total ?? null}
+      .grandTotal=${st?.statsCounts?.items_total ?? null}
+      .counts=${st?.statsCounts ?? null}
+      ?mobile=${opts.mobile}
+      @change=${(e: HvEvent<'hv-filter-panel', 'change'>) => this.getStore()?.setFilters(e.detail)}
+      @stage=${(e: HvEvent<'hv-filter-panel', 'stage'>) => this.stage(e.detail.filters)}
+      @apply=${(e: HvEvent<'hv-filter-panel', 'apply'>) => this.apply(e.detail)}
+      @clear-filters=${() => this.getStore()?.clearFilters()}
+    ></hv-filter-panel>`;
+  }
+
+  /**
+   * The row above a staged panel, with the count of its filters. Clear all lives here because three controls do not
+   * fit the 375px commit row in German.
+   */
+  renderHead(opts: {
+    /** The row's own class, beside the shared one. */
+    rowClass: string;
+    /** Per-surface test ids; the card's sheet names only its clear button. */
+    testids: { row?: string; count?: string; clear: string };
+  }): TemplateResult {
+    const count = activeFilterCount(this.ui.value.staged ?? this.filters);
+    return html`<div class="hv-sheet-head filters ${opts.rowClass}" data-testid=${ifDefined(opts.testids.row)}>
+      <span class="hv-sheet-title">${t('hv.card.filters')}</span>
+      <span class="staged" data-testid=${ifDefined(opts.testids.count)}
+        >${t('hv.card.filtersActive', { count })}</span
+      >
+      <button
+        class="hv-text-button"
+        data-testid=${opts.testids.clear}
+        @click=${() => this.panel?.clearAll()}
+      >
+        ${t('hv.action.clearAll')}
+      </button>
+    </div>`;
+  }
+
+  /** The commit row below a staged panel; the button says how many items the set would show. */
+  renderFooter(opts: {
+    /** `sheet` on the card, `full-panel` in the expanded view. */
+    prefix: string;
+    /** How each surface dresses the row; `lead` goes first, `slot` is for a bottom sheet. */
+    rowClass: string;
+    rowTestid?: string;
+    slot?: string;
+    cancelClass: string;
+    applyClass: string;
+    lead?: TemplateResult;
+  }): TemplateResult {
+    const { count } = this.ui.value;
+    return html`<div
+      class=${opts.rowClass}
+      data-testid=${ifDefined(opts.rowTestid)}
+      slot=${ifDefined(opts.slot)}
     >
-      ${opts.stagedCount === null ? t('hv.card.showItems') : tn('hv.card.showCount', opts.stagedCount)}
-    </button>
-  </div>`;
+      ${opts.lead ?? null}
+      <button class=${opts.cancelClass} data-testid=${`${opts.prefix}-cancel`} @click=${this.cancel}>
+        ${t('hv.action.cancel')}
+      </button>
+      <button
+        class=${opts.applyClass}
+        data-testid=${`${opts.prefix}-apply`}
+        @click=${() => this.panel?.apply()}
+      >
+        ${count === null ? t('hv.card.showItems') : tn('hv.card.showCount', count)}
+      </button>
+    </div>`;
+  }
 }

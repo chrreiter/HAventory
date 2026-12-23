@@ -11,15 +11,10 @@ import { activeFilterCount, defaultFilters } from '../store/store';
 import { emptyKindFor, emptyPlaceFor } from '../ui/empty-state';
 import { DEFAULT_CARD_TITLE } from '../ui/card-title';
 import type { QuickFilterKey } from '../ui/quick-filters';
-import { bannerStack, renderDegradedBanners, renderErrorBanners } from '../ui/banners';
-import type { BannerHooks } from '../ui/banners';
+import { bannerStack } from '../ui/banners';
 import {
-  priceStaged,
-  renderFilterChips,
-  renderFilterHead,
-  renderFilterPanel,
+  FilterSurface,
   renderSearch,
-  renderStagedFooter,
   searchBox,
   searchDebounce,
   searchDraftFor,
@@ -30,14 +25,13 @@ import { HostSurfaces } from '../host-surfaces';
 import { ItemWorkspace } from '../item-workspace';
 import type { HvEvent } from '../events';
 import type { Store } from '../store/store';
-import type { StoreFilters, StoreState } from '../store/types';
+import type { StoreState } from '../store/types';
 import type { OverflowMenuEntry } from './hv-overflow-menu';
 import './hv-bottom-sheet';
 import './hv-list';
 import './hv-full-view';
 import type { OrganizeTab } from './hv-organize-dialog';
 import './hv-overflow-menu';
-import type { HVFilterPanel } from './hv-filter-panel';
 import type { HVItemEditor } from './hv-item-editor';
 
 const FILTER_PANEL_STORAGE_KEY = 'haventory:filter-panel-open:v1';
@@ -205,9 +199,6 @@ export class HVCardShell extends LitElement {
 
   @state() private _filterPanelOpen = false;
   @state() private _filterSheetOpen = false;
-  @state() private _stagedCount: number | null = null;
-  /** The sheet's in-flight filter set, so its header counts what you staged. */
-  @state() private _stagedFilters: StoreFilters | null = null;
   @state() private _searchDraft = '';
   /** Moves whenever anything `_renderEditor` reads changes identity (`_syncEditorEpoch`). */
   @state() private _editorEpoch = 0;
@@ -224,6 +215,7 @@ export class HVCardShell extends LitElement {
       else this._workspace.startEdit(itemId);
     },
     editItem: (itemId) => this._workspace.startEdit(itemId),
+    refresh: () => void this.surfaces.refresh(),
     requestDelete: (detail) => this.surfaces.requestDeleteById(detail.itemId),
     drawsSheet: () => this.mobile,
     focusOpener: (from) => {
@@ -242,6 +234,13 @@ export class HVCardShell extends LitElement {
     onAddItem: () => void this._addItemInFullView(),
   });
 
+  private readonly _filters = new FilterSurface(
+    this,
+    () => this.store,
+    () => {
+      this._filterSheetOpen = false;
+    },
+  );
   private readonly responsive = new ResponsiveController(this);
   /** Identities `_editorEpoch` was last bumped for; see `_syncEditorEpoch`. */
   private _editorInputs: unknown[] = [];
@@ -299,26 +298,12 @@ export class HVCardShell extends LitElement {
   private _toggleFilterSurface = () => {
     if (this.mobile) {
       this._filterSheetOpen = !this._filterSheetOpen;
-      this._stagedFilters = this._filterSheetOpen ? (this.st?.filters ?? defaultFilters()) : null;
-      if (this._filterSheetOpen) void this._priceStaged(this.st?.filters ?? defaultFilters());
+      if (this._filterSheetOpen) this._filters.startStaging();
+      else this._filters.stopStaging();
       return;
     }
     this._filterPanelOpen = !this._filterPanelOpen;
     writePanelPref(this._filterPanelOpen);
-  };
-
-  /** Price a staged (not yet applied) filter so the sheet's button can be honest. */
-  private _priceStaged = priceStaged(
-    () => this.store,
-    (count) => {
-      this._stagedCount = count;
-    },
-  );
-
-  private _closeFilterSheet = () => {
-    this._filterSheetOpen = false;
-    this._stagedFilters = null;
-    this._filterPanel?.resetDraft();
   };
 
   private _openFullView = () => {
@@ -348,8 +333,7 @@ export class HVCardShell extends LitElement {
   }
 
   /** The expander `hv-list` draws in the row order, on the workspace's `editing` row. */
-  private _renderEditor = () =>
-    this._workspace.renderEditor({ testid: 'inline-editor', mobile: this.mobile, banners: this._bannerHooks });
+  private _renderEditor = () => this._workspace.renderEditor({ testid: 'inline-editor', mobile: this.mobile });
 
   // ---------- Overflow menu ----------
   /** The card's own ⋮: the full-view menu minus "Columns…", which only the table uses. */
@@ -406,29 +390,10 @@ export class HVCardShell extends LitElement {
     this._workspace.startEdit('new', place.locationId, place.areaId);
   };
 
-  private _renderFilterPanel(mobile: boolean) {
-    if (!this.st) return null;
-    return renderFilterPanel(this.st, {
-      mobile,
-      setFilters: (patch) => this.store?.setFilters(patch),
-      clearFilters: () => this.store?.clearFilters(),
-      onStage: (staged) => {
-        this._stagedFilters = staged;
-        this._priceStaged(staged);
-      },
-      onApply: (filters) => {
-        this.store?.setFilters(filters);
-        this._filterSheetOpen = false;
-        this._stagedFilters = null;
-      },
-    });
-  }
-
   override render() {
     const st = this.st;
     const filters = st?.filters ?? defaultFilters();
     const filterCount = activeFilterCount(filters);
-    const stagedFilterCount = activeFilterCount(this._stagedFilters ?? filters);
     const loaded = st?.items.length ?? 0;
     const total = st?.total;
     const searchTotal = st?.statsCounts?.items_total ?? null;
@@ -494,10 +459,7 @@ export class HVCardShell extends LitElement {
       ${
         filterCount > 0
           ? html`<div class="chips-row">
-            ${renderFilterChips(st, {
-              setFilters: (patch) => this.store?.setFilters(patch),
-              clearFilters: () => this.store?.clearFilters(),
-            })}
+            ${this._filters.renderChips()}
           </div>`
           : null
       }
@@ -505,11 +467,10 @@ export class HVCardShell extends LitElement {
         mobile
           ? null
           : html`<div class="panel-holder" id=${FILTER_SURFACE_ID} ?hidden=${!this._filterPanelOpen}>
-            ${this._filterPanelOpen ? this._renderFilterPanel(false) : null}
+            ${st && this._filterPanelOpen ? this._filters.renderPanel({ mobile: false }) : null}
           </div>`
       }
-      ${renderDegradedBanners(st, this._bannerHooks)} ${renderErrorBanners(st, this._bannerHooks)}
-      ${this._workspace.renderDeletedNotice()}
+      ${this._workspace.renderBanners()}
 
       <hv-list
         .statuses=${st?.statuses ?? null}
@@ -528,13 +489,13 @@ export class HVCardShell extends LitElement {
         .emptyLocationName=${emptyPlaceFor(st).name}
         @near-end=${(e: HvEvent<'hv-list', 'near-end'>) => void this.store?.prefetchIfNeeded(e.detail.ratio)}
         @empty-action=${this._onEmptyAction}
-        @increment=${(e: HvEvent<'hv-list', 'increment'>) => this._workspace.onRowEvent('increment', e.detail)}
-        @decrement=${(e: HvEvent<'hv-list', 'decrement'>) => this._workspace.onRowEvent('decrement', e.detail)}
-        @check-in=${(e: HvEvent<'hv-list', 'check-in'>) => this._workspace.onRowEvent('check-in', e.detail)}
-        @request-delete=${(e: HvEvent<'hv-list', 'request-delete'>) => this._workspace.onRowEvent('request-delete', e.detail)}
-        @edit=${(e: HvEvent<'hv-list', 'edit'>) => this._workspace.onRowEvent('edit', e.detail)}
-        @open-item=${(e: HvEvent<'hv-list', 'open-item'>) => this._workspace.onRowEvent('open-item', e.detail)}
-        @row-action=${(e: HvEvent<'hv-list', 'row-action'>) => this._workspace.onRowEvent('row-action', e.detail)}
+        @increment=${this._workspace.onRowEvent}
+        @decrement=${this._workspace.onRowEvent}
+        @check-in=${this._workspace.onRowEvent}
+        @request-delete=${this._workspace.onRowEvent}
+        @edit=${this._workspace.onRowEvent}
+        @open-item=${this._workspace.onRowEvent}
+        @row-action=${this._workspace.onRowEvent}
       ></hv-list>
 
       ${
@@ -568,7 +529,7 @@ export class HVCardShell extends LitElement {
           this._startSelecting = false;
         }}
         @menu-action=${this._onMenuSelect}
-        @request-delete=${(e: HvEvent<'hv-full-view', 'request-delete'>) => this._workspace.onRowEvent('request-delete', e.detail)}
+        @request-delete=${this._workspace.onRowEvent}
       ></hv-full-view>
       ${
         mobile
@@ -577,50 +538,27 @@ export class HVCardShell extends LitElement {
             label=${t('hv.card.filters')}
             ?open=${this._filterSheetOpen}
             data-testid="filter-sheet"
-            @cancel=${this._closeFilterSheet}
+            @cancel=${this._filters.cancel}
           >
-            ${renderFilterHead({
-              rowClass: 'sheet-head',
-              testids: { clear: 'sheet-clear-all' },
-              staged: stagedFilterCount,
-              onClear: () => this._filterPanel?.clearAll(),
-            })}
-            ${this._renderFilterPanel(true)}
-            ${renderStagedFooter({
+            ${this._filters.renderHead({ rowClass: 'sheet-head', testids: { clear: 'sheet-clear-all' } })}
+            ${st ? this._filters.renderPanel({ mobile: true }) : null}
+            ${this._filters.renderFooter({
               prefix: 'sheet',
               rowClass: 'sheet-footer',
               slot: 'footer',
               cancelClass: 'hv-pill outline large cancel',
               applyClass: 'hv-pill large apply',
-              stagedCount: this._stagedCount,
-              panel: () => this._filterPanel,
-              onCancel: this._closeFilterSheet,
             })}
           </hv-bottom-sheet>`
           : null
       }
 
       ${this._workspace.renderAddSheet({ testid: 'inline-editor' })}
-      ${this._workspace.renderDetailSheet({ testid: 'card-detail-sheet', banners: this._bannerHooks })}
+      ${this._workspace.renderDetailSheet({ testid: 'card-detail-sheet' })}
       ${this._workspace.renderCheckoutPopover({ testid: 'card-checkout', mobile })}
 
       ${this.surfaces.renderSurfaces()}
     `;
-  }
-
-  /** What the shared banner stacks act through; Reconnect, Refresh and the open forms are ours. */
-  private get _bannerHooks(): BannerHooks {
-    return {
-      store: this.store,
-      onRefresh: () => void this.surfaces.refresh(),
-      onLatestShown: (itemId) => this._workspace.showLatest(itemId),
-      onRefusalSettled: (itemId) => this._workspace.refusalSettled(itemId),
-      drawnElsewhere: (entry) => this._workspace.drawsConflict(entry),
-    };
-  }
-
-  private get _filterPanel(): HVFilterPanel | null {
-    return this.shadowRoot?.querySelector('hv-filter-panel') ?? null;
   }
 }
 
