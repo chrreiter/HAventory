@@ -59,6 +59,8 @@ from .validation import (
     CONTAINER_MAX_DEPTH,
     CONTENTS_ON_DELETE,
     RELATED_MAX_COUNT,
+    container_cycle,
+    container_too_deep,
     parse_uuid4,
     parse_uuid4_list,
     require_int,
@@ -138,6 +140,14 @@ class Repository(RepositoryReads):
     def last_load_report(self) -> LoadReport:
         return self._last_load_report
 
+    def _status(self, slug: str) -> StatusDefinition:
+        found = self._index.statuses_by_slug.get(slug)
+        if found is None:
+            raise NotFoundError(
+                f"status '{slug}' not found", key="status_not_found", placeholders={"slug": slug}
+            )
+        return found
+
     def create_status(self, doc: dict[str, Any]) -> StatusDefinition:
         """Define a new status. Absent ``order`` places it last."""
 
@@ -155,11 +165,7 @@ class Repository(RepositoryReads):
     def update_status(self, slug: str, changes: dict[str, Any]) -> StatusDefinition:
         """Edit a definition's presentation. The slug itself is immutable."""
 
-        current = self._index.statuses_by_slug.get(slug)
-        if current is None:
-            raise NotFoundError(
-                f"status '{slug}' not found", key="status_not_found", placeholders={"slug": slug}
-            )
+        current = self._status(slug)
         if "slug" in changes and changes["slug"] != slug:
             raise ValidationError("a status slug cannot be changed; items store it")
         merged = {**serialize_status_definition(current), **changes, "slug": slug}
@@ -193,11 +199,7 @@ class Repository(RepositoryReads):
 
         if slug == DEFAULT_ITEM_STATUS:
             raise ValidationError(f"'{slug}' is the default status and cannot be deleted")
-        current = self._index.statuses_by_slug.get(slug)
-        if current is None:
-            raise NotFoundError(
-                f"status '{slug}' not found", key="status_not_found", placeholders={"slug": slug}
-            )
+        current = self._status(slug)
 
         in_use = self.count_items_with_status(slug)
         if in_use and reassign_to is None:
@@ -231,24 +233,20 @@ class Repository(RepositoryReads):
             item_id for item_id, item in self._index.items_by_id.items() if item.status == slug
         ]
         for item_id in affected:
-            current = self._index.items_by_id[item_id]
-            updated = bumped(current, status=target)
-            self._index.replace_item(current, updated)
+            self._edit(self._index.items_by_id[item_id], status=target)
         return affected
 
     def _parse_new_parent(
         self, parent_id: str | uuid.UUID | Unset | None, current_parent: uuid.UUID | None
-    ) -> tuple[bool, uuid.UUID | None]:
-        """Return ``(parent_changed, target_parent_id)``; UNSET is no change."""
+    ) -> tuple[uuid.UUID | None, bool]:
+        """Return ``(target_parent_id, parent_changed)``; UNSET is no change, None is the root."""
 
         if parent_id is UNSET:
-            return False, current_parent
-        if parent_id is None:
-            return (current_parent is not None), None
-        if isinstance(parent_id, str | uuid.UUID):
-            candidate = parse_uuid4(parent_id, field_name="parent_id")
-            return (str(candidate) != str(current_parent)), candidate
-        raise ValidationError("parent_id must be a UUID v4 string or null")
+            return current_parent, False
+        if parent_id is not None and not isinstance(parent_id, str | uuid.UUID):
+            raise ValidationError("parent_id must be a UUID v4 string or null")
+        target = _optional_id(parent_id, "parent_id")
+        return target, target != current_parent
 
     def _parse_area_change(
         self, area_id: str | Unset | None, current_area: str | None
@@ -257,10 +255,8 @@ class Repository(RepositoryReads):
 
         if area_id is UNSET:
             return current_area, False
-        if area_id is None:
-            return None, current_area is not None
-        candidate = validate_area_id(area_id)
-        return candidate, candidate != current_area
+        target = validate_area_id(area_id)
+        return target, target != current_area
 
     def _validate_parent_move(
         self,
@@ -318,17 +314,10 @@ class Repository(RepositoryReads):
         if item_key is not None and (
             container_key == item_key or container_key in self.contents_below(item_key)
         ):
-            raise ValidationError(
-                "an item cannot be put inside itself or inside an item it holds",
-                key="container_cycle",
-            )
+            raise container_cycle()
         height = self._contents_height(item_key) if item_key is not None else 0
         if self._containers_above(container_key) + 1 + height > CONTAINER_MAX_DEPTH:
-            raise ValidationError(
-                f"items can be nested at most {CONTAINER_MAX_DEPTH} containers deep",
-                key="container_too_deep",
-                placeholders={"max": CONTAINER_MAX_DEPTH},
-            )
+            raise container_too_deep()
 
     # Related links
 
@@ -350,21 +339,17 @@ class Repository(RepositoryReads):
     def _check_link_room(self, item_key: str | None, links: set[str], before: set[str]) -> None:
         """Refuse a write that grows an item's links over the cap; shrinking is always allowed."""
 
-        if len(links) > RELATED_MAX_COUNT and len(links) > len(before):
+        added = [self._index.items_by_id[key] for key in links - before]
+        if (len(links) > RELATED_MAX_COUNT and len(links) > len(before)) or any(
+            len(other.related_ids) >= RELATED_MAX_COUNT
+            and (item_key is None or uuid.UUID(item_key) not in other.related_ids)
+            for other in added
+        ):
             raise ValidationError(
                 f"an item can have at most {RELATED_MAX_COUNT} related items",
                 key="related_too_many",
                 placeholders={"max": RELATED_MAX_COUNT},
             )
-        for added in links - before:
-            other = self._index.items_by_id[added]
-            if item_key is None or uuid.UUID(item_key) not in other.related_ids:
-                if len(other.related_ids) + 1 > RELATED_MAX_COUNT:
-                    raise ValidationError(
-                        f"an item can have at most {RELATED_MAX_COUNT} related items",
-                        key="related_too_many",
-                        placeholders={"max": RELATED_MAX_COUNT},
-                    )
 
     def _relink(self, item_key: str, *, added: Iterable[str], removed: Iterable[str]) -> None:
         """Write the other half of each link ``item_key`` gained or lost, as a versioned edit of
@@ -383,8 +368,14 @@ class Repository(RepositoryReads):
                 links.discard(item_uuid)
             if links == set(other.related_ids):
                 continue
-            updated = bumped(other, related_ids=sorted_ids(links))
-            self._index.replace_item(other, updated)
+            self._edit(other, related_ids=sorted_ids(links))
+
+    def _edit(self, current: Item, **changes: Any) -> Item:
+        """Store ``current`` with ``changes``, none of them its place, as a versioned edit."""
+
+        updated = bumped(current, **changes)
+        self._index.replace_item(current, updated)
+        return updated
 
     def _joining_its_category(self, item: Item, previous: str | None) -> Item:
         """``item`` in the spelling its category already has, unless ``previous`` was in it too:
@@ -419,22 +410,10 @@ class Repository(RepositoryReads):
         )
         return item
 
-    def _item_at_version(self, item_id: str | uuid.UUID, expected_version: int | None) -> Item:
-        """The stored item, refused when ``expected_version`` names another."""
-
-        current = self.get_item(item_id)
-        if expected_version is not None and current.version != expected_version:
-            raise ConflictError(
-                f"version conflict: expected {expected_version}, actual {current.version}",
-                key="version_conflict",
-                placeholders={"expected": expected_version, "actual": current.version},
-            )
-        return current
-
     def update_item(
         self, item_id: str | uuid.UUID, update: ItemUpdate, *, expected_version: int | None = None
     ) -> Item:
-        current = self._item_at_version(item_id, expected_version)
+        current = self.item_at_version(item_id, expected_version)
         key = str(current.id)
         before = {str(r) for r in current.related_ids}
         added = self._requested_links(update.get("related_add"), "related_add", key)
@@ -489,7 +468,7 @@ class Repository(RepositoryReads):
 
         if contents not in (None, *CONTENTS_ON_DELETE):
             raise ValidationError(f"contents must be one of: {', '.join(CONTENTS_ON_DELETE)}")
-        item = self._item_at_version(item_id, expected_version)
+        item = self.item_at_version(item_id, expected_version)
         key = str(item.id)
         direct = sorted(self._index.contents_by_container_id.get(key, ()))
         if direct and contents is None:
@@ -509,10 +488,7 @@ class Repository(RepositoryReads):
         for partner_key in sorted(partners):
             partner = self._index.items_by_id[partner_key]
             kept = sorted_ids(r for r in partner.related_ids if r not in gone_ids)
-            self._index.replace_item(
-                partner,
-                bumped(partner, related_ids=kept),
-            )
+            self._edit(partner, related_ids=kept)
         if contents == "release":
             for content_key in direct:
                 held = self._index.items_by_id[content_key]
@@ -570,7 +546,7 @@ class Repository(RepositoryReads):
         wanted = None if quantity is None else validate_checkout_quantity(quantity)
         due_date = validate_optional_date(due_date, field_name="due_date")
         note = validate_note(checkout_note, field_name="checkout_note")
-        current = self._item_at_version(item_id, expected_version)
+        current = self.item_at_version(item_id, expected_version)
         left = current.quantity - current.quantity_out
         if left < 1:
             raise nothing_to_check_out(out=current.quantity_out)
@@ -583,9 +559,7 @@ class Repository(RepositoryReads):
         if len(current.checkouts) >= CHECKOUTS_MAX_COUNT:
             raise too_many_checkouts()
         added = Checkout(new_uuid4(), wanted or left, due_date, note)
-        return self._replace_functions(
-            current, checkouts=checkouts_in_order([*current.checkouts, added])
-        )
+        return self._edit(current, checkouts=checkouts_in_order([*current.checkouts, added]))
 
     def check_in(
         self,
@@ -597,20 +571,13 @@ class Repository(RepositoryReads):
         """End one check-out, or all of them when ``checkout_id`` is ``None``."""
 
         wanted = _optional_id(checkout_id, "checkout_id")
-        current = self._item_at_version(item_id, expected_version)
+        current = self.item_at_version(item_id, expected_version)
         if wanted is None:
-            return self._replace_functions(current, checkouts=())
+            return self._edit(current, checkouts=())
         kept = tuple(entry for entry in current.checkouts if entry.id != wanted)
         if len(kept) == len(current.checkouts):
             raise NotFoundError("check-out not found", key="checkout_not_found")
-        return self._replace_functions(current, checkouts=kept)
-
-    def _replace_functions(self, current: Item, **changes: Any) -> Item:
-        """Store ``current`` with other check-outs or reminders, as a versioned edit."""
-
-        updated = bumped(current, **changes)
-        self._index.replace_item(current, updated)
-        return updated
+        return self._edit(current, checkouts=kept)
 
     @staticmethod
     def _reminder(item: Item, wanted: uuid.UUID | None) -> Reminder:
@@ -635,11 +602,11 @@ class Repository(RepositoryReads):
         """Remove one reminder, or all of them when ``reminder_id`` is ``None``."""
 
         wanted = _optional_id(reminder_id, "reminder_id")
-        current = self._item_at_version(item_id, expected_version)
+        current = self.item_at_version(item_id, expected_version)
         if wanted is None:
-            return self._replace_functions(current, reminders=())
+            return self._edit(current, reminders=())
         gone = self._reminder(current, wanted)
-        return self._replace_functions(
+        return self._edit(
             current, reminders=tuple(entry for entry in current.reminders if entry is not gone)
         )
 
@@ -658,7 +625,7 @@ class Repository(RepositoryReads):
         """
 
         wanted = _optional_id(reminder_id, "reminder_id")
-        current = self._item_at_version(item_id, expected_version)
+        current = self.item_at_version(item_id, expected_version)
         reminder = self._reminder(current, wanted)
         if reminder.interval is None:
             raise ValidationError(
@@ -670,7 +637,7 @@ class Repository(RepositoryReads):
         occurrence = _parse_reminder_date(reminder.date, "date")
         following = next_occurrence_after(anchor, reminder.interval, max(occurrence, today))
         bumped_reminder = replace(reminder, date=following.isoformat())
-        return self._replace_functions(
+        return self._edit(
             current,
             reminders=dated_in_order(
                 bumped_reminder if entry is reminder else entry for entry in current.reminders
@@ -687,10 +654,15 @@ class Repository(RepositoryReads):
         ``attachments`` key.
         """
 
-        current = self._item_at_version(item_id, expected_version)
-        updated = bumped(current, attachments=tuple(attachments))
-        self._index.replace_item(current, updated)
-        return updated
+        current = self.item_at_version(item_id, expected_version)
+        return self._edit(current, attachments=tuple(attachments))
+
+    @staticmethod
+    def _attachment(item: Item, attachment_id: str | uuid.UUID) -> AttachmentMeta:
+        found = next((a for a in item.attachments if str(a.id) == str(attachment_id)), None)
+        if found is None:
+            raise NotFoundError("attachment not found", key="attachment_not_found")
+        return found
 
     def add_attachment(
         self,
@@ -728,11 +700,8 @@ class Repository(RepositoryReads):
         """
 
         current = self.get_item(item_id)
-        wanted = str(attachment_id)
-        removed = next((a for a in current.attachments if str(a.id) == wanted), None)
-        if removed is None:
-            raise NotFoundError("attachment not found", key="attachment_not_found")
-        remaining = [a for a in current.attachments if str(a.id) != wanted]
+        removed = self._attachment(current, attachment_id)
+        remaining = [a for a in current.attachments if a.id != removed.id]
         updated = self._replace_attachments(item_id, remaining, expected_version=expected_version)
         return updated, removed
 
@@ -747,12 +716,9 @@ class Repository(RepositoryReads):
         """Retitle one attachment. The file on disk is untouched."""
 
         current = self.get_item(item_id)
-        wanted = str(attachment_id)
-        if not any(str(a.id) == wanted for a in current.attachments):
-            raise NotFoundError("attachment not found", key="attachment_not_found")
+        named = self._attachment(current, attachment_id)
         rewritten = [
-            replace(a, title=title.strip()) if str(a.id) == wanted else a
-            for a in current.attachments
+            replace(a, title=title.strip()) if a.id == named.id else a for a in current.attachments
         ]
         return self._replace_attachments(item_id, rewritten, expected_version=expected_version)
 
@@ -841,7 +807,7 @@ class Repository(RepositoryReads):
         key = str(location_id)
         loc = self.get_location(key)
         updated_name = validate_write_name(name) if name is not None else loc.name
-        parent_changed, target_parent_id = self._parse_new_parent(parent_id, loc.parent_id)
+        target_parent_id, parent_changed = self._parse_new_parent(parent_id, loc.parent_id)
         parsed_area, area_change_requested = self._parse_area_change(area_id, loc.area_id)
 
         if parent_changed:

@@ -280,6 +280,20 @@ def require_reference(
         raise ValidationError(f"{field_name} must reference an existing {entity}", key=key)
 
 
+def container_cycle() -> ValidationError:
+    return ValidationError(
+        "an item cannot be put inside itself or inside an item it holds", key="container_cycle"
+    )
+
+
+def container_too_deep() -> ValidationError:
+    return ValidationError(
+        f"items can be nested at most {CONTAINER_MAX_DEPTH} containers deep",
+        key="container_too_deep",
+        placeholders={"max": CONTAINER_MAX_DEPTH},
+    )
+
+
 def validate_due_date_rules(*, checked_out: bool, due_date: str | None) -> str | None:
     """A due date is only valid on a checked-out item, and must be YYYY-MM-DD."""
 
