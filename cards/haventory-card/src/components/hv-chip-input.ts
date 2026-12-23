@@ -6,6 +6,7 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, tagLabel } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
+import { AfterPress } from '../ui/after-press';
 
 /**
  * Tag editor: removable chips plus an "Add tag…" input with suggestions, normalized on commit as the backend
@@ -96,6 +97,7 @@ export class HVChipInput extends LitElement {
   }
 
   private _addDraft = () => this._add(splitTags(this._draft));
+  private readonly _left = new AfterPress(this, this._addDraft);
 
   private _remove(tag: string) {
     this._emit(this.values.filter((t) => t !== tag));
@@ -147,7 +149,7 @@ export class HVChipInput extends LitElement {
               this._remove(last);
             }
           }}
-          @blur=${this._addDraft}
+          @blur=${this._left.blur}
         />
       </div>
       ${

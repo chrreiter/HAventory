@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import './hv-editor-category';
-import { all, componentCss, mountComponent, q } from '../test.utils';
+import { all, componentCss, mountComponent, pressAway, q } from '../test.utils';
 import type { HVEditorCategory } from './hv-editor-category';
 
 /** The field as the editor holds it: each `change` is written back as `.value`. */
@@ -161,6 +161,18 @@ describe('hv-editor-category', () => {
     const event = await key(el, 'Escape');
     expect(event.defaultPrevented).toBe(false);
     expect(heard).toBe(1);
+  });
+
+  // Shut at mouse-down, the list lets everything below it jump up, and the press on it is no click.
+  it('stays open under a press on something else until the button is let go', async () => {
+    const { el } = await mount();
+    await focusCategory(el);
+    pressAway(input(el));
+    await el.updateComplete;
+    expect(el.open).toBe(true);
+    window.dispatchEvent(new MouseEvent('mouseup'));
+    await el.updateComplete;
+    expectListShut(el);
   });
 
   it('opens on the arrow key from a shut list, with the first option active', async () => {

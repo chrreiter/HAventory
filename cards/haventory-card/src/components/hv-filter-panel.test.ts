@@ -10,7 +10,7 @@ import type {
   StatusDefinition,
   StoreFilters,
 } from '../store/types';
-import { all, componentCss, makeCounts, mountComponent, q } from '../test.utils';
+import { all, componentCss, makeCounts, mountComponent, pressAway, q } from '../test.utils';
 
 const distinct: DistinctValues = {
   categories: [
@@ -293,6 +293,19 @@ describe('hv-filter-panel: tags', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(seen[0]).toEqual({ tags: ['metric-fine'] });
+  });
+
+  it('takes a typed tag once a press on something else is over', async () => {
+    const el = await mount();
+    const seen = changes(el);
+    const input = q(el, '[data-testid="filter-tag-add"]')!.querySelector('input') as HTMLInputElement;
+    input.focus();
+    input.value = 'metric';
+    input.dispatchEvent(new Event('input'));
+    pressAway(input);
+    expect(seen).toEqual([]);
+    window.dispatchEvent(new MouseEvent('mouseup'));
+    expect(seen).toEqual([{ tags: ['metric'] }]);
   });
 
   it('ignores a duplicate or empty typed tag', async () => {

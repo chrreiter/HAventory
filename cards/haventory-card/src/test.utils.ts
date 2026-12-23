@@ -1519,6 +1519,12 @@ function queryRoot(root: Element | DocumentFragment): ParentNode {
   return 'shadowRoot' in root && root.shadowRoot ? root.shadowRoot : root;
 }
 
+/** Take the focus from a field the way a press on something else does; `mouseup` on the window ends the press. */
+export function pressAway(from: HTMLElement): void {
+  window.dispatchEvent(new MouseEvent('mousedown'));
+  from.blur();
+}
+
 /**
  * Wait for everything an action set in motion: a macrotask boundary drains queued renders before awaiting the
  * element. Under fake timers the boundary is advanced, since a real wait would hang.
