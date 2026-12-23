@@ -679,7 +679,7 @@ check("bulk: every action on a selection", ["page", "phone"], async (ui, N) => {
   await act("set-category");
   await ui.click("bulk-picker-cancel");
   await act("set-category");
-  await ui.fill("bulk-category", "Bulk");
+  await ui.field("bulk-category").fill("Bulk");
   await ui.click("bulk-picker-apply");
   await done((item) => item.category === "Bulk", "category");
   await act("add-tags");
