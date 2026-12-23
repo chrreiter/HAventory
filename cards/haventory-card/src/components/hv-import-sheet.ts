@@ -333,7 +333,9 @@ export class HVImportSheet extends LitElement {
   @property({ type: String }) errorMessage: string | null = null;
 
   @state() private _source: 'paste' | 'file' = 'paste';
-  @state() private _text = '';
+  @state() private _pasted = '';
+  /** Never drawn: a browser freezes on a text box holding a large backup. */
+  @state() private _fileText = '';
   @state() private _fileName: string | null = null;
   @state() private _policy: ImportPolicy = 'merge';
   @state() private _parseError: string | null = null;
@@ -348,7 +350,8 @@ export class HVImportSheet extends LitElement {
   protected override willUpdate(changed: Map<string, unknown>) {
     if (changed.has('open') && this.open) {
       this._source = 'paste';
-      this._text = '';
+      this._pasted = '';
+      this._fileText = '';
       this._fileName = null;
       this._policy = 'merge';
       this._parseError = null;
@@ -357,7 +360,12 @@ export class HVImportSheet extends LitElement {
     }
   }
 
-  /** The typed document, or null with `_parseError` set: a backup is a JSON object. */
+  /** What Preview sends: the text or the file, whichever is in view. */
+  private get _text(): string {
+    return this._source === 'file' ? this._fileText : this._pasted;
+  }
+
+  /** The document, or null with `_parseError` set: a backup is a JSON object. */
   private _parsed(): object | null {
     try {
       const doc: unknown = JSON.parse(this._text);
@@ -405,11 +413,14 @@ export class HVImportSheet extends LitElement {
   }
 
   private async _onFile(e: Event) {
-    const file = (e.target as HTMLInputElement).files?.[0];
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
     if (!file) return;
+    this._fileText = await file.text();
     this._fileName = file.name;
-    this._text = await file.text();
     this._parseError = null;
+    // So that choosing the same file again, once corrected, reads it again.
+    input.value = '';
   }
 
   private async _copyErrors() {
@@ -434,6 +445,7 @@ export class HVImportSheet extends LitElement {
               data-source=${source}
               @click=${() => {
                 this._source = source;
+                this._parseError = null;
               }}
             >
               ${source === 'paste' ? t('hv.import.pasteJson') : t('hv.import.chooseFileTab')}
@@ -451,18 +463,17 @@ export class HVImportSheet extends LitElement {
                 ${this._fileName ?? t('hv.import.noFileChosen')}
               </span>
             </div>`
-            : null
+            : html`<textarea
+              data-testid="import-text"
+              aria-label=${t('hv.import.textareaLabel')}
+              placeholder='{ "haventory_export_version": 1, … }'
+              .value=${this._pasted}
+              @input=${(e: Event) => {
+                this._pasted = (e.target as HTMLTextAreaElement).value;
+                this._parseError = null;
+              }}
+            ></textarea>`
         }
-        <textarea
-          data-testid="import-text"
-          aria-label=${t('hv.import.textareaLabel')}
-          placeholder='{ "haventory_export_version": 1, … }'
-          .value=${this._text}
-          @input=${(e: Event) => {
-            this._text = (e.target as HTMLTextAreaElement).value;
-            this._parseError = null;
-          }}
-        ></textarea>
         ${this._parseError ? this._alert('import-parse-error', this._parseError, 'alert', 'alert') : null}
         ${this._errorAlert()}
 
