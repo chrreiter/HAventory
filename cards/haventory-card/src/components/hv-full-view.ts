@@ -434,7 +434,7 @@ export class HVFullView extends LitElement {
 
   private _exitSelection() {
     this._selecting = false;
-    this.store?.clearSelection();
+    this.store?.list.clearSelection();
   }
 
   private _renderEmpty() {
@@ -679,15 +679,15 @@ export class HVFullView extends LitElement {
               .selection=${selection}
               .total=${st?.total ?? null}
               @sort-change=${(e: HvEvent<'hv-data-table', 'sort-change'>) => this.store?.setFilters({ sort: e.detail.sort })}
-              @near-end=${(e: HvEvent<'hv-data-table', 'near-end'>) => void this.store?.prefetchIfNeeded(e.detail.ratio)}
+              @near-end=${(e: HvEvent<'hv-data-table', 'near-end'>) => void this.store?.list.prefetchIfNeeded(e.detail.ratio)}
               @increment=${this._workspace.onRowEvent}
               @decrement=${this._workspace.onRowEvent}
               @edit=${this._workspace.onRowEvent}
               @open-item=${this._workspace.onRowEvent}
               @row-action=${this._workspace.onRowEvent}
-              @toggle-select=${(e: HvEvent<'hv-data-table', 'toggle-select'>) => this.store?.toggleSelected(e.detail.itemId)}
-              @select-all-loaded=${() => this.store?.selectAllLoaded()}
-              @clear-selection=${() => this.store?.clearSelection()}
+              @toggle-select=${(e: HvEvent<'hv-data-table', 'toggle-select'>) => this.store?.list.toggleSelected(e.detail.itemId)}
+              @select-all-loaded=${() => this.store?.list.selectAllLoaded()}
+              @clear-selection=${() => this.store?.list.clearSelection()}
             >
               <div slot="empty">${this._renderEmpty()}</div>
             </hv-data-table>

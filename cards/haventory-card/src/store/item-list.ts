@@ -370,6 +370,7 @@ export class ItemList {
     }
   }
 
+  /** True once the server's copy is in the list; a refusal is queued instead. */
   async updateItem(itemId: string, changes: ItemUpdate, expectedVersion?: number): Promise<boolean> {
     return this.optimisticWrite(
       itemId,

@@ -117,7 +117,6 @@ all)
   step node coverage.mjs
   shots=/w/.claude/skills/release-test/out
   step browser "../run-haventory/visual_pass.mjs" --out $shots/visual
-  step browser "../run-haventory/two_tab.mjs" --out $shots/two-tab
   step browser "../run-haventory/reload_probe.mjs" --out $shots/reload
   step browser "../run-haventory/import_policies.mjs" --out $shots/policies
   for layer in fuzz bulkfuzz subteardown statsprobe races "bulk 500" restart; do

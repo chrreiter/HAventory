@@ -294,7 +294,7 @@ describe('hv-organize-values: tags and categories', () => {
 
   it('says the items could not be read rather than that there was nothing to do', async () => {
     const { el, store, sr } = await mount({ items, kind: 'tag' });
-    store.listAllMatching = () => Promise.reject({});
+    store.list.listAllMatching = () => Promise.reject({});
     const row = all(sr, '[data-testid="value-row"]').find((r) => r.dataset.value === 'batery')!;
     (row.querySelector('[data-testid="value-merge"]') as HTMLButtonElement).click();
     await settle(el);

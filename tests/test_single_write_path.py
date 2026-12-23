@@ -21,7 +21,7 @@ PERSIST = {"async_persist_repo", "async_persist_immediate"}
 # Repository members that only read. A new public method is a write until listed.
 REPO_READS = {
     "last_load_report", "status_slugs", "list_statuses",
-    "count_items_with_status", "get_item", "item_ids", "iter_attachments",
+    "count_items_with_status", "get_item", "item_at_version", "item_ids", "iter_attachments",
     "find_attachment", "list_items", "low_stock_item_ids", "get_counts",
     "count_matching_by_location", "get_location_item_counts", "count_items_placed_in_areas",
     "get_distinct_field_values", "get_location", "iter_locations", "children_of",
@@ -29,15 +29,13 @@ REPO_READS = {
 }  # fmt: skip
 
 WS_MUTATORS = {
-    "ws_item_create", "ws_item_update", "ws_item_delete", "ws_item_adjust_quantity",
-    "ws_item_set_quantity", "ws_item_check_out", "ws_item_check_in", "ws_item_add_tags",
-    "ws_item_remove_tags", "ws_item_update_custom_fields", "ws_item_set_low_stock_threshold",
-    "ws_item_move", "ws_reminder_set", "ws_reminder_clear", "ws_reminder_bump",
-    "ws_item_attachment_add", "ws_item_attachment_remove", "ws_item_attachment_update",
-    "ws_item_attachment_reorder", "ws_items_bulk", "ws_location_create",
-    "ws_location_update", "ws_location_delete", "ws_location_move_subtree",
-    "ws_status_create", "ws_status_update", "ws_status_reorder", "ws_status_delete",
-    "ws_import_execute",
+    "item/create", "item/update", "item/delete", "item/adjust_quantity", "item/set_quantity",
+    "item/check_out", "item/check_in", "item/add_tags", "item/remove_tags",
+    "item/update_custom_fields", "item/set_low_stock_threshold", "item/move", "reminder/set",
+    "reminder/clear", "reminder/bump", "item/attachment/add", "item/attachment/remove",
+    "item/attachment/update", "item/attachment/reorder", "item/bulk", "location/create",
+    "location/update", "location/delete", "location/move_subtree", "status/create",
+    "status/update", "status/reorder", "status/delete", "import/execute",
 }  # fmt: skip
 
 
@@ -78,7 +76,10 @@ def _forbidden(reached: set[str]) -> set[str]:
 
 
 def _ws() -> dict[str, set[str]]:
-    return {(fn := inspect.unwrap(h)).__name__: _reached(fn, ws) for h in ws.HANDLERS}
+    return {
+        h._ws_command.removeprefix("haventory/"): _reached(inspect.unwrap(h), ws)  # type: ignore[attr-defined]
+        for h in ws.HANDLERS
+    }
 
 
 def _services() -> dict[str, set[str]]:
@@ -91,9 +92,8 @@ def test_repo_read_allowlist_names_real_attributes() -> None:
 
 
 def test_ws_handlers_unwrap_to_the_original_functions() -> None:
-    names = list(_ws())
-    assert len(names) == len(ws.HANDLERS)
-    assert all(n.startswith("ws_") for n in names), names
+    assert len(_ws()) == len(ws.HANDLERS)
+    assert {inspect.unwrap(h).__module__ for h in ws.HANDLERS} == {ws.__name__}
 
 
 def test_no_surface_bypasses_commit() -> None:
@@ -104,30 +104,16 @@ def test_no_surface_bypasses_commit() -> None:
 def test_mutating_commands_are_exactly_the_ones_that_commit() -> None:
     committing = {k for k, v in _ws().items() if v & COMMITS}
     assert committing == WS_MUTATORS
-    assert "commit_batch" in _ws()["ws_items_bulk"]
+    assert "commit_batch" in _ws()["item/bulk"]
 
 
 def test_every_command_is_declared_through_the_guard() -> None:
-    """A command decorated with `websocket_command` directly would skip `ws_guard`."""
+    """A command declared or registered anywhere but in `_command` would skip `ws_guard`."""
 
-    assert "ws_guard(op, context)(func)" in inspect.getsource(ws._command)
-    tree = ast.parse(inspect.getsource(ws))
-    decorators = {
-        node.name: node.decorator_list
-        for node in ast.walk(tree)
-        if isinstance(node, ast.AsyncFunctionDef)
-    }
-    unguarded = [
-        name
-        for name in _ws()
-        if not (
-            len(decorators[name]) == 1
-            and isinstance(call := decorators[name][0], ast.Call)
-            and isinstance(call.func, ast.Name)
-            and call.func.id == "_command"
-        )
-    ]
-    assert unguarded == []
+    assert "ws_guard(_command_op(command), context)(func)" in inspect.getsource(ws._command)
+    source = inspect.getsource(ws)
+    once = ("websocket_command(", "HANDLERS.append(", "async_register_command(")
+    assert {name: source.count(name) for name in once} == dict.fromkeys(once, 1)
 
 
 def test_every_service_commits() -> None:
@@ -136,17 +122,16 @@ def test_every_service_commits() -> None:
 
 
 def test_every_op_is_reached_by_a_surface() -> None:
-    literals: set[str] = set()
-    for module in (ws, services):
-        tree = ast.parse(inspect.getsource(module))
-        literals |= {
-            n.value
-            for n in ast.walk(tree)
-            if isinstance(n, ast.Constant) and isinstance(n.value, str)
-        }
-    if "commit_batch" in _ws()["ws_items_bulk"]:
-        literals |= set(ops.BULK_KINDS)
-    assert sorted(set(ops.OPS) - literals) == []
+    reached = {ws._command_op(command) for command, names in _ws().items() if "commit" in names}
+    reached |= {
+        n.value
+        for module in (ws, services)
+        for n in ast.walk(ast.parse(inspect.getsource(module)))
+        if isinstance(n, ast.Constant) and isinstance(n.value, str)
+    }
+    if "commit_batch" in _ws()["item/bulk"]:
+        reached |= set(ops.BULK_KINDS)
+    assert sorted(set(ops.OPS) - reached) == []
 
 
 def test_nothing_but_events_py_reaches_the_broadcaster() -> None:

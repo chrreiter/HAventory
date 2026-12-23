@@ -20,6 +20,7 @@ import type {
   LocationTreeNode,
 } from '../store/types';
 import './hv-chip-input';
+import './hv-editor-category';
 import './hv-location-tree';
 import './hv-item-search';
 
@@ -263,7 +264,9 @@ export class HVBulkBar extends LitElement {
     this._draft = '';
     if (!active) return;
     await this.updateComplete;
-    this.renderRoot.querySelector<HTMLElement>('.picker input, .picker hv-chip-input')?.focus();
+    this.renderRoot
+      .querySelector<HTMLElement>('.picker input, .picker hv-chip-input, .picker hv-editor-category')
+      ?.focus();
   }
 
   private readonly _emit = emitter<'hv-bulk-bar'>(this);
@@ -351,23 +354,21 @@ export class HVBulkBar extends LitElement {
       case 'set-category': {
         const setCategory = () => this._run({ action: 'set-category', category: this._draft.trim() || null });
         return html`<div class="picker" data-testid="bulk-picker" data-picker="set-category">
-          ${this._label('hv.bulk.setCategoryOn')}
+          <hv-editor-category
+            data-testid="bulk-category"
+            .label=${t('hv.bulk.setCategoryOn', { items: counted(this.selectedCount, 'item') })}
+            .placeholder=${t('hv.bulk.categoryPlaceholder')}
+            .value=${this._draft}
+            .suggestions=${(this.distinct?.categories ?? []).map((c) => c.value)}
+            @change=${(e: HvEvent<'hv-editor-category', 'change'>) => {
+              this._draft = e.detail.category ?? '';
+            }}
+            @keydown=${onEnter(() => {
+              // Blank clears the category everywhere, which takes the button.
+              if (this._draft.trim()) setCategory();
+            })}
+          ></hv-editor-category>
           <div class="row">
-            <input
-              class="hv-input"
-              data-testid="bulk-category"
-              list="hv-bulk-categories"
-              placeholder=${t('hv.bulk.categoryPlaceholder')}
-              .value=${this._draft}
-              @input=${this._onDraft}
-              @keydown=${onEnter(() => {
-                // Blank clears the category everywhere, which takes the button.
-                if (this._draft.trim()) setCategory();
-              })}
-            />
-            <datalist id="hv-bulk-categories">
-              ${(this.distinct?.categories ?? []).map((c) => html`<option value=${c.value}></option>`)}
-            </datalist>
             ${this._cancelPicker()}
             <button
               class="hv-pill"

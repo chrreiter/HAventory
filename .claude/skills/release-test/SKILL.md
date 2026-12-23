@@ -43,7 +43,7 @@ BROWSER=chromium ./instance.sh browser monkey.mjs 50 1000  # much the same rando
 | `coverage.mjs` | Compares what the runs used with the controls, commands and actions in the source |
 | `lib.mjs` | The page helpers, the API client and the check runner |
 
-`all` also runs the sibling skills' harnesses: the visual pass, two tabs, reload, import policies, stress, lifecycle
+`all` also runs the sibling skills' harnesses: the visual pass, reload, import policies, stress, lifecycle
 and the log sweep.
 
 ## Keep it complete

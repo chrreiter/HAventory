@@ -21,7 +21,7 @@ describe('hv-card-shell: list and footer', () => {
   it('hands the list scroll position to the store to page on', async () => {
     const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1' })] });
     const seen: number[] = [];
-    store.prefetchIfNeeded = async (ratio: number) => {
+    store.list.prefetchIfNeeded = async (ratio: number) => {
       seen.push(ratio);
     };
 
@@ -129,8 +129,8 @@ describe('hv-card-shell: list and footer', () => {
     expect(kind()).toBe('no-matches');
 
     hass.__failNext(2, new Error('socket closed'));
-    await store.refreshStats().catch(() => undefined);
-    await store.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
     await settle(el);
 
     expect(store.state.value.degraded.connectionLost).toBe(true);
@@ -140,8 +140,8 @@ describe('hv-card-shell: list and footer', () => {
   it('offers a retry from the connection-lost state', async () => {
     const { el, store, hass, sr } = await mountShell({ items: [] });
     hass.__failNext(2, new Error('socket closed'));
-    await store.refreshStats().catch(() => undefined);
-    await store.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
     await settle(el);
 
     const list = sr.querySelector('hv-list') as HTMLElement;

@@ -42,8 +42,7 @@ describe('Store', () => {
     expect(store.state.value.areasCache).toBeTruthy();
     expect(store.state.value.locationsFlatCache).toBeTruthy();
     expect(store.state.value.items.length).toBe(30);
-    expect(store.state.value.connected.items).toBe(true);
-    expect(store.state.value.connected.stats).toBe(true);
+    expect(store.state.value.connected).toBe(true);
   });
 
   it('shows the first page while another first read is still unanswered', async () => {
@@ -76,7 +75,7 @@ describe('Store', () => {
   it('creates item and updates state optimistically', async () => {
     const { store } = await mountStore({ items: [] });
 
-    await store.createItem({ name: 'New Item', quantity: 5 });
+    await store.list.createItem({ name: 'New Item', quantity: 5 });
     const created = store.state.value.items.find((i) => i.name === 'New Item');
     expect(created).toBeTruthy();
     expect(created?.quantity).toBe(5);
@@ -86,7 +85,7 @@ describe('Store', () => {
     const base = makeItem({ id: '1', name: 'Original', quantity: 10 });
     const { store } = await mountStore({ items: [base] });
 
-    await store.updateItem('1', { name: 'Updated', quantity: 20 });
+    await store.list.updateItem('1', { name: 'Updated', quantity: 20 });
     const updated = store.state.value.items.find((i) => i.id === '1');
     expect(updated?.name).toBe('Updated');
     expect(updated?.quantity).toBe(20);
@@ -96,17 +95,17 @@ describe('Store', () => {
     const base = makeItem({ id: '1', name: 'A' });
     const { hass, store } = await mountStore({ items: [base], conflictOnUpdate: true });
     // Trigger conflict
-    await store.updateItem('1', { name: 'A2' }).catch(() => undefined);
+    await store.list.updateItem('1', { name: 'A2' }).catch(() => undefined);
     const errs = store.state.value.errorQueue;
     expect(errs.length).toBe(1);
     expect(errs[0]?.code).toBe('conflict');
     expect(errs[0]?.itemId).toBe('1');
     expect(errs[0]?.changes?.name).toBe('A2');
     // View latest
-    await store.refreshItem('1');
+    await store.list.refreshItem('1');
     // Re-apply (disable conflict for retry)
     (hass as any).__setConflict(false);
-    await store.updateItem('1', { name: 'A2' });
+    await store.list.updateItem('1', { name: 'A2' });
     const after = store.state.value.items.find((i) => i.id === '1');
     expect(after?.name).toBe('A2');
   });
@@ -115,7 +114,7 @@ describe('Store', () => {
     const base = makeItem({ id: '1', name: 'Original', quantity: 1 });
     const { store } = await mountStore({ items: [base], conflictOnUpdate: true });
 
-    await store.updateItem('1', { name: 'Changed', quantity: 5 }).catch(() => undefined);
+    await store.list.updateItem('1', { name: 'Changed', quantity: 5 }).catch(() => undefined);
 
     const after = store.state.value.items.find((i) => i.id === '1');
     expect(after?.name).toBe('Original');
@@ -128,7 +127,7 @@ describe('Store', () => {
     const { store } = await mountStore({ items: [item] });
 
     expect(store.state.value.items.length).toBe(1);
-    await store.deleteItem('1');
+    await store.list.deleteItem('1');
     expect(store.state.value.items.length).toBe(0);
   });
 
@@ -137,7 +136,7 @@ describe('Store', () => {
     const { store } = await mountStore({ items: [item] });
 
     // The row shows the result before the call resolves.
-    const pending = store.adjustQuantity('1', 5);
+    const pending = store.list.adjustQuantity('1', 5);
     const optimistic = store.state.value.items.find((i) => i.id === '1');
     expect(optimistic?.quantity).toBe(15);
     await pending;
@@ -148,7 +147,7 @@ describe('Store', () => {
     const { store } = await mountStore({ items: [item] });
 
     // Check out optimistically
-    const checkOutPromise = store.checkOut('1', '2025-12-31', undefined, 'lent to Tom');
+    const checkOutPromise = store.list.checkOut('1', '2025-12-31', undefined, 'lent to Tom');
     const checkedOut = store.state.value.items.find((i) => i.id === '1');
     expect(checkedOut?.checked_out).toBe(true);
     expect(checkedOut?.due_date).toBe('2025-12-31');
@@ -158,7 +157,7 @@ describe('Store', () => {
     expect(store.state.value.items.find((i) => i.id === '1')?.checkout_note).toBe('lent to Tom');
 
     // Check in optimistically
-    const checkInPromise = store.markCheckedIn('1');
+    const checkInPromise = store.list.markCheckedIn('1');
     const checkedIn = store.state.value.items.find((i) => i.id === '1');
     expect(checkedIn?.checked_out).toBe(false);
     expect(checkedIn?.checkout_note).toBe(null);
@@ -177,14 +176,14 @@ describe('Store', () => {
       store.setFilters({ q: 'Alpha' });
       await flush(2);
       expect(store.state.value.items.map((i) => i.id)).toEqual(['a']);
-      expect(store.wasRemoved('b')).toBe(false);
+      expect(store.list.wasRemoved('b')).toBe(false);
     });
 
     it('reports a deleted row as removed', async () => {
       const { store } = await mountStore({ items: [makeItem({ id: 'a' })] });
 
-      await store.deleteItem('a', 1);
-      expect(store.wasRemoved('a')).toBe(true);
+      await store.list.deleteItem('a', 1);
+      expect(store.list.wasRemoved('a')).toBe(true);
     });
 
     it('forgets a delete that was rolled back', async () => {
@@ -195,9 +194,9 @@ describe('Store', () => {
         return passthrough<T>(msg);
       };
 
-      await store.deleteItem('a', 1);
+      await store.list.deleteItem('a', 1);
       expect(store.state.value.items.map((i) => i.id)).toEqual(['a']);
-      expect(store.wasRemoved('a')).toBe(false);
+      expect(store.list.wasRemoved('a')).toBe(false);
     });
   });
 
@@ -206,11 +205,11 @@ describe('Store', () => {
     const { store } = await mountStore({ items: [item], conflictOnUpdate: true });
 
     // Trigger an error
-    await store.updateItem('1', { name: 'New' }).catch(() => undefined);
+    await store.list.updateItem('1', { name: 'New' }).catch(() => undefined);
     expect(store.state.value.errorQueue.length).toBe(1);
 
     const errorId = defined(store.state.value.errorQueue[0], 'queued error').id;
-    store.dismissError(errorId);
+    store.errors.dismiss(errorId);
     expect(store.state.value.errorQueue.length).toBe(0);
   });
 
@@ -226,7 +225,7 @@ describe('Store', () => {
       };
     };
 
-    await store.updateItem('1', { name: 'New' }).catch(() => undefined);
+    await store.list.updateItem('1', { name: 'New' }).catch(() => undefined);
 
     expect(store.state.value.errorQueue[0]?.message).toBe(
       'Diesen Gegenstand gibt es nicht mehr. Vielleicht hat ihn jemand gelöscht.',
@@ -236,7 +235,7 @@ describe('Store', () => {
   it('createLocation calls WS and refreshes caches', async () => {
     const { store } = await mountStore({ items: [] });
 
-    const created = await store.createLocation('Test Location', null);
+    const created = await store.reference.createLocation('Test Location', null);
     expect(created).toBeTruthy();
     expect(created.name).toBe('Test Location');
     expect(store.state.value.locationsFlatCache).toBeTruthy();
@@ -247,20 +246,20 @@ describe('Store', () => {
   it('deleteLocation removes an empty location and refreshes caches', async () => {
     const { store } = await mountStore({ items: [] });
 
-    const created = await store.createLocation('Doomed', null);
+    const created = await store.reference.createLocation('Doomed', null);
     expect(store.state.value.locationsFlatCache?.some((l) => l.id === created.id)).toBe(true);
 
-    await store.deleteLocation(created.id);
+    await store.reference.deleteLocation(created.id);
     expect(store.state.value.locationsFlatCache?.some((l) => l.id === created.id)).toBe(false);
   });
 
   it('deleteLocation rejects with validation_error when the location is not empty', async () => {
     const { store } = await mountStore({ items: [] });
 
-    const parent = await store.createLocation('Parent', null);
-    await store.createLocation('Child', parent.id);
+    const parent = await store.reference.createLocation('Parent', null);
+    await store.reference.createLocation('Child', parent.id);
 
-    await expect(store.deleteLocation(parent.id)).rejects.toMatchObject({ code: 'validation_error' });
+    await expect(store.reference.deleteLocation(parent.id)).rejects.toMatchObject({ code: 'validation_error' });
     // Still present — nothing was deleted
     expect(store.state.value.locationsFlatCache?.some((l) => l.id === parent.id)).toBe(true);
   });
@@ -268,17 +267,17 @@ describe('Store', () => {
   it('deleteLocation rejects when items still reference the location', async () => {
     const { hass, store } = await mountStore({ items: [] });
 
-    const loc = await store.createLocation('Occupied', null);
+    const loc = await store.reference.createLocation('Occupied', null);
     hass.__setItems([makeItem({ id: 'i1', name: 'Blocker', location_id: loc.id })]);
 
-    await expect(store.deleteLocation(loc.id)).rejects.toMatchObject({ code: 'validation_error' });
+    await expect(store.reference.deleteLocation(loc.id)).rejects.toMatchObject({ code: 'validation_error' });
   });
 
   it('moveLocationSubtree reparents and refreshes locations and items', async () => {
     const { store } = await mountStore({ items: [makeItem({ id: 'i1', name: 'Inside' })] });
 
-    const src = await store.createLocation('Source', null);
-    const dst = await store.createLocation('Dest', null);
+    const src = await store.reference.createLocation('Source', null);
+    const dst = await store.reference.createLocation('Dest', null);
 
     const moved = await store.moveLocationSubtree(src.id, dst.id);
     expect(moved.parent_id).toBe(dst.id);
@@ -296,7 +295,7 @@ describe('Store', () => {
     });
     const { store } = await mountStore({ items: [item] });
 
-    await store.bumpReminder('1', item.version);
+    await store.list.bumpReminder('1', item.version);
 
     const bumped = store.state.value.items.find((i) => i.id === '1');
     expect(bumped?.reminder_date).toBe('2026-09-07');
@@ -308,7 +307,7 @@ describe('Store', () => {
     const item = makeItem({ id: '1', reminder_date: '2026-08-31', reminder_interval: null });
     const { store } = await mountStore({ items: [item] });
 
-    await store.bumpReminder('1', item.version);
+    await store.list.bumpReminder('1', item.version);
 
     expect(store.state.value.errorQueue.length).toBeGreaterThan(0);
     expect(store.state.value.items.find((i) => i.id === '1')?.reminder_date).toBe('2026-08-31');
@@ -324,24 +323,24 @@ describe('Store: selection', () => {
   it('toggles, replaces and clears', async () => {
     const { store } = await mountStore({ items });
 
-    store.toggleSelected('1');
-    store.toggleSelected('2');
+    store.list.toggleSelected('1');
+    store.list.toggleSelected('2');
     expect([...store.state.value.selection].sort()).toEqual(['1', '2']);
 
-    store.toggleSelected('1');
+    store.list.toggleSelected('1');
     expect([...store.state.value.selection]).toEqual(['2']);
 
-    store.setSelected(['3']);
+    store.list.setSelected(['3']);
     expect([...store.state.value.selection]).toEqual(['3']);
 
-    store.clearSelection();
+    store.list.clearSelection();
     expect(store.state.value.selection.size).toBe(0);
   });
 
   it('publishes a new Set so subscribers see the change', async () => {
     const { store } = await mountStore({ items });
     const before = store.state.value.selection;
-    store.toggleSelected('1');
+    store.list.toggleSelected('1');
     expect(store.state.value.selection).not.toBe(before);
   });
 
@@ -349,12 +348,12 @@ describe('Store: selection', () => {
     const many = Array.from({ length: 160 }, (_, i) => makeItem({ id: `i${i}` }));
     const { hass, store } = await mountStore({ items: many });
 
-    store.selectAllLoaded();
+    store.list.selectAllLoaded();
     expect(store.state.value.selection.size).toBe(50);
     expect(store.state.value.total).toBe(160);
 
     const listsBefore = callCount(hass, 'haventory/item/list');
-    await store.loadAllThenSelectAll();
+    await store.list.loadAllThenSelectAll();
     expect(store.state.value.selection.size).toBe(160);
     expect(store.state.value.cursor).toBeNull();
     expect(callCount(hass, 'haventory/item/list') - listsBefore).toBe(1);
@@ -374,8 +373,8 @@ describe('Store: selection', () => {
     };
 
     const listsBefore = callCount(hass, 'haventory/item/list');
-    const selecting = store.loadAllThenSelectAll();
-    const prefetch = store.prefetchIfNeeded(0.9);
+    const selecting = store.list.loadAllThenSelectAll();
+    const prefetch = store.list.prefetchIfNeeded(0.9);
     release();
     await Promise.all([selecting, prefetch]);
 
@@ -400,8 +399,8 @@ describe('Store: selection', () => {
       return origCallWS<T>(msg);
     };
 
-    store.selectAllLoaded();
-    const selecting = store.loadAllThenSelectAll();
+    store.list.selectAllLoaded();
+    const selecting = store.list.loadAllThenSelectAll();
     store.setFilters(patch);
     release();
     await selecting;
@@ -414,10 +413,10 @@ describe('Store: selection', () => {
   it('a failed load-all leaves the selection as the user made it', async () => {
     const many = Array.from({ length: 160 }, (_, i) => makeItem({ id: `i${i}` }));
     const { hass, store } = await mountStore({ items: many });
-    store.toggleSelected('i3');
+    store.list.toggleSelected('i3');
 
     hass.__failNext(1, { code: 'validation_error', message: 'refused' });
-    await store.loadAllThenSelectAll();
+    await store.list.loadAllThenSelectAll();
 
     expect([...store.state.value.selection]).toEqual(['i3']);
     expect(store.state.value.cursor).not.toBeNull();
@@ -426,7 +425,7 @@ describe('Store: selection', () => {
 
   it('drops the selection when the filter changes', async () => {
     const { store } = await mountStore({ items });
-    store.selectAllLoaded();
+    store.list.selectAllLoaded();
     expect(store.state.value.selection.size).toBe(3);
 
     store.setFilters({ q: 'nothing' });
@@ -479,7 +478,7 @@ describe('Store: bulk operations', () => {
   it('chunks the work and reports determinate progress', async () => {
     const many = Array.from({ length: 60 }, (_, i) => makeItem({ id: `i${i}`, quantity: 1 }));
     const { hass, store } = await mountStore({ items: many });
-    await store.loadAll();
+    await store.list.loadAll();
 
     const progress: [number, number][] = [];
     await store.bulkExecute(
@@ -506,7 +505,7 @@ describe('Store: bulk operations', () => {
   it('stops between chunks when cancelled, keeping what already ran', async () => {
     const many = Array.from({ length: 60 }, (_, i) => makeItem({ id: `i${i}`, quantity: 1 }));
     const { store } = await mountStore({ items: many });
-    await store.loadAll();
+    await store.list.loadAll();
 
     let chunks = 0;
     const outcome = await store.bulkExecute(
@@ -754,11 +753,11 @@ describe('Store: items off the list', () => {
     const { store } = await mountStore({ items: [makeItem({ id: 'here', location_id: 'garage' }), away] });
     store.setFilters({ locationIds: ['garage'] });
     await vi.waitFor(() => expect(store.state.value.items.map((i) => i.id)).toEqual(['here']));
-    expect(store.itemById('away')).toBe(undefined);
+    expect(store.list.find('away')).toBe(undefined);
 
     const peeked = await store.peekItem('away');
     expect(peeked?.name).toBe('Vacuum bags');
-    expect(store.itemById('away')?.id).toBe('away');
+    expect(store.list.find('away')?.id).toBe('away');
     expect(store.state.value.items.some((i) => i.id === 'away')).toBe(false);
   });
 
@@ -774,14 +773,14 @@ describe('Store: part of a quantity', () => {
     const item = () => store.state.value.items[0]!;
     const amounts = () => item().checkouts.map((c) => c.quantity);
 
-    const first = store.checkOut('1', '2026-05-01', undefined, undefined, 1);
+    const first = store.list.checkOut('1', '2026-05-01', undefined, undefined, 1);
     expect(amounts()).toEqual([1]);
     expect(item().checked_out).toBe(true);
     await first;
-    await store.checkOut('1', '2026-06-01', undefined, undefined, 2);
+    await store.list.checkOut('1', '2026-06-01', undefined, undefined, 2);
     expect(amounts()).toEqual([1, 2]);
 
-    const back = store.markCheckedIn('1', undefined, item().checkouts[0]!.id);
+    const back = store.list.markCheckedIn('1', undefined, item().checkouts[0]!.id);
     expect(amounts()).toEqual([2]);
     expect(item().due_date).toBe('2026-06-01');
     await back;

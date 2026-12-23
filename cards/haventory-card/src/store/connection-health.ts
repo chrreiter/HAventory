@@ -1,6 +1,6 @@
 import { errorCode, TRANSPORT_ERROR_CODE } from './error-queue';
 import { Coalesced } from './scheduling';
-import { Slice } from './slice';
+import { patched, Slice } from './slice';
 import type { DegradedState, StoreState, Unsubscribe } from './types';
 import type { WSClient } from './ws';
 
@@ -32,7 +32,7 @@ export type ConnectionSlice = Pick<StoreState, 'connected' | 'degraded'>;
  */
 export class ConnectionHealth {
   readonly slice = new Slice<ConnectionSlice>({
-    connected: { items: false, stats: false },
+    connected: false,
     degraded: { ...NO_DEGRADATION },
   });
   private consecutiveTransportFailures = 0;
@@ -81,16 +81,13 @@ export class ConnectionHealth {
   }
 
   setDegraded(patch: Partial<DegradedState>) {
-    const cur = this.slice.value.degraded;
-    // A no-op patch publishes nothing: every subscriber re-renders on notify.
-    const keys = Object.keys(patch) as (keyof DegradedState)[];
-    if (keys.every((key) => cur[key] === patch[key])) return;
-    this.slice.set({ degraded: { ...cur, ...patch } });
+    const degraded = patched(this.slice.value.degraded, patch);
+    if (degraded) this.slice.set({ degraded });
   }
 
-  /** Whether the live subscriptions are open; the items and stats flags move together. */
-  setConnected(live: boolean) {
-    this.slice.set({ connected: { items: live, stats: live } });
+  /** Whether the live subscriptions are open. */
+  setConnected(connected: boolean) {
+    this.slice.set({ connected });
   }
 
   private noteSuccess() {

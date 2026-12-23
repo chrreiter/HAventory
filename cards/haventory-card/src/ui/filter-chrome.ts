@@ -156,7 +156,7 @@ export class FilterSurface {
       STAGED_PRICE_MS,
       () =>
         void this.getStore()
-          ?.countMatching(staged)
+          ?.list.countMatching(staged)
           .then((count) => this.ui.set({ count })),
     );
   }

@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { includesText, sameText } from '../utils/text';
 import { LitElement, css, html } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { editorFields } from '../ui/editor-fields';
@@ -16,8 +16,8 @@ const CATEGORY_LIST_ID = 'editor-category-list';
 const CATEGORY_LABEL_ID = 'editor-category-label';
 
 /**
- * The editor's category field: free text with a listbox of existing categories. Owns open state and the cursor;
- * the value comes back as `.value` after `change`.
+ * The category field of the editor and the bulk bar: free text with a listbox of existing categories. Owns open
+ * state and the cursor; the value comes back as `.value` after `change`.
  *
  * The label lives here because `<label for>` cannot cross shadow roots.
  */
@@ -36,8 +36,8 @@ export class HVEditorCategory extends LitElement {
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        width: 28px;
-        height: 28px;
+        width: var(--hv-tap-min, 28px);
+        height: var(--hv-tap-min, 28px);
         border: none;
         border-radius: 50%;
         background: none;
@@ -62,6 +62,9 @@ export class HVEditorCategory extends LitElement {
   @property({ type: String }) value = '';
   /** The categories already in use, offered in the list. */
   @property({ attribute: false }) suggestions: string[] = [];
+  /** The field's label and placeholder, where the host asks for more than the item's category. */
+  @property({ type: String }) label = '';
+  @property({ type: String }) placeholder = '';
   @property({ type: Boolean, reflect: true }) mobile = false;
 
   @state() private _open = false;
@@ -70,8 +73,14 @@ export class HVEditorCategory extends LitElement {
   /** Keyboard cursor into the visible options; -1 = nothing active. */
   @state() private _index = -1;
 
+  @query('input') private _input!: HTMLInputElement | null;
+
   private readonly _emit = emitter<'hv-editor-category'>(this);
   private readonly _left = new AfterPress(this, () => this.close());
+
+  override focus(): void {
+    this._input?.focus();
+  }
 
   /** Whether the list is showing, for the editor deciding what Escape takes back. */
   get open(): boolean {
@@ -152,7 +161,9 @@ export class HVEditorCategory extends LitElement {
     const typed = this.value.trim();
     const options = this._options;
     return html`
-      <label class="hv-label" id=${CATEGORY_LABEL_ID} for="editor-category">${t('hv.field.category')}</label>
+      <label class="hv-label" id=${CATEGORY_LABEL_ID} for="editor-category"
+        >${this.label || t('hv.field.category')}</label
+      >
       <div class="hv-select">
         <input
           id="editor-category"
@@ -161,7 +172,7 @@ export class HVEditorCategory extends LitElement {
           role="combobox"
           aria-labelledby=${CATEGORY_LABEL_ID}
           autocomplete="off"
-          placeholder=${t('hv.editor.categoryPlaceholder')}
+          placeholder=${this.placeholder || t('hv.editor.categoryPlaceholder')}
           aria-autocomplete="list"
           aria-expanded=${String(this._open)}
           aria-controls=${CATEGORY_LIST_ID}

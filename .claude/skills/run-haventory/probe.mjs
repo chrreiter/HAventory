@@ -21,7 +21,6 @@
 // --mobile is the iPhone 15 descriptor (HA's narrow layout).
 //
 // Reads HA_BASE_URL / HA_TOKEN from the environment or the repo-root .env.
-// [Windows/Git Bash] prefix with MSYS_NO_PATHCONV=1 when passing `--path /haventory`.
 
 import { fileURLToPath } from "node:url";
 import path from "node:path";

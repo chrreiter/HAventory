@@ -675,7 +675,7 @@ describe('hv-full-view: editing', () => {
         await settle(el);
       }
 
-      if (from === 'this view') await store.deleteItem('1', 1);
+      if (from === 'this view') await store.list.deleteItem('1', 1);
       else hass.__deleteElsewhere('1');
       await settle(el);
 
@@ -715,7 +715,7 @@ describe('hv-full-view: editing', () => {
     await openFirstEdit(el, sr);
     expect(q(sr, '[data-testid="full-editor"]')).toBeTruthy();
 
-    await store.deleteItem('2', 1);
+    await store.list.deleteItem('2', 1);
     await settle(el);
 
     expect(q(sr, '[data-testid="full-editor"]')).toBeTruthy();
@@ -1306,8 +1306,8 @@ describe('hv-full-view: failures are visible here too', () => {
     el.addEventListener('menu-action', (e) => actions.push((e as CustomEvent).detail.id));
 
     hass.__failNext(2, new Error('socket closed'));
-    await store.refreshStats().catch(() => undefined);
-    await store.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
     await settle(el);
 
     expect(banner(sr, 'degraded-offline')).toBeTruthy();
@@ -1319,7 +1319,7 @@ describe('hv-full-view: failures are visible here too', () => {
 
   it('carries the error queue with its conflict actions', async () => {
     const { el, store, hass, sr } = await mount({ items: [makeItem({ id: '1', name: 'A' })] });
-    store['pushError'](
+    store.errors.push(
       { code: 'conflict', message: 'version conflict' },
       { itemId: '1', changes: { name: 'B' } },
     );
@@ -1404,7 +1404,7 @@ describe('hv-full-view: failures are visible here too', () => {
 
   it('dismisses a plain error, which carries no conflict actions', async () => {
     const { el, store, sr } = await mount({ items: [] });
-    store['pushError']({ code: 'storage_error', message: 'disk full' });
+    store.errors.push({ code: 'storage_error', message: 'disk full' });
     await settle(el);
 
     expect(banner(sr, 'banner-view-latest')).toBe(null);
@@ -1417,7 +1417,7 @@ describe('hv-full-view: failures are visible here too', () => {
   // the only place its banners can come from.
   it('renders them in the embedded variant the panel uses', async () => {
     const { el, store, sr } = await mount({ items: [], embedded: true });
-    store['pushError']({ code: 'storage_error', message: 'disk full' });
+    store.errors.push({ code: 'storage_error', message: 'disk full' });
     await settle(el);
 
     expect(banner(sr, 'banner-entry')?.shadowRoot?.textContent).toContain('disk full');
@@ -1732,7 +1732,7 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
       expect(sheet(sr)?.open).toBe(true);
 
       const item = defined(store.state.value.items[0], 'first item');
-      if (from === 'this view') await store.deleteItem(item.id, item.version);
+      if (from === 'this view') await store.list.deleteItem(item.id, item.version);
       else hass.__deleteElsewhere(item.id);
       await settle(el);
 

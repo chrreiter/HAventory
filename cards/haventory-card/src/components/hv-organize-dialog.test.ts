@@ -168,7 +168,7 @@ describe('hv-organize-dialog: shell', () => {
   it('drops a failed save off the screen when the dialog is reopened', async () => {
     const locations = [loc('garage', 'Garage', null, 'area-garage'), loc('shelf-a', 'Shelf A', 'garage')];
     const { el, store, sr } = await mount({ locations });
-    store.updateLocation = () => Promise.reject(new Error('Location is busy'));
+    store.reference.updateLocation = () => Promise.reject(new Error('Location is busy'));
 
     const tab = () => q(sr, 'hv-organize-locations') as HTMLElement;
     const tabRoot = () => tab().shadowRoot as ShadowRoot;

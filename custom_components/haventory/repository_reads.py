@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
 
-from .exceptions import NotFoundError
+from .exceptions import ConflictError, NotFoundError
 from .inventory_index import InventoryIndex
 from .models import DEFAULT_ITEM_STATUS, AttachmentMeta, Item, Location, StatusDefinition
 from .pagination import PageResult, paginate
@@ -60,6 +60,18 @@ class RepositoryReads:
         if item is None:
             raise NotFoundError("item not found", key="item_not_found")
         return item
+
+    def item_at_version(self, item_id: str | uuid.UUID, expected_version: int | None) -> Item:
+        """The stored item, refused when ``expected_version`` names another."""
+
+        current = self.get_item(item_id)
+        if expected_version is not None and current.version != expected_version:
+            raise ConflictError(
+                f"version conflict: expected {expected_version}, actual {current.version}",
+                key="version_conflict",
+                placeholders={"expected": expected_version, "actual": current.version},
+            )
+        return current
 
     def iter_items(self) -> Iterator[Item]:
         """Every item, in no particular order, for a reader that orders its own output."""

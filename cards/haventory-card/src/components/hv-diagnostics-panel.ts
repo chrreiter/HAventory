@@ -148,7 +148,8 @@ export class HVDiagnosticsPanel extends LitElement {
   @property({ attribute: false }) counts: StatsCounts | null = null;
   @property({ attribute: false }) version: VersionInfo | null = null;
   @property({ attribute: false }) degraded: DegradedState | null = null;
-  @property({ attribute: false }) connected: { items: boolean; stats: boolean } | null = null;
+  /** The live subscriptions are open. */
+  @property({ type: Boolean }) connected = false;
   @property({ type: Number }) loadedItems = 0;
   /** ISO timestamp of the last successful refresh, for "since last refresh". */
   @property({ type: String }) lastRefresh: string | null = null;
@@ -173,13 +174,13 @@ export class HVDiagnosticsPanel extends LitElement {
       `integration ${this.version?.integration_version ?? 'unknown'} · schema ${this.version?.schema_version ?? '?'}`,
       `counts: ${JSON.stringify(this.counts ?? {})}`,
       `degraded: ${JSON.stringify(this.degraded ?? {})}`,
-      `subscriptions: items=${this.connected?.items ?? false} stats=${this.connected?.stats ?? false}`,
+      `live updates: ${this.connected ? 'on' : 'off'}`,
     ].join('\n');
   }
 
   override render() {
     if (!this.open) return null;
-    const live = !!this.connected?.items && !this.degraded?.connectionLost;
+    const live = this.connected && !this.degraded?.connectionLost;
 
     return this._modal.render(
       {

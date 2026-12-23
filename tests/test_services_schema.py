@@ -22,7 +22,7 @@ from custom_components.haventory.services import (
     SCHEMA_LOCATION_DELETE,
     SCHEMA_LOCATION_UPDATE,
 )
-from custom_components.haventory.ws import ws_item_create, ws_item_update
+from custom_components.haventory.ws import HANDLERS
 
 
 def test_item_create_schema_defaults_and_required() -> None:
@@ -117,24 +117,25 @@ def test_location_schemas_required_and_optional() -> None:
 
 
 @pytest.mark.parametrize(
-    ("payload_type", "service_schema", "ws_handler", "addressing"),
+    ("payload_type", "service_schema", "command", "addressing"),
     [
-        pytest.param(ItemCreate, SCHEMA_ITEM_CREATE, ws_item_create, set(), id="create"),
+        pytest.param(ItemCreate, SCHEMA_ITEM_CREATE, "haventory/item/create", set(), id="create"),
         pytest.param(
             ItemUpdate,
             SCHEMA_ITEM_UPDATE,
-            ws_item_update,
+            "haventory/item/update",
             {"item_id", "expected_version"},
             id="update",
         ),
     ],
 )
 def test_both_surfaces_take_every_item_write_field(
-    payload_type: type, service_schema: vol.Schema, ws_handler: object, addressing: set[str]
+    payload_type: type, service_schema: vol.Schema, command: str, addressing: set[str]
 ) -> None:
     # The two schemas are written out apart, with different validators, so a
     # field added to the payload type and to one surface only would go unnoticed.
     fields = set(get_type_hints(payload_type)) | addressing
     assert {str(key) for key in service_schema.schema} == fields
-    ws_keys = {str(key) for key in ws_handler._ws_schema.schema} - {"id", "type"}  # type: ignore[attr-defined]
+    schema = next(h._ws_schema for h in HANDLERS if h._ws_command == command)  # type: ignore[attr-defined]
+    ws_keys = {str(key) for key in schema.schema} - {"id", "type"}
     assert ws_keys == fields

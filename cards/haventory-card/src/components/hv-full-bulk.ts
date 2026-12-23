@@ -163,7 +163,7 @@ export class HVFullBulk extends LitElement {
     const { failed } = outcome;
     this._bulkResult = { label: batch.label, succeeded: Math.max(0, ran - failed.length), failed };
     // Narrow the selection to what still needs attention.
-    this.store?.setSelected(outcome.failed.map((f) => f.itemId).filter((id): id is string => !!id));
+    this.store?.list.setSelected(outcome.failed.map((f) => f.itemId).filter((id): id is string => !!id));
   }
 
   /** How many selected items hold others, so the delete asks what becomes of them. */

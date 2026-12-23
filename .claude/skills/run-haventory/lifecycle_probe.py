@@ -61,9 +61,6 @@ def sh(script: str, stdin: bytes | None = None) -> str:
     """Run a shell snippet in the container and return stdout; payloads go over stdin
     (command-line length limits).
     """
-    # MSYS_NO_PATHCONV keeps Git Bash from rewriting the /config paths below into
-    # Windows paths before docker ever sees them.
-    env = {**os.environ, "MSYS_NO_PATHCONV": "1"}
     cmd = [
         "docker",
         "exec",
@@ -73,7 +70,7 @@ def sh(script: str, stdin: bytes | None = None) -> str:
         "-lc",
         script,
     ]
-    proc = subprocess.run(cmd, input=stdin, capture_output=True, env=env, check=False)
+    proc = subprocess.run(cmd, input=stdin, capture_output=True, check=False)
     if proc.returncode != 0:
         err = proc.stderr.decode("utf-8", "replace").strip()
         out = proc.stdout.decode("utf-8", "replace").strip()

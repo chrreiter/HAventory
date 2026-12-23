@@ -118,9 +118,9 @@ The calendar entity's `unique_id` never changes, since automations name the enti
 
 ### Changing the WebSocket API
 
-1. Add the command in `ws.py`: its schema, its handler under `@ws_guard`, and its entry in
-   `HANDLERS`. A write goes in `ops.py`. A service also needs `services.py`, `services.yaml`,
-   `strings.json` and every `translations/<tag>.json`.
+1. Add the command in `ws.py`: a write to the table `_WRITES`, with its op of the same name in
+   `ops.py`; anything else as a handler under `@_command`. A service also needs `services.py`,
+   `services.yaml`, `strings.json` and every `translations/<tag>.json`.
 2. Update [`backend_api_contract.md`](backend_api_contract.md) and
    [`data_shapes.md`](data_shapes.md) in the same pull request. `tests/test_docs_contract.py`
    checks the lists that name code.

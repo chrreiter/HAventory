@@ -214,8 +214,8 @@ describe('hv-card-shell: diagnostics and import', () => {
     ).not.toContain('offline');
 
     hass.__failNext(2, new Error('socket closed'));
-    await store.refreshStats().catch(() => undefined);
-    await store.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
     await settle(el);
     menu = await openMenu(el, sr);
     expect((menu.shadowRoot?.querySelector('[data-id="diagnostics"]') as HTMLElement).textContent).toContain(
