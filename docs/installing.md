@@ -126,7 +126,8 @@ Safari, in the iOS companion app, and in Chrome on Android.
 view's ⋮ menu:
 
 - **Export backup** downloads every item, location and status as
-  `haventory-export-<time>.json`.
+  `haventory-export-<time>.json`. The Android companion app puts the file in Downloads under
+  a name of its own.
 - **Export current view** downloads only the items the current filter shows, with the
   locations they sit in.
 

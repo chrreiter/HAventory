@@ -385,6 +385,9 @@ export class HostSurfaces {
   }
 }
 
+/** How long a download's address stays readable. */
+const DOWNLOAD_URL_MS = 60_000;
+
 function triggerDownload(filename: string, text: string): void {
   const blob = new Blob([text], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -395,5 +398,6 @@ function triggerDownload(filename: string, text: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Home Assistant's Android app fetches the address itself, some time after the click.
+  setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_MS);
 }
