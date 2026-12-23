@@ -23,7 +23,7 @@ import { formatDate } from './ui/relative-time';
 import type { Store } from './store/store';
 import type { CreateLocation, ErrorEntry, Item, ItemUpdate, StoreState } from './store/types';
 import type { HVBanner } from './components/hv-banner';
-import type { HVDetailSheet } from './components/hv-detail-sheet';
+import type { EditorActions, HVDetailSheet } from './components/hv-detail-sheet';
 import type { HVItemEditor } from './components/hv-item-editor';
 import type { CheckinDetail, HvEvent, MarkDoneDetail, RowEventDetail } from './events';
 import './components/hv-banner';
@@ -454,9 +454,7 @@ export class ItemWorkspace implements ReactiveController {
     return store.reference.createLocation(name, parentId, parentId === null ? areaId : null);
   };
 
-  readonly onEditorSave = async (
-    e: HvEvent<'hv-item-editor', 'save'> | HvEvent<'hv-detail-sheet', 'save'>,
-  ): Promise<void> => {
+  readonly onEditorSave = async (e: HvEvent<'hv-item-editor', 'save'>): Promise<void> => {
     // Ctrl+Enter reaches here while a save runs; a second create would make a second item.
     if (this.editorBusy) return;
     const detail = e.detail;
@@ -592,17 +590,19 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /**
-   * The edit form; `noHeader` for the phone add sheet. Keyed by item id and `showLatest` count (or, for a
-   * create, its location), so each change is a new form. `banners` puts conflicts about its item beside Save.
+   * The form for `item`, or the create form for null: the same in a row, the add sheet and the read sheet. Keyed by
+   * item id and `showLatest` count (or, for a create, its location), so each change is a new form.
    */
-  renderEditor(opts: SurfaceOptions & { noHeader?: boolean; banners?: BannerHooks }): unknown {
+  private form(
+    item: Item | null,
+    opts: SurfaceOptions & { noHeader?: boolean },
+    on: EditorActions,
+    conflictBanners: unknown = null,
+  ): unknown {
     const st = this.st;
-    const item = this.editorItem;
     const newLocationId = item ? null : this.ui.value.newLocationId;
     const newAreaId = item ? null : this.ui.value.newAreaId;
     const newContainer = item ? null : this.ui.value.newContainer;
-    const { banners } = opts;
-    const conflicts = this.conflictsOn(item?.id ?? null);
     return keyed(
       item
         ? `${item.id}:${this.formGeneration(item.id)}`
@@ -630,22 +630,36 @@ export class ItemWorkspace implements ReactiveController {
       ?mobile=${opts.mobile}
       ?soleView=${!opts.mobile}
       .busy=${this.editorBusy}
-      .errorMessage=${conflicts.length ? null : this.editorError}
+      .errorMessage=${this.conflictsOn(item?.id ?? null).length ? null : this.editorError}
       @save=${this.onEditorSave}
-      @delete-item=${(e: HvEvent<'hv-item-editor', 'delete-item'>) => this.hooks.requestDelete(e.detail)}
+      @delete-item=${on.deleteItem}
       @open-related=${(e: HvEvent<'hv-item-editor', 'open-related'>) => void this.openRelated(e.detail.itemId)}
       @put-inside=${(e: HvEvent<'hv-item-editor', 'put-inside'>) => this.onPutInside(e.detail.itemId, e.detail.other)}
       @add-inside=${(e: HvEvent<'hv-item-editor', 'add-inside'>) => this.startCreateInside(e.detail.itemId)}
-      @cancel=${() => this.setEditing(null)}
+      @cancel=${on.cancel}
     >
-      ${
-        banners && conflicts.length
-          ? html`<div slot="conflicts" data-testid="editor-conflicts">
+      ${conflictBanners}
+    </hv-item-editor>`,
+    );
+  }
+
+  /** The edit form; `noHeader` for the phone add sheet. `banners` puts conflicts about its item beside Save. */
+  renderEditor(opts: SurfaceOptions & { noHeader?: boolean; banners?: BannerHooks }): unknown {
+    const item = this.editorItem;
+    const { banners } = opts;
+    const conflicts = this.conflictsOn(item?.id ?? null);
+    return this.form(
+      item,
+      opts,
+      {
+        cancel: () => this.setEditing(null),
+        deleteItem: (e) => this.hooks.requestDelete(e.detail),
+      },
+      banners && conflicts.length
+        ? html`<div slot="conflicts" data-testid="editor-conflicts">
             ${conflicts.map((e) => renderErrorBanner(e, banners))}
           </div>`
-          : null
-      }
-    </hv-item-editor>`,
+        : null,
     );
   }
 
@@ -731,6 +745,7 @@ export class ItemWorkspace implements ReactiveController {
     const { detailItemId } = this.ui.value;
     const done = this.ui.value.done?.itemId === detailItemId ? this.ui.value.done : null;
     if (detailItemId === null && !this.hooks.drawsSheet()) return null;
+    const item = detailItemId ? (this.itemById(detailItemId) ?? null) : null;
     const conflicts = this.conflictsOn(this.sheetItemId);
     return html`<hv-detail-sheet
       ${ref(this.sheet)}
@@ -738,24 +753,16 @@ export class ItemWorkspace implements ReactiveController {
       data-testid=${opts.testid}
       .areas=${st?.areasCache ?? AREAS_NOT_LOADED}
       .media=${this.media}
-      .mediaConfig=${st?.mediaConfig ?? null}
       .relations=${this.relations}
       .backTo=${this.ui.value.detailBack}
       .markedDone=${done}
       ?open=${detailItemId !== null}
-      .item=${detailItemId ? (this.itemById(detailItemId) ?? null) : null}
-      .locations=${st?.locationsFlatCache ?? null}
-      .locationTree=${st?.locationTreeCache ?? []}
-      .areaItemCounts=${st?.areaItemCountsCache ?? []}
-      .categorySuggestions=${(st?.distinctValuesCache?.categories ?? []).map((c) => c.value)}
-      .tagSuggestions=${(st?.distinctValuesCache?.tags ?? []).map((tag) => tag.value)}
-      .customFieldKeys=${st?.distinctValuesCache?.custom_field_keys ?? []}
-      .createLocation=${this.createLocationForEditor}
+      .item=${item}
+      .editorTemplate=${(on: EditorActions) =>
+        this.form(item, { testid: 'sheet-editor', mobile: true, noHeader: true }, on)}
       .confirmDiscard=${this.hooks.confirmDiscard()}
       .busy=${this.editorBusy}
       .errorMessage=${this.editorError}
-      ?conflictShown=${conflicts.length > 0}
-      .formGeneration=${detailItemId ? this.formGeneration(detailItemId) : 0}
       @cancel=${() => this.closeDetail()}
       @increment=${(e: HvEvent<'hv-detail-sheet', 'increment'>) => this.onRowEvent('increment', e.detail)}
       @decrement=${(e: HvEvent<'hv-detail-sheet', 'decrement'>) => this.onRowEvent('decrement', e.detail)}
@@ -764,7 +771,6 @@ export class ItemWorkspace implements ReactiveController {
       @request-delete=${(e: HvEvent<'hv-detail-sheet', 'request-delete'>) => this.onRowEvent('request-delete', e.detail)}
       @check-out-confirmed=${(e: HvEvent<'hv-detail-sheet', 'check-out-confirmed'>) => this.onCheckOut(e)}
       @set-due-date=${(e: HvEvent<'hv-detail-sheet', 'set-due-date'>) => this.onSetDueDate(e)}
-      @save=${this.onEditorSave}
       @open-related=${(e: HvEvent<'hv-detail-sheet', 'open-related'>) => void this.openRelated(e.detail.itemId)}
       @back=${() => this.backFromRelated()}
       @link=${(e: HvEvent<'hv-detail-sheet', 'link'>) => this.onLink(e.detail.itemId, e.detail.other)}

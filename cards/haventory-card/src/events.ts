@@ -150,8 +150,6 @@ export interface HvEventMap {
     'mark-done': MarkDoneDetail;
     'check-out-confirmed': SheetCheckoutDetail;
     'set-due-date': DueDateDetail;
-    /** From the form inside the sheet. */
-    save: SaveDetail;
     cancel: None;
     /** A linked item, a container or an item inside, to show in the sheet's place. */
     'open-related': { itemId: string };

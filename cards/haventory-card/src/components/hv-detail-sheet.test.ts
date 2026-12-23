@@ -1,4 +1,6 @@
+import { html } from 'lit';
 import './hv-detail-sheet';
+import './hv-item-editor';
 import { setLanguage } from '../i18n';
 import {
   all,
@@ -17,9 +19,22 @@ import {
 import type { ClipboardStub } from '../test.utils';
 import { MEDIA_NAME_TOKEN_PARAM, attachmentNameToken } from '../ui/media';
 import { toIsoDate } from '../ui/relative-time';
-import type { HVDetailSheet } from './hv-detail-sheet';
+import type { EditorActions, HVDetailSheet } from './hv-detail-sheet';
 import type { HVBottomSheet } from './hv-bottom-sheet';
 import type { Item } from '../store/types';
+
+/** The form as a host draws it into the sheet. */
+const editorIn = (el: HVDetailSheet, on: EditorActions) => html`<hv-item-editor
+  data-testid="sheet-editor"
+  mobile
+  noHeader
+  .item=${el.item}
+  .confirmDiscard=${el.confirmDiscard}
+  .busy=${el.busy}
+  .errorMessage=${el.errorMessage}
+  @cancel=${on.cancel}
+  @delete-item=${on.deleteItem}
+></hv-item-editor>`;
 
 async function mount(item: Partial<Item>, props: Partial<HVDetailSheet> = {}) {
   const { el } = await mountComponent<HVDetailSheet>(
@@ -27,6 +42,7 @@ async function mount(item: Partial<Item>, props: Partial<HVDetailSheet> = {}) {
     { item: makeItem(item), open: true, ...props },
     { renders: 2 },
   );
+  el.editorTemplate = (on) => editorIn(el, on);
   return el;
 }
 

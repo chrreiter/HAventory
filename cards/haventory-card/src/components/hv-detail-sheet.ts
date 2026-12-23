@@ -2,7 +2,6 @@ import { t } from '../i18n';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { keyed } from 'lit/directives/keyed.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
@@ -45,22 +44,16 @@ import type { ConfirmDiscard } from '../ui/discard';
 import { focusStranded } from '../ui/dialog-focus';
 import { CopyFlash } from '../ui/clipboard';
 import type {
-  AreaItemCount,
   AreaRef,
   Checkout,
-  CreateLocation,
   Inspection,
   Item,
-  Location,
-  LocationTreeNode,
-  MediaConfig,
   Reminder,
   ScalarValue,
   StatusDefinition,
 } from '../store/types';
 import './hv-bottom-sheet';
 import './hv-checkout-popover';
-import './hv-item-editor';
 import './hv-item-relations';
 import type { RelationBindings } from '../ui/relations';
 import { emitter } from '../events';
@@ -71,13 +64,19 @@ import type { HVItemEditor } from './hv-item-editor';
 /** The note under the stepper; both buttons name it as their description. */
 const QTY_HINT_ID = 'sheet-qty-hint';
 
+/** What Cancel and Delete in an item's form do, which is up to the surface around it. */
+export interface EditorActions {
+  cancel: (e: Event) => void;
+  deleteItem: (e: HvEvent<'hv-item-editor', 'delete-item'>) => void;
+}
+
 /**
  * The narrow item surface: one sheet whose read view swaps in place to the edit form. Hosted by the card and
  * the full view.
  *
- * - **In**: `item`, `open`, store slices, `busy`, `errorMessage`. A clean save returns to the read view; a
- *   refused one keeps the form. `formGeneration` rebuilds an open form.
- * - **Out**: `save`, `increment` / `decrement`, `check-in`, `check-out-confirmed`, `set-due-date`,
+ * - **In**: `item`, `open`, store slices, `editorTemplate` (the form), `busy`, `errorMessage`. A clean save
+ *   returns to the read view; a refused one keeps the form.
+ * - **Out**: `increment` / `decrement`, `check-in`, `check-out-confirmed`, `set-due-date`,
  *   `mark-done`, `request-delete` (each with `itemId`), and `cancel` after closing.
  * - **Slot** `conflicts`: the host's conflict banners and its "done" note, in the footer so the scrim does
  *   not cover them.
@@ -410,33 +409,19 @@ export class HVDetailSheet extends LitElement {
 
   @property({ attribute: false }) item: Item | null = null;
   @property({ type: Boolean, reflect: true }) open = false;
-  @property({ attribute: false }) locations: Location[] | null = null;
-  @property({ attribute: false }) locationTree: LocationTreeNode[] = [];
-  /** Items placed directly in each area, for the editor's picker. */
-  @property({ attribute: false }) areaItemCounts: AreaItemCount[] = [];
-  /** HA areas, for the editor this sheet hosts. */
   @property({ attribute: false }) areas: AreaRef[] = [];
-  @property({ attribute: false }) categorySuggestions: string[] = [];
-  @property({ attribute: false }) tagSuggestions: string[] = [];
-  @property({ attribute: false }) customFieldKeys: string[] = [];
-  /** Passed straight to the editor: creating a location from its picker. */
-  @property({ attribute: false }) createLocation: CreateLocation | null = null;
+  /** Draws the host's `hv-item-editor` for `item`, with this sheet's Cancel and Delete. */
+  @property({ attribute: false }) editorTemplate: ((on: EditorActions) => unknown) | null = null;
   /** The host's discard question; it outlives a confirmed dismissal. Null asks nothing. */
   @property({ attribute: false }) confirmDiscard: ConfirmDiscard | null = null;
   @property({ type: Boolean }) busy = false;
   @property({ type: String }) errorMessage: string | null = null;
-  /** The footer's banner names the refusal, so the form does not repeat it. */
-  @property({ type: Boolean }) conflictShown = false;
-  /** Moved by the host to rebuild the open form from `item`, dropping its typing ("View latest"). */
-  @property({ type: Number }) formGeneration = 0;
 
   /** The status vocabulary from `haventory/config`; the built-ins stand in until it answers. */
   @property({ attribute: false }) statuses: StatusDefinition[] | null = null;
-  /** Picture access for the gallery, the lightbox and the editor it hosts. */
+  /** Picture access for the gallery and the lightbox. */
   @property({ attribute: false }) media: MediaBindings | null = null;
-  /** Attachment caps and accepted types, forwarded to the editor's picker. */
-  @property({ attribute: false }) mediaConfig: MediaConfig | null = null;
-  /** Lookups for the items around this one, and the form's pickers; null shows none. */
+  /** Lookups for the items around this one; null shows none. */
   @property({ attribute: false }) relations: RelationBindings | null = null;
   /** The entry last marked done, which offers no second tap; until `landed`, none does. */
   @property({ attribute: false }) markedDone: { entryId: string; landed: boolean } | null = null;
@@ -992,7 +977,7 @@ export class HVDetailSheet extends LitElement {
     `;
   }
 
-  private _renderEdit(item: Item) {
+  private _renderEdit() {
     return html`
       <div class="hv-sheet-head bar edit">
         <button
@@ -1005,42 +990,19 @@ export class HVDetailSheet extends LitElement {
         </button>
         <span class="hv-sheet-title heading">${t('hv.action.editItem')}</span>
       </div>
-      <!-- Keyed by item id and generation: a different item, or a moved generation, is a new form. -->
-      ${keyed(
-        `${item.id}:${this.formGeneration}`,
-        html`<hv-item-editor
-        .statuses=${this.statuses}
-        .areas=${this.areas}
-        .media=${this.media}
-        .mediaConfig=${this.mediaConfig}
-        .relations=${this.relations}
-        data-testid="sheet-editor"
-        mobile
-        noHeader
-        .item=${item}
-        .locations=${this.locations}
-        .locationTree=${this.locationTree}
-        .areaItemCounts=${this.areaItemCounts}
-        .categorySuggestions=${this.categorySuggestions}
-        .tagSuggestions=${this.tagSuggestions}
-        .customFieldKeys=${this.customFieldKeys}
-        .createLocation=${this.createLocation}
-        .confirmDiscard=${this.confirmDiscard}
-        .busy=${this.busy}
-        .errorMessage=${this.conflictShown ? null : this.errorMessage}
-        @cancel=${(e: HvEvent<'hv-item-editor', 'cancel'>) => {
+      ${this.editorTemplate?.({
+        cancel: (e) => {
           // Composed: unstopped, the bottom sheet would read it as a dismissal.
           // The form has already asked about unsaved typing.
           e.stopPropagation();
           this._mode = 'read';
-        }}
-        @delete-item=${(e: HvEvent<'hv-item-editor', 'delete-item'>) => {
+        },
+        deleteItem: (e) => {
           // Forwarded as the read view's `request-delete`, so the host confirms once.
           e.stopPropagation();
           this._emit('request-delete');
-        }}
-      ></hv-item-editor>`,
-      )}
+        },
+      })}
     `;
   }
 
@@ -1057,7 +1019,7 @@ export class HVDetailSheet extends LitElement {
           this._leaveEdit('close');
         }}
       >
-        ${item ? (this._mode === 'edit' ? this._renderEdit(item) : this._renderRead(item)) : null}
+        ${item ? (this._mode === 'edit' ? this._renderEdit() : this._renderRead(item)) : null}
         <slot name="conflicts" slot="footer" @slotchange=${this._onConflictsChange}></slot>
       </hv-bottom-sheet>
 
