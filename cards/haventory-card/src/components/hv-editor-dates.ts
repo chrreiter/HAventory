@@ -10,7 +10,7 @@ import { selectChevron } from '../ui/select';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { DEFAULT_CUSTOM_DAYS } from '../ui/relative-time';
 import { dayOffsets, renderDayOffsets } from '../ui/day-offsets';
-import { onDayChange } from '../ui/day-clock';
+import { DayRedraw } from '../ui/day-clock';
 import {
   CHECKOUTS_MAX_COUNT,
   INSPECTIONS_MAX_COUNT,
@@ -156,7 +156,6 @@ export class HVEditorDates extends LitElement {
   private _pendingFocus: string | null = null;
 
   private readonly _emit = emitter<'hv-editor-dates'>(this);
-  private _dayUnsub?: () => void;
 
   /** Whether the check-out dialog is showing, for the editor deciding what Escape takes back. */
   get checkoutOpen(): boolean {
@@ -167,16 +166,10 @@ export class HVEditorDates extends LitElement {
     this._checkoutOpen = false;
   }
 
-  /** Re-render at midnight, since the day offsets are worked out from today. */
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this._dayUnsub = onDayChange(() => this.requestUpdate());
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._dayUnsub?.();
-    this._dayUnsub = undefined;
+  /** The day offsets are worked out from today. */
+  constructor() {
+    super();
+    new DayRedraw(this);
   }
 
   protected override updated(): void {

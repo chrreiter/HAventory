@@ -15,7 +15,7 @@ import {
 } from '../ui/location-path';
 import type { PathSegment } from '../ui/location-path';
 import { icon, ICON_SIZE } from '../ui/icons';
-import { onDayChange } from '../ui/day-clock';
+import { DayRedraw } from '../ui/day-clock';
 import { formatDate } from '../ui/relative-time';
 import { statusLabel } from '../ui/status';
 import {
@@ -271,18 +271,10 @@ export class HVListRow extends LitElement {
   private readonly _urls = new MediaUrls(this);
   private readonly _thumbs = new PictureFallback(this, this._urls);
 
-  private _dayUnsub?: () => void;
-
-  /** The due and inspection chips read the clock, so midnight redraws them. */
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this._dayUnsub = onDayChange(() => this.requestUpdate());
-  }
-
-  override disconnectedCallback(): void {
-    this._dayUnsub?.();
-    this._dayUnsub = undefined;
-    super.disconnectedCallback();
+  /** The due and inspection chips read the clock. */
+  constructor() {
+    super();
+    new DayRedraw(this);
   }
 
   protected override willUpdate() {

@@ -3,6 +3,7 @@
  * row.
  */
 
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { toIsoDate } from './relative-time';
 
 /** Lands after midnight, since a timer may fire a hair early and read the old day. */
@@ -70,4 +71,22 @@ export function onDayChange(cb: () => void): () => void {
     listeners.delete(cb);
     if (listeners.size === 0) stop();
   };
+}
+
+/** Redraw `host` at each local midnight while it is connected: for a component whose dates read the clock. */
+export class DayRedraw implements ReactiveController {
+  private _off?: () => void;
+
+  constructor(private readonly _host: ReactiveControllerHost) {
+    _host.addController(this);
+  }
+
+  hostConnected(): void {
+    this._off = onDayChange(() => this._host.requestUpdate());
+  }
+
+  hostDisconnected(): void {
+    this._off?.();
+    this._off = undefined;
+  }
 }
