@@ -528,14 +528,21 @@ check("every filter agrees with the server", [...WIDE, ...TOUCH], async (ui) => 
     await ui.see("filter-panel");
   };
   const showing = async (filter) => {
-    const want = await total(filter);
     if (phone) await ui.click(apply);
+    // Asked anew each time: the checks beside this one add and delete items.
+    let want;
     const line = async () => {
       const id = ui.onPage ? "full-footer" : "showing-count";
       if (want === 0) return (await ui.shown("empty-state")) ? "0" : "";
       return ui.text(id);
     };
-    await until(async () => new RegExp(`\\b${want}\\b`).test(await line()), async () => ({ filter, want, line: await line() }));
+    await until(
+      async () => {
+        want = await total(filter);
+        return new RegExp(`\\b${want}\\b`).test(await line());
+      },
+      async () => ({ filter, want, line: await line() }),
+    );
     await reopen();
     await ui.click(clear);
     if (phone) {
