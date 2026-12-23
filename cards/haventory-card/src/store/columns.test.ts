@@ -35,7 +35,7 @@ describe('columns model', () => {
   });
 
   it('restores the canonical order on request, keeping only the chosen columns', () => {
-    expect(canonicalOrder(['tags', 'quantity', 'location'])).toEqual(['quantity', 'location', 'tags']);
+    expect(canonicalOrder(['tags', 'quantity', 'location'])).toEqual(['location', 'quantity', 'tags']);
     expect(canonicalOrder(['tags', 'bogus' as ColumnKey])).toEqual(['tags']);
   });
 
@@ -141,10 +141,10 @@ describe('columns model', () => {
   it('names every column in the language in force', () => {
     setLanguage('de');
     expect(COLUMN_DEFS.map((c) => columnLabel(c.key))).toEqual([
+      'Ort',
       'Menge',
       'Status',
       'Kategorie',
-      'Ort',
       'Labels',
       'Rückgabe',
       'Nächste Prüfung',
@@ -280,6 +280,13 @@ describe('table column widths', () => {
     expect(nameTrack(['tags'])).toBe('minmax(250px, 2fr)');
   });
 
+  // A tablet with Home Assistant's sidebar open gives the table 504px, 10px of padding at either side of a row.
+  it('fits the name, the location and the quantity on a tablet', () => {
+    const shown = resolveTracks(tableTemplateFor([...DEFAULT_COLUMNS], { selectable: false }), 484).slice(0, 3);
+    expect(DEFAULT_COLUMNS.slice(0, 2)).toEqual(['location', 'quantity']);
+    expect(shown.reduce((sum, width) => sum + width, 0) + 2 * 8).toBeLessThanOrEqual(484);
+  });
+
   // Between the two the name is still served before either of them grows: it
   // reaches its floor while they are still on theirs.
   it('serves the name to its floor before the surplus moves on', () => {
@@ -293,7 +300,7 @@ describe('table column widths', () => {
   it('puts every track on its floor once the table is scrolling', () => {
     const template = tableTemplateFor([...DEFAULT_COLUMNS], { selectable: false });
     const tracks = resolveTracks(template, 1016);
-    expect(tracks).toEqual([250, 70, 112, 92, 140, 130, 100, 124, 96, 140]);
+    expect(tracks).toEqual([250, 140, 70, 112, 92, 130, 100, 124, 96, 140]);
     expect(tracks.reduce((a, b) => a + b, 0)).toBe(minWidthOf(template));
   });
 

@@ -37,13 +37,14 @@ export function columnLabel(key: ColumnKey): string {
 
 /** Canonical column order — the default, and what "Reset order" restores. */
 export const COLUMN_DEFS: readonly ColumnDef[] = [
+  // Beside the name, since a tablet has room for the name and two columns. A path and a tag set have no
+  // natural end and wrap, so surplus width goes to those two.
+  { key: 'location', tableSize: 'minmax(140px, 2fr)', sortField: 'location' },
   { key: 'quantity', tableSize: '70px', sortField: 'quantity' },
   // Wide enough for the "Needs repair" chip on one line.
   { key: 'status', tableSize: '112px' },
   // One word: the smallest floor and share, so the name beside it gets the rest.
   { key: 'category', tableSize: 'minmax(92px, 1fr)' },
-  // A path and a tag set have no natural end and wrap, so surplus width goes here.
-  { key: 'location', tableSize: 'minmax(140px, 2fr)', sortField: 'location' },
   { key: 'tags', tableSize: 'minmax(130px, 2fr)' },
   { key: 'due_date', tableSize: '100px', sortField: 'due_date' },
   // The header, not the date below it, sets this floor.

@@ -247,8 +247,8 @@ export class HVDataTable extends LitElement {
         align-items: center;
         row-gap: 2px;
       }
-      /* On a phone the column is off screen, so it takes one elided line (a block, since text-overflow does not
-         work in flex). */
+      /* On a phone the path takes one elided line, so it does not set the row height (a block, since
+         text-overflow does not work in flex). */
       :host([narrow]) .cell.path,
       :host([narrow]) .cell.path > .hv-chip-line-text {
         flex-wrap: nowrap;
@@ -543,7 +543,7 @@ export class HVDataTable extends LitElement {
       case 'location': {
         const parts = itemPathParts(item, this.areas);
         const mark = areaMarkName(parts.areaName, parts.path);
-        // On a phone the column is off screen: one elided line, as the card's phone rows write it.
+        // On a phone one elided line, as the card's phone rows write it.
         const lead = this.narrow ? elideMobileSegments(mark, parts.segments) : null;
         // An item standing in an area has the chip and no path to dash out.
         const none = parts.areaName ? '' : '—';
