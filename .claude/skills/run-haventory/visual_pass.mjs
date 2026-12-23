@@ -10,6 +10,7 @@
 //   node visual_pass.mjs --only desktop        # or mobile, panel, panel-mobile
 //   node visual_pass.mjs --surfaces list,search,full-view
 //   node visual_pass.mjs --dark                # HA dark theme + dark OS scheme
+//   node visual_pass.mjs --engine webkit       # Safari's engine; or firefox (desktop passes only)
 //   node visual_pass.mjs --list                # print the surface names and exit
 //   node visual_pass.mjs --path desktop=/other/wide   # one pass onto another view
 //   node visual_pass.mjs --dashboard household          # on an instance with two
@@ -17,7 +18,7 @@
 // A bare `--path <url>` is accepted only with `--only`. Read-only apart from the search box.
 // Reads HA_BASE_URL / HA_TOKEN from the environment or the repo-root .env.
 
-import { chromium, devices } from "playwright";
+import { chromium, devices, firefox, webkit } from "playwright";
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -58,6 +59,11 @@ if (!token) {
 const outDir = path.resolve(skillDir, flag("--out", "visual"));
 const haDark = args.includes("--dark");
 const only = flag("--only", null);
+const engine = { chromium, webkit, firefox }[flag("--engine", "chromium")];
+if (!engine) {
+  console.error("--engine must be chromium, webkit or firefox");
+  process.exit(2);
+}
 const dashboard = flag("--dashboard", null);
 const wanted = flag("--surfaces", null)?.split(",").map((s) => s.trim());
 mkdirSync(outDir, { recursive: true });
@@ -143,7 +149,7 @@ try {
 }
 
 const results = [];
-const browser = await chromium.launch({ args: ["--touch-events=enabled"] });
+const browser = await engine.launch(engine === chromium ? { args: ["--touch-events=enabled"] } : {});
 
 for (const pass of PASSES) {
   console.log(`\n== ${pass.key} ==`);
@@ -231,6 +237,11 @@ for (const pass of PASSES) {
       if (surface.hidden) await page.waitForSelector(surface.hidden, { state: "hidden", timeout: 10000 });
       await page.waitForTimeout(500); // let transitions settle before the capture
       await page.screenshot({ path: file });
+      // The table pans inside itself; a full view that pans as a whole has its app bar off the screen.
+      const over = await page
+        .locator("hv-full-view .shell")
+        .evaluateAll((els) => Math.max(0, ...els.map((el) => el.scrollWidth - el.clientWidth)));
+      if (over > 0) throw new Error(`the full view is ${over}px wider than the screen`);
       console.log(`  PASS  ${name}`);
       results.push({ name, ok: true });
     } catch (err) {
@@ -243,7 +254,7 @@ for (const pass of PASSES) {
   }
 
   // Known console noise from HA's own bundle, named rather than counted.
-  const SW_BLOCK_NOISE = /serviceWorker|reading 'addEventListener'/;
+  const SW_BLOCK_NOISE = /serviceWorker|addEventListener/;
   const haBundle404 = notFound.filter((u) => /@babel\/runtime|\/unknown\//.test(u));
   const cardMissing = notFound.filter((u) => /haventory/.test(u));
   const resourceNoise = haBundle404.length && /Failed to load resource/;
