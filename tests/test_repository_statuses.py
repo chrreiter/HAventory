@@ -32,6 +32,16 @@ def test_a_created_status_lands_last_when_it_names_no_order() -> None:
     assert created.order == len(repo.list_statuses()) - 1
 
 
+def test_a_created_status_lands_last_after_another_was_deleted() -> None:
+    repo = Repository()
+    repo.create_status({"slug": "on_loan", "label": "On loan"})
+    repo.delete_status("missing")
+
+    repo.create_status({"slug": "lent_out", "label": "Lent out"})
+
+    assert [d.slug for d in repo.list_statuses()] == ["ok", "needs_repair", "on_loan", "lent_out"]
+
+
 def test_a_duplicate_slug_is_refused() -> None:
     repo = Repository()
 

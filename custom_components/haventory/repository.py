@@ -147,7 +147,7 @@ class Repository(RepositoryReads):
                 f"status '{slug}' already exists", key="status_exists", placeholders={"slug": slug}
             )
         if "order" not in doc:
-            doc = {**doc, "order": len(self._index.statuses_by_slug)}
+            doc = {**doc, "order": self.list_statuses()[-1].order + 1}
         definition = validate_status_definition(doc)
         self._index.statuses_by_slug[definition.slug] = definition
         return definition
