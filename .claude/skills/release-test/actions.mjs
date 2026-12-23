@@ -875,6 +875,8 @@ check("many: load all, select all, stop half-way; long lists of tags", ["page", 
 check("deleting every loaded row brings the next ones", ["page", "phone"], async (ui, N) => {
   await Promise.all(Array.from({ length: 60 }, (_, k) => api.create(`${N} ${k + 10}`)));
   await ui.search(N);
+  // Until the search answers, the rows on screen are other checks' own.
+  await until(async () => /of 60 matching/.test(await ui.text("full-footer")), () => ui.text("full-footer"));
   await ui.menu("select-items");
   await ui.selectAll();
   await ui.click("bulk-action", { data: { action: "delete" } });
