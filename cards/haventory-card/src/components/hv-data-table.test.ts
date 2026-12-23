@@ -173,8 +173,8 @@ describe('hv-data-table: narrow screens', () => {
 
   const cellOf = (el: HVDataTable) => q(el, '[data-testid="cell-location"]')!;
 
-  // At phone width the off-screen Location column takes one line, so it does not set the row height.
-  it('writes the path on one line where the column is scrolled off screen', async () => {
+  // At phone width a path takes one line, so it does not set the row height.
+  it('writes the path on one line on a phone', async () => {
     const el = await mountNarrow(DEEP);
     const cell = cellOf(el);
 
@@ -203,8 +203,7 @@ describe('hv-data-table: narrow screens', () => {
     expect(cellOf(el).textContent?.trim()).toBe('—');
   });
 
-  // Desktop keeps every segment: there the column is on screen and the height
-  // it costs is height the reader gets something for.
+  // Desktop keeps every segment: the height it costs is height the reader gets something for.
   it('gives the path its segments back at desktop width', async () => {
     const el = await mountNarrow(DEEP);
     el.narrow = false;
