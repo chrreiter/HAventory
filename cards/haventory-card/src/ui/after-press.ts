@@ -49,3 +49,15 @@ export class AfterPress implements ReactiveController {
     this._leave();
   };
 }
+
+/**
+ * For a form or dialog that has just closed: the second press of a double click on its "Save" must not reach
+ * the row that is now under the pointer. `detail` counts the presses of one quick series.
+ */
+export function endClickSeries(): void {
+  const onClick = (e: MouseEvent) => {
+    if (e.detail > 1) e.stopPropagation();
+    else window.removeEventListener('click', onClick, true);
+  };
+  window.addEventListener('click', onClick, true);
+}

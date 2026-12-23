@@ -6,7 +6,8 @@ import type { ReactiveController, ReactiveControllerHost, TemplateResult } from 
 import { t } from './i18n';
 import { isRecoverableConflict, renderErrorBanner } from './ui/banners';
 import type { BannerHooks } from './ui/banners';
-import { endClickSeries, focusStranded } from './ui/dialog-focus';
+import { endClickSeries } from './ui/after-press';
+import { focusStranded } from './ui/dialog-focus';
 import { editorErrorText } from './ui/editor-error';
 import { HostState } from './ui/host-state';
 import { icon, ICON_SIZE } from './ui/icons';

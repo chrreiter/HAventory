@@ -167,7 +167,7 @@ recipe for a new language.
 | `picker.ts`, `location-picker.ts`, `select.ts` | A trigger with a box under it; the same around the location tree; the native select's arrow |
 | `responsive.ts`, `roving-list.ts`, `row-window.ts` | Width checks, arrow-key lists, rendering only the visible rows |
 | `item-form.ts`, `editor-fields.ts`, `editor-error.ts`, `discard.ts`, `leave-guard.ts` | The form's model, styles, failed saves, and the question before typing is lost, on the page or by leaving it |
-| `after-press.ts` | What a field does on `blur`, held until the mouse button is released |
+| `after-press.ts` | What waits for a mouse press to end: a field's `blur`, and the second click on a Save that closed its form |
 | `day-clock.ts`, `day-offsets.ts`, `relative-time.ts`, `reminder.ts` | Midnight, "+7 days" chips, "2 h ago", a reminder in words |
 | `area.ts`, `location-path.ts` | Finding an area; printing a location |
 | `relations.ts` | What a form asks about other items: search, links, contents |
