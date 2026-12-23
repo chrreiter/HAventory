@@ -42,7 +42,7 @@ from .const import (
     THUMBNAIL_QUALITY,
     THUMBNAIL_SUFFIX,
 )
-from .exceptions import ValidationError
+from .exceptions import StorageError, ValidationError
 from .logs import context_logger
 from .models import AttachmentKind, AttachmentMeta, load_attachments
 from .runtime import find_runtime
@@ -395,7 +395,12 @@ async def async_consume_upload(
     head, size = await hass.async_add_executor_job(_read_head_blocking, source)
     mime = validate_upload(kind=kind, head=head, size=size)
     target = attachment_path(media_root(hass), item_id, attachment_id, mime)
-    stored_size = await hass.async_add_executor_job(_store_blocking, target, source)
+    try:
+        stored_size = await hass.async_add_executor_job(_store_blocking, target, source)
+    except OSError as exc:
+        # A full disk can leave half the file behind.
+        await hass.async_add_executor_job(_delete_blocking, media_root(hass), [target])
+        raise StorageError("failed to store the attachment", key="save_failed") from exc
     return mime, stored_size
 
 

@@ -7,6 +7,7 @@ transport, the view and the setup sweep.
 from __future__ import annotations
 
 import asyncio
+import errno
 import hashlib
 import io
 import logging
@@ -643,6 +644,36 @@ async def test_a_non_image_is_refused_and_leaves_nothing_behind(
     torn_down_on, temp_dir = upload_teardowns[0]
     assert torn_down_on != loop_thread
     assert not temp_dir.exists()
+
+
+async def test_an_upload_the_disk_has_no_room_for_is_a_storage_error_and_leaves_no_file(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    ws_connect,
+    setup_entry,
+    monkeypatch,
+) -> None:
+    """A copy that fails halfway answers like any other failed save."""
+
+    await setup_entry()
+    client = await hass_client()
+    ws = await ws_connect()
+    item = (await ws.send("haventory/item/create", name="Drill"))["result"]
+
+    def _run_out_of_space(source: str, target: str) -> None:
+        Path(target).write_bytes(PNG_BYTES[:8])
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(media.shutil, "move", _run_out_of_space)
+        refused = await _add(ws, client, item["id"])
+
+    assert refused["error"]["code"] == "storage_error"
+    assert refused["error"]["translation_key"] == "save_failed"
+    assert not (media.media_root(hass) / item["id"]).exists()
+
+    stored = await _add(ws, client, item["id"])
+    assert len(stored["result"]["attachments"]) == 1
 
 
 async def test_attachment_lifecycle_versions_announces_and_frees_files(
