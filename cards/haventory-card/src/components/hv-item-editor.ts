@@ -11,7 +11,7 @@ import { chip } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { isOverdue, relativeTime } from '../ui/relative-time';
 import { checkedOutText, checkedOutTitle, checkoutNotes } from '../ui/row-chrome';
-import { onDayChange } from '../ui/day-clock';
+import { DayRedraw } from '../ui/day-clock';
 import { saveShortcutLabel } from '../ui/keyboard';
 import { counted } from '../ui/plural';
 import type { ConfirmDiscard } from '../ui/discard';
@@ -427,6 +427,12 @@ export class HVItemEditor extends LitElement {
   private _seedAreaId: string | null = null;
   private _seedContainer: ContainerPick | null = null;
 
+  /** The editor marks a past due date overdue. */
+  constructor() {
+    super();
+    new DayRedraw(this);
+  }
+
   /** The item to save against: whatever the last upload returned, else the input. */
   private get _current(): Item | null {
     return this._attachments?.current ?? this.item;
@@ -578,20 +584,6 @@ export class HVItemEditor extends LitElement {
       ></textarea>
     </div>`;
   }
-
-  /** Re-render at midnight, since the editor marks a past due date overdue. */
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this._dayUnsub = onDayChange(() => this.requestUpdate());
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._dayUnsub?.();
-    this._dayUnsub = undefined;
-  }
-
-  private _dayUnsub?: () => void;
 
   private _renderStatusField() {
     return html`<div class="cell">

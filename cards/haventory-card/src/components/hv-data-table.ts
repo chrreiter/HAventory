@@ -9,7 +9,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
-import { onDayChange } from '../ui/day-clock';
+import { DayRedraw } from '../ui/day-clock';
 import { formatDate, isDue, relativeTime } from '../ui/relative-time';
 import { reminderSummary } from '../ui/reminder';
 import { checkoutsOf, inspectionsOf, isFullyOut, remindersOf } from '../store/item-functions';
@@ -404,6 +404,12 @@ export class HVDataTable extends LitElement {
     }
   }
 
+  /** The date cells take their tone from the clock. */
+  constructor() {
+    super();
+    new DayRedraw(this);
+  }
+
   /** `role="table"` for the `row` and `cell` descendants; not `grid`, which implies arrow-key navigation. */
   override connectedCallback(): void {
     super.connectedCallback();
@@ -411,20 +417,14 @@ export class HVDataTable extends LitElement {
     this.addEventListener('scroll', this._onScroll);
     this.addEventListener('focusin', this._onFocusIn);
     this.addEventListener('focusout', this._onFocusOut);
-    // The date cells read the clock, so midnight redraws their tones.
-    this._dayUnsub = onDayChange(() => this.requestUpdate());
   }
 
   override disconnectedCallback(): void {
     this.removeEventListener('scroll', this._onScroll);
     this.removeEventListener('focusin', this._onFocusIn);
     this.removeEventListener('focusout', this._onFocusOut);
-    this._dayUnsub?.();
-    this._dayUnsub = undefined;
     super.disconnectedCallback();
   }
-
-  private _dayUnsub?: () => void;
 
   /**
    * Windowing and paging from the host's own scroll (it does not bubble), plus `panned` for the pinned column's

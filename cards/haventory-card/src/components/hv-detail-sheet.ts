@@ -5,7 +5,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { tokens, base } from '../ui/tokens';
 import { chip, renderTagChip } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
-import { onDayChange } from '../ui/day-clock';
+import { DayRedraw } from '../ui/day-clock';
 import { formatDate, isDue, isOverdue, relativeTime } from '../ui/relative-time';
 import { customFieldLabel } from '../ui/field-label';
 import { reminderSummary } from '../ui/reminder';
@@ -440,6 +440,12 @@ export class HVDetailSheet extends LitElement {
   /** The item id shown; `undefined` so the first update settles as a move does. */
   private _shownItemId: string | null | undefined;
 
+  /** The overdue, inspection and reminder lines read the clock, and a sheet can stay open overnight. */
+  constructor() {
+    super();
+    new DayRedraw(this);
+  }
+
   /**
    * A different item, a re-open or a finished save returns to the read view; keyed on id, since `item` is a new
    * object every broadcast.
@@ -467,20 +473,6 @@ export class HVDetailSheet extends LitElement {
     const last = changed.get('item') as Item | null | undefined;
     if (changed.has('_mode') || (last && last.id !== this.item?.id)) this._sheet?.scrollToTop();
   }
-
-  /** The overdue, inspection and reminder lines read the clock, and a sheet can stay open overnight. */
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this._dayUnsub = onDayChange(() => this.requestUpdate());
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._dayUnsub?.();
-    this._dayUnsub = undefined;
-  }
-
-  private _dayUnsub?: () => void;
 
   /** True when the edit form is open with unsaved changes. */
   get dirty(): boolean {
