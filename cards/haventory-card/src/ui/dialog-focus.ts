@@ -5,6 +5,7 @@
 
 import { html } from 'lit';
 import type { TemplateResult } from 'lit';
+import { endClickSeries } from './after-press';
 
 /** The genuinely focused element, following `activeElement` through shadow roots. */
 export function deepActiveElement(): HTMLElement | null {
@@ -107,18 +108,6 @@ function focusAround(el: HTMLElement): void {
     if (node instanceof HTMLElement && node.matches(FOCUSABLE)) node.focus({ preventScroll: true });
     node = node instanceof ShadowRoot ? node.host : node.parentNode;
   }
-}
-
-/**
- * For a form or dialog that has just closed: the second press of a double click on its "Save" must not reach
- * the row that is now under the pointer. `detail` counts the presses of one quick series.
- */
-export function endClickSeries(): void {
-  const onClick = (e: MouseEvent) => {
-    if (e.detail > 1) e.stopPropagation();
-    else window.removeEventListener('click', onClick, true);
-  };
-  window.addEventListener('click', onClick, true);
 }
 
 export class DialogFocus {
