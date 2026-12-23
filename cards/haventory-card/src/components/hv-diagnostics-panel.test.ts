@@ -33,7 +33,7 @@ async function mount(props: Partial<HVDiagnosticsPanel> = {}) {
     counts,
     version: { integration_version: '0.0.1', schema_version: 5 },
     degraded: { ...NO_DEGRADATION },
-    connected: { items: true, stats: true },
+    connected: true,
     loadedItems: 50,
     ...props,
   });
@@ -74,7 +74,7 @@ describe('hv-diagnostics-panel: healthy', () => {
 describe('hv-diagnostics-panel: not live', () => {
   it('says the list only changes on refresh when subscriptions are down', async () => {
     const el = await mount({
-      connected: { items: false, stats: false },
+      connected: false,
       degraded: { ...NO_DEGRADATION, connectionLost: true },
     });
 
@@ -103,7 +103,7 @@ describe('hv-diagnostics-panel: actions', () => {
     const el = await mount();
     expect(el.report).toContain('integration 0.0.1');
     expect(el.report).toContain('"items_total":250');
-    expect(el.report).toContain('subscriptions: items=true');
+    expect(el.report).toContain('live updates: on');
   });
 
   it('copies the report and says so once the copy has happened', async () => {

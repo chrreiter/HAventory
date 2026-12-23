@@ -42,8 +42,7 @@ describe('Store', () => {
     expect(store.state.value.areasCache).toBeTruthy();
     expect(store.state.value.locationsFlatCache).toBeTruthy();
     expect(store.state.value.items.length).toBe(30);
-    expect(store.state.value.connected.items).toBe(true);
-    expect(store.state.value.connected.stats).toBe(true);
+    expect(store.state.value.connected).toBe(true);
   });
 
   it('shows the first page while another first read is still unanswered', async () => {

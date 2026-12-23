@@ -678,7 +678,8 @@ export interface StoreState {
   /** null until read; `ui/status` falls back to the built-in three. */
   statuses: StatusDefinition[] | null;
   distinctValuesCache: DistinctValues | null;
-  connected: { items: boolean; stats: boolean };
+  /** The live subscriptions are open. */
+  connected: boolean;
   degraded: DegradedState;
 }
 

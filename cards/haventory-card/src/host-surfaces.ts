@@ -304,7 +304,7 @@ export class HostSurfaces {
         .counts=${st?.statsCounts ?? null}
         .version=${st?.versionInfo ?? null}
         .degraded=${st?.degraded ?? null}
-        .connected=${st?.connected ?? null}
+        ?connected=${st?.connected ?? false}
         .loadedItems=${st?.items.length ?? 0}
         .lastRefresh=${ui.lastRefresh}
         .busy=${ui.refreshBusy}

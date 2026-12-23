@@ -11,8 +11,13 @@ const SUBSCRIBE_UNAVAILABLE_ATTEMPTS = 7;
 
 const SUBSCRIBE_RETRY_MAX_MS = 30_000;
 
-/** Topics `subscribeTopics` opens as one round: items, stats, locations, statuses. */
-const SUBSCRIBE_TOPIC_COUNT = 4;
+/** What `subscribeTopics` opens as one round, and who hears of it. */
+const TOPICS = [
+  ['items', 'onItemsEvent'],
+  ['stats', 'onStatsEvent'],
+  ['locations', 'onLocationsEvent'],
+  ['statuses', 'onStatusesEvent'],
+] as const;
 
 /** Re-opens after HA refuses the area-registry watch; quiet, since it costs only area freshness. */
 const AREA_REGISTRY_RETRY_ATTEMPTS = 3;
@@ -35,8 +40,8 @@ export interface LiveHandlers {
   onItemsEvent(evt: LiveEventPayload): void;
   onStatsEvent(evt: LiveEventPayload): void;
   onLocationsEvent(evt: LiveEventPayload): void;
-  /** Any statuses event: the vocabulary is re-read whole. */
-  onStatusesEvent(): void;
+  /** The vocabulary is small and re-read whole, whatever the event says. */
+  onStatusesEvent(evt: LiveEventPayload): void;
   /** An area-registry event, or a re-opened watch catching up. */
   onAreasChanged(): void;
   /** Live updates came back after the backend was away. */
@@ -48,10 +53,7 @@ export interface LiveHandlers {
  * handling, and the area-registry watch.
  */
 export class LiveSubscriptions {
-  private itemsUnsub: Unsubscribe | null = null;
-  private statsUnsub: Unsubscribe | null = null;
-  private locationsUnsub: Unsubscribe | null = null;
-  private statusesUnsub: Unsubscribe | null = null;
+  private readonly topicUnsubs = new Map<string, Unsubscribe>();
   private areaRegistryUnsub: Unsubscribe | null = null;
   private readonly subscribeRetry = new Coalesced();
   private readonly areaRegistryRetry = new Coalesced();
@@ -105,43 +107,21 @@ export class LiveSubscriptions {
     this.subscribeRetry.cancel();
     if (resetRetryBudget) this.subscribeAttempt = 0;
     const round = this.latestSubscribeRound.claim();
-    this.subscribePending = SUBSCRIBE_TOPIC_COUNT;
+    this.subscribePending = TOPICS.length;
     this.subscribeRefusal = null;
     const onOpen = () => this.onSubscribeSettled(round, null);
     const onError = (err: unknown) => this.onSubscribeSettled(round, { err });
     const opts = { onError, onOpen };
-    // The teardown signal arrives on every open topic; handle it ahead of them.
-    const onEvent = (handle: (evt: LiveEventPayload) => void) => (evt: AnyEventPayload) => {
-      if (evt.action === BACKEND_UNAVAILABLE_ACTION) this.onBackendUnavailable();
-      else handle(evt);
-    };
-
-    this.itemsUnsub?.();
-    // Never scoped to the view's location or area: a scoped one says nothing when an item leaves.
-    this.itemsUnsub = this.ws.subscribe(
-      'items',
-      onEvent((evt) => this.handlers.onItemsEvent(evt)),
-      opts,
-    );
-    this.statsUnsub?.();
-    this.statsUnsub = this.ws.subscribe(
-      'stats',
-      onEvent((evt) => this.handlers.onStatsEvent(evt)),
-      opts,
-    );
-    this.locationsUnsub?.();
-    this.locationsUnsub = this.ws.subscribe(
-      'locations',
-      onEvent((evt) => this.handlers.onLocationsEvent(evt)),
-      opts,
-    );
-    this.statusesUnsub?.();
-    // Any event re-reads the whole (small) vocabulary rather than patching it.
-    this.statusesUnsub = this.ws.subscribe(
-      'statuses',
-      onEvent(() => this.handlers.onStatusesEvent()),
-      opts,
-    );
+    for (const [topic, handler] of TOPICS) {
+      this.topicUnsubs.get(topic)?.();
+      const onEvent = (evt: AnyEventPayload) => {
+        // The teardown signal arrives on every open topic.
+        if (evt.action === BACKEND_UNAVAILABLE_ACTION) this.onBackendUnavailable();
+        else this.handlers[handler](evt);
+      };
+      // Never scoped to the view's location or area: a scoped one says nothing when an item leaves.
+      this.topicUnsubs.set(topic, this.ws.subscribe(topic, onEvent, opts));
+    }
   }
 
   /** The serving entry is tearing down; wait it out on the backoff, starting with a scheduled attempt. */
@@ -215,12 +195,9 @@ export class LiveSubscriptions {
 
   /** Release the subscriptions and cancel the pending retries. */
   dispose() {
-    this.itemsUnsub?.();
-    this.statsUnsub?.();
-    this.locationsUnsub?.();
-    this.statusesUnsub?.();
+    this.topicUnsubs.forEach((off) => off());
+    this.topicUnsubs.clear();
     this.areaRegistryUnsub?.();
-    this.itemsUnsub = this.statsUnsub = this.locationsUnsub = this.statusesUnsub = null;
     this.areaRegistryUnsub = null;
     this.latestSubscribeRound.invalidate();
     this.latestAreaWatch.invalidate();
