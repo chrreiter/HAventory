@@ -109,6 +109,18 @@ function focusAround(el: HTMLElement): void {
   }
 }
 
+/**
+ * For a form or dialog that has just closed: the second press of a double click on its "Save" must not reach
+ * the row that is now under the pointer. `detail` counts the presses of one quick series.
+ */
+export function endClickSeries(): void {
+  const onClick = (e: MouseEvent) => {
+    if (e.detail > 1) e.stopPropagation();
+    else window.removeEventListener('click', onClick, true);
+  };
+  window.addEventListener('click', onClick, true);
+}
+
 export class DialogFocus {
   /** Where focus came from; also marks "we are currently open". */
   private _returnTo: HTMLElement | null = null;
@@ -135,6 +147,7 @@ export class DialogFocus {
       return;
     }
     this._active = false;
+    endClickSeries();
     const back = this._returnTo;
     this._returnTo = null;
     if (back?.isConnected) {

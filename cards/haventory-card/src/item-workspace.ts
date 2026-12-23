@@ -6,7 +6,7 @@ import type { ReactiveController, ReactiveControllerHost, TemplateResult } from 
 import { t } from './i18n';
 import { isRecoverableConflict, renderErrorBanner } from './ui/banners';
 import type { BannerHooks } from './ui/banners';
-import { focusStranded } from './ui/dialog-focus';
+import { endClickSeries, focusStranded } from './ui/dialog-focus';
 import { editorErrorText } from './ui/editor-error';
 import { HostState } from './ui/host-state';
 import { icon, ICON_SIZE } from './ui/icons';
@@ -208,6 +208,7 @@ export class ItemWorkspace implements ReactiveController {
     const closed = this.editing === null ? this.lastEditing : null;
     this.lastEditing = this.editing;
     if (closed !== null) {
+      endClickSeries();
       // A frame later the form and a discard dialog over it are gone, and whether focus went with them shows.
       requestAnimationFrame(() => {
         if (this.editing === null && focusStranded()) this.hooks.focusOpener(closed);

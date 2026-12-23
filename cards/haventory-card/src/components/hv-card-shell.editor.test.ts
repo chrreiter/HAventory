@@ -93,6 +93,21 @@ describe('hv-card-shell: inline editing', () => {
     expect(store.state.value.items.map((i) => i.name)).toContain('Brand new');
   });
 
+  it('does not count a double click on Save against the row beneath', async () => {
+    const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', quantity: 2 })] });
+    q<HTMLButtonElement>(sr, '[data-testid="add-item"]')?.click();
+    await settle(el);
+    typeInto(q<HTMLInputElement>(editor(sr)!, '[data-testid="editor-name"]')!, 'Brand new');
+    q<HTMLButtonElement>(editor(sr)!, '[data-testid="editor-save"]')?.click();
+    await settle(el);
+    await settle(el);
+
+    const plus = q<HTMLButtonElement>(row(sr, '1')!, '[data-testid="row-increment"]')!;
+    plus.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 2 }));
+    await settle(el);
+    expect(store.state.value.items.find((i) => i.id === '1')?.quantity).toBe(2);
+  });
+
   it('keeps the expander open when the save is rejected', async () => {
     const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'Old' })] });
     store['ws'].updateItem = async () => {
