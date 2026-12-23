@@ -122,15 +122,15 @@ export abstract class StoreHostElement extends LitElement {
 
   /** The store's subscriptions live on HA's connection, which outlives the element, so somebody has to end them. */
   private _leaveStore(): void {
-    const { store, _hass: hass, _path: path } = this;
+    const { store, _hass: hass, _path: path, _body: body } = this;
     this.store = undefined;
+    this._body = undefined;
     if (!store || !hass) return;
     if (path !== location.pathname) {
       store.dispose();
       return;
     }
-    remains.add({ key: this.remainsKey(), connection: hass.connection, path, store, body: this._body });
-    this._body = undefined;
+    remains.add({ key: this.remainsKey(), connection: hass.connection, path, store, body });
   }
 
   /** Hosts with the same key may take over from each other. */
