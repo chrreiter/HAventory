@@ -174,26 +174,6 @@ export class HVCheckoutPopover extends LitElement {
       .actions .spacer {
         margin-left: auto;
       }
-      .confirm {
-        border: none;
-        border-radius: var(--hv-radius-chip);
-        background: var(--hv-primary);
-        color: var(--hv-text-on-primary);
-        padding: 8px var(--hv-gutter);
-        font: 500 var(--hv-font-body) var(--hv-font);
-      }
-      :host([touch]) .confirm {
-        min-height: 50px;
-        font-size: var(--hv-font-body-lg);
-      }
-      :host([touch]) .none-button {
-        min-height: 48px;
-        border: 1px solid var(--hv-input-border);
-        background: none;
-        color: var(--hv-chip-text);
-        border-radius: var(--hv-radius-chip);
-        font: 400 var(--hv-font-body-lg) var(--hv-font);
-      }
     `,
   ];
 
@@ -381,10 +361,15 @@ export class HVCheckoutPopover extends LitElement {
         <button class="hv-text-button" data-testid="checkout-cancel" @click=${this._cancel}>
           ${t('hv.action.cancel')}
         </button>
-        <button class="confirm" data-testid="checkin-all" @click=${() => this._checkIn(null)}>
+        <button class=${this._confirmClass} data-testid="checkin-all" @click=${() => this._checkIn(null)}>
           ${t('hv.action.checkInAll')}
         </button>
       </div>`;
+  }
+
+  /** The committing button, the same one for going out and coming back. */
+  private get _confirmClass(): string {
+    return this.touch ? 'hv-pill large' : 'hv-pill';
   }
 
   override render() {
@@ -495,7 +480,7 @@ export class HVCheckoutPopover extends LitElement {
         </div>
         <div class="actions">
           <button
-            class="hv-text-button none-button"
+            class="none-button ${this.touch ? 'hv-pill outline large' : 'hv-text-button'}"
             data-testid="checkout-no-date"
             ?disabled=${!this._quantityValid}
             @click=${() => this._commit(null)}
@@ -507,7 +492,7 @@ export class HVCheckoutPopover extends LitElement {
             ${t('hv.action.cancel')}
           </button>
           <button
-            class="confirm"
+            class=${this._confirmClass}
             data-testid="checkout-confirm"
             ?disabled=${!this._due || !hasFullYear(this._due) || !this._quantityValid}
             @click=${() => this._commit(this._due)}

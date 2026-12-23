@@ -71,7 +71,10 @@ describe('hv-checkout-popover: check-out', () => {
     input.value = '';
     input.dispatchEvent(new Event('input'));
     await el.updateComplete;
-    expect((q(el, '[data-testid="checkout-confirm"]') as HTMLButtonElement).disabled).toBe(true);
+    const confirm = q(el, '[data-testid="checkout-confirm"]') as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    // The shared button is what draws it as one that does nothing.
+    expect(confirm.classList.contains('hv-pill')).toBe(true);
 
     (all(el, '[data-testid="checkout-offset"]')[0] as HTMLButtonElement).click();
     await el.updateComplete;
