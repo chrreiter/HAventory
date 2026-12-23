@@ -130,19 +130,28 @@ def ws_guard(
     return decorator
 
 
+def _command_op(command: str) -> str:
+    """`haventory/item/check_out` is `item_check_out`, for the op it runs and in the log."""
+
+    return command.removeprefix("haventory/").replace("/", "_")
+
+
+#: Every command, as `_command` declares them.
+HANDLERS: list[WebSocketCommandHandler] = []
+
+
 def _command(
     command: str, fields: dict[Any, Any] | None = None, context: tuple[str, ...] = ()
 ) -> Callable[[AsyncWebSocketCommandHandler], WebSocketCommandHandler]:
-    """Declare a command: schema, async wrapper and `ws_guard`, whose `op` is the type after
-    `haventory/` with `/` as `_`.
-    """
+    """Declare a command: schema, async wrapper, `ws_guard` and its place in `HANDLERS`."""
 
-    op = command.removeprefix("haventory/").replace("/", "_")
     schema = {vol.Required("type"): command, **(fields or {})}
 
     def decorator(func: AsyncWebSocketCommandHandler) -> WebSocketCommandHandler:
-        guarded = websocket_api.async_response(ws_guard(op, context)(func))
-        return websocket_api.websocket_command(schema)(guarded)
+        guarded = websocket_api.async_response(ws_guard(_command_op(command), context)(func))
+        handler = websocket_api.websocket_command(schema)(guarded)
+        HANDLERS.append(handler)
+        return handler
 
     return decorator
 
@@ -219,18 +228,202 @@ def _answer(written: ops.Written) -> Any:
 
 
 async def _mutate(
-    hass: HomeAssistant,
-    conn: _Conn,
-    msg: _Msg,
-    name: str,
-    payload: dict[str, Any] | None = None,
+    hass: HomeAssistant, conn: _Conn, msg: _Msg, payload: dict[str, Any] | None = None
 ) -> None:
-    """Commit one op, then reply, so a reply means the write is on disk and announced."""
+    """Commit the op named like the command, then reply, so a reply means the write is on disk and
+    announced. The payload is the message itself unless one is given.
+    """
 
     if payload is None:
         payload = {k: v for k, v in msg.items() if k not in {"id", "type"}}
-    written = await ops.commit(hass, name, payload)
+    written = await ops.commit(hass, _command_op(msg["type"]), payload)
     conn.send_message(websocket_api.result_message(msg["id"], _answer(written)))
+
+
+#: What a create and an update of an item both take.
+_ITEM_FIELDS = {
+    vol.Optional("description"): object,
+    vol.Optional("quantity"): object,
+    vol.Optional("status"): object,
+    vol.Optional("checkouts"): object,
+    vol.Optional("inspections"): object,
+    vol.Optional("reminders"): object,
+    vol.Optional("checked_out"): bool,
+    vol.Optional("due_date"): vol.Any(str, None),
+    vol.Optional("checkout_note"): vol.Any(str, None),
+    vol.Optional("inspection_date"): vol.Any(str, None),
+    vol.Optional("inspection_note"): vol.Any(str, None),
+    vol.Optional("reminder_date"): vol.Any(str, None),
+    vol.Optional("reminder_interval"): vol.Any(dict, None),
+    vol.Optional("reminder_note"): vol.Any(str, None),
+    vol.Optional("location_id"): object,
+    vol.Optional("area_id"): object,
+    vol.Optional("container_id"): object,
+    vol.Optional("tags"): object,
+    vol.Optional("category"): object,
+    vol.Optional("low_stock_threshold"): object,
+}
+
+_ITEM_ID = {vol.Required("item_id"): object}
+_VERSION = {vol.Optional("expected_version"): int}
+_STATUS_LOOK = {vol.Optional("color"): str, vol.Optional("icon"): str, vol.Optional("order"): int}
+
+#: The writes `_mutate` handles alone: the fields of each, and those a refusal logs.
+_WRITES: dict[str, tuple[dict[Any, Any], tuple[str, ...]]] = {
+    "haventory/item/create": (
+        {
+            vol.Required("name"): object,
+            **_ITEM_FIELDS,
+            vol.Optional("custom_fields"): object,
+            vol.Optional("related_ids"): object,
+        },
+        ("name",),
+    ),
+    "haventory/item/update": (
+        {
+            **_ITEM_ID,
+            **_VERSION,
+            vol.Optional("name"): object,
+            **_ITEM_FIELDS,
+            vol.Optional("custom_fields_set"): object,
+            vol.Optional("custom_fields_unset"): object,
+            vol.Optional("related_add"): object,
+            vol.Optional("related_remove"): object,
+        },
+        ("item_id", "expected_version"),
+    ),
+    "haventory/item/delete": (
+        {**_ITEM_ID, **_VERSION, vol.Optional("contents"): object},
+        ("item_id", "expected_version"),
+    ),
+    "haventory/item/adjust_quantity": (
+        {**_ITEM_ID, vol.Required("delta"): object, **_VERSION},
+        ("item_id", "delta", "expected_version"),
+    ),
+    "haventory/item/set_quantity": (
+        {**_ITEM_ID, vol.Required("quantity"): object, **_VERSION},
+        ("item_id", "quantity", "expected_version"),
+    ),
+    "haventory/item/check_out": (
+        {
+            **_ITEM_ID,
+            vol.Optional("quantity"): object,
+            vol.Optional("due_date"): vol.Any(str, None),
+            vol.Optional("checkout_note"): vol.Any(str, None),
+            **_VERSION,
+        },
+        ("item_id", "quantity", "due_date", "expected_version"),
+    ),
+    "haventory/item/check_in": (
+        {**_ITEM_ID, vol.Optional("checkout_id"): object, **_VERSION},
+        ("item_id", "checkout_id", "expected_version"),
+    ),
+    "haventory/item/move": (
+        {
+            **_ITEM_ID,
+            **_VERSION,
+            vol.Optional("location_id"): object,
+            vol.Optional("area_id"): object,
+            vol.Optional("container_id"): object,
+        },
+        ("item_id", "location_id", "area_id", "container_id", "expected_version"),
+    ),
+    "haventory/item/add_tags": (
+        {**_ITEM_ID, **_VERSION, vol.Optional("tags"): object},
+        ("item_id", "expected_version"),
+    ),
+    "haventory/item/remove_tags": (
+        {**_ITEM_ID, **_VERSION, vol.Optional("tags"): object},
+        ("item_id", "expected_version"),
+    ),
+    "haventory/item/update_custom_fields": (
+        {**_ITEM_ID, **_VERSION, vol.Optional("set"): object, vol.Optional("unset"): object},
+        ("item_id", "expected_version"),
+    ),
+    "haventory/item/set_low_stock_threshold": (
+        {**_ITEM_ID, **_VERSION, vol.Optional("low_stock_threshold"): object},
+        ("item_id", "expected_version"),
+    ),
+    "haventory/item/attachment/remove": (
+        {**_ITEM_ID, vol.Required("attachment_id"): object, **_VERSION},
+        ("item_id", "attachment_id", "expected_version"),
+    ),
+    "haventory/item/attachment/update": (
+        {
+            **_ITEM_ID,
+            vol.Required("attachment_id"): object,
+            vol.Required("title"): str,
+            **_VERSION,
+        },
+        ("item_id", "attachment_id", "expected_version"),
+    ),
+    # Position 0 is the cover, so this is also "make cover".
+    "haventory/item/attachment/reorder": (
+        {
+            **_ITEM_ID,
+            vol.Required("kind"): str,
+            vol.Required("attachment_ids"): object,
+            **_VERSION,
+        },
+        ("item_id", "kind", "expected_version"),
+    ),
+    "haventory/reminder/set": (
+        {
+            **_ITEM_ID,
+            vol.Required("reminder_date"): str,
+            vol.Optional("reminder_interval"): vol.Any(dict, None),
+            vol.Optional("reminder_note"): vol.Any(str, None),
+            **_VERSION,
+        },
+        ("item_id", "reminder_date", "expected_version"),
+    ),
+    "haventory/reminder/clear": (
+        {**_ITEM_ID, vol.Optional("reminder_id"): object, **_VERSION},
+        ("item_id", "reminder_id", "expected_version"),
+    ),
+    # The next date is computed here, so two clients bumping one reminder land on the same.
+    "haventory/reminder/bump": (
+        {**_ITEM_ID, vol.Optional("reminder_id"): object, **_VERSION},
+        ("item_id", "reminder_id", "expected_version"),
+    ),
+    "haventory/location/create": (
+        {
+            vol.Required("name"): object,
+            vol.Optional("parent_id"): object,
+            vol.Optional("area_id"): object,
+        },
+        ("name", "parent_id"),
+    ),
+    "haventory/location/update": (
+        {
+            vol.Required("location_id"): object,
+            vol.Optional("parent_id"): object,
+            vol.Optional("name"): object,
+            vol.Optional("area_id"): object,
+        },
+        ("location_id", "parent_id", "name"),
+    ),
+    "haventory/location/delete": ({vol.Required("location_id"): object}, ("location_id",)),
+    "haventory/location/move_subtree": (
+        {vol.Required("location_id"): object, vol.Optional("parent_id"): object},
+        ("location_id", "parent_id"),
+    ),
+    "haventory/status/create": (
+        {vol.Required("slug"): str, vol.Required("label"): str, **_STATUS_LOOK},
+        ("slug",),
+    ),
+    "haventory/status/update": (
+        {vol.Required("slug"): str, vol.Optional("label"): str, **_STATUS_LOOK},
+        ("slug",),
+    ),
+    "haventory/status/reorder": ({vol.Required("slugs"): object}, ()),
+    "haventory/status/delete": (
+        {vol.Required("slug"): str, vol.Optional("reassign_to"): str},
+        ("slug", "reassign_to"),
+    ),
+}
+for _type, (_fields, _context) in _WRITES.items():
+    _command(_type, _fields, _context)(_mutate)
 
 
 @_command("haventory/ping", {vol.Optional("echo"): object})
@@ -359,243 +552,10 @@ async def ws_unsubscribe(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     conn.send_message(websocket_api.result_message(msg["id"], None))
 
 
-@_command(
-    "haventory/item/create",
-    {
-        vol.Required("name"): object,
-        vol.Optional("description"): object,
-        vol.Optional("quantity"): object,
-        vol.Optional("status"): object,
-        vol.Optional("checkouts"): object,
-        vol.Optional("inspections"): object,
-        vol.Optional("reminders"): object,
-        vol.Optional("checked_out"): bool,
-        vol.Optional("due_date"): vol.Any(str, None),
-        vol.Optional("checkout_note"): vol.Any(str, None),
-        vol.Optional("inspection_date"): vol.Any(str, None),
-        vol.Optional("inspection_note"): vol.Any(str, None),
-        vol.Optional("reminder_date"): vol.Any(str, None),
-        vol.Optional("reminder_interval"): vol.Any(dict, None),
-        vol.Optional("reminder_note"): vol.Any(str, None),
-        vol.Optional("location_id"): object,
-        vol.Optional("area_id"): object,
-        vol.Optional("container_id"): object,
-        vol.Optional("tags"): object,
-        vol.Optional("category"): object,
-        vol.Optional("low_stock_threshold"): object,
-        vol.Optional("custom_fields"): object,
-        vol.Optional("related_ids"): object,
-    },
-    ("name",),
-)
-async def ws_item_create(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_create")
-
-
 @_command("haventory/item/get", {vol.Required("item_id"): object}, ("item_id",))
 async def ws_item_get(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     item = _repo(hass).get_item(msg["item_id"])
     conn.send_message(websocket_api.result_message(msg["id"], serialize_item(hass, item)))
-
-
-@_command(
-    "haventory/item/update",
-    {
-        vol.Required("item_id"): object,
-        vol.Optional("expected_version"): int,
-        vol.Optional("name"): object,
-        vol.Optional("description"): object,
-        vol.Optional("quantity"): object,
-        vol.Optional("status"): object,
-        vol.Optional("checkouts"): object,
-        vol.Optional("inspections"): object,
-        vol.Optional("reminders"): object,
-        vol.Optional("checked_out"): bool,
-        vol.Optional("due_date"): vol.Any(str, None),
-        vol.Optional("checkout_note"): vol.Any(str, None),
-        vol.Optional("inspection_date"): vol.Any(str, None),
-        vol.Optional("inspection_note"): vol.Any(str, None),
-        vol.Optional("reminder_date"): vol.Any(str, None),
-        vol.Optional("reminder_interval"): vol.Any(dict, None),
-        vol.Optional("reminder_note"): vol.Any(str, None),
-        vol.Optional("location_id"): object,
-        vol.Optional("area_id"): object,
-        vol.Optional("container_id"): object,
-        vol.Optional("tags"): object,
-        vol.Optional("category"): object,
-        vol.Optional("low_stock_threshold"): object,
-        vol.Optional("custom_fields_set"): object,
-        vol.Optional("custom_fields_unset"): object,
-        vol.Optional("related_add"): object,
-        vol.Optional("related_remove"): object,
-    },
-    ("item_id", "expected_version"),
-)
-async def ws_item_update(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_update")
-
-
-@_command(
-    "haventory/item/delete",
-    {
-        vol.Required("item_id"): object,
-        vol.Optional("expected_version"): int,
-        vol.Optional("contents"): object,
-    },
-    ("item_id", "expected_version"),
-)
-async def ws_item_delete(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_delete")
-
-
-@_command(
-    "haventory/item/adjust_quantity",
-    {
-        vol.Required("item_id"): object,
-        vol.Required("delta"): object,
-        vol.Optional("expected_version"): int,
-    },
-    ("item_id", "delta", "expected_version"),
-)
-async def ws_item_adjust_quantity(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_adjust_quantity")
-
-
-@_command(
-    "haventory/item/set_quantity",
-    {
-        vol.Required("item_id"): object,
-        vol.Required("quantity"): object,
-        vol.Optional("expected_version"): int,
-    },
-    ("item_id", "quantity", "expected_version"),
-)
-async def ws_item_set_quantity(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_set_quantity")
-
-
-@_command(
-    "haventory/item/check_out",
-    {
-        vol.Required("item_id"): object,
-        vol.Optional("quantity"): object,
-        vol.Optional("due_date"): vol.Any(str, None),
-        vol.Optional("checkout_note"): vol.Any(str, None),
-        vol.Optional("expected_version"): int,
-    },
-    ("item_id", "quantity", "due_date", "expected_version"),
-)
-async def ws_item_check_out(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_check_out")
-
-
-@_command(
-    "haventory/item/check_in",
-    {
-        vol.Required("item_id"): object,
-        vol.Optional("checkout_id"): object,
-        vol.Optional("expected_version"): int,
-    },
-    ("item_id", "checkout_id", "expected_version"),
-)
-async def ws_item_check_in(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_check_in")
-
-
-@_command(
-    "haventory/reminder/set",
-    {
-        vol.Required("item_id"): object,
-        vol.Required("reminder_date"): str,
-        vol.Optional("reminder_interval"): vol.Any(dict, None),
-        vol.Optional("reminder_note"): vol.Any(str, None),
-        vol.Optional("expected_version"): int,
-    },
-    ("item_id", "reminder_date", "expected_version"),
-)
-async def ws_reminder_set(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "reminder_set")
-
-
-@_command(
-    "haventory/reminder/clear",
-    {
-        vol.Required("item_id"): object,
-        vol.Optional("reminder_id"): object,
-        vol.Optional("expected_version"): int,
-    },
-    ("item_id", "reminder_id", "expected_version"),
-)
-async def ws_reminder_clear(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "reminder_clear")
-
-
-@_command(
-    "haventory/reminder/bump",
-    {
-        vol.Required("item_id"): object,
-        vol.Optional("reminder_id"): object,
-        vol.Optional("expected_version"): int,
-    },
-    ("item_id", "reminder_id", "expected_version"),
-)
-async def ws_reminder_bump(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    # The next date is computed server-side, so two clients bumping the same
-    # reminder land on the same answer.
-    await _mutate(hass, conn, msg, "reminder_bump")
-
-
-@_command(
-    "haventory/item/add_tags",
-    {
-        vol.Required("item_id"): object,
-        vol.Optional("expected_version"): int,
-        vol.Optional("tags"): object,
-    },
-    ("item_id", "expected_version"),
-)
-async def ws_item_add_tags(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_add_tags")
-
-
-@_command(
-    "haventory/item/remove_tags",
-    {
-        vol.Required("item_id"): object,
-        vol.Optional("expected_version"): int,
-        vol.Optional("tags"): object,
-    },
-    ("item_id", "expected_version"),
-)
-async def ws_item_remove_tags(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_remove_tags")
-
-
-@_command(
-    "haventory/item/update_custom_fields",
-    {
-        vol.Required("item_id"): object,
-        vol.Optional("expected_version"): int,
-        vol.Optional("set"): object,
-        vol.Optional("unset"): object,
-    },
-    ("item_id", "expected_version"),
-)
-async def ws_item_update_custom_fields(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_update_custom_fields")
-
-
-@_command(
-    "haventory/item/set_low_stock_threshold",
-    {
-        vol.Required("item_id"): object,
-        vol.Optional("expected_version"): int,
-        vol.Optional("low_stock_threshold"): object,
-    },
-    ("item_id", "expected_version"),
-)
-async def ws_item_set_low_stock_threshold(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_set_low_stock_threshold")
 
 
 @contextlib.asynccontextmanager
@@ -673,71 +633,7 @@ async def ws_item_attachment_add(hass: HomeAssistant, conn: _Conn, msg: _Msg) ->
         uploaded_at=iso_utc_now(),
     )
     payload = {"item_id": item_id, "meta": meta, "expected_version": expected}
-    await _mutate(hass, conn, msg, "item_attachment_add", payload)
-
-
-@_command(
-    "haventory/item/attachment/remove",
-    {
-        vol.Required("item_id"): object,
-        vol.Required("attachment_id"): object,
-        vol.Optional("expected_version"): int,
-    },
-    ("item_id", "attachment_id", "expected_version"),
-)
-async def ws_item_attachment_remove(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    """Detach one file from an item and delete its bytes."""
-
-    # The bytes go after the save: a failed save then leaves an orphan the sweep
-    # collects, rather than metadata pointing at bytes that are gone.
-    await _mutate(hass, conn, msg, "item_attachment_remove")
-
-
-@_command(
-    "haventory/item/attachment/update",
-    {
-        vol.Required("item_id"): object,
-        vol.Required("attachment_id"): object,
-        vol.Required("title"): str,
-        vol.Optional("expected_version"): int,
-    },
-    ("item_id", "attachment_id", "expected_version"),
-)
-async def ws_item_attachment_update(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    """Retitle one attachment. The file on disk is untouched."""
-
-    await _mutate(hass, conn, msg, "item_attachment_update")
-
-
-@_command(
-    "haventory/item/attachment/reorder",
-    {
-        vol.Required("item_id"): object,
-        vol.Required("kind"): str,
-        vol.Required("attachment_ids"): object,
-        vol.Optional("expected_version"): int,
-    },
-    ("item_id", "kind", "expected_version"),
-)
-async def ws_item_attachment_reorder(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    """Renumber one kind's attachments; position 0 is the cover, so this is "make cover"."""
-
-    await _mutate(hass, conn, msg, "item_attachment_reorder")
-
-
-@_command(
-    "haventory/item/move",
-    {
-        vol.Required("item_id"): object,
-        vol.Optional("expected_version"): int,
-        vol.Optional("location_id"): object,
-        vol.Optional("area_id"): object,
-        vol.Optional("container_id"): object,
-    },
-    ("item_id", "location_id", "area_id", "container_id", "expected_version"),
-)
-async def ws_item_move(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "item_move")
+    await _mutate(hass, conn, msg, payload)
 
 
 @_command("haventory/item/bulk", {vol.Required("operations"): object})
@@ -801,42 +697,10 @@ async def ws_item_list(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     conn.send_message(websocket_api.result_message(msg["id"], result))
 
 
-@_command(
-    "haventory/location/create",
-    {
-        vol.Required("name"): object,
-        vol.Optional("parent_id"): object,
-        vol.Optional("area_id"): object,
-    },
-    ("name", "parent_id"),
-)
-async def ws_location_create(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "location_create")
-
-
 @_command("haventory/location/get", {vol.Required("location_id"): object}, ("location_id",))
 async def ws_location_get(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     loc = _repo(hass).get_location(msg["location_id"])
     conn.send_message(websocket_api.result_message(msg["id"], serialize_location(loc)))
-
-
-@_command(
-    "haventory/location/update",
-    {
-        vol.Required("location_id"): object,
-        vol.Optional("parent_id"): object,
-        vol.Optional("name"): object,
-        vol.Optional("area_id"): object,
-    },
-    ("location_id", "parent_id", "name"),
-)
-async def ws_location_update(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "location_update")
-
-
-@_command("haventory/location/delete", {vol.Required("location_id"): object}, ("location_id",))
-async def ws_location_delete(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "location_delete")
 
 
 @_command("haventory/location/list")
@@ -879,66 +743,10 @@ async def ws_location_tree(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     conn.send_message(websocket_api.result_message(msg["id"], tree))
 
 
-@_command(
-    "haventory/location/move_subtree",
-    {vol.Required("location_id"): object, vol.Optional("parent_id"): object},
-    ("location_id", "parent_id"),
-)
-async def ws_location_move_subtree(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "location_move_subtree")
-
-
 @_command("haventory/status/list")
 async def ws_status_list(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
     data = serialize_status_definitions(_repo(hass).list_statuses())
     conn.send_message(websocket_api.result_message(msg["id"], data))
-
-
-@_command(
-    "haventory/status/create",
-    {
-        vol.Required("slug"): str,
-        vol.Required("label"): str,
-        vol.Optional("color"): str,
-        vol.Optional("icon"): str,
-        vol.Optional("order"): int,
-    },
-    ("slug",),
-)
-async def ws_status_create(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    await _mutate(hass, conn, msg, "status_create")
-
-
-@_command(
-    "haventory/status/update",
-    {
-        vol.Required("slug"): str,
-        vol.Optional("label"): str,
-        vol.Optional("color"): str,
-        vol.Optional("icon"): str,
-        vol.Optional("order"): int,
-    },
-    ("slug",),
-)
-async def ws_status_update(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    """Edit a status's presentation; no item or item version moves."""
-    await _mutate(hass, conn, msg, "status_update")
-
-
-@_command("haventory/status/reorder", {vol.Required("slugs"): object})
-async def ws_status_reorder(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    """Rewrite display order from a full permutation of the live slugs."""
-    await _mutate(hass, conn, msg, "status_reorder")
-
-
-@_command(
-    "haventory/status/delete",
-    {vol.Required("slug"): str, vol.Optional("reassign_to"): str},
-    ("slug", "reassign_to"),
-)
-async def ws_status_delete(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None:
-    """Remove a status, moving its items to a target, which is required while items carry it."""
-    await _mutate(hass, conn, msg, "status_delete")
 
 
 @_command("haventory/area/list")
@@ -1087,61 +895,10 @@ async def ws_import_execute(hass: HomeAssistant, conn: _Conn, msg: _Msg) -> None
     conn.send_message(websocket_api.result_message(msg["id"], summary))
 
 
-# Home Assistant keys its command registry by type, so registering these again
-# on a reload replaces each handler rather than adding a second.
-HANDLERS: tuple[WebSocketCommandHandler, ...] = (
-    ws_ping,
-    ws_version,
-    ws_config,
-    ws_stats,
-    ws_distinct_values,
-    ws_health,
-    ws_subscribe,
-    ws_unsubscribe,
-    ws_item_create,
-    ws_item_get,
-    ws_item_update,
-    ws_item_delete,
-    ws_item_adjust_quantity,
-    ws_item_set_quantity,
-    ws_item_check_out,
-    ws_item_check_in,
-    ws_reminder_set,
-    ws_reminder_clear,
-    ws_reminder_bump,
-    ws_item_add_tags,
-    ws_item_remove_tags,
-    ws_item_update_custom_fields,
-    ws_item_set_low_stock_threshold,
-    ws_item_attachment_add,
-    ws_item_attachment_remove,
-    ws_item_attachment_update,
-    ws_item_attachment_reorder,
-    ws_item_move,
-    ws_items_bulk,
-    ws_item_list,
-    ws_location_create,
-    ws_location_get,
-    ws_location_update,
-    ws_location_delete,
-    ws_location_list,
-    ws_location_tree,
-    ws_location_move_subtree,
-    ws_status_list,
-    ws_status_create,
-    ws_status_update,
-    ws_status_reorder,
-    ws_status_delete,
-    ws_area_list,
-    ws_area_item_counts,
-    ws_export,
-    ws_import_preview,
-    ws_import_execute,
-)
-
-
 def setup(hass: HomeAssistant) -> None:
-    """Register every HAventory WebSocket command."""
+    """Register every HAventory WebSocket command. Home Assistant keys them by type, so doing it
+    again on a reload replaces each one.
+    """
 
     for handler in HANDLERS:
         websocket_api.async_register_command(hass, handler)
