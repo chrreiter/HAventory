@@ -16,13 +16,14 @@ import type { MediaBindings } from './ui/media';
 import type { RelationBindings } from './ui/relations';
 import { containerPick } from './ui/item-form';
 import type { ContainerPick } from './ui/item-form';
-import { checkoutsOf, quantityLeft } from './store/item-functions';
+import { checkoutsOf, inspectionsOf, quantityLeft, remindersOf } from './store/item-functions';
+import { formatDate } from './ui/relative-time';
 import type { Store } from './store/store';
-import type { CreateLocation, ErrorEntry, Item, StoreState } from './store/types';
+import type { CreateLocation, ErrorEntry, Item, ItemUpdate, StoreState } from './store/types';
 import type { HVBanner } from './components/hv-banner';
 import type { HVDetailSheet } from './components/hv-detail-sheet';
 import type { HVItemEditor } from './components/hv-item-editor';
-import type { CheckinDetail, HvEvent, RowEventDetail } from './events';
+import type { CheckinDetail, HvEvent, MarkDoneDetail, RowEventDetail } from './events';
 import './components/hv-banner';
 import './components/hv-bottom-sheet';
 import './components/hv-checkout-popover';
@@ -61,6 +62,12 @@ type CheckoutStep = {
   anchor: DOMRect | null;
 };
 
+/** An entry marked done, and the write that takes it back; `landed` once the store has answered. */
+interface DoneEntry extends MarkDoneDetail {
+  undo: ItemUpdate;
+  landed: boolean;
+}
+
 /** What the workspace shows; changed only through `HostState.set`, which renders. */
 interface WorkspaceState {
   /** Row expanded into the editor, or `'new'` for the create form. */
@@ -87,6 +94,8 @@ interface WorkspaceState {
   detailItemId: string | null;
   /** The item the sheet came from by a link, which its back button returns to. */
   detailBack: { id: string; name: string } | null;
+  /** What was marked done in the read sheet, until it closes, moves on or the note is dismissed. */
+  done: DoneEntry | null;
   /** Item whose check-out, due-date or check-in step is open, with where to anchor it. */
   checkout: CheckoutStep | null;
   /** Per item, how often `showLatest` restarted its form; part of the form's key. */
@@ -136,6 +145,7 @@ export class ItemWorkspace implements ReactiveController {
       pinnedItem: null,
       detailItemId: null,
       detailBack: null,
+      done: null,
       checkout: null,
       formResets: {},
     });
@@ -347,11 +357,17 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   openDetail(itemId: string): void {
-    this.ui.set({ detailItemId: itemId, detailBack: null, deletedElsewhere: null });
+    this.ui.set({ detailItemId: itemId, detailBack: null, done: null, deletedElsewhere: null });
   }
 
   closeDetail(): void {
-    this.ui.set({ detailItemId: null, detailBack: null, editorError: null, deletedElsewhere: null });
+    this.ui.set({
+      detailItemId: null,
+      detailBack: null,
+      done: null,
+      editorError: null,
+      deletedElsewhere: null,
+    });
   }
 
   /**
@@ -499,17 +515,42 @@ export class ItemWorkspace implements ReactiveController {
     if (item) void this.getStore()?.markCheckedIn(item.id, item.version, checkoutId);
   }
 
+  /** Move a series to its next date; a single date is done with and goes. */
+  private async onMarkDone({ itemId, kind, entryId }: MarkDoneDetail): Promise<void> {
+    const item = this.itemById(itemId);
+    const store = this.getStore();
+    if (!item || !store) return;
+    // A second tap before the button is redrawn as taken.
+    const last = this.ui.value.done;
+    if (last?.itemId === itemId && (!last.landed || last.entryId === entryId)) return;
+    const reminders = remindersOf(item);
+    const inspections = inspectionsOf(item);
+    const undo = kind === 'reminder' ? { reminders: [...reminders] } : { inspections: [...inspections] };
+    const done: DoneEntry = { itemId, kind, entryId, undo, landed: false };
+    this.ui.set({ done });
+    const repeats = kind === 'reminder' && reminders.some((r) => r.id === entryId && r.interval);
+    const without = <E extends { id: string }>(entries: readonly E[]) =>
+      entries.filter((e) => e.id !== entryId);
+    const landed = repeats
+      ? await store.bumpReminder(item.id, item.version, entryId)
+      : await store.updateItem(
+          item.id,
+          kind === 'reminder' ? { reminders: without(reminders) } : { inspections: without(inspections) },
+          item.version,
+        );
+    if (this.ui.value.done === done) this.ui.set({ done: landed ? { ...done, landed } : null });
+  }
+
+  /** Write the list back as it was before the entry was marked done. */
+  private undoDone({ itemId, undo }: DoneEntry): void {
+    const item = this.itemById(itemId);
+    this.ui.set({ done: null });
+    if (item) void this.getStore()?.updateItem(item.id, undo, item.version);
+  }
+
   /** Everything a row or the read sheet can raise about one item. */
   onRowEvent(
-    name:
-      | 'increment'
-      | 'decrement'
-      | 'check-in'
-      | 'reminder-bump'
-      | 'request-delete'
-      | 'row-action'
-      | 'edit'
-      | 'open-item',
+    name: 'increment' | 'decrement' | 'check-in' | 'request-delete' | 'row-action' | 'edit' | 'open-item',
     detail: RowEventDetail,
   ): void {
     const item = this.itemById(detail.itemId);
@@ -527,9 +568,6 @@ export class ItemWorkspace implements ReactiveController {
         break;
       case 'check-in':
         this.checkItemIn(item, detail);
-        break;
-      case 'reminder-bump':
-        void store?.bumpReminder(item.id, item.version, detail.reminderId);
         break;
       case 'request-delete':
         this.hooks.requestDelete({ itemId: item.id });
@@ -682,6 +720,7 @@ export class ItemWorkspace implements ReactiveController {
   renderDetailSheet(opts: Pick<SurfaceOptions, 'testid'> & { banners: BannerHooks }): TemplateResult | null {
     const st = this.st;
     const { detailItemId } = this.ui.value;
+    const done = this.ui.value.done?.itemId === detailItemId ? this.ui.value.done : null;
     if (detailItemId === null && !this.hooks.drawsSheet()) return null;
     const conflicts = this.conflictsOn(this.sheetItemId);
     return html`<hv-detail-sheet
@@ -693,6 +732,7 @@ export class ItemWorkspace implements ReactiveController {
       .mediaConfig=${st?.mediaConfig ?? null}
       .relations=${this.relations}
       .backTo=${this.ui.value.detailBack}
+      .markedDone=${done}
       ?open=${detailItemId !== null}
       .item=${detailItemId ? (this.itemById(detailItemId) ?? null) : null}
       .locations=${st?.locationsFlatCache ?? null}
@@ -711,7 +751,7 @@ export class ItemWorkspace implements ReactiveController {
       @increment=${(e: HvEvent<'hv-detail-sheet', 'increment'>) => this.onRowEvent('increment', e.detail)}
       @decrement=${(e: HvEvent<'hv-detail-sheet', 'decrement'>) => this.onRowEvent('decrement', e.detail)}
       @check-in=${(e: HvEvent<'hv-detail-sheet', 'check-in'>) => this.onCheckIn(e.detail)}
-      @reminder-bump=${(e: HvEvent<'hv-detail-sheet', 'reminder-bump'>) => this.onRowEvent('reminder-bump', e.detail)}
+      @mark-done=${(e: HvEvent<'hv-detail-sheet', 'mark-done'>) => void this.onMarkDone(e.detail)}
       @request-delete=${(e: HvEvent<'hv-detail-sheet', 'request-delete'>) => this.onRowEvent('request-delete', e.detail)}
       @check-out-confirmed=${(e: HvEvent<'hv-detail-sheet', 'check-out-confirmed'>) => this.onCheckOut(e)}
       @set-due-date=${(e: HvEvent<'hv-detail-sheet', 'set-due-date'>) => this.onSetDueDate(e)}
@@ -724,13 +764,39 @@ export class ItemWorkspace implements ReactiveController {
       @add-inside=${(e: HvEvent<'hv-detail-sheet', 'add-inside'>) => this.startCreateInside(e.detail.itemId)}
     >
       ${
-        conflicts.length
+        conflicts.length || done?.landed
           ? html`<div class="banners in-sheet" slot="conflicts" data-testid="sheet-banners">
             ${conflicts.map((e) => renderErrorBanner(e, opts.banners))}
+            ${done?.landed ? this.renderDoneNotice(done) : null}
           </div>`
           : null
       }
     </hv-detail-sheet>`;
+  }
+
+  /** What "Mark done" did, with the way back for a tap that slipped. */
+  private renderDoneNotice(done: DoneEntry): TemplateResult {
+    const item = this.itemById(done.itemId);
+    const next = item && remindersOf(item).find((r) => r.id === done.entryId);
+    const what = done.kind === 'reminder' ? 'hv.sheet.reminderDone' : 'hv.sheet.inspectionDone';
+    return html`<hv-banner
+      kind="success"
+      data-testid="done-notice"
+      .message=${next ? t('hv.sheet.doneNext', { date: formatDate(next.date) }) : t(what)}
+    >
+      <button slot="actions" class="hv-pill outline" data-testid="done-undo" @click=${() => this.undoDone(done)}>
+        ${t('hv.action.undo')}
+      </button>
+      <button
+        slot="actions"
+        class="hv-icon-button"
+        data-testid="done-dismiss"
+        aria-label=${t('hv.action.dismiss')}
+        @click=${() => this.ui.set({ done: null })}
+      >
+        ${icon('close', ICON_SIZE.close)}
+      </button>
+    </hv-banner>`;
   }
 
   /** The check-out or check-in step for one row, anchored to its rectangle if given, else centred. */

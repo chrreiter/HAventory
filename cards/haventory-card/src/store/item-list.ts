@@ -424,8 +424,8 @@ export class ItemList {
   }
 
   /** Not optimistic: the next occurrence is month arithmetic from the series anchor. */
-  async bumpReminder(itemId: string, expectedVersion?: number, reminderId?: string) {
-    await this.optimisticWrite(itemId, null, () => this.ws.bumpReminder(itemId, expectedVersion, reminderId));
+  async bumpReminder(itemId: string, expectedVersion?: number, reminderId?: string): Promise<boolean> {
+    return this.optimisticWrite(itemId, null, () => this.ws.bumpReminder(itemId, expectedVersion, reminderId));
   }
 
   /**

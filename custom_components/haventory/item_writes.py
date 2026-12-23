@@ -10,8 +10,10 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from typing import Any, Final, NotRequired, TypedDict
 
+from .calendar_projection import next_occurrence_after
 from .exceptions import ValidationError
 from .item_functions import (
     Checkout,
@@ -375,34 +377,56 @@ def _write_inspections(write: _ItemWrite) -> None:
         return
     if not _flat_write(payload, base, "inspections", _INSPECTION_FIELDS):
         return
-    date = validate_optional_date(
+    day = validate_optional_date(
         payload.get("inspection_date", base.inspection_date), field_name="inspection_date"
     )
     note = _flat_note(
         payload,
         "inspection_note",
         base.inspection_note,
-        date=date,
+        date=day,
         without_date=ValidationError(
             "inspection_note needs an inspection_date", key="inspection_note_without_date"
         ),
     )
     entry_id = base.inspections[0].id if base.inspections else base.id
-    write.draft.inspections = () if date is None else (Inspection(entry_id, date, note),)
+    write.draft.inspections = () if day is None else (Inspection(entry_id, day, note),)
+
+
+def _keeping_its_series(written: Reminder, stored: Collection[Reminder]) -> Reminder:
+    """``written``, on its old anchor if it moves back to an earlier date of its own series. That
+    is how a client undoes "done", and a new anchor would pull a month-end series off the 31st.
+    """
+
+    before = next((r for r in stored if r.id == written.id), None)
+    if (
+        before is None
+        or written.interval is None
+        or written.interval != before.interval
+        or not before.anchor <= written.date < before.date
+    ):
+        return written
+    try:
+        anchor, day = date.fromisoformat(before.anchor), date.fromisoformat(written.date)
+    except ValueError:  # a stored anchor this build cannot read
+        return written
+    on_series = next_occurrence_after(anchor, written.interval, day - timedelta(days=1)) == day
+    return replace(written, anchor=before.anchor) if on_series else written
 
 
 def _write_reminders(write: _ItemWrite) -> None:
-    """Only a different date re-anchors the series; a resent stored date must not, or a month-end
+    """Only a date off the series re-anchors it; a resent stored date must not, or a month-end
     series drifts.
     """
 
     payload, base = write.payload, write.base
     if _names_list(payload, "reminders", _REMINDER_FIELDS):
-        write.draft.reminders = parse_reminders(payload["reminders"], stored=base.reminders)
+        parsed = parse_reminders(payload["reminders"], stored=base.reminders)
+        write.draft.reminders = tuple(_keeping_its_series(r, base.reminders) for r in parsed)
         return
     if not _flat_write(payload, base, "reminders", _REMINDER_FIELDS):
         return
-    date, interval = validate_reminder_rules(
+    day, interval = validate_reminder_rules(
         reminder_date=payload.get("reminder_date", base.reminder_date),
         reminder_interval=payload.get("reminder_interval", base.reminder_interval),
     )
@@ -410,17 +434,18 @@ def _write_reminders(write: _ItemWrite) -> None:
         payload,
         "reminder_note",
         base.reminder_note,
-        date=date,
+        date=day,
         without_date=ValidationError(
             "reminder_note needs a reminder_date", key="reminder_note_without_date"
         ),
     )
-    if date is None:
+    if day is None:
         write.draft.reminders = ()
         return
     entry_id = base.reminders[0].id if base.reminders else base.id
-    anchor = base.reminder_anchor if date == base.reminder_date else None
-    write.draft.reminders = (Reminder(entry_id, date, anchor or date, interval, note),)
+    anchor = base.reminder_anchor if day == base.reminder_date else None
+    written = Reminder(entry_id, day, anchor or day, interval, note)
+    write.draft.reminders = (_keeping_its_series(written, base.reminders),)
 
 
 def _flat_note(

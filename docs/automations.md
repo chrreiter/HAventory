@@ -283,15 +283,18 @@ of the month: one set on the 31st lands on 28 February and then on 31 March agai
 
 Where a reminder shows in the card:
 
-- The item's detail sheet has a **Reminder** row for each reminder, with the next date and the
-  repeat (*Aug 31 · every 3 months*), and for a repeating one a **Mark done** button.
+- The item's detail sheet, on a phone, has a **Reminder** row for each reminder, with the next
+  date and the repeat (*Aug 31 · every 3 months*) and a **Mark done** button.
 - The full view has a **Reminder** column. It starts hidden; switch it on under ⋮ →
   **Columns…**.
 - The **to do** pill narrows the list to reminders that are due, today included.
 
 **Mark done** moves a repeating reminder on to its next date. If the reminder is overdue it
 counts from today, so one you forgot for a year lands on its next future date rather than
-on another one already past. A one-off reminder has no next date: clear it instead. From an automation, it is `haventory.reminder_bump`, here on a
+on another one already past. A one-off reminder has no next date and goes. An inspection has
+the same button, which removes its date. **Undo** takes either back.
+
+From an automation, a repeating reminder is moved on with `haventory.reminder_bump`, here on a
 button by the furnace:
 
 ```yaml

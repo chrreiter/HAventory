@@ -38,10 +38,15 @@ export interface RowEventDetail {
   itemId: string;
   /** The one check-out that came back; without it, the item's only one or a question which. */
   checkoutId?: string;
-  /** The reminder marked done; without it, the soonest. */
-  reminderId?: string;
   action?: string;
   anchor?: DOMRect;
+}
+
+/** One reminder or inspection of an item, marked done in the read sheet. */
+export interface MarkDoneDetail {
+  itemId: string;
+  kind: 'reminder' | 'inspection';
+  entryId: string;
 }
 
 /** The row-level events a list row, a table row and the read sheet share. */
@@ -142,7 +147,7 @@ export interface HvEventMap {
   };
   'hv-detail-sheet': Pick<RowEvents, 'increment' | 'decrement' | 'request-delete'> & {
     'check-in': CheckinDetail;
-    'reminder-bump': RowEventDetail;
+    'mark-done': MarkDoneDetail;
     'check-out-confirmed': SheetCheckoutDetail;
     'set-due-date': DueDateDetail;
     /** From the form inside the sheet. */
