@@ -423,6 +423,8 @@ export class HVDetailSheet extends LitElement {
   @property({ attribute: false }) confirmDiscard: ConfirmDiscard | null = null;
   @property({ type: Boolean }) busy = false;
   @property({ type: String }) errorMessage: string | null = null;
+  /** The footer's banner names the refusal, so the form does not repeat it. */
+  @property({ type: Boolean }) conflictShown = false;
   /** Moved by the host to rebuild the open form from `item`, dropping its typing ("View latest"). */
   @property({ type: Number }) formGeneration = 0;
 
@@ -1033,7 +1035,7 @@ export class HVDetailSheet extends LitElement {
         .createLocation=${this.createLocation}
         .confirmDiscard=${this.confirmDiscard}
         .busy=${this.busy}
-        .errorMessage=${this.errorMessage}
+        .errorMessage=${this.conflictShown ? null : this.errorMessage}
         @cancel=${(e: HvEvent<'hv-item-editor', 'cancel'>) => {
           // Composed: unstopped, the bottom sheet would read it as a dismissal.
           // The form has already asked about unsaved typing.

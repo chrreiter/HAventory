@@ -89,8 +89,7 @@ describe('hv-card-shell: inline editing', () => {
     await settle(el);
     await settle(el);
 
-    expect(editor(sr)).toBeTruthy();
-    expect(sr.querySelector('[data-testid="banner-entry"]')).toBeTruthy();
+    expect(editor(sr)?.querySelector('[data-testid="banner-entry"]')).toBeTruthy();
   });
 
   it('closes on cancel', async () => {
@@ -375,6 +374,7 @@ describe('hv-card-shell: inline editor reactivity', () => {
 
     const banner = editor(sr)?.shadowRoot?.querySelector('[data-testid="editor-error"]');
     expect(banner?.textContent).toContain('the store is read-only');
+    expect(sr.querySelector('[data-testid="banner-entry"]')).toBe(null);
     expect(editor(sr)?.busy).toBe(false);
     expect(
       (
@@ -414,11 +414,12 @@ describe('hv-card-shell: inline editor reactivity', () => {
     await settle(el);
     await settle(el);
 
-    // Version numbers mean nothing inside a form; the card's banner already
-    // frames this case in words and the two surfaces have to agree.
-    expect(editor(sr)?.shadowRoot?.querySelector('[data-testid="editor-error"]')?.textContent).toContain(
-      'Someone else changed this item',
-    );
+    const banners = editor(sr)?.querySelectorAll<HTMLElement>('[data-testid="banner-entry"]') ?? [];
+    expect(banners).toHaveLength(1);
+    expect(banners[0]?.shadowRoot?.textContent).toContain('Someone else changed this item');
+    expect(banners[0]?.querySelector('[data-testid="banner-reapply"]')).toBeTruthy();
+    expect(editor(sr)?.shadowRoot?.querySelector('[data-testid="editor-error"]')).toBe(null);
+    expect(sr.querySelector('[data-testid="banner-entry"]')).toBe(null);
   });
 
   it('drops the error again when the next edit opens', async () => {
@@ -438,6 +439,46 @@ describe('hv-card-shell: inline editor reactivity', () => {
     await settle(el);
     await openEditor(el, sr, '2');
     expect(editor(sr)?.errorMessage).toBe(null);
+  });
+
+  // The queue keeps one entry for a whole outage, so a refused save need not add one.
+  it('keeps the typing when a save meets an outage the card already reports', async () => {
+    const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'Old' })] });
+    store['pushError'](new Error('socket closed'));
+    store['ws'].updateItem = async () => {
+      throw new Error('socket closed');
+    };
+
+    await openEditor(el, sr, '1');
+    const nameInput = editor(sr)?.shadowRoot?.querySelector('[data-testid="editor-name"]') as HTMLInputElement;
+    nameInput.value = 'New';
+    nameInput.dispatchEvent(new Event('input'));
+    (editor(sr)?.shadowRoot?.querySelector('[data-testid="editor-save"]') as HTMLButtonElement).click();
+    await settle(el);
+    await settle(el);
+
+    expect(editor(sr)?.shadowRoot?.querySelector<HTMLInputElement>('[data-testid="editor-name"]')?.value).toBe(
+      'New',
+    );
+    expect(editor(sr)?.shadowRoot?.querySelector('[data-testid="editor-error"]')).toBeTruthy();
+  });
+
+  it('keeps a new item typed during an outage the card already reports', async () => {
+    const { el, store, sr } = await mountShell({ items: [] });
+    store['pushError'](new Error('socket closed'));
+    store['ws'].createItem = async () => {
+      throw new Error('socket closed');
+    };
+    (sr.querySelector('[data-testid="add-item"]') as HTMLButtonElement).click();
+    await settle(el);
+    const nameInput = editor(sr)?.shadowRoot?.querySelector('[data-testid="editor-name"]') as HTMLInputElement;
+    nameInput.value = 'New';
+    nameInput.dispatchEvent(new Event('input'));
+    (editor(sr)?.shadowRoot?.querySelector('[data-testid="editor-save"]') as HTMLButtonElement).click();
+    await settle(el);
+    await settle(el);
+
+    expect(editor(sr)?.shadowRoot?.querySelector('[data-testid="editor-error"]')).toBeTruthy();
   });
 
   // The location tree is state the form renders, so replacing it (as a filter change does) must redraw the

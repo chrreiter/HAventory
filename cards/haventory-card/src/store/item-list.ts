@@ -354,14 +354,17 @@ export class ItemList {
     }
   }
 
-  async createItem(input: ItemCreate) {
+  /** True once the item is saved; a refusal is queued instead. */
+  async createItem(input: ItemCreate): Promise<boolean> {
     this.creating += 1;
     try {
       const created = await this.run(() => this.ws.createItem(input));
       // The items event carries this row too, so merge by id.
       this.slice.set({ items: mergeUniqueById(this.slice.value.items, [created]) });
+      return true;
     } catch (err) {
       this.pushError(err);
+      return false;
     } finally {
       this.creating -= 1;
     }

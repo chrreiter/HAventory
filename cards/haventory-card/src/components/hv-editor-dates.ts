@@ -213,9 +213,7 @@ export class HVEditorDates extends LitElement {
 
   private _renderError(field: string) {
     const message = this.errors.find((e) => e.field === field)?.message;
-    return message
-      ? html`<span class="field-error" role="alert" data-testid="editor-dates-error">${message}</span>`
-      : null;
+    return message ? html`<span class="field-error" data-testid="editor-dates-error">${message}</span>` : null;
   }
 
   /** A section's note; held back until its date is set, since the note is dropped without one. */

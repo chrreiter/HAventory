@@ -141,9 +141,8 @@ describe('hv-card-shell: mobile detail sheet', () => {
 
     const editor = sheet(sr).shadowRoot?.querySelector('[data-testid="sheet-editor"]') as HTMLElement;
     expect(editor).toBeTruthy();
-    expect(editor.shadowRoot?.querySelector('[data-testid="editor-error"]')?.textContent).toContain(
-      'Someone else changed this item',
-    );
+    const banner = sr.querySelector<HTMLElement>('[data-testid="sheet-banners"] [data-testid="banner-entry"]');
+    expect(banner?.shadowRoot?.textContent).toContain('Someone else changed this item');
     const name = editor.shadowRoot?.querySelector('[data-testid="editor-name"]') as HTMLInputElement;
     expect(name.value).toBe('New');
   });

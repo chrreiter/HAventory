@@ -61,7 +61,7 @@ const customFieldTypes = (): { value: CustomFieldType; label: string }[] => [
 
 /**
  * The one edit surface for the inline expander, full view and mobile sheet. The location tree opens inside the
- * form; mobile stacks one column.
+ * form; mobile stacks one column. Slot `conflicts`: the host's conflict banners, beside Save.
  */
 @customElement('hv-item-editor')
 export class HVItemEditor extends LitElement {
@@ -346,12 +346,17 @@ export class HVItemEditor extends LitElement {
         opacity: 0.5;
       }
       .banner {
-        margin: 0 18px;
+        margin-bottom: 6px;
         padding: 9px 12px;
         border-radius: var(--hv-radius-input);
         background: var(--hv-error-bg);
         color: var(--hv-error-deep);
         font-size: var(--hv-editor-note);
+      }
+      slot[name='conflicts']::slotted(*) {
+        display: grid;
+        gap: 6px;
+        margin-bottom: 6px;
       }
       .attach-hint {
         font-size: var(--hv-editor-note);
@@ -805,6 +810,8 @@ export class HVItemEditor extends LitElement {
     const model = this._model;
     const creating = this.item === null;
     const overdue = isOverdue(this.item?.due_date);
+    // Beside Save, which stays in view: the field at fault can be scrolled away.
+    const refusal = (this._showErrors && this._errors[0]?.message) || this.errorMessage;
 
     return html`
       <div
@@ -858,12 +865,6 @@ export class HVItemEditor extends LitElement {
               </button>
             </div>`
         }
-        ${
-          this.errorMessage
-            ? html`<div class="banner" role="alert" data-testid="editor-error">${this.errorMessage}</div>`
-            : null
-        }
-
         <div class="grid">
           ${this._text('name', t('hv.field.name'), { id: 'hv-editor-name', testid: 'editor-name' })}
           ${this._text('quantity', t('hv.field.quantity'), {
@@ -942,6 +943,12 @@ export class HVItemEditor extends LitElement {
           ${this._renderIdRow()}
 
           <div class="cell span3 actions-cell">
+            ${
+              refusal
+                ? html`<div class="banner" role="alert" data-testid="editor-error">${refusal}</div>`
+                : null
+            }
+            <slot name="conflicts"></slot>
             <div class="actions">
               ${
                 this.item
