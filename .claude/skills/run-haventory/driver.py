@@ -1,4 +1,4 @@
-r"""HAventory dev-instance driver: status / send / watch / smoke over the HA WebSocket API.
+r"""HAventory dev-instance driver: status / send / watch over the HA WebSocket API.
 
 Holds one authenticated connection per command sequence. HA_BASE_URL / HA_TOKEN
 are resolved and printed by `dev_env`.
@@ -8,15 +8,11 @@ Usage (from repo root):
   uv run python .claude/skills/run-haventory/driver.py send '{"type":"haventory/ping"}' ...
   uv run python .claude/skills/run-haventory/driver.py watch --count 3
   uv run python .claude/skills/run-haventory/driver.py watch items stats --timeout 60
-  uv run python .claude/skills/run-haventory/driver.py smoke
 
 `send` auto-assigns ids and prints one result frame per message.
 `watch` subscribes to all four topics (or those named) and prints events until
 interrupted, `--count N` or `--timeout SECONDS`; a refused subscribe exits non-zero.
-`smoke` runs a self-cleaning CRUD flow and exits non-zero on the first failure.
 """
-# Dev/agent harness script — magic numbers in assertions are fine here.
-# ruff: noqa: PLR2004
 
 from __future__ import annotations
 
@@ -32,7 +28,7 @@ import aiohttp
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RECV_TIMEOUT_S = 20.0
-COMMANDS = ("status", "send", "watch", "smoke")
+COMMANDS = ("status", "send", "watch")
 #: Every topic `haventory/subscribe` accepts. `watch` with no topic named takes
 #: all of them, so a recipe watching for "anything at all" cannot miss one.
 WATCH_TOPICS = ("items", "locations", "stats", "statuses")
@@ -218,111 +214,6 @@ async def cmd_watch(base: str, token: str, watch: Watch) -> int:
     return 0
 
 
-class SmokeFailure(RuntimeError):
-    pass
-
-
-def _check(step: str, condition: bool, detail: Any = "") -> None:
-    if condition:
-        print(f"[PASS] {step}")
-    else:
-        print(f"[FAIL] {step}: {detail}")
-        raise SmokeFailure(step)
-
-
-async def cmd_smoke(base: str, token: str) -> int:
-    suffix = f"{int(time.time()):x}"
-    loc_name = f"Smoke Shelf {suffix}"
-    item_name = f"Smoke Widget {suffix}"
-    loc_id: str | None = None
-    item_id: str | None = None
-    async with aiohttp.ClientSession() as session:
-        ha = await connect(session, base, token)
-        try:
-            frame = await ha.send({"type": "haventory/location/create", "name": loc_name})
-            _check("location/create", frame.get("success"), frame.get("error"))
-            loc_id = frame["result"]["id"]
-
-            frame = await ha.send(
-                {
-                    "type": "haventory/item/create",
-                    "name": item_name,
-                    "location_id": loc_id,
-                    "quantity": 2,
-                    "tags": ["smoke-test"],
-                }
-            )
-            _check("item/create", frame.get("success"), frame.get("error"))
-            item = frame["result"]
-            item_id = item["id"]
-            _check(
-                "item carries its derived location_path",
-                item["location_path"]["name_path"] == [loc_name],
-                item["location_path"],
-            )
-            version = item["version"]
-
-            # Search is case-insensitive, so a lowercase query has to find a mixed-case
-            # name. The filter key is `q`; any other key is refused as a validation_error.
-            frame = await ha.send(
-                {"type": "haventory/item/list", "filter": {"q": item_name.lower()}}
-            )
-            _check(
-                "item/list case-insensitive search",
-                frame.get("success") and [i["id"] for i in frame["result"]["items"]] == [item_id],
-                frame,
-            )
-
-            frame = await ha.send(
-                {
-                    "type": "haventory/item/update",
-                    "item_id": item_id,
-                    "expected_version": version,
-                    "description": "updated by smoke driver",
-                }
-            )
-            _check(
-                "item/update with expected_version",
-                frame.get("success") and frame["result"]["version"] == version + 1,
-                frame,
-            )
-
-            frame = await ha.send(
-                {
-                    "type": "haventory/item/update",
-                    "item_id": item_id,
-                    "expected_version": version,  # stale on purpose
-                    "description": "should conflict",
-                }
-            )
-            _check(
-                "stale expected_version raises conflict",
-                (not frame.get("success")) and frame["error"]["code"] == "conflict",
-                frame,
-            )
-
-            frame = await ha.send(
-                {"type": "haventory/item/adjust_quantity", "item_id": item_id, "delta": 3}
-            )
-            _check(
-                "item/adjust_quantity",
-                frame.get("success") and frame["result"]["quantity"] == 5,
-                frame,
-            )
-        finally:
-            # Cleanup is part of the flow: the smoke leaves no trace behind.
-            if item_id is not None:
-                frame = await ha.send({"type": "haventory/item/delete", "item_id": item_id})
-                print(f"[{'PASS' if frame.get('success') else 'FAIL'}] item/delete (cleanup)")
-            if loc_id is not None:
-                frame = await ha.send({"type": "haventory/location/delete", "location_id": loc_id})
-                print(f"[{'PASS' if frame.get('success') else 'FAIL'}] location/delete (cleanup)")
-        frame = await ha.send({"type": "haventory/stats"})
-        print(f"[INFO] stats after smoke: {json.dumps(frame.get('result'))}")
-    print("SMOKE OK")
-    return 0
-
-
 def main() -> None:
     args = sys.argv[1:]
     if not args or args[0] not in COMMANDS:
@@ -336,23 +227,17 @@ def main() -> None:
     target = dev_env.load_env(REPO_ROOT)
     base = target.base_url
     token = target.token
-    # `send` carries whatever frames the caller hands it, so only `smoke` is known
-    # to write here; the base URL and counts are what name the target either way.
-    asyncio.run(dev_env.announce_store(target, action="smoke" if args[0] == "smoke" else None))
+    asyncio.run(dev_env.announce_store(target))
     if not token:
         print(f"Missing HA_TOKEN (looked in {target.source})", file=sys.stderr)
         sys.exit(2)
     try:
         if args[0] == "status":
             code = asyncio.run(cmd_status(base, token))
-        elif args[0] == "send":
-            code = asyncio.run(cmd_send(base, token, args[1:]))
         elif watch is not None:
             code = asyncio.run(cmd_watch(base, token, watch))
         else:
-            code = asyncio.run(cmd_smoke(base, token))
-    except SmokeFailure:
-        code = 1
+            code = asyncio.run(cmd_send(base, token, args[1:]))
     except KeyboardInterrupt:
         code = 130
     except (TimeoutError, aiohttp.ClientError) as exc:

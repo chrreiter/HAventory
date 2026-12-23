@@ -271,6 +271,8 @@ for (const [how, words] of [["drop", "the connection drops while typing"], ["sle
     await ui.search(N);
     await api.send("haventory/item/update", { item_id: id, name: `${N} renamed` });
     await ui.row(`${N} renamed`).waitFor();
+    await api.action("haventory.item_update", { item_id: id, name: `${N} by an action` });
+    await ui.row(`${N} by an action`).waitFor();
   });
 }
 
