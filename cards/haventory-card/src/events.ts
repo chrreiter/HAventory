@@ -60,6 +60,13 @@ interface RowEvents {
   'row-action': RowEventDetail;
 }
 
+/** What the list and the table raise in selection mode. */
+interface SelectionEvents {
+  'toggle-select': { itemId: string };
+  'select-all-loaded': None;
+  'clear-selection': None;
+}
+
 export interface DueDateDetail {
   itemId: string;
   dueDate: string | null;
@@ -138,13 +145,11 @@ export interface HvEventMap {
     cancel: None;
   };
   'hv-confirm': { confirm: { choice: string | null }; cancel: None };
-  'hv-data-table': Omit<RowEvents, 'check-in'> & {
-    'near-end': { ratio: number };
-    'sort-change': { sort: Sort };
-    'toggle-select': { itemId: string };
-    'select-all-loaded': None;
-    'clear-selection': None;
-  };
+  'hv-data-table': Omit<RowEvents, 'check-in'> &
+    SelectionEvents & {
+      'near-end': { ratio: number };
+      'sort-change': { sort: Sort };
+    };
   'hv-detail-sheet': Pick<RowEvents, 'increment' | 'decrement' | 'request-delete'> & {
     'check-in': CheckinDetail;
     'mark-done': MarkDoneDetail;
@@ -201,7 +206,7 @@ export interface HvEventMap {
   'hv-full-view': {
     close: None;
     'menu-action': MenuActionDetail;
-    /** Its own delete hook, and the table's Delete key. */
+    /** Its own delete hook, and a row's Delete key. */
     'request-delete': { itemId: string; name?: string };
   };
   'hv-full-sidebar': {
@@ -227,11 +232,12 @@ export interface HvEventMap {
   };
   'hv-lightbox': { close: None };
   /** Its own two, and the row events of the rows inside it. */
-  'hv-list': RowEvents & {
-    'near-end': { ratio: number };
-    'empty-action': { id: EmptyOffer['id'] };
-  };
-  'hv-list-row': RowEvents;
+  'hv-list': RowEvents &
+    SelectionEvents & {
+      'near-end': { ratio: number };
+      'empty-action': { id: EmptyOffer['id'] };
+    };
+  'hv-list-row': RowEvents & Pick<SelectionEvents, 'toggle-select'>;
   'hv-location-tree': {
     select: LocationSelectDetail;
     'select-area': { areaId: string };

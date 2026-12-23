@@ -9,30 +9,35 @@ export const MOBILE_BREAKPOINT = 600;
  */
 export const NARROW_QUERY = '(max-width: 700px)';
 
+/** Viewport width at or below which the full view lists its items as the card does, an upright phone. */
+export const LIST_QUERY = `(max-width: ${MOBILE_BREAKPOINT}px)`;
+
 /**
- * Follows `NARROW_QUERY` for a component drawing its own fixed overlay. Stays `false` without `matchMedia`
- * (jsdom).
+ * Follows a viewport query, `NARROW_QUERY` unless told another, for a component the viewport sizes. Stays
+ * `false` without `matchMedia` (jsdom).
  */
 export class ViewportNarrow implements ReactiveController {
   private readonly host: ReactiveControllerHost;
   private readonly notify?: (narrow: boolean) => void;
+  private readonly media: string;
   private query: MediaQueryList | null = null;
   private matches = false;
 
-  /** `onChange` lets a host drop state that means something at one width only. */
-  constructor(host: ReactiveControllerHost, onChange?: (narrow: boolean) => void) {
+  /** `onChange` runs before the host renders at the new width. */
+  constructor(host: ReactiveControllerHost, onChange?: (narrow: boolean) => void, media = NARROW_QUERY) {
     this.host = host;
     this.notify = onChange;
+    this.media = media;
     host.addController(this);
   }
 
-  /** True on a phone-width viewport. */
+  /** True while the viewport matches. */
   get narrow(): boolean {
     return this.matches;
   }
 
   hostConnected(): void {
-    this.query ??= window.matchMedia?.(NARROW_QUERY) ?? null;
+    this.query ??= window.matchMedia?.(this.media) ?? null;
     if (!this.query) return;
     this.matches = this.query.matches;
     this.query.addEventListener('change', this.onChange);

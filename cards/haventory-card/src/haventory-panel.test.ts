@@ -411,7 +411,7 @@ describe('haventory-panel: the shared dialog surfaces', () => {
     ['hands every dialog the phone form on a phone viewport', true],
     ['keeps them centred on a desktop viewport', false],
   ])('%s', async (_title, phone) => {
-    const restore = stubViewport(phone);
+    const restore = stubViewport(phone ? 390 : 1280);
     try {
       const { sr } = await mountPanel();
       for (const id of ['host-columns', 'host-confirm', 'host-organize', 'host-import', 'host-diagnostics']) {
@@ -444,9 +444,9 @@ describe('haventory-panel: the ⋮ menu', () => {
     ]);
   });
 
-  // The phone toolbar drops its column-picker button, so this menu entry must stay.
-  it('keeps the columns entry on a phone, where the toolbar button is gone', async () => {
-    const restore = stubViewport(true);
+  // A phone's toolbar drops its column-picker button, so this menu entry must stay.
+  it('keeps the columns entry on a phone held sideways, where the toolbar button is gone', async () => {
+    const restore = stubViewport(667);
     try {
       const { sr, view } = await mountPanel();
       expect(ids(view())).toContain('columns');

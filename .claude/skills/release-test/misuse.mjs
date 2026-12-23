@@ -341,7 +341,7 @@ check("somebody else deletes what is selected, filtered or open", ["page", "phon
   const [a, b] = [await api.create(`${N} a`, { category: `${N} cat` }), await api.create(`${N} b`, { category: `${N} cat` })];
   await ui.search(N);
   await ui.menu("select-items");
-  await ui.click("table-select-all");
+  await ui.selectAll();
   await api.send("haventory/item/delete", { item_id: a.id });
   await ui.row(`${N} a`).waitFor({ state: "detached" });
   await ui.click("bulk-action", { data: { action: "check-out" } });

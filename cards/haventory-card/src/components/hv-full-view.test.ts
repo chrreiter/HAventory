@@ -81,9 +81,15 @@ async function openFirstEdit(el: HVFullView, sr: ShadowRoot) {
   await settle(el);
 }
 
-/** Run one test body at a pinned viewport, and put the real `matchMedia` back after it. */
-async function withViewport(narrow: boolean, run: (viewport: ViewportStub) => Promise<void>) {
-  const viewport = stubViewport(narrow);
+/** Viewport widths: a phone upright, a small one held sideways, a big one held sideways, a desktop. */
+const PHONE = 390;
+const SIDEWAYS = 667;
+const SIDEWAYS_WIDE = 844;
+const DESKTOP = 1280;
+
+/** Run one test body at a pinned viewport width, and put the real `matchMedia` back after it. */
+async function withViewport(width: number, run: (viewport: ViewportStub) => Promise<void>) {
+  const viewport = stubViewport(width);
   try {
     await run(viewport);
   } finally {
@@ -1036,7 +1042,7 @@ describe('hv-full-view: phone-width children', () => {
     ['tells the item editor when it is on a phone', true],
     ['leaves the editor on its desktop layout at desktop widths', false],
   ])('%s', async (_title, narrow) => {
-    await withViewport(narrow, async () => {
+    await withViewport(narrow ? PHONE : DESKTOP, async () => {
       const { el, sr } = await mount({ items: [] });
       (q(barOf(sr), '[data-testid="full-add-item"]') as HTMLButtonElement).click();
       await settle(el);
@@ -1044,19 +1050,28 @@ describe('hv-full-view: phone-width children', () => {
     });
   });
 
-  // The table learns the phone width from the view, so the off-screen Location column takes one line.
-  it('tells the table when it is on a phone', async () => {
-    for (const narrow of [true, false]) {
-      await withViewport(narrow, async () => {
-        const { sr } = await mount({ items: [makeItem({ id: '1' })] });
-        expect(q(sr, '[data-testid="full-table"]')?.hasAttribute('narrow'), String(narrow)).toBe(narrow);
-      });
-    }
+  // An upright phone has no room for the table; from 601px it shows, told whether the width is still a phone's.
+  it.each([
+    { width: 360, shows: 'full-list' },
+    { width: 600, shows: 'full-list' },
+    { width: 601, shows: 'full-table', narrow: true },
+    { width: 700, shows: 'full-table', narrow: true },
+    { width: 701, shows: 'full-table', narrow: false },
+  ])('shows $shows at $width px', async ({ width, shows, narrow }) => {
+    await withViewport(width, async () => {
+      const { sr } = await mount({ items: [makeItem({ id: '1' })] });
+      expect(
+        [...sr.querySelectorAll('hv-list, hv-data-table')].map((e) => e.getAttribute('data-testid')),
+      ).toEqual([shows]);
+      if (narrow !== undefined) {
+        expect(q(sr, '[data-testid="full-table"]')?.hasAttribute('narrow')).toBe(narrow);
+      }
+    });
   });
 
   // The panel is told "phone" only together with a host footer to apply its staged edits.
   it('stages the phone filter panel behind a commit row', async () => {
-    await withViewport(true, async () => {
+    await withViewport(PHONE, async () => {
       const { el, store, sr } = await mount({
         items: [makeItem({ id: '1', quantity: 0, low_stock_threshold: 5 })],
       });
@@ -1116,7 +1131,7 @@ describe('hv-full-view: phone-width children', () => {
   });
 
   it('keeps the desktop panel live-applying, with no commit row', async () => {
-    await withViewport(false, async () => {
+    await withViewport(DESKTOP, async () => {
       const { el, store, sr } = await mount({
         items: [makeItem({ id: '1', quantity: 0, low_stock_threshold: 5 })],
       });
@@ -1135,7 +1150,7 @@ describe('hv-full-view: phone-width children', () => {
 
   // The clear button sits in a head row, since three controls do not fit 375px in German.
   it('carries the clear-all in a head row and leaves the phone footer two buttons', async () => {
-    await withViewport(true, async () => {
+    await withViewport(PHONE, async () => {
       const { el, sr } = await mount({ items: [makeItem({ id: '1' })] });
       (q(sr, '[data-testid="full-filters-toggle"]') as HTMLButtonElement).click();
       await settle(el);
@@ -1156,7 +1171,7 @@ describe('hv-full-view: phone-width children', () => {
   });
 
   it('clears the staged set from the moved clear button, and counts what is staged', async () => {
-    await withViewport(true, async () => {
+    await withViewport(PHONE, async () => {
       const { el, sr } = await mount({ items: [makeItem({ id: '1', quantity: 0, low_stock_threshold: 5 })] });
       (q(sr, '[data-testid="full-filters-toggle"]') as HTMLButtonElement).click();
       await settle(el);
@@ -1180,10 +1195,9 @@ describe('hv-full-view: phone-width children', () => {
     });
   });
 
-  // Leaving phone width drops the panel's staged draft.
-  it('drops the staged set when the viewport stops being narrow', async () => {
-    await withViewport(true, async (viewport) => {
-      const { el, sr } = await mount({
+  it('keeps the staged set, and the row that applies it, when the phone is turned', async () => {
+    await withViewport(PHONE, async (viewport) => {
+      const { el, store, sr } = await mount({
         items: [makeItem({ id: '1', quantity: 0, low_stock_threshold: 5 })],
       });
       (q(sr, '[data-testid="full-filters-toggle"]') as HTMLButtonElement).click();
@@ -1195,23 +1209,53 @@ describe('hv-full-view: phone-width children', () => {
       await settle(el);
       expect(count()).toBe('1 active');
 
-      viewport.announce(false);
+      for (const width of [SIDEWAYS_WIDE, PHONE, SIDEWAYS_WIDE]) {
+        viewport.announce(width);
+        await settle(el);
+        expect(count(), `at ${width}`).toBe('1 active');
+      }
+      (q(sr, '[data-testid="full-panel-apply"]') as HTMLButtonElement).click();
       await settle(el);
-      expect(q(sr, '[data-testid="full-panel-head"]'), 'no phone head row on a desktop width').toBe(null);
-
-      viewport.announce(true);
-      await settle(el);
-      expect(count()).toBe('0 active');
+      expect(store.state.value.filters.lowStockOnly).toBe(true);
     });
   });
 
-  // The ⋮ menu carries "Columns…" on every host, so the phone toolbar can drop
+  it('gives a panel opened sideways its commit row once the phone is upright', async () => {
+    await withViewport(SIDEWAYS_WIDE, async (viewport) => {
+      const { el, sr } = await mount({ items: [makeItem({ id: '1' })] });
+      (q(sr, '[data-testid="full-filters-toggle"]') as HTMLButtonElement).click();
+      await settle(el);
+      expect(q(sr, '[data-testid="full-panel-foot"]')).toBe(null);
+
+      viewport.announce(PHONE);
+      await settle(el);
+      expect(q(sr, '[data-testid="full-panel-foot"]')).toBeTruthy();
+    });
+  });
+
+  it.each([
+    { width: PHONE, offered: ['select-items'] },
+    { width: SIDEWAYS, offered: ['select-items', 'columns'] },
+  ])('offers $offered in the ⋮ menu at $width px', async ({ width, offered }) => {
+    await withViewport(width, async () => {
+      const { el, sr } = await mount({ items: [makeItem({ id: '1' })] });
+      el.menuEntries = [
+        { id: 'select-items', label: 'Select items…' },
+        { id: 'columns', label: 'Columns…' },
+      ];
+      await settle(el);
+      const bar = q(sr, 'hv-full-app-bar') as HTMLElement & { menuEntries: { id: string }[] };
+      expect(bar.menuEntries.map((e) => e.id)).toEqual(offered);
+    });
+  });
+
+  // The ⋮ menu carries "Columns…" wherever the table shows, so the phone toolbar can drop
   // the icon button and keep its remaining controls on one row.
   it.each([
     ['drops the column picker button on a phone', true],
     ['keeps the column picker button where the row has room for it', false],
   ])('%s', async (_title, narrow) => {
-    await withViewport(narrow, async () => {
+    await withViewport(narrow ? PHONE : DESKTOP, async () => {
       const { sr } = await mount({ items: [makeItem({ id: '1' })] });
       const picker = q(sr, '[data-testid="columns-expanded"]');
       if (narrow) expect(picker).toBe(null);
@@ -1487,7 +1531,7 @@ describe('hv-full-view: table row actions', () => {
   // the narrow branch.
   it('presents the single-row check-out centred and scrimmed at every width', async () => {
     for (const narrow of [false, true]) {
-      await withViewport(narrow, async () => {
+      await withViewport(narrow ? SIDEWAYS : DESKTOP, async () => {
         const { el, sr } = await mount({ items: [makeItem({ id: '1', name: 'Drill' })] });
         pick(sr, 'check-out');
         await settle(el);
@@ -1560,6 +1604,98 @@ describe('hv-full-view: table row actions', () => {
   });
 });
 
+/** The rows of the list an upright phone shows. */
+const listRows = (sr: ShadowRoot): HTMLElement[] =>
+  [...(q(sr, '[data-testid="full-list"]')?.shadowRoot?.querySelectorAll('hv-list-row') ?? [])].map(
+    (row) => q(row, '[data-testid="list-row"]') as HTMLElement,
+  );
+
+describe('hv-full-view: the list on an upright phone', () => {
+  const press = (sr: ShadowRoot, index: number, testid: string) =>
+    defined(listRows(sr)[index]).querySelector<HTMLElement>(`[data-testid="${testid}"]`)?.click();
+
+  it('changes a quantity and checks an item in from its row', async () => {
+    await withViewport(PHONE, async () => {
+      const { el, store, sr } = await mount({
+        items: [makeItem({ id: '1', quantity: 2 }), makeItem({ id: '2', checked_out: true })],
+      });
+      const item = (id: string) => store.state.value.items.find((i) => i.id === id);
+      press(sr, 0, 'row-increment');
+      press(sr, 1, 'row-check-in');
+      await settle(el);
+
+      expect(item('1')?.quantity).toBe(3);
+      expect(item('2')?.checked_out).toBe(false);
+    });
+  });
+
+  // The host asks before it deletes; hearing the key twice would ask twice.
+  it('passes the Delete key on to the host once', async () => {
+    await withViewport(PHONE, async () => {
+      const { el, sr } = await mount({ items: [makeItem({ id: '1' })] });
+      const asked: string[] = [];
+      el.addEventListener('request-delete', (e) => asked.push((e as CustomEvent).detail.itemId));
+      defined(listRows(sr)[0]).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, composed: true }),
+      );
+      expect(asked).toEqual(['1']);
+    });
+  });
+
+  it('answers the offers of an empty list', async () => {
+    await withViewport(PHONE, async () => {
+      const { el, store, sr } = await mount({ items: [makeItem({ id: '1', name: 'Drill' })] });
+      store.setFilters({ q: 'nothing like it' });
+      await settle(el);
+      await settle(el);
+      const list = q(sr, '[data-testid="full-list"]') as HTMLElement;
+      const offer = list.shadowRoot?.querySelector('[data-testid="empty-action"]') as HTMLButtonElement;
+      expect(offer.dataset.id).toBe('clear-filters');
+      offer.click();
+      await settle(el);
+      expect(store.state.value.filters.q).toBe('');
+    });
+  });
+
+  it('selects by tap, and keeps the selection when the phone is turned', async () => {
+    await withViewport(PHONE, async (viewport) => {
+      const { el, store, sr } = await mount({
+        items: [makeItem({ id: '1' }), makeItem({ id: '2' }), makeItem({ id: '3' })],
+        embedded: true,
+      });
+      const bar = q(sr, 'hv-full-app-bar') as HTMLElement;
+      bar.dispatchEvent(new CustomEvent('select-items'));
+      await settle(el);
+
+      defined(listRows(sr)[0]).click();
+      defined(listRows(sr)[2]).click();
+      await settle(el);
+      expect([...store.state.value.selection]).toEqual(['1', '3']);
+      expect(q(sr, '[data-testid="full-detail-sheet"]')?.hasAttribute('open')).toBe(false);
+
+      viewport.announce(SIDEWAYS_WIDE);
+      await settle(el);
+      const table = q(sr, '[data-testid="full-table"]') as HTMLElement;
+      const boxes = [...(table.shadowRoot?.querySelectorAll('[data-testid="table-row-select"]') ?? [])];
+      expect(boxes.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false', 'true']);
+
+      viewport.announce(PHONE);
+      await settle(el);
+      const all = () =>
+        q(sr, '[data-testid="full-list"]')?.shadowRoot?.querySelector(
+          '[data-testid="list-select-all"]',
+        ) as HTMLElement;
+      expect(all().getAttribute('aria-checked')).toBe('mixed');
+      all().click();
+      await settle(el);
+      expect(store.state.value.selection.size).toBe(3);
+      all().click();
+      await settle(el);
+      expect(store.state.value.selection.size).toBe(0);
+    });
+  });
+});
+
 // At phone width a row tap opens the read sheet, as on the card.
 describe('hv-full-view: the detail sheet is the narrow read view', () => {
   const sheet = (sr: ShadowRoot) =>
@@ -1569,9 +1705,8 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
     );
   const openRow = async (el: HVFullView, sr: ShadowRoot, index = 0) => {
     const rows = [
-      ...((q(sr, '[data-testid="full-table"]') as HTMLElement).shadowRoot?.querySelectorAll(
-        '[data-testid="table-row"]',
-      ) ?? []),
+      ...(q(sr, '[data-testid="full-table"]')?.shadowRoot?.querySelectorAll('[data-testid="table-row"]') ?? []),
+      ...listRows(sr),
     ] as HTMLElement[];
     defined(rows[index], `row ${index}`).click();
     await settle(el);
@@ -1579,7 +1714,7 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
   };
 
   it('opens the sheet on a row tap, not the form', async () => {
-    await withViewport(true, async () => {
+    await withViewport(PHONE, async () => {
       const { el, sr } = await mount({ items: [makeItem({ id: '1', name: 'Drill' })] });
       await openRow(el, sr);
 
@@ -1590,7 +1725,7 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
   });
 
   it('puts Edit one tap deeper, inside the sheet', async () => {
-    await withViewport(true, async () => {
+    await withViewport(PHONE, async () => {
       const { el, sr } = await mount({ items: [makeItem({ id: '1', name: 'Drill' })] });
       await openRow(el, sr);
 
@@ -1603,7 +1738,7 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
   });
 
   it('puts the create form in a sheet, not between the bar and the table', async () => {
-    await withViewport(true, async () => {
+    await withViewport(PHONE, async () => {
       const { el, sr } = await mount({ items: [makeItem({ id: '1', name: 'Drill' })] });
       (q(barOf(sr), '[data-testid="full-add-item"]') as HTMLButtonElement).click();
       await settle(el);
@@ -1615,7 +1750,7 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
 
   // A phone held sideways is wider than the phone breakpoint.
   it.each(['create', 'edit'])('keeps the typing in the %s form when the phone is rotated', async (form) => {
-    await withViewport(true, async (viewport) => {
+    await withViewport(PHONE, async (viewport) => {
       const { el, sr } = await mount({ items: [makeItem({ id: '1', name: 'Drill' })] });
       if (form === 'create') {
         (q(barOf(sr), '[data-testid="full-add-item"]') as HTMLButtonElement).click();
@@ -1635,17 +1770,35 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
       field.dispatchEvent(new Event('input'));
       await settle(el);
 
-      for (const narrow of [false, true]) {
-        viewport.announce(narrow);
+      for (const width of [SIDEWAYS_WIDE, PHONE]) {
+        viewport.announce(width);
         await settle(el);
-        expect(name(), `narrow=${narrow}`).toBe(field);
-        expect(field.value, `narrow=${narrow}`).toBe('Half typed');
+        expect(name(), `at ${width}`).toBe(field);
+        expect(field.value, `at ${width}`).toBe('Half typed');
       }
     });
   });
 
+  // Turning the phone replaces the row the sheet was opened from.
+  it('gives focus back to the row when the phone was turned under the open sheet', async () => {
+    await withViewport(PHONE, async (viewport) => {
+      const { el, sr } = await mount({ items: [makeItem({ id: '1' }), makeItem({ id: '2' })] });
+      defined(listRows(sr)[1]).focus();
+      await openRow(el, sr, 1);
+      viewport.announce(SIDEWAYS_WIDE);
+      await settle(el);
+
+      sheet(sr)?.dispatchEvent(new CustomEvent('cancel'));
+      await settle(el);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const at = deepActiveElement();
+      expect(at?.dataset.testid).toBe('table-row');
+      expect(at?.dataset.itemId).toBe('2');
+    });
+  });
+
   it('saves through the surface that owns the store', async () => {
-    await withViewport(true, async () => {
+    await withViewport(PHONE, async () => {
       const { el, store, sr } = await mount({ items: [makeItem({ id: '1', name: 'Old' })] });
       await openRow(el, sr);
 
@@ -1676,7 +1829,7 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
     { variant: 'the overlay', embedded: false },
     { variant: 'the panel', embedded: true },
   ])('offers View latest and Re-apply inside the sheet in $variant', async ({ embedded }) => {
-    await withViewport(true, async () => {
+    await withViewport(PHONE, async () => {
       const { el, hass, sr } = await mount({
         items: [makeItem({ id: '1', name: 'Old', version: 4 })],
         embedded,
@@ -1723,7 +1876,7 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
     { from: 'this view', notice: null },
     { from: 'another device', notice: DELETED_ELSEWHERE },
   ])('closes the sheet when the item it shows is deleted from $from', async ({ from, notice }) => {
-    await withViewport(true, async () => {
+    await withViewport(PHONE, async () => {
       const { el, store, hass, sr } = await mount({
         items: [makeItem({ id: '1', name: 'Drill' })],
         embedded: true,
@@ -1744,7 +1897,7 @@ describe('hv-full-view: the detail sheet is the narrow read view', () => {
   // The table is its own read surface at a width that can show it, and the row
   // says most of what the sheet would.
   it('keeps the inline form on a desktop viewport', async () => {
-    await withViewport(false, async () => {
+    await withViewport(DESKTOP, async () => {
       const { el, sr } = await mount({ items: [makeItem({ id: '1', name: 'Drill' })] });
       await openRow(el, sr);
 
@@ -1763,7 +1916,7 @@ describe('hv-full-view: a box and what it holds, in the editor pane', () => {
       container_id: 'box',
       container_path: [{ id: 'box', name: 'Toolbox' }],
     });
-    await withViewport(false, async () => {
+    await withViewport(DESKTOP, async () => {
       const { el, sr } = await mount({ items: [box, meter] });
       const table = q(sr, '[data-testid="full-table"]') as HTMLElement;
       const boxRow = table.shadowRoot?.querySelector('.row[data-item-id="box"]') as HTMLElement;

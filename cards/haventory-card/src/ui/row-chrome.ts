@@ -13,7 +13,8 @@ import type { Checkout, Item, StatusDefinition } from '../store/types';
 import type { OverflowMenuEntry } from '../components/hv-overflow-menu';
 
 /**
- * Row building blocks shared by `hv-list-row` and `hv-data-table`: picture tile, name chips, keys and ⋮ list.
+ * Row building blocks shared by `hv-list-row` and `hv-data-table`: picture tile, name chips, selection
+ * checkbox, keys and ⋮ list.
  */
 
 /** True when an item is at or under its low-stock threshold. */
@@ -117,7 +118,8 @@ export function rowMenuEntries(item: Item): OverflowMenuEntry[] {
 }
 
 /**
- * The leading tile, a fixed box drawn only with a picture; its width cost is on `NAME_COLUMN_SIZE`.
+ * The selection checkbox, and the leading tile, a fixed box drawn only with a picture; its width cost is on
+ * `NAME_COLUMN_SIZE`.
  *
  * Usage: `static styles = [tokens, base, chip, rowChrome, css\`...\`]`.
  */
@@ -146,7 +148,68 @@ export const rowChrome = css`
   .thumb.broken {
     visibility: hidden;
   }
+  .box {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    position: relative;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    border: 1.5px solid var(--hv-text-tertiary);
+    background: none;
+    color: var(--hv-text-on-primary);
+    padding: 0;
+  }
+  /* A touch-sized hit area around a checkbox-sized box. */
+  .box::after {
+    content: '';
+    position: absolute;
+    inset: calc((var(--hv-tap-min, 16px) - 16px) / -2);
+  }
+  .box.on,
+  .box.mixed {
+    background: var(--hv-primary);
+    border-color: var(--hv-primary);
+  }
 `;
+
+/** What a selection checkbox shows; `mixed` is "Select all" with some rows selected. */
+export type Checked = boolean | 'mixed';
+
+/** A row's selection checkbox, or the one for all rows. Its click stays off the row, which toggles too. */
+export function renderSelectBox(
+  checked: Checked,
+  opts: { testid: string; label: string; onToggle: () => void },
+): TemplateResult {
+  return html`<button
+    class="box ${checked === 'mixed' ? 'mixed' : checked ? 'on' : ''}"
+    role="checkbox"
+    aria-checked=${String(checked)}
+    aria-label=${opts.label}
+    data-testid=${opts.testid}
+    @click=${(e: Event) => {
+      e.stopPropagation();
+      opts.onToggle();
+    }}
+  >
+    ${checked === 'mixed' ? icon('minus', 13) : checked ? icon('check', 13) : null}
+  </button>`;
+}
+
+/** What "Select all" shows, counted again only when the rows or the selection change. */
+export class AllSelected {
+  private memo: { items: Item[]; selection: Set<string>; checked: Checked } | null = null;
+
+  of(items: Item[], selection: Set<string>): Checked {
+    const { memo } = this;
+    if (memo && memo.items === items && memo.selection === selection) return memo.checked;
+    const count = items.reduce((n, i) => (selection.has(i.id) ? n + 1 : n), 0);
+    const checked = count > 0 && (count === items.length || 'mixed');
+    this.memo = { items, selection, checked };
+    return checked;
+  }
+}
 
 /** How many items sit directly in a container; nothing when it holds none. */
 export function renderContentsBadge(item: Item, prefix: string): TemplateResult | null {
@@ -190,7 +253,7 @@ export function renderRowThumb(item: Item, urls: MediaUrls, thumbs: PictureFallb
 }
 
 /** What a row does with a key, named as the event the surface emits for it. */
-export type RowKeyAction = 'open-item' | 'request-delete' | 'increment' | 'decrement';
+export type RowKeyAction = 'open-item' | 'toggle-select' | 'request-delete' | 'increment' | 'decrement';
 
 /** `=` is an unshifted `+` on a US layout; `Add` and `Subtract` are the numpad's. */
 const ROW_KEYS = new Map<string, RowKeyAction>([
@@ -203,13 +266,13 @@ const ROW_KEYS = new Map<string, RowKeyAction>([
   ['Subtract', 'decrement'],
 ]);
 
-/** What a keypress on the row means, or null; keys on inner controls are theirs. */
-export function rowKeyAction(e: KeyboardEvent): RowKeyAction | null {
+/** What a keypress on the row means, or null; Enter selects while `selecting`. Keys on inner controls are theirs. */
+export function rowKeyAction(e: KeyboardEvent, selecting = false): RowKeyAction | null {
   if (e.target !== e.currentTarget) return null;
   const action = ROW_KEYS.get(e.key);
   if (!action) return null;
   e.preventDefault();
-  return action;
+  return action === 'open-item' && selecting ? 'toggle-select' : action;
 }
 
 /** How a surface names and gates the chips beside an item's name. */

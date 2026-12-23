@@ -1167,7 +1167,7 @@ describe('hv-editor-attachments: the remove guard', () => {
   // The remove dialog is fixed to the window, so its phone form follows the viewport, not the card's `mobile`.
   it('editor-remove-confirm takes its phone form from the viewport, not the card', async () => {
     for (const narrow of [true, false]) {
-      const restore = stubViewport(narrow);
+      const restore = stubViewport(narrow ? 390 : 1280);
       try {
         const el = await mount(makeItem({ id: '1', name: 'A' }), {
           media: makeMediaBindings(),

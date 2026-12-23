@@ -105,6 +105,63 @@ describe('hv-list: the row window', () => {
   });
 });
 
+// Turning a phone puts the list in the table's place, or the table in the list's.
+describe('hv-list: handing over the place', () => {
+  it('names the row at the top edge, and brings one there', async () => {
+    const el = await mount({ items: many(200) });
+    expect(el.topRow).toBe(null);
+    await scrollTo(el, 50 * LIST_ROW_ESTIMATE_PX + 5);
+    expect(el.topRow).toBe('i50');
+
+    const next = await mount({ items: many(200) });
+    next.showRow('i50');
+    const scroller = next.shadowRoot?.querySelector('[data-testid="list-rows"]') as HTMLElement;
+    expect(scroller.scrollTop).toBe(50 * LIST_ROW_ESTIMATE_PX);
+  });
+});
+
+describe('hv-list: selection mode', () => {
+  const all = (el: HVList) =>
+    el.shadowRoot?.querySelector('[data-testid="list-select-all"]') as HTMLButtonElement | null;
+
+  it('stays out of the dashboard card', async () => {
+    const el = await mount();
+    expect(all(el)).toBe(null);
+    expect(el.shadowRoot?.querySelector('hv-list-row')?.selectable).toBe(false);
+  });
+
+  it('shows none, some and all, and selects the rest before it clears', async () => {
+    const el = await mount({ selectable: true });
+    const seen: string[] = [];
+    for (const name of ['select-all-loaded', 'clear-selection'])
+      el.addEventListener(name, () => seen.push(name));
+
+    for (const [ids, checked] of [
+      [[], 'false'],
+      [['b'], 'mixed'],
+      [['a', 'b'], 'true'],
+    ] as const) {
+      el.selection = new Set(ids);
+      await el.updateComplete;
+      expect(all(el)?.getAttribute('aria-checked')).toBe(checked);
+      expect([...(el.shadowRoot?.querySelectorAll('hv-list-row') ?? [])].map((r) => r.selected)).toEqual(
+        ['a', 'b'].map((id) => (ids as readonly string[]).includes(id)),
+      );
+      all(el)?.click();
+    }
+    expect(seen).toEqual(['select-all-loaded', 'select-all-loaded', 'clear-selection']);
+  });
+
+  // The words are a tap target too, and must not toggle twice.
+  it('takes a tap on its words as one', async () => {
+    const el = await mount({ selectable: true });
+    let taps = 0;
+    el.addEventListener('select-all-loaded', () => (taps += 1));
+    (el.shadowRoot?.querySelector('.select-all') as HTMLElement).click();
+    expect(taps).toBe(1);
+  });
+});
+
 // Three rows can end flush with the card's frame, which reads as the whole
 // list. The fades are the cue that more sit past an end.
 describe('hv-list: more past an end', () => {

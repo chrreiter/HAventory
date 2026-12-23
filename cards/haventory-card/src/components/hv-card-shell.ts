@@ -26,6 +26,7 @@ import { ItemWorkspace } from '../item-workspace';
 import type { HvEvent } from '../events';
 import type { Store } from '../store/store';
 import type { StoreState } from '../store/types';
+import { withoutColumns } from './hv-overflow-menu';
 import type { OverflowMenuEntry } from './hv-overflow-menu';
 import './hv-bottom-sheet';
 import './hv-list';
@@ -338,7 +339,7 @@ export class HVCardShell extends LitElement {
   // ---------- Overflow menu ----------
   /** The card's own ⋮: the full-view menu minus "Columns…", which only the table uses. */
   private get cardMenuEntries(): OverflowMenuEntry[] {
-    return this.surfaces.menuEntries().filter((entry) => !('id' in entry && entry.id === 'columns'));
+    return withoutColumns(this.surfaces.menuEntries());
   }
 
   private _onMenuSelect = (

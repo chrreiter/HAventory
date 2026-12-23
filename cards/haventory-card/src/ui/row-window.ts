@@ -79,8 +79,12 @@ export class RowWindow implements ReactiveController {
   private _estimate: number | null = null;
   private _start = 0;
   private _end = 0;
+  /** Where the last render put the first row in range. */
+  private _drawnTop = 0;
   private _lastVisible = -1;
   private _width = -1;
+  /** The row `scrollTo` is still bringing to the top edge. */
+  private _target: string | null = null;
   private readonly _observed = new Set<Element>();
   private readonly _resize =
     typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => this._onResize(entries));
@@ -106,6 +110,7 @@ export class RowWindow implements ReactiveController {
 
   /** After each render, watch the rows that are new to the DOM and stop watching the ones that left. */
   hostUpdated(): void {
+    if (this._target !== null) this.scrollTo(this._target);
     if (!this._resize) return;
     const scroller = this.opts.scroller();
     if (scroller !== this._observedScroller) {
@@ -142,6 +147,7 @@ export class RowWindow implements ReactiveController {
       this._reindex();
     }
     this._range();
+    this._drawnTop = this._top(this._start);
     const n = keys.length;
     // A key can be pinned twice over (an open editor that also holds focus), and
     // a key repeated in a keyed list would render a second copy of its row.
@@ -175,6 +181,26 @@ export class RowWindow implements ReactiveController {
   get reach(): number {
     const n = this._keys.length;
     return n ? Math.min(1, (this._lastVisible + 1) / n) : 1;
+  }
+
+  /** The row at the top edge, below a sticky header; null while the list is not scrolled. */
+  get topKey(): string | null {
+    const top = this.opts.scroller()?.scrollTop ?? 0;
+    // What was measured since the last render has not moved the drawn rows yet.
+    const lag = this._top(this._start) - this._drawnTop;
+    // The pixel keeps a row that ends in a fraction above the edge from counting.
+    return top > 0 ? (this._keys[this._indexAt(top + lag + 1)] ?? null) : null;
+  }
+
+  /** Bring a row to the top edge, and again until every row drawn above it is measured, since that moves it. */
+  scrollTo(key: string): void {
+    const scroller = this.opts.scroller();
+    const i = this._index.get(key);
+    this._target = null;
+    if (!scroller || i === undefined) return;
+    scroller.scrollTop = this._top(i);
+    const measured = this._measuredCount.sum(i + 1) - this._measuredCount.sum(this._start);
+    if (measured < i + 1 - this._start) this._target = key;
   }
 
   /** Call on the scroller's scroll: asks the host to render only when the rows in range change. */
@@ -276,6 +302,7 @@ export class RowWindow implements ReactiveController {
       this._estimate = this._measuredSum.sum(this._keys.length) / this._heights.size;
       this.host.requestUpdate();
     }
+    if (this._target !== null) this.host.requestUpdate();
     // Otherwise the spacers catch up on the next render; a measurement alone renders
     // only when it moves the edge of the range, or a fast scroll would pay twice a frame.
     if (changed) {

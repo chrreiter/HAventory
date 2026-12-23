@@ -665,6 +665,35 @@ describe('hv-list-row: one job per row', () => {
   });
 });
 
+describe('hv-list-row: selecting', () => {
+  it('toggles on a tap, on the box and on Enter, and never opens the item', async () => {
+    const el = await mount({ id: 'item-1' }, { mobile: true, selectable: true });
+    const seen = captured(el, ['toggle-select', 'open-item']);
+    const row = q(el, '[data-testid="list-row"]') as HTMLElement;
+
+    row.click();
+    (q(el, '[data-testid="row-select"]') as HTMLElement).click();
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(seen).toEqual(['toggle-select', 'toggle-select', 'toggle-select']);
+  });
+
+  it('shows the number without the buttons that change it, also on a checked-out row', async () => {
+    for (const checked_out of [false, true]) {
+      const el = await mount({ quantity: 3, checked_out }, { mobile: true, selectable: true });
+      expect(q(el, '[data-testid="row-qty"]')?.textContent).toBe('3');
+      for (const id of ['row-stepper', 'row-check-in']) expect(q(el, `[data-testid="${id}"]`), id).toBe(null);
+    }
+  });
+
+  it('ticks the box and tints the row of a selected item', async () => {
+    const el = await mount({ name: 'Drill' }, { mobile: true, selectable: true, selected: true });
+    const box = q(el, '[data-testid="row-select"]');
+    expect(box?.getAttribute('aria-checked')).toBe('true');
+    expect(box?.getAttribute('aria-label')).toBe('Select Drill');
+    expect(q(el, '[data-testid="list-row"]')?.classList.contains('selected')).toBe(true);
+  });
+});
+
 describe('hv-list-row thumbnail', () => {
   it('shows the first picture with alt text naming the item', async () => {
     const media = makeMediaBindings();

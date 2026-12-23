@@ -383,7 +383,7 @@ check("the row menu: edit and delete", WIDE, async (ui, N) => {
   await until(async () => !(await only(`${N} lamp`)), "still there");
 });
 
-check("the check-in button on a card row", ["card", "column"], async (ui, N) => {
+check("the check-in button on a row", ["card", ...TOUCH], async (ui, N) => {
   const { id } = await api.create(`${N} ladder`);
   await api.send("haventory/item/check_out", { item_id: id });
   const row = await ui.find(`${N} ladder`);
@@ -665,6 +665,105 @@ check("columns: hide, reorder, reset, kept after a reload; sorting", ["page"], a
   await until(async () => (await first()) !== one, "the order did not turn");
 });
 
+// --- the list on an upright phone ----------------------------------------------------
+check("the page's list: amounts and selecting", ["phone"], async (ui, N) => {
+  const ids = [];
+  for (const k of ["a", "b", "c"]) ids.push((await api.create(`${N} ${k}`, { quantity: 5 })).id);
+  const amounts = async () => (await Promise.all(ids.map(api.get))).map((item) => item.quantity).join();
+  const inRow = (k, id) => ui.row(`${N} ${k}`).locator(`[data-testid="${id}"]`);
+  const checked = async () => (await Promise.all(["a", "b", "c"].map((k) => inRow(k, "row-select").getAttribute("aria-checked")))).join();
+  const now = (want) => until(async () => (await checked()) === want, checked);
+  await ui.search(N);
+  await inRow("a", "row-increment").click();
+  await until(async () => (await amounts()) === "6,5,5", amounts);
+  await ui.menu("select-items");
+  await now("false,false,false");
+  must(!(await ui.shown("row-stepper")), "the amount buttons are still there");
+  await inRow("b", "row-name").click();
+  await inRow("c", "row-select").click();
+  await now("false,true,true");
+  must((await ui.at("list-select-all").first().getAttribute("aria-checked")) === "mixed", "select all is not half on");
+  // By its words, which are part of the target; then by keyboard.
+  await ui.page.getByText("Select all loaded rows").click();
+  await now("true,true,true");
+  await ui.row(`${N} a`).focus();
+  await ui.page.keyboard.press("Enter");
+  await now("false,true,true");
+  must((await amounts()) === "6,5,5", await amounts());
+  await ui.click("exit-selection");
+  await ui.see("row-stepper");
+});
+
+check("turning the phone loses nothing", ["phone"], async (ui, N) => {
+  const made = await Promise.all(Array.from({ length: 30 }, (_, k) => api.create(`${N} ${k + 10}`, { low_stock_threshold: 1 })));
+  const both = async (body) => {
+    for (const sideways of [true, false]) {
+      await ui.turn(sideways);
+      await body(sideways);
+    }
+  };
+  await ui.search(N);
+  const name = await ui.at("row-name").nth(12).textContent();
+  const { id } = made.find((item) => item.name === name);
+
+  await ui.at("list-row").nth(12).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  const inView = async () => {
+    const box = (await ui.row(name).count()) && (await ui.row(name).boundingBox());
+    return box && box.y > 56 && box.y + box.height < ui.page.viewportSize().height;
+  };
+  await both((sideways) => until(inView, `the ${sideways ? "table" : "list"} began somewhere else`));
+
+  const focused = () =>
+    ui.page.evaluate(() => {
+      let at = document.activeElement;
+      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+      return at?.dataset.itemId;
+    });
+  await ui.row(name).locator('[data-testid="row-name"]').click();
+  await ui.see("sheet-name");
+  await ui.turn(true);
+  must((await ui.text("sheet-name")) === name, "the sheet closed");
+  await ui.click("sheet-close");
+  await until(async () => (await focused()) === id, "the row did not get the focus back");
+  await ui.turn(false);
+
+  await ui.edit(name);
+  await ui.fill("editor-description", "half typed");
+  await both(async () => must((await ui.at("editor-description").first().inputValue()) === "half typed", "the typing went"));
+  await ui.save();
+  must((await api.get(id)).description === "half typed", "nothing was saved");
+  await ui.closeSheet();
+
+  await ui.search(N);
+  await ui.click("full-filters-toggle");
+  await ui.click("filter-low-stock-only");
+  await both(async () => must((await ui.at("filter-low-stock-only").first().getAttribute("aria-pressed")) === "true", "the filter went"));
+  await ui.click("full-panel-apply");
+  await ui.see("filter-chip");
+
+  await ui.menu("select-items");
+  for (const k of [0, 2]) await ui.at("row-select").nth(k).click();
+  await both(async () => {
+    const boxes = await ui.either("table-row-select", "row-select").evaluateAll((all) => all.slice(0, 3).map((el) => el.ariaChecked));
+    must(boxes.join() === "true,false,true", `selected ${boxes}`);
+  });
+  await ui.click("bulk-action", { data: { action: "check-out" } });
+  await ui.click("checkout-confirm");
+  const out = async () => (await Promise.all(made.map((item) => api.get(item.id)))).filter((item) => item.checked_out).length;
+  await until(async () => (await out()) === 2, out);
+  await ui.click("bulk-result-dismiss");
+  await ui.click("exit-selection");
+
+  // Only a table has columns to choose.
+  await both(async (sideways) => {
+    await ui.at("full-overflow").first().locator("button").first().click();
+    await ui.see("overflow-item", { data: { id: "select-items" } });
+    must((await ui.shown("overflow-item", { data: { id: "columns" } })) === sideways, "Columns… in the wrong menu");
+    await ui.page.keyboard.press("Escape");
+    await ui.gone("overflow-item");
+  });
+});
+
 // --- many at once ------------------------------------------------------------------
 check("bulk: every action on a selection", ["page", "phone"], async (ui, N) => {
   const made = [];
@@ -674,14 +773,14 @@ check("bulk: every action on a selection", ["page", "phone"], async (ui, N) => {
   await ui.search(N);
   await ui.menu("select-items");
   const act = async (action) => {
-    if (!(await ui.shown("bulk-bar"))) await ui.click("table-select-all");
+    if (!(await ui.shown("bulk-bar"))) await ui.selectAll();
     await ui.click("bulk-action", { data: { action } });
   };
   const done = async (test, detail) => {
     await until(all(test), detail);
     await ui.click("bulk-result-dismiss");
   };
-  await ui.click("table-row-select");
+  await ui.either("table-row-select", "row-select").first().click();
   await ui.click("selection-clear");
   await act("set-category");
   await ui.click("bulk-picker-cancel");
@@ -749,11 +848,11 @@ check("many: load all, select all, stop half-way; long lists of tags", ["page", 
     await ui.click(ui.touch ? "full-panel-cancel" : "full-filters-toggle");
     await ui.search(N);
     await ui.menu("select-items");
-    await ui.click("table-select-all");
+    await ui.selectAll();
     await ui.click("selection-load-all");
     await until(async () => /150/.test(await ui.text("full-footer")), () => ui.text("full-footer"));
     // Select what the button has just loaded as well.
-    while (!/150 selected/.test(await ui.page.locator("hv-full-app-bar").evaluate((el) => el.shadowRoot.textContent.replace(/\s+/g, " ")))) await ui.click("table-select-all");
+    while (!/150 selected/.test(await ui.page.locator("hv-full-app-bar").evaluate((el) => el.shadowRoot.textContent.replace(/\s+/g, " ")))) await ui.selectAll();
     await ui.click("bulk-action", { data: { action: "delete" } });
     await ui.click("confirm-accept");
     // Not a click by hand: the bar redraws with every batch.
@@ -1020,12 +1119,13 @@ check("diagnostics and refresh", ["page", "column"], async (ui) => {
 // --- the card's own ------------------------------------------------------------------------
 check("the card's full view: open, use, close three ways", ["card", "column"], async (ui, N) => {
   await api.create(`${N} vase`);
+  const [items, row] = ui.touch ? ["full-list", "list-row"] : ["full-table", "table-row"];
   await ui.click("expand-toggle");
-  await ui.see("full-table");
+  await ui.see(items);
   await ui.at("full-search").first().fill(N);
-  await ui.at("table-row", { text: `${N} vase` }).first().waitFor();
+  await ui.at(row, { text: `${N} vase`, within: ui.at(items) }).first().waitFor();
   await ui.at("full-view").locator('[data-testid="expand-toggle"]').first().click();
-  await ui.gone("full-table");
+  await ui.gone(items);
   if (!ui.touch) {
     await ui.click("open-full-view");
     await ui.see("full-table");
@@ -1034,7 +1134,7 @@ check("the card's full view: open, use, close three ways", ["card", "column"], a
     await ui.gone("full-table");
   }
   await ui.menu("select-items");
-  await ui.see("table-row-select");
+  await ui.see(ui.touch ? "row-select" : "table-row-select");
   await ui.click("exit-selection");
 });
 

@@ -85,6 +85,7 @@ describe('rowMenuEntries', () => {
 describe('rowKeyAction', () => {
   it('names the four actions a row answers to', () => {
     expect(rowKeyAction(press('Enter'))).toBe('open-item');
+    expect(rowKeyAction(press('Enter'), true)).toBe('toggle-select');
     expect(rowKeyAction(press('Delete'))).toBe('request-delete');
     expect(rowKeyAction(press('+'))).toBe('increment');
     expect(rowKeyAction(press('-'))).toBe('decrement');

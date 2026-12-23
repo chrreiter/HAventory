@@ -25,6 +25,7 @@ import {
   renderContentsBadge,
   renderNameChips,
   renderRowThumb,
+  renderSelectBox,
   rowChrome,
   rowKeyAction,
   rowMenuEntries,
@@ -38,7 +39,8 @@ import './hv-overflow-menu';
 
 /**
  * One card list row. Desktop reveals edit and menu on hover; on touch the row opens the detail sheet. A
- * row with nothing left in shows "Check in" instead of the stepper.
+ * row with nothing left in shows "Check in" instead of the stepper. While selecting, a tap toggles the row and
+ * the number stands alone.
  */
 @customElement('hv-list-row')
 export class HVListRow extends LitElement {
@@ -73,7 +75,8 @@ export class HVListRow extends LitElement {
       :host([first]) .row {
         border-top: none;
       }
-      .row:hover:not(.touch) {
+      .row:hover:not(.touch),
+      .row.selected {
         background: var(--hv-row-hover);
       }
       .names {
@@ -267,6 +270,8 @@ export class HVListRow extends LitElement {
   @property({ attribute: false }) statuses: StatusDefinition[] | null = null;
   /** Picture access; null means the row shows no thumbnail. */
   @property({ attribute: false }) media: MediaBindings | null = null;
+  @property({ type: Boolean }) selectable = false;
+  @property({ type: Boolean }) selected = false;
 
   private readonly _urls = new MediaUrls(this);
   private readonly _thumbs = new PictureFallback(this, this._urls);
@@ -288,7 +293,7 @@ export class HVListRow extends LitElement {
   }
 
   private _onKeydown = (e: KeyboardEvent) => {
-    const action = rowKeyAction(e);
+    const action = rowKeyAction(e, this.selectable);
     if (action) this._emit(action);
   };
 
@@ -300,9 +305,13 @@ export class HVListRow extends LitElement {
     };
   }
 
-  /** The trailing control: the stepper, or "Check in" for an item with nothing left in. */
+  /** The trailing control: the stepper, or "Check in" for an item with nothing left in. Neither while selecting. */
   private _renderStepper() {
     const item = this.item;
+    const quantity = html`<span class="qty ${isLowStock(item) ? 'low' : ''}" data-testid="row-qty"
+      >${item.quantity}</span
+    >`;
+    if (this.selectable) return quantity;
     if (isFullyOut(item)) {
       return html`<button
         class="check-in"
@@ -326,7 +335,7 @@ export class HVListRow extends LitElement {
         >
           ${icon('minus', 16)}
         </button>
-        <span class="qty ${isLowStock(item) ? 'low' : ''}" data-testid="row-qty">${item.quantity}</span>
+        ${quantity}
         <button
           class="hv-icon-button sm"
           data-testid="row-increment"
@@ -395,15 +404,24 @@ export class HVListRow extends LitElement {
 
     return html`
       <div
-        class="row ${this.mobile ? 'touch' : ''}"
+        class="row ${this.mobile ? 'touch' : ''} ${this.selected ? 'selected' : ''}"
         role="row"
         tabindex="0"
         aria-label=${t('hv.row.label', { name: item.name })}
         data-testid="list-row"
         data-item-id=${item.id}
         @keydown=${this._onKeydown}
-        @click=${() => this._emit('open-item')}
+        @click=${() => this._emit(this.selectable ? 'toggle-select' : 'open-item')}
       >
+        ${
+          this.selectable
+            ? renderSelectBox(this.selected, {
+                testid: 'row-select',
+                label: t('hv.table.select', { name: item.name }),
+                onToggle: () => this._emit('toggle-select'),
+              })
+            : null
+        }
         ${renderRowThumb(item, this._urls, this._thumbs)}
         <span class="names">
           <span class="name-line">

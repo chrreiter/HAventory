@@ -261,13 +261,13 @@ export const PANEL_SURFACES = [
   },
 ];
 
-// The panel at phone width: `hv-full-view` switches at 700px, adding three checks (no sidebar, staged filter
-// footer, the drawer button).
+// The panel on an upright phone: `hv-full-view` switches at 700px, adding three checks (no sidebar, staged filter
+// footer, the drawer button), and at 600px to the card's list.
 export const PANEL_MOBILE_SURFACES = [
   {
     id: "01-page",
     open: [],
-    expect: [`${PANEL} [data-testid="full-table"]`, `${PANEL} [data-testid="panel-menu"]`],
+    expect: [`${PANEL} [data-testid="full-list"]`, `${PANEL} [data-testid="panel-menu"]`],
     hidden: `${PANEL} [data-testid="full-sidebar"]`,
   },
   {
@@ -283,7 +283,7 @@ export const PANEL_MOBILE_SURFACES = [
       ["fill", `${PANEL} [data-testid="full-search"]`, "box"],
       ["wait", 1500],
     ],
-    expect: `${PANEL} [data-testid="full-table"]`,
+    expect: `${PANEL} [data-testid="full-list"]`,
   },
   {
     id: "04-add-editor",
@@ -292,10 +292,8 @@ export const PANEL_MOBILE_SURFACES = [
   },
   {
     id: "05-row-editor",
-    // At this width a row opens the detail sheet, and the pencil does the same.
     open: [
-      ["hover", `${PANEL} [data-testid="table-row"]`],
-      ["click", `${PANEL} [data-testid="table-edit"]`],
+      ["click", `${PANEL} [data-testid="list-row"] [data-testid="row-name"]`],
       ["wait", 800],
       ["click", `${PANEL} [data-testid="sheet-edit-details"]`],
       ["wait", 600],
@@ -319,10 +317,14 @@ export const PANEL_MOBILE_SURFACES = [
     expect: `${PANEL} [data-testid="organize-dialog"]`,
   },
   {
-    id: "08-columns",
-    // Through the overflow menu: under 700px the context bar renders no
-    // columns button, and the menu's Columns entry is the one route there.
-    open: [["click", PANEL_OVERFLOW], ["click", panelMenu("columns")], ["wait", 600]],
-    expect: `${PANEL} [data-testid="column-options"]`,
+    id: "08-selecting",
+    open: [
+      ["click", PANEL_OVERFLOW],
+      ["click", panelMenu("select-items")],
+      ["wait", 400],
+      ["click", `${PANEL} [data-testid="list-row"] [data-testid="row-name"]`],
+      ["wait", 400],
+    ],
+    expect: [`${PANEL} [data-testid="list-select-all"]`, `${PANEL} [data-testid="bulk-bar"]`],
   },
 ];

@@ -161,7 +161,7 @@ describe('hv-card-shell: host dialogs follow the viewport, not the card', () => 
     ['leaves them centred for a narrow card in a wide window', false, true],
     ['gives every one of them the phone form on a phone viewport', true, false],
   ])('%s', async (_title, phoneViewport, narrowCard) => {
-    const restore = stubViewport(phoneViewport);
+    const restore = stubViewport(phoneViewport ? 390 : 1280);
     try {
       const { sr } = await mountShell({ items: [makeItem({ id: '1' })], mobile: narrowCard });
       for (const id of HOSTED) {
