@@ -266,8 +266,9 @@ describe('haventory-panel: the shared dialog surfaces', () => {
     const { el, sr, view } = await mountPanel({ items: [makeItem({ id: '1', name: 'Hammer' })] });
     await settle(el);
     const deletes: unknown[][] = [];
-    const store = (el as unknown as { store: { deleteItem: (...args: unknown[]) => Promise<void> } }).store;
-    store.deleteItem = (...args: unknown[]) => {
+    const store = (el as unknown as { store: { list: { deleteItem: (...args: unknown[]) => Promise<void> } } })
+      .store;
+    store.list.deleteItem = (...args: unknown[]) => {
       deletes.push(args);
       return Promise.resolve();
     };
@@ -297,8 +298,9 @@ describe('haventory-panel: the shared dialog surfaces', () => {
     });
     await settle(el);
     const deletes: unknown[][] = [];
-    const store = (el as unknown as { store: { deleteItem: (...args: unknown[]) => Promise<void> } }).store;
-    store.deleteItem = (...args: unknown[]) => {
+    const store = (el as unknown as { store: { list: { deleteItem: (...args: unknown[]) => Promise<void> } } })
+      .store;
+    store.list.deleteItem = (...args: unknown[]) => {
       deletes.push(args);
       return Promise.resolve();
     };
@@ -326,8 +328,9 @@ describe('haventory-panel: the shared dialog surfaces', () => {
     const { el, sr, view } = await mountPanel({ items: [makeItem({ id: '1', name: 'Hammer' })] });
     await settle(el);
     const deletes: unknown[] = [];
-    const store = (el as unknown as { store: { deleteItem: (...args: unknown[]) => Promise<void> } }).store;
-    store.deleteItem = (...args: unknown[]) => {
+    const store = (el as unknown as { store: { list: { deleteItem: (...args: unknown[]) => Promise<void> } } })
+      .store;
+    store.list.deleteItem = (...args: unknown[]) => {
       deletes.push(args);
       return Promise.resolve();
     };
@@ -479,8 +482,8 @@ describe('haventory-panel: the ⋮ menu', () => {
 describe('haventory-panel: failures reach the page', () => {
   it('shows a refused operation on the page itself', async () => {
     const { el, view } = await mountPanel({ items: [makeItem({ id: '1' })] });
-    const store = view().store as { pushError: (e: { code: string; message: string }) => void };
-    store.pushError({ code: 'storage_error', message: 'disk full' });
+    const store = view().store as { errors: { push: (e: { code: string; message: string }) => void } };
+    store.errors.push({ code: 'storage_error', message: 'disk full' });
     await settle(el);
 
     const entry = view().shadowRoot?.querySelector('[data-testid="banner-entry"]') as HTMLElement | null;

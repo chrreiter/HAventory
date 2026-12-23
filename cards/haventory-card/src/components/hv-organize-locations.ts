@@ -181,10 +181,10 @@ export class HVOrganizeLocations extends LitElement {
     this._locError = null;
     try {
       if (this._editingLocation === 'new') {
-        await this.store?.createLocation(name, this._locParent, this._locArea);
+        await this.store?.reference.createLocation(name, this._locParent, this._locArea);
       } else if (this._editingLocation) {
         const node = this._findNode(this.st?.locationTreeCache ?? [], this._editingLocation);
-        await this.store?.updateLocation(this._editingLocation, {
+        await this.store?.reference.updateLocation(this._editingLocation, {
           name,
           // Send the area only when it changes: the backend refuses a removed area, and clearing it clears the
           // whole tree.
@@ -219,7 +219,7 @@ export class HVOrganizeLocations extends LitElement {
     }
     this._guard = null;
     try {
-      await this.store?.deleteLocation(node.id);
+      await this.store?.reference.deleteLocation(node.id);
     } catch (err) {
       this._guard = {
         locationId: node.id,
@@ -248,7 +248,8 @@ export class HVOrganizeLocations extends LitElement {
 
     let items: Item[];
     try {
-      items = (await this.store?.listAllMatching({ location_id: source.id, include_subtree: false })) ?? [];
+      items =
+        (await this.store?.list.listAllMatching({ location_id: source.id, include_subtree: false })) ?? [];
     } catch (err) {
       this._rewrite = rewriteState('merge', 0, 0, true, [], errorText(err, 'hv.organize.locationReadFailed'));
       return;
@@ -279,9 +280,9 @@ export class HVOrganizeLocations extends LitElement {
       try {
         for (const child of source.children ?? []) {
           if (target.kind === 'location') await this.store?.moveLocationSubtree(child.id, target.id);
-          else await this.store?.updateLocation(child.id, { parentId: null, areaId: target.id });
+          else await this.store?.reference.updateLocation(child.id, { parentId: null, areaId: target.id });
         }
-        await this.store?.deleteLocation(source.id);
+        await this.store?.reference.deleteLocation(source.id);
       } catch (err) {
         error = errorText(err, 'hv.organize.mergeMovedNotRemoved', { name: source.name });
       }

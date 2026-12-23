@@ -526,7 +526,7 @@ export class HVCardShell extends LitElement {
         .addingNew=${this._workspace.editingInline === 'new'}
         .emptyKind=${emptyKindFor(this.st)}
         .emptyLocationName=${emptyPlaceFor(st).name}
-        @near-end=${(e: HvEvent<'hv-list', 'near-end'>) => void this.store?.prefetchIfNeeded(e.detail.ratio)}
+        @near-end=${(e: HvEvent<'hv-list', 'near-end'>) => void this.store?.list.prefetchIfNeeded(e.detail.ratio)}
         @empty-action=${this._onEmptyAction}
         @increment=${(e: HvEvent<'hv-list', 'increment'>) => this._workspace.onRowEvent('increment', e.detail)}
         @decrement=${(e: HvEvent<'hv-list', 'decrement'>) => this._workspace.onRowEvent('decrement', e.detail)}

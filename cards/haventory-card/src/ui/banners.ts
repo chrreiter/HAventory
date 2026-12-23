@@ -142,10 +142,10 @@ export function renderErrorBanner(e: ErrorEntry, hooks: BannerHooks): TemplateRe
             data-testid="banner-view-latest"
             @click=${() => {
               const itemId = e.itemId!;
-              void store?.refreshItem(itemId).then((landed) => {
+              void store?.list.refreshItem(itemId).then((landed) => {
                 if (landed) hooks.onLatestShown(itemId);
               });
-              store?.dismissError(e.id);
+              store?.errors.dismiss(e.id);
             }}
           >
             ${t('hv.banner.conflict.viewLatest')}
@@ -157,10 +157,10 @@ export function renderErrorBanner(e: ErrorEntry, hooks: BannerHooks): TemplateRe
                 data-testid="banner-reapply"
                 @click=${() => {
                   const itemId = e.itemId!;
-                  void store?.updateItem(itemId, e.changes!).then((landed) => {
+                  void store?.list.updateItem(itemId, e.changes!).then((landed) => {
                     if (landed) hooks.onRefusalSettled(itemId);
                   });
-                  store?.dismissError(e.id);
+                  store?.errors.dismiss(e.id);
                 }}
               >
                 ${t('hv.banner.conflict.reapply')}
@@ -176,7 +176,7 @@ export function renderErrorBanner(e: ErrorEntry, hooks: BannerHooks): TemplateRe
       data-testid="banner-dismiss"
       aria-label=${t('hv.action.dismiss')}
       @click=${() => {
-        store?.dismissError(e.id);
+        store?.errors.dismiss(e.id);
         if (e.itemId) hooks.onRefusalSettled(e.itemId);
       }}
     >

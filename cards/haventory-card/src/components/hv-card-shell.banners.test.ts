@@ -15,7 +15,7 @@ const bannerKind = (sr: ShadowRoot) =>
 describe('hv-card-shell: banners', () => {
   it('offers both recovery paths on a conflict', async () => {
     const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'A' })] });
-    store['pushError'](
+    store.errors.push(
       { code: 'conflict', message: 'version conflict' },
       { itemId: '1', changes: { name: 'B' } },
     );
@@ -34,7 +34,7 @@ describe('hv-card-shell: banners', () => {
   // A conflict shows the translated heading, not the backend's English version message.
   it('frames a refused save in words rather than in version numbers', async () => {
     const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'A' })] });
-    store['pushError'](
+    store.errors.push(
       { code: 'conflict', message: 'version conflict: expected 4, actual 5' },
       { itemId: '1', changes: { name: 'B' } },
     );
@@ -56,7 +56,7 @@ describe('hv-card-shell: banners', () => {
       throw { code: 'conflict', message: 'version conflict: expected 4, actual 5' };
     };
 
-    await store.adjustQuantity('1', 1);
+    await store.list.adjustQuantity('1', 1);
     await settle(el);
 
     const entry = sr.querySelector('[data-testid="banner-entry"]') as HTMLElement;
@@ -74,7 +74,7 @@ describe('hv-card-shell: banners', () => {
   it('re-applies the rejected change against the newer server version', async () => {
     // Re-apply sends no expectedVersion, so it lands on top of the other client's write.
     const { el, store, hass, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'A' })] });
-    store['pushError'](
+    store.errors.push(
       { code: 'conflict', message: 'version conflict' },
       { itemId: '1', changes: { name: 'B' } },
     );
@@ -90,7 +90,7 @@ describe('hv-card-shell: banners', () => {
 
   it('re-reads the item behind a conflict when asked for the latest', async () => {
     const { el, store, hass, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'A' })] });
-    store['pushError'](
+    store.errors.push(
       { code: 'conflict', message: 'version conflict' },
       { itemId: '1', changes: { name: 'B' } },
     );
@@ -107,7 +107,7 @@ describe('hv-card-shell: banners', () => {
   it('renders a code it does not know as the ordinary failure', async () => {
     // An unhandled code from an older backend (`rate_limited`) still reaches the user.
     const { el, store, sr } = await mountShell({ items: [] });
-    store['pushError']({ code: 'rate_limited', message: 'rate limit exceeded; retry later' });
+    store.errors.push({ code: 'rate_limited', message: 'rate limit exceeded; retry later' });
     await settle(el);
 
     const entry = sr.querySelector('[data-testid="banner-entry"]') as HTMLElement;
@@ -119,7 +119,7 @@ describe('hv-card-shell: banners', () => {
 
   it('renders a plain error without the conflict actions', async () => {
     const { el, store, sr } = await mountShell({ items: [] });
-    store['pushError']({ code: 'storage_error', message: 'disk full' });
+    store.errors.push({ code: 'storage_error', message: 'disk full' });
     await settle(el);
 
     expect((sr.querySelector('[data-testid="banner-entry"]') as HTMLElement).dataset.code).toBe(
@@ -235,7 +235,7 @@ describe("hv-card-shell: a conflict's ways out, in the open form", () => {
     {
       when: 'the banner is about another item',
       provoke: async (el: HVCardShell, store: Store) => {
-        store['pushError'](
+        store.errors.push(
           { code: 'conflict', message: 'version conflict' },
           { itemId: '2', changes: { name: 'B' } },
         );
@@ -343,8 +343,8 @@ describe("hv-card-shell: a conflict's ways out, in the open form", () => {
       provoke: async (el: HVCardShell, store: Store, hass: MockHass) => {
         hass.__setConflict(false);
         // The other item's banner is the only one left to press.
-        store.dismissError(defined(store.state.value.errorQueue[0]).id);
-        store['pushError'](
+        store.errors.dismiss(defined(store.state.value.errorQueue[0]).id);
+        store.errors.push(
           { code: 'conflict', message: 'version conflict' },
           { itemId: '2', changes: { name: 'B' } },
         );
@@ -380,8 +380,8 @@ describe('hv-card-shell: degraded states', () => {
   it('says the connection is lost, and offers to reconnect', async () => {
     const { el, store, hass, sr } = await mountShell({ items: [makeItem({ id: '1' })] });
     hass.__failNext(2, new Error('socket closed'));
-    await store.refreshStats().catch(() => undefined);
-    await store.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
+    await store.reference.refreshStats().catch(() => undefined);
     await settle(el);
 
     expect(banner(sr, 'degraded-offline')).toBeTruthy();
@@ -395,7 +395,7 @@ describe('hv-card-shell: degraded states', () => {
     const { el, store, hass, sr } = await mountShell({ items: [makeItem({ id: '1' })] });
     // One round refused, so the store is mid-backoff when the card renders.
     hass.__failSubscribeNext(3, { code: 'storage_error', message: 'repository not initialized' });
-    store.subscribeTopics();
+    store.subscriptions.subscribeTopics();
     await el.updateComplete;
     await Promise.resolve();
     await Promise.resolve();
@@ -418,7 +418,7 @@ describe('hv-card-shell: degraded states', () => {
   it('offers a refresh once the automatic retries are spent', async () => {
     const { el, store, hass, sr } = await mountShell({ items: [makeItem({ id: '1' })] });
     hass.__failSubscribe({ code: 'storage_error', message: 'repository not initialized' });
-    store.subscribeTopics();
+    store.subscriptions.subscribeTopics();
     for (let i = 0; i < 20; i++) await settle(el);
 
     expect(store.state.value.degraded.liveUpdates).toBe('paused');

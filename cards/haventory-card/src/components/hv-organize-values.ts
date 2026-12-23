@@ -147,7 +147,7 @@ export class HVOrganizeValues extends LitElement {
 
   /** True while the value exists only on the card, with no item carrying it. */
   private _isDraft(value: string): boolean {
-    return this.store?.isDraftValue(this.kind, value) ?? false;
+    return this.store?.facets.isDraftValue(this.kind, value) ?? false;
   }
 
   private _createValue() {
@@ -156,7 +156,7 @@ export class HVOrganizeValues extends LitElement {
       this._newValueError = t('hv.organize.valueNeedsName', { noun: this._noun });
       return;
     }
-    if (!this.store?.addDraftValue(this.kind, name)) {
+    if (!this.store?.facets.addDraftValue(this.kind, name)) {
       this._newValueError = t('hv.organize.valueExists', { name });
       return;
     }
@@ -184,7 +184,7 @@ export class HVOrganizeValues extends LitElement {
     this._rewrite = rewriteState(rewrite, 0, 0);
     let items;
     try {
-      items = (await this.store?.listAllMatching(filterForValue(kind, from))) ?? [];
+      items = (await this.store?.list.listAllMatching(filterForValue(kind, from))) ?? [];
     } catch (err) {
       const text = errorText(err, 'hv.organize.valueReadFailed', { value: from });
       this._rewrite = rewriteState(rewrite, 0, 0, true, [], text);
@@ -205,7 +205,7 @@ export class HVOrganizeValues extends LitElement {
     });
     this._rewrite = rewriteState(rewrite, ops.length, ops.length, true, outcome?.failed ?? []);
     this._editingValue = null;
-    await this.store?.refreshDistinctValues().catch(() => undefined);
+    await this.store?.facets.refresh().catch(() => undefined);
   }
 
   private _showValue(value: string) {
@@ -520,7 +520,7 @@ export class HVOrganizeValues extends LitElement {
                           data-testid="value-discard"
                           aria-label=${t('hv.organize.discardValue', { value: v.value })}
                           title=${t('hv.action.discard')}
-                          @click=${() => this.store?.removeDraftValue(this.kind, v.value)}
+                          @click=${() => this.store?.facets.removeDraftValue(this.kind, v.value)}
                         >
                           ${icon('del', 16)}
                         </button>`

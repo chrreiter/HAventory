@@ -24,6 +24,7 @@ export interface ErrorDetails {
 export class ErrorQueue {
   readonly slice = new Slice<ErrorsSlice>({ errorQueue: [] });
 
+  /** Queue a failure as a banner; the hosts use it too, whose own work can fail. */
   push(err: unknown, details?: ErrorDetails) {
     const anyErr = err as { message?: unknown; data?: unknown } | undefined;
     const code = errorCode(err);

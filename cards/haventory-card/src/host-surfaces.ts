@@ -151,7 +151,7 @@ export class HostSurfaces {
   /** The delete flow: look up, ask (including what becomes of contents), send a version-checked delete. */
   requestDeleteById(itemId: string): void {
     const store = this.getStore();
-    const item = store?.itemById(itemId);
+    const item = store?.list.find(itemId);
     if (!item) return;
     const holds = item.content_count > 0;
     this.confirm({
@@ -170,7 +170,7 @@ export class HostSurfaces {
       onConfirm: (choice) => {
         this.hooks.onItemDeleted?.(item.id);
         const contents = holds ? (choice === 'delete' ? 'delete' : 'release') : undefined;
-        void store?.deleteItem(item.id, item.version, contents);
+        void store?.list.deleteItem(item.id, item.version, contents);
       },
     });
   }
@@ -327,7 +327,7 @@ export class HostSurfaces {
       const stamp = (doc.exported_at ?? '').replace(/[:]/g, '-') || 'backup';
       this.download(`haventory-export-${stamp}.json`, json);
     } catch (err: unknown) {
-      this.getStore()?.pushError(err);
+      this.getStore()?.errors.push(err);
     }
   }
 

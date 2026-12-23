@@ -68,12 +68,12 @@ describe('Store: slice notifications', () => {
     store.watch(['list'], list);
     store.watch(['errors'], errors);
 
-    store['pushError']({ code: 'validation_error', message: 'nope' });
+    store.errors.push({ code: 'validation_error', message: 'nope' });
     expect(errors).toHaveBeenCalledTimes(1);
     expect(list).not.toHaveBeenCalled();
 
     const id = store.state.value.errorQueue[0]!.id;
-    store.dismissError(id);
+    store.errors.dismiss(id);
     expect(errors).toHaveBeenCalledTimes(2);
     expect(list).not.toHaveBeenCalled();
     store.dispose();
@@ -85,8 +85,8 @@ describe('Store: slice notifications', () => {
     const seen = vi.fn();
     const off = store.watch(['list', 'errors'], seen);
     off();
-    store.setSelected(['x']);
-    store['pushError']({ code: 'validation_error', message: 'nope' });
+    store.list.setSelected(['x']);
+    store.errors.push({ code: 'validation_error', message: 'nope' });
     expect(seen).not.toHaveBeenCalled();
     store.dispose();
   });

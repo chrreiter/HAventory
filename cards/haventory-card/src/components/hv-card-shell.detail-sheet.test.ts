@@ -240,7 +240,7 @@ describe('hv-card-shell: mobile detail sheet', () => {
       await settle(el);
     };
     const conflictOn = async (el: HVCardShell, store: Store, itemId: string) => {
-      store['pushError']({ code: 'conflict', message: 'version conflict' }, { itemId, changes: { name: 'B' } });
+      store.errors.push({ code: 'conflict', message: 'version conflict' }, { itemId, changes: { name: 'B' } });
       await settle(el);
     };
 
@@ -355,7 +355,7 @@ describe('hv-card-shell: mobile detail sheet', () => {
       }
 
       if (from === 'another device') hass.__deleteElsewhere('1');
-      else await store.deleteItem('1', 1);
+      else await store.list.deleteItem('1', 1);
       await settle(el);
 
       expect(sheet(sr).open).toBe(false);

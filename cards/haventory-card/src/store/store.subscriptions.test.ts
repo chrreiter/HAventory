@@ -17,7 +17,7 @@ describe('Store', () => {
 
     store.setFilters({ areaId: 'kitchen', locationIds: ['garage'] });
     await new Promise((r) => setTimeout(r, 0));
-    store.subscribeTopics();
+    store.subscriptions.subscribeTopics();
 
     expect(hass.__subscribeCalls.length).toBe(roundOne * 2);
     const items = hass.__subscribeMessages.filter((m) => m.topic === 'items');
@@ -31,8 +31,8 @@ describe('Store: subscription lifecycle', () => {
     // A leaked handle would apply every live event twice.
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1', quantity: 5 })] });
 
-    store.subscribeTopics();
-    store.subscribeTopics();
+    store.subscriptions.subscribeTopics();
+    store.subscriptions.subscribeTopics();
 
     hass.__emit('items', 'updated', { item: makeItem({ id: '1', quantity: 9, version: 2 }) });
 

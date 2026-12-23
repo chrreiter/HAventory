@@ -311,7 +311,7 @@ describe('hv-card-shell: the open editor survives a refetch', () => {
       }
       expect(editor(sr)).toBeTruthy();
 
-      if (from === 'this card') await store.deleteItem('1', 1);
+      if (from === 'this card') await store.list.deleteItem('1', 1);
       else hass.__deleteElsewhere('1');
       await settle(el);
 
@@ -363,7 +363,7 @@ describe('hv-card-shell: inline editor reactivity', () => {
     await openEditor(el, sr, '1');
     expect(editor(sr)?.tagSuggestions).toEqual([]);
 
-    store.addDraftValue('tag', 'power-tools');
+    store.facets.addDraftValue('tag', 'power-tools');
     await settle(el);
 
     expect(editor(sr)?.tagSuggestions).toEqual(['power-tools']);
@@ -419,7 +419,7 @@ describe('hv-card-shell: inline editor reactivity', () => {
 
   it('makes one item however often Ctrl+Enter is pressed', async () => {
     const { el, store, sr } = await mountShell({ items: [] });
-    const create = vi.spyOn(store, 'createItem');
+    const create = vi.spyOn(store.list, 'createItem');
     (sr.querySelector('[data-testid="add-item"]') as HTMLButtonElement).click();
     await settle(el);
     const form = editor(sr)?.shadowRoot;
@@ -478,7 +478,7 @@ describe('hv-card-shell: inline editor reactivity', () => {
   // The queue keeps one entry for a whole outage, so a refused save need not add one.
   it('keeps the typing when a save meets an outage the card already reports', async () => {
     const { el, store, sr } = await mountShell({ items: [makeItem({ id: '1', name: 'Old' })] });
-    store['pushError'](new Error('socket closed'));
+    store.errors.push(new Error('socket closed'));
     store['ws'].updateItem = async () => {
       throw new Error('socket closed');
     };
@@ -499,7 +499,7 @@ describe('hv-card-shell: inline editor reactivity', () => {
 
   it('keeps a new item typed during an outage the card already reports', async () => {
     const { el, store, sr } = await mountShell({ items: [] });
-    store['pushError'](new Error('socket closed'));
+    store.errors.push(new Error('socket closed'));
     store['ws'].createItem = async () => {
       throw new Error('socket closed');
     };

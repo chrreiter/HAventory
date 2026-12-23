@@ -236,7 +236,7 @@ export class ItemWorkspace implements ReactiveController {
   /** A listed item, or one the sheet opened from a link while the list does not hold it. */
   private itemById(itemId: string | null | undefined): Item | undefined {
     if (!itemId) return undefined;
-    return this.getStore()?.itemById(itemId);
+    return this.getStore()?.list.find(itemId);
   }
 
   /** The relation lookups, built once per store like `media`. */
@@ -247,8 +247,8 @@ export class ItemWorkspace implements ReactiveController {
       this.relationsFor = store;
       this.relationBindings = {
         search: (q) => store.searchItems(q),
-        related: (itemId) => store.listAllMatching({ related_to: itemId }),
-        contents: (itemId) => store.listAllMatching({ container_id: itemId }),
+        related: (itemId) => store.list.listAllMatching({ related_to: itemId }),
+        contents: (itemId) => store.list.listAllMatching({ container_id: itemId }),
         get: (itemId) => store.peekItem(itemId),
         onItemEvent: (cb) => store.onItemEvent(cb),
       };
@@ -263,11 +263,11 @@ export class ItemWorkspace implements ReactiveController {
     if (this.mediaFor !== store) {
       this.mediaFor = store;
       this.mediaBindings = {
-        sign: (path, expires) => store.signMediaPath(path, expires),
-        upload: (itemId, file, kind) => store.uploadAttachment(itemId, file, kind),
-        remove: (itemId, attachmentId) => store.removeAttachment(itemId, attachmentId),
-        retitle: (itemId, attachmentId, title) => store.updateAttachment(itemId, attachmentId, title),
-        reorder: (itemId, kind, attachmentIds) => store.reorderAttachments(itemId, kind, attachmentIds),
+        sign: (path, expires) => store.list.signMediaPath(path, expires),
+        upload: (itemId, file, kind) => store.list.uploadAttachment(itemId, file, kind),
+        remove: (itemId, attachmentId) => store.list.removeAttachment(itemId, attachmentId),
+        retitle: (itemId, attachmentId, title) => store.list.updateAttachment(itemId, attachmentId, title),
+        reorder: (itemId, kind, attachmentIds) => store.list.reorderAttachments(itemId, kind, attachmentIds),
       };
     }
     return this.mediaBindings;
@@ -286,7 +286,7 @@ export class ItemWorkspace implements ReactiveController {
    */
   syncPinnedItem(): void {
     const { detailItemId } = this.ui.value;
-    if (detailItemId !== null && this.getStore()?.wasRemoved(detailItemId)) {
+    if (detailItemId !== null && this.getStore()?.list.wasRemoved(detailItemId)) {
       this.noteClosedByDelete(detailItemId, this.sheet.value?.dirty ?? false);
       this.ui.set({ detailItemId: null });
     }
@@ -295,7 +295,7 @@ export class ItemWorkspace implements ReactiveController {
       this.ui.set({ pinnedItem: null });
       return;
     }
-    if (this.getStore()?.wasRemoved(editing)) {
+    if (this.getStore()?.list.wasRemoved(editing)) {
       this.noteClosedByDelete(editing, this.hooks.editor()?.dirty ?? false);
       this.ui.set({ pinnedItem: null, editing: null, editorError: null });
       return;
@@ -306,7 +306,7 @@ export class ItemWorkspace implements ReactiveController {
 
   /** A surface is closing because `itemId` is gone; only a delete made elsewhere is announced. */
   private noteClosedByDelete(itemId: string, unsaved: boolean): void {
-    if (!this.getStore()?.wasRemovedElsewhere(itemId)) return;
+    if (!this.getStore()?.list.wasRemovedElsewhere(itemId)) return;
     // The sheet and the inline form can both close in one pass; typing in either counts.
     const typed = unsaved || this.ui.value.deletedElsewhere === 'unsaved';
     this.ui.set({ deletedElsewhere: typed ? 'unsaved' : 'clean' });
@@ -450,7 +450,7 @@ export class ItemWorkspace implements ReactiveController {
   readonly createLocationForEditor: CreateLocation = (name, parentId, areaId) => {
     const store = this.getStore();
     if (!store) return Promise.reject(new Error(t('hv.card.notConnected')));
-    return store.createLocation(name, parentId, parentId === null ? areaId : null);
+    return store.reference.createLocation(name, parentId, parentId === null ? areaId : null);
   };
 
   readonly onEditorSave = async (
@@ -462,14 +462,14 @@ export class ItemWorkspace implements ReactiveController {
     const store = this.getStore();
     this.ui.set({ editorBusy: true, editorError: null });
     // This save answers what the last one left in the form.
-    for (const entry of this.conflictsOn(detail.itemId ?? null)) store?.dismissError(entry.id);
+    for (const entry of this.conflictsOn(detail.itemId ?? null)) store?.errors.dismiss(entry.id);
     const before = new Set(this.st?.errorQueue.map((entry) => entry.id));
     let landed: boolean | undefined;
     try {
       if (detail.itemId && detail.changes) {
-        landed = await store?.updateItem(detail.itemId, detail.changes, detail.expectedVersion);
+        landed = await store?.list.updateItem(detail.itemId, detail.changes, detail.expectedVersion);
       } else if (detail.create) {
-        landed = await store?.createItem(detail.create);
+        landed = await store?.list.createItem(detail.create);
       }
     } finally {
       this.ui.set({ editorBusy: false });
@@ -485,7 +485,7 @@ export class ItemWorkspace implements ReactiveController {
     // During an outage the queue keeps the entry it has instead of adding one.
     const said = refusal ?? queue.find((entry) => entry.code === TRANSPORT_ERROR_CODE);
     this.ui.set({ editorError: said ? editorErrorText(said) : t('hv.store.unknownError') });
-    if (refusal && !isRecoverableConflict(refusal)) store?.dismissError(refusal.id);
+    if (refusal && !isRecoverableConflict(refusal)) store?.errors.dismiss(refusal.id);
   };
 
   /** What a row's ⋮ entry means, the same wherever it was reached. */
@@ -514,13 +514,13 @@ export class ItemWorkspace implements ReactiveController {
     if (checkoutsOf(item).length > 1) {
       this.ui.set({ checkout: { itemId: item.id, mode: 'check-in', anchor: anchor ?? null } });
     } else {
-      void this.getStore()?.markCheckedIn(item.id, item.version);
+      void this.getStore()?.list.markCheckedIn(item.id, item.version);
     }
   }
 
   private onCheckIn({ itemId, checkoutId }: CheckinDetail): void {
     const item = this.itemById(itemId);
-    if (item) void this.getStore()?.markCheckedIn(item.id, item.version, checkoutId);
+    if (item) void this.getStore()?.list.markCheckedIn(item.id, item.version, checkoutId);
   }
 
   /** Move a series to its next date; a single date is done with and goes. */
@@ -540,8 +540,8 @@ export class ItemWorkspace implements ReactiveController {
     const without = <E extends { id: string }>(entries: readonly E[]) =>
       entries.filter((e) => e.id !== entryId);
     const landed = repeats
-      ? await store.bumpReminder(item.id, item.version, entryId)
-      : await store.updateItem(
+      ? await store.list.bumpReminder(item.id, item.version, entryId)
+      : await store.list.updateItem(
           item.id,
           kind === 'reminder' ? { reminders: without(reminders) } : { inspections: without(inspections) },
           item.version,
@@ -553,7 +553,7 @@ export class ItemWorkspace implements ReactiveController {
   private undoDone({ itemId, undo }: DoneEntry): void {
     const item = this.itemById(itemId);
     this.ui.set({ done: null });
-    if (item) void this.getStore()?.updateItem(item.id, undo, item.version);
+    if (item) void this.getStore()?.list.updateItem(item.id, undo, item.version);
   }
 
   /** Everything a row or the read sheet can raise about one item. */
@@ -566,12 +566,12 @@ export class ItemWorkspace implements ReactiveController {
     const store = this.getStore();
     switch (name) {
       case 'increment':
-        void store?.adjustQuantity(item.id, +1);
+        void store?.list.adjustQuantity(item.id, +1);
         break;
       case 'decrement':
         // What is out still counts, so only what is left in can go.
         if (item.checked_out ? quantityLeft(item) > 0 : item.quantity > 0) {
-          void store?.adjustQuantity(item.id, -1);
+          void store?.list.adjustQuantity(item.id, -1);
         }
         break;
       case 'check-in':
@@ -839,12 +839,12 @@ export class ItemWorkspace implements ReactiveController {
   /** Link `other` to `itemId` from the sheet, at once, as the quantity stepper writes. */
   private onLink(itemId: string, other: Item): void {
     const item = this.itemById(itemId);
-    if (item) void this.getStore()?.updateItem(item.id, { related_add: [other.id] }, item.version);
+    if (item) void this.getStore()?.list.updateItem(item.id, { related_add: [other.id] }, item.version);
   }
 
   /** Put `other` inside `boxId`, checked against the version the search found it at. */
   private onPutInside(boxId: string, other: Item): void {
-    void this.getStore()?.updateItem(other.id, { container_id: boxId }, other.version);
+    void this.getStore()?.list.updateItem(other.id, { container_id: boxId }, other.version);
   }
 
   private onCheckOut(
@@ -852,7 +852,7 @@ export class ItemWorkspace implements ReactiveController {
   ): void {
     const { itemId, dueDate, note, quantity } = e.detail;
     const item = this.itemById(itemId);
-    if (item) void this.getStore()?.checkOut(item.id, dueDate, item.version, note, quantity);
+    if (item) void this.getStore()?.list.checkOut(item.id, dueDate, item.version, note, quantity);
   }
 
   /** The date of the item's only check-out, so the flat field is enough. */
@@ -861,6 +861,6 @@ export class ItemWorkspace implements ReactiveController {
   ): void {
     const { itemId, dueDate } = e.detail;
     const item = this.itemById(itemId);
-    if (item) void this.getStore()?.updateItem(item.id, { due_date: dueDate }, item.version);
+    if (item) void this.getStore()?.list.updateItem(item.id, { due_date: dueDate }, item.version);
   }
 }
