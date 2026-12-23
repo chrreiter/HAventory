@@ -74,7 +74,6 @@ PYTHON_FLOOR_SITES: tuple[tuple[str, int, int], ...] = (
     ("scripts/common.sh", 2, 0),
     (".claude/hooks/session-start.sh", 6, 0),
     (".claude/skills/run-haventory/SKILL.md", 1, 0),
-    (".claude/skills/test-haventory/SKILL.md", 3, 0),
 )
 
 # `dev/` documents quote configuration as snapshots, not maintained copies.
@@ -219,7 +218,6 @@ NODE_PROSE_SITES: tuple[str, ...] = (
     "docs/developing.md",
     "scripts/setup.sh",
     ".claude/skills/run-haventory/SKILL.md",
-    ".claude/skills/test-haventory/SKILL.md",
 )
 
 
