@@ -36,6 +36,9 @@ interface UploadEntry {
   kind: AttachmentKind;
 }
 
+/** What a person calls a MIME type: `JPEG` for `image/jpeg`. */
+const typeName = (mime: string): string => mime.slice(mime.indexOf('/') + 1).toUpperCase();
+
 /** How each kind of attachment names itself in a confirmation. */
 const removeCopy = (kind: AttachmentKind): { heading: string; message: string } =>
   kind === 'manual'
@@ -399,9 +402,7 @@ export class HVEditorAttachments extends LitElement {
     }
     const accepted = kind === 'manual' ? config.manual_mime_types : config.picture_mime_types;
     if (file.type && accepted && !accepted.includes(file.type)) {
-      return kind === 'manual'
-        ? t('hv.editor.preflight.badDocumentType', { type: file.type })
-        : t('hv.editor.preflight.badImageType', { type: file.type });
+      return t('hv.serverError.attachment_type', { types: accepted.map(typeName).join(', ') });
     }
     return null;
   }

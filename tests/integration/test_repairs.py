@@ -105,7 +105,7 @@ async def test_a_corrupt_row_offers_a_fix_that_backs_up_reloads_and_clears(
     assert issue is not None
     assert issue.is_fixable is True
     assert issue.severity is ir.IssueSeverity.WARNING
-    assert issue.translation_placeholders["items"] == "1"
+    assert issue.translation_placeholders["count"] == "1"
     assert issue.translation_placeholders["backup_key"] == CORRUPT_BACKUP_STORAGE_KEY
 
     flow_manager = repairs_flow_manager(hass)
@@ -284,7 +284,7 @@ async def test_a_row_with_no_name_reaches_the_repairs_card_and_its_fix(
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_CORRUPT_STORE)
     assert issue is not None
     assert issue.is_fixable is True
-    assert issue.translation_placeholders["items"] == "1"
+    assert issue.translation_placeholders["count"] == "1"
 
     flow_manager = repairs_flow_manager(hass)
     assert flow_manager is not None
@@ -348,7 +348,7 @@ async def test_an_item_whose_location_is_gone_is_named_and_the_fix_unplaces_it(
     )
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_CORRUPT_STORE)
     assert issue is not None
-    assert issue.translation_placeholders["items_missing_location"] == "1"
+    assert issue.translation_placeholders["count"] == "1"
     assert hass_storage[STORAGE_KEY]["data"] == before
 
     flow_manager = repairs_flow_manager(hass)
@@ -398,7 +398,7 @@ async def test_a_container_loop_is_named_as_a_loop(hass: HomeAssistant, hass_sto
     assert "names no location or container" not in entry.reason
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_CORRUPT_STORE)
     assert issue is not None
-    assert issue.translation_placeholders["items_missing_location"] == "1"
+    assert issue.translation_placeholders["count"] == "1"
 
 
 async def test_a_location_whose_parent_is_gone_is_named_and_the_fix_makes_it_a_root(
@@ -438,7 +438,7 @@ async def test_a_location_whose_parent_is_gone_is_named_and_the_fix_makes_it_a_r
     assert f"location {fach} (parent_id {regal} names no location)" in entry.reason
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_CORRUPT_STORE)
     assert issue is not None
-    assert issue.translation_placeholders["locations_missing_parent"] == "1"
+    assert issue.translation_placeholders["count"] == "2"
     assert hass_storage[STORAGE_KEY]["data"] == before
 
     flow_manager = repairs_flow_manager(hass)

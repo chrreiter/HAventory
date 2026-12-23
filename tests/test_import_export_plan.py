@@ -393,8 +393,10 @@ _KEYED_BY_ID = {"22222222-2222-4222-8222-222222222222": {"name": "Ghost"}}
 #: (document, path, message fragment). A document refused as a whole carries no
 #: partial result and an empty warnings list, so the card always has one shape to render.
 _DOCUMENT_REFUSALS: tuple[tuple[Any, str, str], ...] = (
-    ("not a dict", "document", "must be a JSON object"),
-    ({"items": [], "locations": []}, "haventory_export_version", "missing export version"),
+    ("not a dict", "document", "not a HAventory export"),
+    ({"items": [], "locations": []}, "document", "not a HAventory export"),
+    ({"schema_version": 1}, "haventory_export_version", "missing export version"),
+    ({"haventory_export_version": 1}, "schema_version", "missing schema_version"),
     (_doc() | {"items": {}}, "items", "items must be an array of objects"),
     (_doc() | {"locations": 5}, "locations", "locations must be an array of objects"),
     (

@@ -307,8 +307,6 @@ export const de: CompleteDictionary = {
   'hv.editor.preflight.tooManyDocuments': '{cap} Dokumente sind das Limit für einen Gegenstand.',
   'hv.editor.preflight.tooManyPhotos': '{cap} Fotos sind das Limit für einen Gegenstand.',
   'hv.editor.preflight.tooBig': '{size} liegt über dem Limit von {limit}.',
-  'hv.editor.preflight.badDocumentType': '{type} ist kein zulässiger Dokumenttyp.',
-  'hv.editor.preflight.badImageType': '{type} ist kein zulässiger Bildtyp.',
   'hv.editor.removePhoto.heading': 'Dieses Foto entfernen?',
   'hv.editor.removePhoto.message': 'Die Fotodatei wird mit entfernt, und es gibt keinen Weg zurück.',
   'hv.editor.removeDocument.heading': 'Dieses Dokument entfernen?',
@@ -356,7 +354,7 @@ export const de: CompleteDictionary = {
 
   'hv.surfaces.delete.heading': '„{name}“ löschen?',
   'hv.surfaces.delete.message':
-    'Das lässt sich nicht rückgängig machen. Der Gegenstand verschwindet bei allen verbundenen Clients.',
+    'Das lässt sich nicht rückgängig machen. Der Gegenstand wird für alle gelöscht.',
   'hv.surfaces.delete.holds.one':
     'Das lässt sich nicht rückgängig machen. Darin liegt {count} Gegenstand: Er bleibt, wo dieser Gegenstand war, oder wird mitgelöscht.',
   'hv.surfaces.delete.holds.other':
@@ -464,6 +462,7 @@ export const de: CompleteDictionary = {
   'hv.serverError.name_too_long': 'Der Name darf höchstens {max} Zeichen lang sein.',
   'hv.serverError.text_too_long': '{field} darf höchstens {max} Zeichen lang sein.',
   'hv.serverError.quantity_negative': 'Die Menge muss eine ganze Zahl ab 0 sein.',
+  'hv.serverError.quantity_below_zero': 'Die Menge ist {quantity}, davon lässt sich {wanted} nicht abziehen.',
   'hv.serverError.low_stock_threshold_negative': 'Der Mindestbestand muss eine ganze Zahl ab 0 sein.',
   'hv.serverError.tag_too_long': 'Ein Label darf höchstens {max} Zeichen lang sein.',
   'hv.serverError.tags_too_many': 'Ein Gegenstand kann höchstens {max} Labels tragen.',
@@ -533,6 +532,8 @@ export const de: CompleteDictionary = {
   'hv.serverError.upload_not_found': 'Die hochgeladene Datei ist nicht mehr da. Lade sie erneut hoch.',
   'hv.serverError.import_document_invalid':
     'Die Importdatei ist nicht gültig. Die Liste darunter nennt jedes Problem.',
+  'hv.serverError.import_not_a_backup':
+    'Das ist kein HAventory-Backup. Wähle eine Datei, die HAventory exportiert hat.',
 
   'hv.menu.label': 'Weitere Aktionen',
   'hv.columns.heading': 'Spalten',
@@ -608,7 +609,7 @@ export const de: CompleteDictionary = {
   'hv.bulk.succeeded': '{done} von {total} erfolgreich.',
   'hv.bulk.selectionKept': 'Auswahl auf {rows} eingegrenzt',
   'hv.bulk.retryFailed': '{count} fehlgeschlagene wiederholen',
-  'hv.bulk.failure.conflict': 'Konflikt – seit dem Laden von einem anderen Client geändert.',
+  'hv.bulk.failure.conflict': 'Konflikt – jemand anderes hat ihn zwischenzeitlich geändert.',
   'hv.bulk.failure.notFound': 'Nicht gefunden – vor diesem Lauf gelöscht.',
   'hv.bulk.failure.rejected': 'Abgelehnt – {message}',
   'hv.bulk.failure.storage': 'Nicht gespeichert – die Integration konnte nicht in den Speicher schreiben.',
@@ -646,7 +647,7 @@ export const de: CompleteDictionary = {
   'hv.fullView.scrollToLoadMore': ' · zum Nachladen scrollen',
   'hv.fullView.deleteHeading': '{items} löschen?',
   'hv.fullView.deleteMessage':
-    'Das lässt sich nicht rückgängig machen. Die Gegenstände verschwinden bei allen verbundenen Clients. Orte und Labels bleiben unberührt.',
+    'Das lässt sich nicht rückgängig machen. Die Gegenstände werden für alle gelöscht. Orte und Labels bleiben unberührt.',
   'hv.fullView.deleteHolds.one':
     'Das lässt sich nicht rückgängig machen. {count} davon enthält weitere Gegenstände: Der Inhalt bleibt, wo er lag, oder wird mitgelöscht.',
   'hv.fullView.deleteHolds.other':
@@ -691,7 +692,7 @@ export const de: CompleteDictionary = {
   'hv.import.policy.skip': 'Überspringen',
   'hv.import.policy.skipDescription':
     'Nur Gegenstände mit neuer ID hinzufügen; vorhandene bleiben, wie sie sind',
-  'hv.import.appliesEverywhere': 'Der Import gilt für alle verbundenen Clients',
+  'hv.import.appliesEverywhere': 'Der Import ändert das Inventar für alle',
   'hv.import.checking': 'Wird geprüft …',
   'hv.import.preview': 'Vorschau',
   'hv.import.invalidTitle': 'Diese Datei lässt sich nicht importieren',

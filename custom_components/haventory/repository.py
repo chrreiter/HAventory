@@ -526,8 +526,15 @@ class Repository(RepositoryReads):
         self, item_id: str | uuid.UUID, delta: object, *, expected_version: int | None = None
     ) -> Item:
         # Typed `object` so the refusal names the field; a bool is not +/-1.
-        new_q = self.get_item(item_id).quantity + require_int(delta, field_name="delta")
-        return self.set_quantity(item_id, new_q, expected_version=expected_version)
+        step = require_int(delta, field_name="delta")
+        quantity = self.get_item(item_id).quantity
+        if quantity + step < 0:
+            raise ValidationError(
+                f"{-step} cannot be taken away, the quantity is {quantity}",
+                key="quantity_below_zero",
+                placeholders={"wanted": -step, "quantity": quantity},
+            )
+        return self.set_quantity(item_id, quantity + step, expected_version=expected_version)
 
     def set_quantity(
         self, item_id: str | uuid.UUID, quantity: int, *, expected_version: int | None = None

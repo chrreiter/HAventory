@@ -77,6 +77,18 @@ def test_quantity_rejects_bool_on_create_and_update(bad: bool) -> None:
     assert type(got) is int
 
 
+def test_taking_away_more_than_there_is_says_so() -> None:
+    repo = Repository()
+    item = repo.create_item(ItemCreate(name="Widget", quantity=2))
+
+    with pytest.raises(ValidationError) as refused:
+        repo.adjust_quantity(item.id, -5)
+
+    assert refused.value.translation_key == "quantity_below_zero"
+    assert refused.value.translation_placeholders == {"wanted": "5", "quantity": "2"}
+    assert repo.get_item(item.id).quantity == item.quantity
+
+
 def test_low_stock_threshold_rejects_bool() -> None:
     repo = Repository()
     with pytest.raises(ValidationError):

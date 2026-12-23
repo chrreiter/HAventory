@@ -406,7 +406,8 @@ An item holds lists of `checkouts`, `inspections` and `reminders`, and the flat 
   An unknown id is `not_found` (`checkout_not_found`). With no `checkout_id`, an item with
   nothing out succeeds unchanged apart from its `version`.
 - `item/set_quantity`, `item/adjust_quantity` and `item/update` refuse a quantity below what
-  is checked out (`quantity_below_checked_out`).
+  is checked out (`quantity_below_checked_out`). A `delta` that would go below 0 is
+  `quantity_below_zero`.
 
 The `haventory.item_check_out` and `haventory.item_check_in` services and the bulk rows of
 the same kinds read the same fields.

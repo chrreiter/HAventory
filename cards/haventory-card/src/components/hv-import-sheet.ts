@@ -357,11 +357,13 @@ export class HVImportSheet extends LitElement {
     }
   }
 
-  private _parsed(): unknown | null {
+  /** The typed document, or null with `_parseError` set: a backup is a JSON object. */
+  private _parsed(): object | null {
     try {
       const doc: unknown = JSON.parse(this._text);
-      this._parseError = null;
-      return doc;
+      const isObject = typeof doc === 'object' && doc !== null && !Array.isArray(doc);
+      this._parseError = isObject ? null : t('hv.serverError.import_not_a_backup');
+      return isObject ? doc : null;
     } catch (err) {
       this._parseError = t('hv.import.invalidJson', { message: (err as Error).message });
       return null;

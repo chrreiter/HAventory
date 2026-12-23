@@ -528,7 +528,7 @@
         "step": {
           "confirm": {
             "title": "HAventory ohne die unlesbaren Gegenstände und Orte laden",
-            "description": "HAventory konnte {items} Gegenstände und {locations} Orte nicht lesen, hat {cyclic_locations} Orte gefunden, deren Elternkette sich im Kreis dreht, {locations_missing_parent} Orte, deren übergeordneter Ort nicht mehr existiert, und {items_missing_location} Gegenstände, deren Ort oder Behälter es nicht mehr gibt oder deren Behälter sich im Kreis drehen oder zu tief verschachtelt sind. Es hat angehalten, statt den Rest zu laden – es speichert bei jeder Änderung, und die erste Bearbeitung würde die Datei ohne sie neu schreiben.\n\nBestätigen kopiert `.storage/{storage_key}` nach `.storage/{backup_key}` und startet HAventory dann mit allem, was es lesen konnte. Die unlesbaren Gegenstände und Orte bleiben draußen, Orte, deren übergeordneter Ort nicht mehr existiert, werden als oberste Orte geladen, Gegenstände, deren Platz sich nicht auflösen lässt, werden ohne Platz geladen, und die Kopie ist dein Weg, all das zurückzuholen.\n\nUm sie stattdessen zu behalten, schließe diesen Dialog und repariere sie in der gespeicherten Datei, oder stelle die Datei aus einem Backup wieder her."
+            "description": "HAventory hat in seiner gespeicherten Datei beschädigte Gegenstände oder Orte gefunden (insgesamt {count}). Es hat angehalten, statt den Rest zu laden: Die erste Änderung hätte die Datei ohne sie gespeichert.\n\nBestätigen kopiert `.storage/{storage_key}` nach `.storage/{backup_key}` und startet HAventory dann mit allem, was es lesen konnte. Was es nicht lesen kann, bleibt draußen. Ein Ort, dessen übergeordneter Ort fehlt, wird ein oberster Ort, und ein Gegenstand, dessen Platz fehlt, wird ohne Platz geladen. In der Kopie sind sie alle noch enthalten.\n\nUm sie stattdessen zu reparieren, schließe diesen Dialog. Welche Einträge beschädigt sind, steht im Home-Assistant-Protokoll. Korrigiere sie in der gespeicherten Datei, oder stelle die Datei aus einem Backup wieder her."
           }
         }
       }
@@ -615,6 +615,9 @@
     },
     "quantity_negative": {
       "message": "Die Menge muss eine ganze Zahl ab 0 sein."
+    },
+    "quantity_below_zero": {
+      "message": "Die Menge ist {quantity}, davon lässt sich {wanted} nicht abziehen."
     },
     "low_stock_threshold_negative": {
       "message": "Der Mindestbestand muss eine ganze Zahl ab 0 sein."
@@ -762,6 +765,9 @@
     },
     "import_document_invalid": {
       "message": "Die Importdatei ist nicht gültig. Die Liste darunter nennt jedes Problem."
+    },
+    "import_not_a_backup": {
+      "message": "Das ist kein HAventory-Backup. Wähle eine Datei, die HAventory exportiert hat."
     }
   }
 }

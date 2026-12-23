@@ -528,7 +528,7 @@
         "step": {
           "confirm": {
             "title": "Load HAventory without the unreadable entries",
-            "description": "HAventory could not read {items} item(s) and {locations} location(s), found {cyclic_locations} location(s) whose parent chain loops back on itself, found {locations_missing_parent} location(s) whose parent no longer exists, and found {items_missing_location} item(s) whose location or container no longer exists or whose containers loop back or nest too deep. It stopped rather than load the rest — it saves on every change, and the first edit would rewrite the file without them.\n\nConfirming copies `.storage/{storage_key}` to `.storage/{backup_key}` and then starts HAventory with everything it could read. The unreadable entries stay out, locations whose parent no longer exists are loaded as top-level locations, items whose place cannot be resolved are loaded without one, and the copy is how you get any of them back.\n\nTo keep them instead, close this dialog and repair those entries in the stored file, or restore it from a backup."
+            "description": "HAventory found damaged items or locations in its stored file ({count} in total). It stopped rather than load the rest: the first change would have saved the file without them.\n\nConfirming copies `.storage/{storage_key}` to `.storage/{backup_key}` and then starts HAventory with everything it could read. An entry it cannot read is left out. A location whose parent is gone becomes a top-level location, and an item whose place is gone is loaded without one. The copy still holds all of them.\n\nTo repair them instead, close this dialog. The Home Assistant log says which entries are damaged. Correct them in the stored file, or restore it from a backup."
           }
         }
       }
@@ -615,6 +615,9 @@
     },
     "quantity_negative": {
       "message": "The quantity must be a whole number, 0 or more."
+    },
+    "quantity_below_zero": {
+      "message": "{wanted} cannot be taken away: the quantity is {quantity}."
     },
     "low_stock_threshold_negative": {
       "message": "The low-stock threshold must be a whole number, 0 or more."
@@ -762,6 +765,9 @@
     },
     "import_document_invalid": {
       "message": "The import file is not valid. The list below names each problem."
+    },
+    "import_not_a_backup": {
+      "message": "This is not a HAventory backup. Choose a file that HAventory exported."
     }
   }
 }

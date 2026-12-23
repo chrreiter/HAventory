@@ -284,7 +284,7 @@ describe('hv-bulk-bar: per-operation result', () => {
 
 describe('describeFailure', () => {
   it('translates each backend error class into something actionable', () => {
-    expect(describeFailure(failure('a', 'conflict'))).toContain('changed by another client');
+    expect(describeFailure(failure('a', 'conflict'))).toContain('someone else changed it');
     expect(describeFailure(failure('a', 'not_found'))).toContain('deleted before this ran');
     expect(describeFailure(failure('a', 'storage_error'))).toContain('failed to write to storage');
     expect(describeFailure(failure('a', 'validation_error', 'quantity must be >= 0'))).toContain(

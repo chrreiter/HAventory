@@ -53,6 +53,18 @@ class LoadReport:
             or self.items_missing_location
         )
 
+    @property
+    def damaged_count(self) -> int:
+        """How many stored entries need an edit; those only blocked by one are not counted."""
+
+        return (
+            len(self.dropped_item_ids)
+            + len(self.dropped_location_ids)
+            + len(self.cyclic_location_ids)
+            + len(self.locations_missing_parent)
+            + len(self.items_missing_location)
+        )
+
 
 def load_rows(
     rows: dict[str, Any],
