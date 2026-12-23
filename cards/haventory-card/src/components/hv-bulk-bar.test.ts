@@ -3,6 +3,7 @@ import './hv-bulk-bar';
 import { all, makeItem, mountComponent, q } from '../test.utils';
 import { describeFailure } from './hv-bulk-bar';
 import type { BulkRunDetail, HVBulkBar } from './hv-bulk-bar';
+import type { HVEditorCategory } from './hv-editor-category';
 import type { BulkFailure, LocationTreeNode } from '../store/types';
 
 const tree: LocationTreeNode[] = [
@@ -44,6 +45,16 @@ async function mount(props: Partial<HVBulkBar> = {}) {
 async function pressAction(el: HVBulkBar, action: string) {
   (q(el, `[data-action="${action}"]`) as HTMLButtonElement).click();
   await el.updateComplete;
+}
+
+/** The category picker's field, its box, and Enter pressed in it. */
+async function categoryField(el: HVBulkBar) {
+  const field = q(el, '[data-testid="bulk-category"]') as HVEditorCategory;
+  await field.updateComplete;
+  const input = field.shadowRoot?.querySelector('input') as HTMLInputElement;
+  const enter = () =>
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+  return { field, input, enter };
 }
 
 function runs(el: HVBulkBar) {
@@ -143,17 +154,36 @@ describe('hv-bulk-bar: inline pickers', () => {
     const el = await mount();
     const seen = runs(el);
     await pressAction(el, 'set-category');
-    await el.updateComplete;
-    const input = q(el, '[data-testid="bulk-category"]') as HTMLInputElement;
-    expect(el.shadowRoot?.activeElement).toBe(input);
-    const enter = () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const { field, input, enter } = await categoryField(el);
+    expect(field.shadowRoot?.activeElement).toBe(input);
 
     enter();
     expect(seen).toEqual([]);
 
-    input.value = 'Hardware';
+    input.value = 'Garden';
     input.dispatchEvent(new Event('input'));
     await el.updateComplete;
+    enter();
+    expect(seen).toEqual([{ action: 'set-category', category: 'Garden' }]);
+  });
+
+  // Android's WebView draws no `<datalist>`.
+  it('offers the existing categories in its own list', async () => {
+    const el = await mount();
+    const seen = runs(el);
+    await pressAction(el, 'set-category');
+    const { field, input, enter } = await categoryField(el);
+    expect(el.shadowRoot?.querySelector('datalist')).toBe(null);
+    expect(field.shadowRoot?.querySelector('label')?.textContent).toContain('Set the category on 42 items');
+
+    // Enter on a marked row takes the row; only the next one sets it.
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
+    await field.updateComplete;
+    enter();
+    await el.updateComplete;
+    expect(input.value).toBe('Hardware');
+    expect(seen).toEqual([]);
+
     enter();
     expect(seen).toEqual([{ action: 'set-category', category: 'Hardware' }]);
   });
