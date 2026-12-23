@@ -195,6 +195,25 @@ describe('DialogFocus', () => {
 
   // Closing a dialog whose opener is gone is not on its own a reason to move
   // focus: the user may already be typing somewhere else entirely.
+  it('keeps the rest of a double click from what the closed surface covered', () => {
+    const { p, f } = openFromTrigger();
+    const under = document.createElement('button');
+    const pressed = vi.fn();
+    under.addEventListener('click', pressed);
+    document.body.appendChild(under);
+    const press = (detail: number) => under.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+
+    p.remove();
+    f.sync(false, () => null);
+    press(2);
+    expect(pressed).not.toHaveBeenCalled();
+
+    // A new series counts from one, and its own second press is meant.
+    press(1);
+    press(2);
+    expect(pressed).toHaveBeenCalledTimes(2);
+  });
+
   it('does not yank focus away from wherever it already went', () => {
     const { trigger, p, f } = openFromTrigger();
 
