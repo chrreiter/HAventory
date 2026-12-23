@@ -165,6 +165,52 @@ describe('hv-import-sheet: step 1', () => {
   });
 });
 
+describe('hv-import-sheet: a chosen file', () => {
+  /** Pick `text` as a file of that name, the way the browser reports it. */
+  async function choose(el: HVImportSheet, name: string, text: string) {
+    (q(el, '[data-source="file"]') as HTMLButtonElement).click();
+    await el.updateComplete;
+    const input = q(el, '[data-testid="import-file"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([text], name)] });
+    input.dispatchEvent(new Event('change'));
+    await settle(el);
+  }
+
+  // Chrome freezes for seconds laying out a text box that holds a backup of 1,000 items.
+  it('is sent as it is and never drawn as text', async () => {
+    const el = await mount();
+    const sent: unknown[] = [];
+    el.addEventListener('preview', (e) => sent.push((e as CustomEvent).detail.document));
+
+    await choose(el, 'backup.json', VALID_DOC);
+
+    expect(q(el, '[data-testid="import-filename"]')?.textContent).toContain('backup.json');
+    expect(q(el, '[data-testid="import-text"]')).toBe(null);
+    (q(el, '[data-testid="import-preview"]') as HTMLButtonElement).click();
+    expect(sent).toEqual([JSON.parse(VALID_DOC)]);
+  });
+
+  it('keeps apart from the pasted text, whichever is in view is sent', async () => {
+    const el = await mount();
+    await type(el, 'pasted');
+    await choose(el, 'backup.json', VALID_DOC);
+
+    (q(el, '[data-source="paste"]') as HTMLButtonElement).click();
+    await el.updateComplete;
+
+    expect((q(el, '[data-testid="import-text"]') as HTMLTextAreaElement).value).toBe('pasted');
+  });
+
+  it('cannot be previewed before one is chosen, even with text pasted', async () => {
+    const el = await mount();
+    await type(el, VALID_DOC);
+    (q(el, '[data-source="file"]') as HTMLButtonElement).click();
+    await el.updateComplete;
+
+    expect((q(el, '[data-testid="import-preview"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe('hv-import-sheet: preview', () => {
   it('breaks the plan down by items and locations', async () => {
     const el = await mount({ preview: preview() });
