@@ -185,6 +185,12 @@ stored file is left untouched:
   `.storage/haventory_store` brings them back too. Delete the backup once you no longer
   need it, and the next restart removes those files.
 
+**The inventory is suddenly empty after a power cut?** Home Assistant could not read a file that
+was cut off while it was written. It moved the file to
+`.storage/haventory_store.corrupt.<time>`, says so in **Repairs**, and HAventory started with an
+empty inventory. Restore a Home Assistant backup. HAventory deletes no photo or manual for as
+long as the moved file exists, so delete that file once everything is back.
+
 ## Removing HAventory
 
 Delete the integration under **Settings → Devices & services**. That removes the sidebar

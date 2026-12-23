@@ -9,10 +9,11 @@ from __future__ import annotations
 import time
 from collections.abc import Mapping
 from copy import deepcopy
+from pathlib import Path
 from typing import Any, Final
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
+from homeassistant.helpers.storage import STORAGE_DIR, Store
 
 from . import migrations
 from .const import CORRUPT_BACKUP_STORAGE_KEY
@@ -122,6 +123,15 @@ async def async_backup_store(
         },
     )
     return True
+
+
+async def async_store_set_aside(hass: HomeAssistant, *, key: str = STORAGE_KEY) -> bool:
+    """Whether Home Assistant moved a store file it could not parse to ``<key>.corrupt.<time>``."""
+
+    folder = Path(hass.config.path(STORAGE_DIR))
+    return await hass.async_add_executor_job(
+        lambda: next(folder.glob(f"{key}.corrupt.*"), None) is not None
+    )
 
 
 async def async_backup_item_ids(

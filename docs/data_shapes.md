@@ -316,7 +316,8 @@ rewritten in full on every mutation.
 - An item's directory is removed once its last file is deleted. At setup, a file no stored
   metadata references is deleted, except when the store holds no items at all: then every
   file is left alone and a warning says how many there are, because a store that was lost or
-  not read yet looks the same.
+  not read yet looks the same. Every file is also left alone while a store Home Assistant could
+  not parse lies beside the new one, as `.storage/haventory_store.corrupt.<time>`.
 
 ### Location
 

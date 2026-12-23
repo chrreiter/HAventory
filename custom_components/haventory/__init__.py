@@ -54,6 +54,7 @@ from .storage import (
     DomainStore,
     async_backup_item_ids,
     async_persist_immediate,
+    async_store_set_aside,
 )
 from .subscriptions import notify_backend_unavailable
 
@@ -271,14 +272,21 @@ def _register_media_view(hass: HomeAssistant) -> None:
 async def _async_sweep_orphaned_media(hass: HomeAssistant, repository: Repository) -> None:
     """Delete attachment files no stored metadata references; a failure costs disk, never setup.
 
-    Files of items held only by the corrupt-store backup are kept so restoring it brings them back;
-    an unreadable backup skips the sweep.
+    Files of items held only by the corrupt-store backup are kept so restoring it brings them back.
+    An unreadable backup, or a store Home Assistant set aside as corrupt, skips the sweep.
     """
     try:
         if repository.get_counts()["items_total"] == 0:
             # A missing or unwritten store looks like this too, and there the
             # files are the only copy left; sweeping would take the whole root.
             await media_mod.async_report_unswept(hass)
+            return
+        if await async_store_set_aside(hass):
+            LOGGER.warning(
+                "Kept every attachment file: Home Assistant set a damaged HAventory store aside, "
+                "and its items may still need them",
+                extra={"op": "attachment_sweep"},
+            )
             return
         held = await async_backup_item_ids(hass) - repository.item_ids()
         if held:
