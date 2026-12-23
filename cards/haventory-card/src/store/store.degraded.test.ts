@@ -44,7 +44,7 @@ describe('Store: the backend going away and coming back', () => {
     expect(hass.__subscribeCalls).toHaveLength(8);
     expect(store.state.value.degraded.liveUpdates).toBe('live');
     expect(store.state.value.degraded.liveUpdatesReason).toBeNull();
-    expect(store.state.value.connected.items).toBe(true);
+    expect(store.state.value.connected).toBe(true);
     expect(store.state.value.errorQueue).toEqual([]);
     hass.__emit('items', 'created', { item: makeItem({ id: '9' }) });
     expect(store.state.value.items.map((i) => i.id)).toContain('9');
@@ -93,7 +93,7 @@ describe('Store: the backend going away and coming back', () => {
     expect(store.state.value.degraded.liveUpdates).toBe('paused');
     expect(store.state.value.degraded.liveUpdatesReason).toBe('unavailable');
     expect(store.state.value.degraded.nextLiveRetryAt).toBeNull();
-    expect(store.state.value.connected.items).toBe(false);
+    expect(store.state.value.connected).toBe(false);
     // Reported once, when retrying is over — not on every attempt.
     expect(store.state.value.errorQueue.map((e) => e.code)).toEqual(['storage_error']);
     // The first round from init plus a bounded seven, four topics each.

@@ -45,10 +45,10 @@ describe('Store: subscription lifecycle', () => {
     // The element holding the store disposes it on unmount, so this is what
     // every navigation away from the card or the panel runs.
     const { hass, store } = await mountStore({ items: [makeItem({ id: '1', quantity: 5 })] });
-    expect(store.state.value.connected).toEqual({ items: true, stats: true });
+    expect(store.state.value.connected).toBe(true);
 
     store.dispose();
-    expect(store.state.value.connected).toEqual({ items: false, stats: false });
+    expect(store.state.value.connected).toBe(false);
 
     hass.__emit('items', 'updated', { item: makeItem({ id: '1', quantity: 42, version: 2 }) });
     expect(store.state.value.items[0]?.quantity).toBe(5);
@@ -138,7 +138,7 @@ describe('Store: HA area registry watch', () => {
     // No throw, no degraded state: the card keeps the areas it fetched, which
     // is everything it had before it listened at all.
     expect(store.state.value.areasCache?.[0]?.name).toBe('Kitchen');
-    expect(store.state.value.connected).toEqual({ items: true, stats: true });
+    expect(store.state.value.connected).toBe(true);
   });
 
   /** A hass that refuses the first `refusals` `subscribe_events` calls, then delegates, counting attempts. */

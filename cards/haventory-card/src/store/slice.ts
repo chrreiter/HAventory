@@ -4,6 +4,12 @@ export interface Observable<T> {
   onChange(cb: () => void): () => void;
 }
 
+/** `current` with `patch` laid over it, or null when that changes no value. */
+export function patched<T extends object>(current: T, patch: Partial<T>): T | null {
+  const keys = Object.keys(patch) as (keyof T)[];
+  return keys.every((key) => Object.is(current[key], patch[key])) ? null : { ...current, ...patch };
+}
+
 /**
  * One slice of store state, owned by its writer. `set` replaces it with a patched copy (identity changes) and
  * notifies only when a key's value changed.
@@ -21,9 +27,9 @@ export class Slice<T extends object> implements Observable<Readonly<T>> {
   }
 
   set(patch: Partial<T>): void {
-    const keys = Object.keys(patch) as (keyof T)[];
-    if (keys.every((key) => Object.is(this.current[key], patch[key]))) return;
-    this.current = { ...this.current, ...patch };
+    const next = patched(this.current, patch);
+    if (!next) return;
+    this.current = next;
     this.listeners.forEach((l) => l());
   }
 
