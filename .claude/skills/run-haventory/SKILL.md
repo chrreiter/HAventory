@@ -120,7 +120,7 @@ Each of these passes or says why not. "Writes" means it changes the instance.
 
 | Script | What it proves | Writes |
 |---|---|---|
-| `visual_pass.mjs --out before` | Every surface of the card and the sidebar page still opens, wide and narrow. Run it before and after a change and compare the folders | no |
+| `visual_pass.mjs --out before` | Every surface of the card and the sidebar page still opens, wide and narrow. Run it before and after a change and compare the folders. `--engine webkit` is the nearest thing to an iPhone here | no |
 | `two_tab.mjs` | A change made elsewhere shows in every open tab. When it fails, add `--ws` to see whether only the service path is broken | one item, deleted again |
 | `reload_probe.mjs` | The card, page and sidebar entry survive a reload and an options change | options and one item, put back |
 | `import_policies.mjs` | The import sheet describes what the backend would do, for each conflict policy | no |

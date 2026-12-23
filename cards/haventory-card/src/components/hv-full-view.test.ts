@@ -1783,3 +1783,9 @@ describe('hv-full-view: a box and what it holds, in the editor pane', () => {
     });
   });
 });
+
+// No test DOM lays anything out; `visual_pass.mjs --engine webkit` checks the result.
+it('hv-full-view: the page stays as wide as the screen in Safari, whatever the table needs', () => {
+  const shell = /\.shell \{([^}]*)\}/.exec(componentCss('hv-full-view'))?.[1];
+  expect(shell).toContain('grid-template-columns: minmax(0, 1fr)');
+});

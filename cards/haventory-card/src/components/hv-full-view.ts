@@ -76,6 +76,8 @@ export class HVFullView extends LitElement {
         inset: 0;
         display: grid;
         grid-template-rows: auto 1fr;
+        /* Safari sizes an automatic column to the table inside, which pushes Add and Filters off a phone. */
+        grid-template-columns: minmax(0, 1fr);
         background: var(--hv-surface);
         color: var(--hv-text);
         /* Reset the shell's card-width sizes, which mean nothing at viewport size; the narrow query below sets
