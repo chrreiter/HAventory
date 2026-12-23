@@ -414,6 +414,14 @@ check("the sheet: done, undo, copy, swipe away, delete", TOUCH, async (ui, N) =>
   await ui.click("sheet-back");
   await ui.click("sheet-close");
   await ui.gone("sheet-name");
+  // Escape first leaves the form, then the sheet.
+  await ui.openSheet(`${N} boiler`);
+  await ui.click("sheet-edit");
+  await ui.see("editor-name");
+  await ui.page.keyboard.press("Escape");
+  await ui.see("sheet-name");
+  await ui.page.keyboard.press("Escape");
+  await ui.gone("sheet-name");
   await ui.openSheet(`${N} boiler`);
   await ui.click("sheet-delete");
   await ui.click("confirm-accept");
