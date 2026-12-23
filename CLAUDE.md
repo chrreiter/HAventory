@@ -30,6 +30,8 @@ Link to these instead of repeating them.
   `tests/test_toolchain_pins.py`, or is not written. The source uses `except A, B:` without
   parentheses (PEP 758), which is correct for this Python.
 - **An API change** moves `ws.py`, `backend_api_contract.md` and `data_shapes.md` together.
+- **A new control, command or action** gets its step in the `release-test` skill, in the same pull
+  request.
 - **Every write goes through `ops.commit`** and is awaited there. No save is scheduled for later.
 - **Deleting or renaming a file in `custom_components/haventory/`** adds its old path to
   `RETIRED_PATHS`.
