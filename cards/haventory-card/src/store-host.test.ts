@@ -202,6 +202,21 @@ describe.each(['haventory-card', 'haventory-panel'])('%s: replaced while its pag
     expect(nameField()).toBeNull();
   });
 
+  // Home Assistant puts the element of a page it has shown before back when the user returns to it.
+  it('starts afresh when the same element is put back after another page', async () => {
+    const hass = makeMockHass();
+    const el = await typing(hass, 'Tent pegs');
+
+    goTo('/calendar');
+    el.remove();
+    goTo('/');
+    document.body.appendChild(el);
+    await settle(el);
+
+    expect(nameField()).toBeNull();
+    expect(hass.__topicSubscriberCount()).toBe(TOPICS_PER_STORE);
+  });
+
   it('takes nothing over from another connection', async () => {
     const old = await typing(makeMockHass(), 'Tent pegs');
 
