@@ -176,24 +176,28 @@ function valueToString(value: ScalarValue): string {
   return String(value);
 }
 
-/** The form for `item`, or a blank create form filed by `newLocationId` / `newAreaId`. */
-export function formFromItem(
-  item: Item | null,
-  newLocationId: string | null = null,
-  newAreaId: string | null = null,
-  newContainer: ContainerPick | null = null,
-): ItemFormModel {
+/** What a create form starts with, from the place it was opened in. None of it is typing to lose. */
+export interface NewItemSeed {
+  locationId?: string | null;
+  areaId?: string | null;
+  container?: ContainerPick | null;
+  category?: string;
+  tags?: string[];
+}
+
+/** The form for `item`, or a create form holding only `seed`. */
+export function formFromItem(item: Item | null, seed: NewItemSeed = {}): ItemFormModel {
   return {
     name: item?.name ?? '',
     description: item?.description ?? '',
     quantity: item?.quantity ?? 1,
     status: item?.status ?? 'ok',
     lowStock: item?.low_stock_threshold ?? null,
-    category: item?.category ?? '',
-    tags: [...(item?.tags ?? [])],
-    locationId: item ? item.location_id : newLocationId,
-    areaId: item ? (item.area_id ?? null) : newAreaId,
-    container: item ? containerOf(item) : newContainer,
+    category: item ? (item.category ?? '') : (seed.category ?? ''),
+    tags: [...((item ? item.tags : seed.tags) ?? [])],
+    locationId: item ? item.location_id : (seed.locationId ?? null),
+    areaId: item ? (item.area_id ?? null) : (seed.areaId ?? null),
+    container: item ? containerOf(item) : (seed.container ?? null),
     related: [...(item?.related_ids ?? [])],
     checkouts: (item ? checkoutsOf(item) : []).map((c) => ({
       ...entryRow(c.id, c.note),
@@ -518,14 +522,8 @@ export function toUpdatePayload(model: ItemFormModel, baseline: Item, current: I
 }
 
 /** True when the form differs from the item it was built from. */
-export function isDirty(
-  model: ItemFormModel,
-  original: Item | null,
-  newLocationId: string | null = null,
-  newAreaId: string | null = null,
-  newContainer: ContainerPick | null = null,
-): boolean {
-  const baseline = formFromItem(original, newLocationId, newAreaId, newContainer);
+export function isDirty(model: ItemFormModel, original: Item | null, seed: NewItemSeed = {}): boolean {
+  const baseline = formFromItem(original, seed);
   if (
     model.name !== baseline.name ||
     model.description !== baseline.description ||

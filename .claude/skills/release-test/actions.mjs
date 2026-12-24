@@ -103,6 +103,45 @@ check("change what is out, and an inspection, in the form", ["page", "column"], 
   must(item.checkouts[0].quantity === 3 && item.checkouts[0].note === "Kim" && item.inspections[0].date === "2027-05-05", item);
 });
 
+check("make a category in the form", [...WIDE, ...TOUCH], async (ui, N) => {
+  await ui.add();
+  await ui.fill("editor-name", `${N} tent`);
+  await ui.click("editor-category-toggle");
+  await ui.click("editor-category-hint");
+  await ui.fill("editor-category", `${N} Camping`);
+  await ui.click("editor-category-new");
+  await ui.save();
+  const item = await until(() => only(`${N} tent`), "not stored");
+  must(item.category === `${N} Camping`, item.category);
+  // The next item is offered it, and in another spelling it is not new.
+  await ui.add();
+  await ui.fill("editor-category", `${N} camping`);
+  await ui.at("editor-category-option").first().waitFor();
+  must(!(await ui.shown("editor-category-new")), "an existing category was offered as new");
+  await ui.click("editor-cancel");
+  await ui.click("confirm-accept");
+});
+
+check("walk a long category list with the arrow keys", ["page", "column"], async (ui) => {
+  await ui.add();
+  const field = ui.at("editor-category").first();
+  await field.focus();
+  await ui.see("editor-category-option");
+  const seen = new Set();
+  // Other checks add categories meanwhile, so follow the cursor and do not count rows.
+  for (let k = 0; k < 12; k++) {
+    await field.press("ArrowDown");
+    const { id, inView } = await field.evaluate((el) => {
+      const row = el.getRootNode().getElementById(el.getAttribute("aria-activedescendant"));
+      const [own, list] = [row.getBoundingClientRect(), row.parentElement.getBoundingClientRect()];
+      return { id: row.id, inView: own.top >= list.top - 1 && own.bottom <= list.bottom + 1 };
+    });
+    must(inView, `${id} is out of view`);
+    seen.add(id);
+  }
+  must(seen.size > 6, `only ${seen.size} categories, which need no scrolling`);
+});
+
 check("take every field out again", [...WIDE, ...TOUCH], async (ui, N) => {
   const friend = await api.create(`${N} friend`);
   const { id } = await api.create(`${N} saw`, {
@@ -981,6 +1020,26 @@ check("organize locations", ["page", "phone"], (ui, N) => inTurn(async () => {
   await ui.menu("organize");
   await ui.click("tree-count", { within: ui.at("organize-tree").first() });
   await ui.see("filter-chip");
+}));
+
+check("the first item of a new category and tag", [...WIDE, ...TOUCH], (ui, N) => inTurn(async () => {
+  for (const [tab, value] of [["Categories", `${N} Camping`], ["Tags", `${N.toLowerCase()}summer`]]) {
+    await ui.menu("organize");
+    await ui.click("organize-tab", { text: tab });
+    await ui.click("organize-new-value");
+    await ui.fill("new-value-name", value);
+    await ui.click("new-value-create");
+    await ui.click("value-add-item", { within: ui.at("value-row", { data: { value } }).first() });
+    await ui.gone("organize-dialog");
+    await ui.see("editor-name");
+    // By keyboard: the form has the focus, not the button Organize was opened from.
+    await ui.page.keyboard.type(`${N} ${tab}`);
+    await ui.save();
+    const item = await until(() => only(`${N} ${tab}`), "not stored");
+    must((tab === "Tags" ? item.tags.join() : item.category) === value, [item.category, item.tags]);
+    // A card opens its full view for this.
+    if (!ui.onPage) await ui.click("expand-toggle", { within: ui.at("card-full-view").first() });
+  }
 }));
 
 check("organize categories and tags", ["page", "phone"], (ui, N) => inTurn(async () => {

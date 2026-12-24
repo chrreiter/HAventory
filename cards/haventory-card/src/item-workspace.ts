@@ -22,7 +22,7 @@ import { LeaveGuard } from './ui/leave-guard';
 import type { MediaBindings } from './ui/media';
 import type { RelationBindings } from './ui/relations';
 import { containerPick } from './ui/item-form';
-import type { ContainerPick } from './ui/item-form';
+import type { NewItemSeed } from './ui/item-form';
 import { checkoutsOf, inspectionsOf, quantityLeft, remindersOf } from './store/item-functions';
 import { formatDate } from './ui/relative-time';
 import type { Store } from './store/store';
@@ -85,12 +85,8 @@ interface WorkspaceState {
   editing: string | 'new' | null;
   /** The create form opened in the add sheet, where it stays: moving it on a rotation would drop its typing. */
   addInSheet: boolean;
-  /** The location the create form files its item in, when it was opened from one. */
-  newLocationId: string | null;
-  /** The area it files its item in directly, when it was opened from an area. */
-  newAreaId: string | null;
-  /** The container it files its item in, when it was opened from one. */
-  newContainer: ContainerPick | null;
+  /** What the create form starts with. */
+  seed: NewItemSeed;
   editorBusy: boolean;
   /** A refused save, said inside the form only: a tall form can scroll the banners out of sight. */
   editorError: string | null;
@@ -112,6 +108,10 @@ interface WorkspaceState {
   /** Per item, how often `showLatest` restarted its form; part of the form's key. */
   formResets: Readonly<Record<string, number>>;
 }
+
+/** Equal for two seeds that fill the same form. */
+const seedKey = ({ locationId, areaId, container, category, tags }: NewItemSeed): string =>
+  JSON.stringify([locationId ?? null, areaId ?? null, container?.id ?? null, category ?? '', tags ?? []]);
 
 /**
  * Everything both card shells do to one item: the edit form, saving, the phone read sheet and the check-out
@@ -149,9 +149,7 @@ export class ItemWorkspace implements ReactiveController {
     this.ui = new HostState<WorkspaceState>(host, {
       editing: null,
       addInSheet: false,
-      newLocationId: null,
-      newAreaId: null,
-      newContainer: null,
+      seed: {},
       editorBusy: false,
       editorError: null,
       deletedElsewhere: null,
@@ -334,27 +332,10 @@ export class ItemWorkspace implements ReactiveController {
     this.noticeRaised = true;
   }
 
-  /**
-   * Open a form, closing any other; one row edits at a time. `newLocationId` / `newAreaId` file a new item
-   * there.
-   */
-  startEdit(
-    next: string | 'new' | null,
-    newLocationId: string | null = null,
-    newAreaId: string | null = null,
-    newContainer: ContainerPick | null = null,
-  ): void {
-    const { ui } = this;
-    if (
-      this.editing === next &&
-      (next !== 'new' ||
-        (ui.value.newLocationId === newLocationId &&
-          ui.value.newAreaId === newAreaId &&
-          ui.value.newContainer?.id === newContainer?.id))
-    ) {
-      return;
-    }
-    this.leave(() => this.setEditing(next, newLocationId, newAreaId, newContainer));
+  /** Open a form, closing any other; one row edits at a time. `seed` is what a new item starts with. */
+  startEdit(next: string | 'new' | null, seed: NewItemSeed = {}): void {
+    if (this.editing === next && (next !== 'new' || seedKey(this.ui.value.seed) === seedKey(seed))) return;
+    this.leave(() => this.setEditing(next, seed));
   }
 
   /** Leave the open form for `go`, asking first if there is typing to lose. */
@@ -368,18 +349,11 @@ export class ItemWorkspace implements ReactiveController {
   }
 
   /** Show `next` in the form, dropping what the last save said and the last delete notice. */
-  setEditing(
-    next: string | 'new' | null,
-    newLocationId: string | null = null,
-    newAreaId: string | null = null,
-    newContainer: ContainerPick | null = null,
-  ): void {
+  setEditing(next: string | 'new' | null, seed: NewItemSeed = {}): void {
     this.ui.set({
       editing: next,
       addInSheet: next === 'new' && this.hooks.drawsSheet(),
-      newLocationId: next === 'new' ? newLocationId : null,
-      newAreaId: next === 'new' ? newAreaId : null,
-      newContainer: next === 'new' ? newContainer : null,
+      seed: next === 'new' ? seed : {},
       editorError: null,
       deletedElsewhere: null,
     });
@@ -427,7 +401,7 @@ export class ItemWorkspace implements ReactiveController {
     const box = this.itemById(boxId);
     if (!box) return;
     if (this.ui.value.detailItemId !== null) this.closeDetail();
-    this.startEdit('new', null, null, containerPick(box));
+    this.startEdit('new', { container: containerPick(box) });
   }
 
   /**
@@ -607,7 +581,7 @@ export class ItemWorkspace implements ReactiveController {
 
   /**
    * The form for `item`, or the create form for null: the same in a row, the add sheet and the read sheet. Keyed by
-   * item id and `showLatest` count (or, for a create, its location), so each change is a new form.
+   * item id and `showLatest` count (or, for a create, its seed), so each change is a new form.
    */
   private form(
     item: Item | null,
@@ -616,13 +590,9 @@ export class ItemWorkspace implements ReactiveController {
     conflictBanners: unknown = null,
   ): unknown {
     const st = this.st;
-    const newLocationId = item ? null : this.ui.value.newLocationId;
-    const newAreaId = item ? null : this.ui.value.newAreaId;
-    const newContainer = item ? null : this.ui.value.newContainer;
+    const { seed } = this.ui.value;
     return keyed(
-      item
-        ? `${item.id}:${this.formGeneration(item.id)}`
-        : `new:${newLocationId ?? ''}:${newAreaId ?? ''}:${newContainer?.id ?? ''}`,
+      item ? `${item.id}:${this.formGeneration(item.id)}` : `new:${seedKey(seed)}`,
       html`<hv-item-editor
       .statuses=${st?.statuses ?? null}
       data-testid=${opts.testid}
@@ -631,9 +601,7 @@ export class ItemWorkspace implements ReactiveController {
       .mediaConfig=${st?.mediaConfig ?? null}
       ?noHeader=${opts.noHeader ?? false}
       .item=${item}
-      .newLocationId=${newLocationId}
-      .newAreaId=${newAreaId}
-      .newContainer=${newContainer}
+      .seed=${seed}
       .relations=${this.relations}
       .locations=${st?.locationsFlatCache ?? null}
       .locationTree=${st?.locationTreeCache ?? []}

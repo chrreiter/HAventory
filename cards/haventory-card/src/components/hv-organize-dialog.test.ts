@@ -83,24 +83,24 @@ describe('hv-organize-dialog: shell', () => {
     );
   });
 
-  it('hands the locations tab’s "Add item here" to the host and closes', async () => {
-    const { el, sr } = await mount();
-    let added = 0;
-    let dismissed = 0;
-    el.addEventListener('add-item', () => {
-      added += 1;
-    });
+  it.each([
+    ['locations', 'hv-organize-locations', null],
+    ['categories', 'hv-organize-values', { category: 'Camping' }],
+  ] as const)('hands the %s tab’s request for a new item to the host once closed', async (tab, tag, detail) => {
+    const { el, sr } = await mount({ tab });
+    const added: unknown[] = [];
+    el.addEventListener('add-item', (e) => added.push((e as CustomEvent).detail));
     el.addEventListener('cancel', () => {
-      dismissed += 1;
+      expect(added).toEqual([]);
+      el.open = false;
     });
 
-    (q(sr, 'hv-organize-locations') as HTMLElement).dispatchEvent(
-      new CustomEvent('add-item', { bubbles: true, composed: true }),
+    (q(sr, tag) as HTMLElement).dispatchEvent(
+      new CustomEvent('add-item', { detail, bubbles: true, composed: true }),
     );
     await settle(el);
 
-    expect(added).toBe(1);
-    expect(dismissed).toBe(1);
+    expect(added).toEqual([detail]);
   });
 
   it('browses to a picked count and closes', async () => {

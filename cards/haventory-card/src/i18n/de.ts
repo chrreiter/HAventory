@@ -246,8 +246,8 @@ export const de: CompleteDictionary = {
   'hv.editor.field.tagsNote': '· immer kleingeschrieben',
   'hv.editor.categoryPlaceholder': 'Keine Kategorie',
   'hv.editor.showAllCategories': 'Alle Kategorien anzeigen',
-  'hv.editor.categoryEmpty':
-    'Keine vorhandene Kategorie passt zu „{typed}“ – beim Speichern wird sie neu angelegt.',
+  'hv.editor.newCategory': '„{name}“ hinzufügen',
+  'hv.editor.newCategoryHint': 'Neue eingeben',
   'hv.editor.locationCreateFailed': 'Der Ort konnte nicht angelegt werden.',
   'hv.editor.checkOutCaption': 'Ausleihe',
   'hv.editor.notePlaceholder.checkout': 'z. B. an Tom verliehen',
@@ -764,6 +764,7 @@ export const de: CompleteDictionary = {
   'hv.organize.noValuesMatch': 'Keine passenden {values}',
   'hv.organize.noValuesYet': 'Noch keine {values} in Gebrauch',
   'hv.organize.addItemHere': 'Hier hinzufügen',
+  'hv.organize.addFirstItem': 'Ersten Gegenstand hinzufügen',
   'hv.organize.showItems': '{items} anzeigen',
   'hv.organize.renameEllipsis': 'Umbenennen …',
   'hv.organize.editEllipsis': 'Bearbeiten …',

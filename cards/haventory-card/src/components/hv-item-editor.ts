@@ -25,7 +25,7 @@ import {
   toUpdatePayload,
   validateForm,
 } from '../ui/item-form';
-import type { CustomFieldRow, CustomFieldType, FieldError, ItemFormModel } from '../ui/item-form';
+import type { CustomFieldRow, CustomFieldType, FieldError, ItemFormModel, NewItemSeed } from '../ui/item-form';
 import { statusLabel, statusList } from '../ui/status';
 import type { MediaBindings } from '../ui/media';
 import type {
@@ -50,7 +50,6 @@ import type { HVEditorLocation } from './hv-editor-location';
 import './hv-editor-related';
 import './hv-item-relations';
 import type { RelationBindings } from '../ui/relations';
-import type { ContainerPick } from '../ui/item-form';
 
 const customFieldTypes = (): { value: CustomFieldType; label: string }[] => [
   { value: 'string', label: t('hv.editor.type.string') },
@@ -367,12 +366,8 @@ export class HVItemEditor extends LitElement {
 
   /** null means "add item" — the same expander, empty. */
   @property({ attribute: false }) item: Item | null = null;
-  /** Where a create form files the new item until changed: the opening location, read once. */
-  @property({ attribute: false }) newLocationId: string | null = null;
-  /** The area a create form files the new item in directly, likewise read once. */
-  @property({ attribute: false }) newAreaId: string | null = null;
-  /** The container a create form files its item in, when it was opened from one. */
-  @property({ attribute: false }) newContainer: ContainerPick | null = null;
+  /** What a create form starts with, read once. */
+  @property({ attribute: false }) seed: NewItemSeed = {};
   /** Item search and lookups for the location field and the related items; null offers neither. */
   @property({ attribute: false }) relations: RelationBindings | null = null;
   /**
@@ -422,10 +417,8 @@ export class HVItemEditor extends LitElement {
    * payload.
    */
   private _formItem: Item | null = null;
-  /** The location or area a create form started on, which is not typing to lose. */
-  private _seedLocationId: string | null = null;
-  private _seedAreaId: string | null = null;
-  private _seedContainer: ContainerPick | null = null;
+  /** The `seed` the form was filled from. */
+  private _formSeed: NewItemSeed = {};
 
   /** The editor marks a past due date overdue. */
   constructor() {
@@ -460,10 +453,8 @@ export class HVItemEditor extends LitElement {
     if (this._formItemId === undefined) {
       this._formItemId = id;
       this._formItem = this.item ?? null;
-      this._seedLocationId = this.item ? null : this.newLocationId;
-      this._seedAreaId = this.item ? null : this.newAreaId;
-      this._seedContainer = this.item ? null : this.newContainer;
-      this._model = formFromItem(this.item, this._seedLocationId, this._seedAreaId, this._seedContainer);
+      this._formSeed = this.seed;
+      this._model = formFromItem(this.item, this._formSeed);
       return;
     }
     if (id !== this._formItemId) {
@@ -476,8 +467,7 @@ export class HVItemEditor extends LitElement {
    * from nor what another member has saved since.
    */
   get dirty(): boolean {
-    const differsFrom = (item: Item | null) =>
-      isDirty(this._model, item, this._seedLocationId, this._seedAreaId, this._seedContainer);
+    const differsFrom = (item: Item | null) => isDirty(this._model, item, this._formSeed);
     return differsFrom(this._formItem) && (this.item === this._formItem || differsFrom(this.item));
   }
 

@@ -124,7 +124,7 @@ export class HAventoryPanel extends StoreHostElement {
 
   protected override runtimeReady(rt: Runtime): void {
     this.surfaces = new rt.HostSurfaces(this, () => this.store, {
-      onAddItem: () => this.shadowRoot?.querySelector('hv-full-view')?.addItem(),
+      onAddItem: (seed) => this.shadowRoot?.querySelector('hv-full-view')?.addItem(seed),
     });
   }
 

@@ -394,10 +394,13 @@ describe('haventory-panel: the shared dialog surfaces', () => {
     await settle(el);
     expect(view().shadowRoot?.querySelector('[data-testid="full-editor"]')).toBe(null);
 
-    dialog(sr, 'host-organize').dispatchEvent(new CustomEvent('add-item', { bubbles: true, composed: true }));
+    dialog(sr, 'host-organize').dispatchEvent(
+      new CustomEvent('add-item', { detail: { tags: ['summer'] }, bubbles: true, composed: true }),
+    );
     await settle(el);
 
-    expect(view().shadowRoot?.querySelector('[data-testid="full-editor"]')).toBeTruthy();
+    const editor = view().shadowRoot?.querySelector('[data-testid="full-editor"]');
+    expect(editor?.shadowRoot?.querySelector('hv-chip-input')?.values).toEqual(['summer']);
   });
 
   it('defaults the organize dialog to Locations when no tab is named', async () => {
