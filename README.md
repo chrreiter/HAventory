@@ -11,7 +11,7 @@ extinguisher due for its check? HAventory is a household inventory built into Ho
 Assistant: a sidebar page, a dashboard card, and sensors, a calendar and actions your
 automations can use.
 
-![The HAventory full view: a location tree beside a sortable table of items](https://raw.githubusercontent.com/chrreiter/HAventory/main/docs/assets/screenshots/full-view.png)
+![The same inventory on a phone, a tablet and a monitor](https://raw.githubusercontent.com/chrreiter/HAventory/main/docs/assets/screenshots/screens.png)
 
 ## Why HAventory
 
@@ -67,6 +67,8 @@ counters that knows nothing about where a thing is. HAventory is neither.
   *OK*, *Missing* and *Needs repair* to begin with.
 - **A sidebar page and any number of dashboard cards**, in English or German, following each
   user's Home Assistant language.
+
+![The HAventory full view: a location tree beside a sortable table of items](https://raw.githubusercontent.com/chrreiter/HAventory/main/docs/assets/screenshots/full-view.png)
 
 ![The card with an item open for editing](https://raw.githubusercontent.com/chrreiter/HAventory/main/docs/assets/screenshots/item-editor.png)
 

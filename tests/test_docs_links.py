@@ -106,7 +106,7 @@ RAW_PREFIX = "https://raw.githubusercontent.com/chrreiter/HAventory/"
 
 #: Badges come from other hosts and are checked by nobody here; the screenshots
 #: are what this floor is about.
-MIN_REPOSITORY_IMAGES = 3
+MIN_REPOSITORY_IMAGES = 4
 
 
 def _tracked_paths() -> set[str]:
