@@ -1,5 +1,6 @@
 // @ts-check
-// End-to-end *live-update* smoke test for the HAventory Lovelace card.
+// End-to-end smoke test: live updates on the HAventory Lovelace card, and an item added on the
+// sidebar page.
 //
 // WHY THIS EXISTS
 // ---------------
@@ -18,7 +19,9 @@
 //      subscription broadcast. The new row must appear WITHOUT any manual re-list.
 //   2. Change its quantity out-of-band -> the row's quantity must update live.
 //   3. Delete it out-of-band -> the row must disappear live.
-//   4. No card-related console errors or uncaught page errors throughout.
+//   4. The sidebar page opens, and an item added there by hand reaches the server. The page and
+//      its form come to Home Assistant another way than a card does (`panel_custom`).
+//   5. No card-related console errors or uncaught page errors throughout.
 //
 // This is an OPT-IN online test: it does nothing unless
 // RUN_ONLINE is set. It needs a running HA with the card on a dashboard, HA_BASE_URL +
@@ -76,6 +79,7 @@ const urlPath = await cardPath('column', { override: flag('--path', null) });
 const stamp = Date.now();
 const nameA = `e2e_smoke_${stamp}_a`; // created under this name
 const nameB = `e2e_smoke_${stamp}_b`; // renamed to this out-of-band to prove live replace
+const nameC = `e2e_smoke_${stamp}_c`; // typed into the form on the sidebar page
 
 // --- in-page out-of-band WS command ---
 // Runs inside the page: a fresh HA WebSocket that authenticates, sends one command and closes. Not the card's
@@ -238,6 +242,26 @@ try {
     label: 'deleted row to disappear live',
   });
   console.log('  ok: deletion reflected live');
+
+  // (4) the sidebar page: open it, add an item with the form, and ask the server for it
+  await page.goto(base + '/haventory', { waitUntil: 'domcontentloaded' });
+  /** @type {(id: string) => import('playwright').Locator} */
+  const control = (id) =>
+    /** @type {import('playwright').Page} */ (page).locator(`haventory-panel [data-testid="${id}"]`);
+  await control('full-add-item').click({ timeout: 30000 });
+  await control('editor-name').fill(nameC);
+  await control('editor-save').click();
+  await waitFor(
+    page,
+    async (p) => {
+      const listed = await wsCommand(p, { type: 'haventory/item/list', filter: { q: nameC } });
+      if (listed.error) throw new Error(`list failed: ${JSON.stringify(listed.error)}`);
+      createdId = listed.result.items[0]?.id ?? null;
+      return createdId !== null;
+    },
+    { label: 'the item added on the sidebar page to be stored' },
+  );
+  console.log('  ok: an item added on the sidebar page was stored');
 } catch (e) {
   failure = /** @type {Error} */ (e);
 } finally {
@@ -263,9 +287,9 @@ if (cardConsoleErrors.length)
   problems.push(`card console errors: ${cardConsoleErrors.slice(0, 5).join(' | ')}`);
 
 if (problems.length) {
-  console.error('\nFAIL: live-update smoke test');
+  console.error('\nFAIL: browser smoke test');
   for (const p of problems) console.error(`  - ${p}`);
   process.exit(1);
 }
-console.log('\nPASS: card reflects live create / rename / delete over the WS subscription.');
+console.log('\nPASS: the card shows live create / rename / delete, and the sidebar page adds an item.');
 process.exit(0);

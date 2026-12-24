@@ -80,7 +80,7 @@ jobs:
             echo "- Home Assistant \`${version}\` (channel \`${{ matrix.channel }}\`)"
             echo "- Dashboard view: \`${{ steps.provision.outputs.card-path }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Live-update smoke
+      - name: Browser smoke
         env:
           # Without it the smoke prints SKIP and exits 0, and the job passes having driven nothing.
           RUN_ONLINE: "1"
@@ -89,6 +89,14 @@ jobs:
           HAVENTORY_IGNORE_ENV_FILE: "1"
         run: node e2e/live-updates.smoke.mjs --path "${{ steps.provision.outputs.card-path }}"
         working-directory: cards/haventory-card
+      - name: Home Assistant reports no outdated API
+        # It logs one line per use, with the release that removes the API. The backend tests
+        # look for the same lines, but not on the frontend, HTTP server and loader of a real start.
+        run: |
+          if docker logs ha-smoke 2>&1 | grep -E "Detected that custom integration 'haventory'|deprecated .* from haventory\b"; then
+            echo "::error::Home Assistant reports that HAventory uses an outdated API; the lines are above."
+            exit 1
+          fi
       - name: Home Assistant log
         # A card failure and an HA failure look the same from the browser.
         if: failure()
