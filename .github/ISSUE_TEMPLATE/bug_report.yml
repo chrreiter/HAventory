@@ -1,6 +1,7 @@
 name: 🐛 Bug report
 description: Report a problem with the HAventory integration or card.
 labels: ["bug"]
+assignees: ["chrreiter"]
 body:
   - type: markdown
     attributes:
@@ -21,8 +22,8 @@ body:
     id: haventory_version
     attributes:
       label: HAventory version
-      description: The version the Marketplace lists for HAventory, or the `version` field in `manifest.json`, e.g. 0.9.2.
-      placeholder: "0.9.2"
+      description: The version the Marketplace lists for HAventory, or the `version` field in `manifest.json`, e.g. 1.0.0.
+      placeholder: "1.0.0"
     validations:
       required: true
   - type: input
@@ -34,9 +35,21 @@ body:
     validations:
       required: true
   - type: dropdown
+    id: ha_type
+    attributes:
+      label: Home Assistant installation type
+      description: Settings → About shows it.
+      options:
+        - Home Assistant OS
+        - Container (Docker)
+        - Core (Python environment)
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
     id: install_method
     attributes:
-      label: Installation method
+      label: How did you install HAventory?
       options:
         - Marketplace
         - Manual (copied to custom_components)
@@ -66,10 +79,19 @@ body:
     validations:
       required: true
   - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file
+      description: |
+        Settings → Devices & services → HAventory → ⋮ → **Download diagnostics**, then drop the file here.
+        It holds counts and versions, and no names of your items or locations. Home Assistant adds its own system details, such as your time zone and the other custom integrations you use.
+  - type: textarea
     id: logs
     attributes:
       label: Relevant log output
-      description: HA logs (Settings → System → Logs, or `home-assistant.log`). This is rendered as code — no backticks needed.
+      description: |
+        Settings → System → Logs, the lines with `haventory`. This is rendered as code, no backticks needed.
+        **Issues are public, and a log line can name your items and locations.** Replace what you do not want to share.
       render: shell
   - type: checkboxes
     id: checks

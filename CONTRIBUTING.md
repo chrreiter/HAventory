@@ -168,7 +168,8 @@ by hand.
    request up to date with the changelog and every version file.
 2. Merging it tags the release and drafts it on GitHub. The same workflow run builds the card,
    zips the integration, checks the zip with `scripts/check_release_zip.py`, attaches it and
-   publishes last, so a release never appears without its files.
+   publishes last, so a release never appears without its files. A published release is
+   immutable: its tag and its files stay as they are, and a mistake is fixed by the next one.
 
 | Commit | While `0.x` | From `1.0.0` |
 |---|---|---|

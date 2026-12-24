@@ -1,6 +1,7 @@
 name: ✨ Feature request
 description: Suggest an idea or enhancement for HAventory.
 labels: ["enhancement"]
+assignees: ["chrreiter"]
 body:
   - type: markdown
     attributes:

@@ -41,6 +41,20 @@ custom. It does take a shortcut to a panel: **Edit** the Overview, choose **Add 
 and pick **HAventory**. The shortcut is per user, which is why HAventory cannot add it for
 you.
 
+## Locations and areas
+
+- **One location inside another.** ⋮ → **Organize…** → Locations, then the row's **+** or, on a
+  phone, its ⋮. The same page ties a tree to a Home Assistant area.
+- **While adding an item.** In the item's **Location** field, the **+** beside an area or a
+  location creates one inside it and files the item there. The list stays open for the next
+  level.
+- **Without a location.** Pick an area in the same field and the item stands directly in that
+  area. For an area nothing is in yet, choose **Place item here** under **New location…**.
+- **Either or.** An item is in a location or in an area, never both. **No location** lists only
+  the items placed in neither.
+- **A Home Assistant area you delete** reads **Removed area** until you move its items out with a
+  bulk **Move to…**.
+
 ## Card configuration
 
 The card takes two optional keys:
@@ -157,7 +171,8 @@ preview warns about every name that would be duplicated.
 
 **Settings → Devices & services → HAventory → ⋮ → Download diagnostics** writes a JSON file
 with counts, versions and whether the card is installed. It contains nothing about your
-items or locations beyond the counts, so it is safe to attach to a public issue.
+items or locations beyond the counts. Home Assistant adds its own system details, such as your
+time zone and the other custom integrations you use.
 
 Three messages are worth recognising. Each also appears in **Repairs**, and in each case the
 stored file is left untouched:
