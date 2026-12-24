@@ -31,6 +31,17 @@ export type ListSlice = Pick<
 /** Items opened from a link while off the list: enough for a sheet and the one it came from. */
 const PEEKED_MAX = 8;
 
+/** One item's writes on their way. */
+interface Unanswered {
+  count: number;
+  /** Settles once every write so far is answered; null with none. */
+  all: Promise<unknown> | null;
+  /** The same for the writes that carry a version. */
+  versioned: Promise<unknown> | null;
+  /** The newest version answered. */
+  landed: number;
+}
+
 /** The loaded rows and paging, filters and selection, optimistic item writes, and removed ids. */
 export class ItemList {
   readonly slice = new Slice<ListSlice>({
@@ -49,8 +60,8 @@ export class ItemList {
   private readonly batchDeletes = new Set<string>();
   /** Creates sent but unanswered; the `created` event can arrive before the answer. */
   private creating = 0;
-  /** Items this store has an unanswered write for, with how many; their event arrives before the answer. */
-  private readonly writing = new Map<string, number>();
+  /** Items this store has an unanswered write for; their event arrives before the answer. */
+  private readonly writing = new Map<string, Unanswered>();
   /** The deferred work: every one of these is cancelled by `dispose`. */
   private readonly totalRefresh = new Coalesced();
   private readonly relist = new Coalesced();
@@ -341,31 +352,73 @@ export class ItemList {
   private async optimisticWrite(
     itemId: string,
     patch: ((before: Item) => Partial<Item>) | null,
-    call: () => Promise<Item>,
+    expectedVersion: number | undefined,
+    call: (expectedVersion?: number) => Promise<Item>,
     details?: { itemId?: string; changes?: ItemUpdate },
   ): Promise<boolean> {
-    const before = patch ? this.find(itemId) : undefined;
-    if (patch && before) this.applyOptimistic({ ...before, ...patch(before) });
+    let before: Item | undefined;
+    const guess = () => {
+      before = patch ? this.find(itemId) : undefined;
+      if (patch && before) this.applyOptimistic({ ...before, ...patch(before) });
+    };
+    guess();
     try {
-      this.applyOptimistic(await this.whileWriting(itemId, () => this.run(call)));
+      // An answer that was waited for has replaced the guess.
+      await this.whileWriting(itemId, expectedVersion, (version) => this.run(() => call(version)), guess);
       return true;
     } catch (err) {
       this.pushError(err, details);
-      if (before) this.applyOptimistic(before);
+      if (before) this.restore(before);
       return false;
     }
   }
 
-  /** Run a write with `itemId` counted as this store's own while it is unanswered. */
-  private async whileWriting<T>(itemId: string, send: () => Promise<T>): Promise<T> {
-    this.writing.set(itemId, (this.writing.get(itemId) ?? 0) + 1);
-    try {
-      return await send();
-    } finally {
-      const left = (this.writing.get(itemId) ?? 1) - 1;
-      if (left > 0) this.writing.set(itemId, left);
-      else this.writing.delete(itemId);
-    }
+  /** Put back what a refused write guessed over, unless a newer copy has come in since. */
+  private restore(before: Item) {
+    const now = this.find(before.id);
+    if (!now || now.version <= before.version) this.applyOptimistic(before);
+  }
+
+  /**
+   * Send a write and take its answer into the list. One that carries a version waits for this store's own writes
+   * ahead of it, and expects the version they led to: they are not somebody else's change.
+   */
+  private async whileWriting(
+    itemId: string,
+    expectedVersion: number | undefined,
+    send: (expectedVersion?: number) => Promise<Item>,
+    onWaited?: () => void,
+  ): Promise<Item> {
+    const lane = this.writing.get(itemId) ?? { count: 0, all: null, versioned: null, landed: 0 };
+    this.writing.set(itemId, lane);
+    const ahead = lane.count;
+    const turn = expectedVersion === undefined ? lane.versioned : lane.all;
+    lane.count += 1;
+    const write = async () => {
+      try {
+        if (turn) {
+          await turn;
+          onWaited?.();
+        }
+        // Each write moves the version by one, so anything beyond that is another client's.
+        const own =
+          expectedVersion !== undefined &&
+          lane.landed > expectedVersion &&
+          lane.landed <= expectedVersion + ahead;
+        const answer = await send(own ? lane.landed : expectedVersion);
+        lane.landed = Math.max(lane.landed, answer.version);
+        this.applyOptimistic(answer);
+        return answer;
+      } finally {
+        lane.count -= 1;
+        if (lane.count === 0) this.writing.delete(itemId);
+      }
+    };
+    const answered = write();
+    const settled = answered.catch(() => undefined);
+    lane.all = Promise.all([lane.all, settled]);
+    if (expectedVersion !== undefined) lane.versioned = settled;
+    return answered;
   }
 
   /** True once the item is saved; a refusal is queued instead. */
@@ -389,7 +442,8 @@ export class ItemList {
     return this.optimisticWrite(
       itemId,
       (before) => guessUpdate(before, changes),
-      () => this.ws.updateItem(itemId, changes, expectedVersion),
+      expectedVersion,
+      (version) => this.ws.updateItem(itemId, changes, version),
       { itemId, changes },
     );
   }
@@ -402,7 +456,7 @@ export class ItemList {
       await this.run(() => this.ws.deleteItem(itemId, expectedVersion, contents));
     } catch (err) {
       this.pushError(err);
-      if (before) this.applyOptimistic(before);
+      if (before) this.restore(before);
     }
   }
 
@@ -410,7 +464,8 @@ export class ItemList {
     await this.optimisticWrite(
       itemId,
       (before) => ({ quantity: before.quantity + delta }),
-      () => this.ws.adjustQuantity(itemId, delta, expectedVersion),
+      expectedVersion,
+      (version) => this.ws.adjustQuantity(itemId, delta, version),
     );
   }
 
@@ -424,7 +479,8 @@ export class ItemList {
     await this.optimisticWrite(
       itemId,
       (before) => guessCheckout(before, { quantity, due_date: dueDate ?? null, note: note || null }),
-      () => this.ws.checkOut(itemId, dueDate, expectedVersion, note, quantity),
+      expectedVersion,
+      (version) => this.ws.checkOut(itemId, dueDate, version, note, quantity),
     );
   }
 
@@ -434,33 +490,31 @@ export class ItemList {
       itemId,
       (before) =>
         withCheckouts(checkoutId === undefined ? [] : checkoutsOf(before).filter((c) => c.id !== checkoutId)),
-      () => this.ws.markCheckedIn(itemId, expectedVersion, checkoutId),
+      expectedVersion,
+      (version) => this.ws.markCheckedIn(itemId, version, checkoutId),
     );
   }
 
   /** Not optimistic: the next occurrence is month arithmetic from the series anchor. */
   async bumpReminder(itemId: string, expectedVersion?: number, reminderId?: string): Promise<boolean> {
-    return this.optimisticWrite(itemId, null, () => this.ws.bumpReminder(itemId, expectedVersion, reminderId));
+    return this.optimisticWrite(itemId, null, expectedVersion, (version) =>
+      this.ws.bumpReminder(itemId, version, reminderId),
+    );
   }
 
   /**
-   * Take the answered item into the list and return it, so the form saves against the new version.
-   *
-   * Attachment calls skip `run`: failures show per file, and upload HTTP errors carry no code.
+   * The attachment calls return the item, so the form saves against the new version. They skip `run`: failures
+   * show per file, and upload HTTP errors carry no code.
    */
-  private async applyResult(itemId: string, call: () => Promise<Item>): Promise<Item> {
-    const updated = await this.whileWriting(itemId, call);
-    this.applyOptimistic(updated);
-    return updated;
-  }
-
   uploadAttachment(
     itemId: string,
     file: File,
     kind: AttachmentKind = 'picture',
     expectedVersion?: number,
   ): Promise<Item> {
-    return this.applyResult(itemId, () => this.ws.uploadAttachment(itemId, file, kind, expectedVersion));
+    return this.whileWriting(itemId, expectedVersion, (version) =>
+      this.ws.uploadAttachment(itemId, file, kind, version),
+    );
   }
 
   /** Rename one attachment for display, leaving its filename and bytes alone. */
@@ -470,8 +524,8 @@ export class ItemList {
     title: string,
     expectedVersion?: number,
   ): Promise<Item> {
-    return this.applyResult(itemId, () =>
-      this.ws.updateAttachment(itemId, attachmentId, title, expectedVersion),
+    return this.whileWriting(itemId, expectedVersion, (version) =>
+      this.ws.updateAttachment(itemId, attachmentId, title, version),
     );
   }
 
@@ -482,14 +536,16 @@ export class ItemList {
     attachmentIds: string[],
     expectedVersion?: number,
   ): Promise<Item> {
-    return this.applyResult(itemId, () =>
-      this.ws.reorderAttachments(itemId, kind, attachmentIds, expectedVersion),
+    return this.whileWriting(itemId, expectedVersion, (version) =>
+      this.ws.reorderAttachments(itemId, kind, attachmentIds, version),
     );
   }
 
   /** Detach one file; the backend deletes the bytes with it. */
   removeAttachment(itemId: string, attachmentId: string, expectedVersion?: number): Promise<Item> {
-    return this.applyResult(itemId, () => this.ws.removeAttachment(itemId, attachmentId, expectedVersion));
+    return this.whileWriting(itemId, expectedVersion, (version) =>
+      this.ws.removeAttachment(itemId, attachmentId, version),
+    );
   }
 
   /** Sign one attachment's media path so an `<img>` can load it. */

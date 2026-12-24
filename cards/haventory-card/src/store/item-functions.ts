@@ -46,6 +46,9 @@ const byDate = (a: { date: string }, b: { date: string }): number => compare(a.d
 /** The id a new entry shows under until the server's copy arrives. */
 const PENDING_ID = 'pending';
 
+/** Whether an entry is still a guess, which the server has no id for yet. */
+export const isPending = (entry: { id: string }): boolean => entry.id.startsWith(PENDING_ID);
+
 /**
  * What `changes` makes of `before`, until the server answers. A list and its flat fields move together; a
  * flat field is only sent for an item with at most one entry.

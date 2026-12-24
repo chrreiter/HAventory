@@ -815,3 +815,70 @@ describe('Store: part of a quantity', () => {
     expect(hass.__messages.at(-1)).toHaveProperty('checkout_id');
   });
 });
+
+describe('Store: a second write before the first is answered', () => {
+  /** A server that checks versions and answers only when told to. */
+  async function slow(quantity = 3) {
+    const { hass, store } = await mountStore({ items: [makeItem({ id: '1', quantity })] });
+    const item = () => store.state.value.items[0]!;
+    const server = { version: item().version, sent: [] as unknown[] };
+    const waiting: (() => void)[] = [];
+    const answer = hass.callWS.bind(hass);
+    hass.callWS = async <T>(msg: Record<string, unknown>): Promise<T> => {
+      if (!('item_id' in msg)) return answer<T>(msg);
+      server.sent.push(msg.expected_version);
+      const stale = msg.expected_version !== undefined && msg.expected_version !== server.version;
+      if (!stale) server.version += 1;
+      const { version } = server;
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      if (stale) throw { code: 'conflict', message: 'version conflict' };
+      return { ...(await answer<T>(msg)), version };
+    };
+    const answerNext = async () => {
+      waiting.shift()!();
+      await flush(2);
+    };
+    return { store, item, server, answerNext };
+  }
+
+  it('is not taken for a change made elsewhere', async () => {
+    const { store, item, server, answerNext } = await slow();
+    const { version } = item();
+    void store.list.adjustQuantity('1', +1);
+    void store.list.checkOut('1', null, item().version, undefined, 1);
+    void store.list.markCheckedIn('1', item().version);
+    // Only the write that names no version goes at once.
+    expect(server.sent).toEqual([undefined]);
+
+    for (let i = 0; i < 3; i++) await answerNext();
+    expect(server.sent).toEqual([undefined, version + 1, version + 2]);
+    expect(store.state.value.errorQueue).toEqual([]);
+    expect(item()).toMatchObject({ quantity: 4, checked_out: false, version: version + 3 });
+  });
+
+  it('sends amount taps without waiting for each other', async () => {
+    const { store, server } = await slow();
+    void store.list.adjustQuantity('1', +1);
+    void store.list.adjustQuantity('1', +1);
+    expect(server.sent).toHaveLength(2);
+  });
+
+  it('is still refused over a change made elsewhere', async () => {
+    const { store, item, server, answerNext } = await slow();
+    server.version += 1;
+    void store.list.adjustQuantity('1', +1);
+    void store.list.checkOut('1', null, item().version);
+    await answerNext();
+    await answerNext();
+    expect(store.state.value.errorQueue.map((e) => e.kind)).toEqual(['conflict']);
+  });
+
+  it('keeps a newer copy that came in before the refusal', async () => {
+    const { store, item, server, answerNext } = await slow();
+    void store.list.checkOut('1', null, item().version - 1);
+    server.version += 1;
+    store.list.applyOptimistic(makeItem({ id: '1', quantity: 9, version: server.version }));
+    await answerNext();
+    expect(item()).toMatchObject({ quantity: 9, version: server.version });
+  });
+});
