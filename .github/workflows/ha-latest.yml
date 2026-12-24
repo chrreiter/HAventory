@@ -1,15 +1,16 @@
 name: ha-latest
 
-# The integration suite against the newest Home Assistant, once a month. A failure
-# is drift against a newer core, not a regression in an open pull request.
+# The integration suite against the newest Home Assistant, once a week: `stable` is
+# what users have, `beta` what they get next. A failure is drift against a newer
+# core, not a regression in an open pull request.
 #
 # Scheduled only: with no `pull_request` trigger it can never become a gate a pull
 # request waits on.
 on:
   schedule:
-    # The 8th is always after Home Assistant's first-Wednesday minor and after
-    # phacc has published the build that pins it.
-    - cron: "0 5 8 * *"
+    # Weekly, because Home Assistant's beta lasts one week, from the last Wednesday of
+    # the month to the next. In the other weeks `beta` is the stable release.
+    - cron: "0 5 * * 5"
   workflow_dispatch:
 
 permissions:
@@ -18,8 +19,10 @@ permissions:
 jobs:
   integration-latest:
     runs-on: ubuntu-latest
-    outputs:
-      ha-version: ${{ steps.resolved.outputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, beta]
     steps:
       - uses: actions/checkout@v7
       - name: Set up uv
@@ -38,40 +41,38 @@ jobs:
         # Same reason as in `ci.yml`.
         run: npm ci --no-audit --no-fund && npm run build
         working-directory: cards/haventory-card
-      - name: Create integration environment (newest phacc, newest HA core)
-        # phacc alone, unpinned: each release pins one exact HA, so naming
-        # `homeassistant` or using `requirements-integration.txt` would repeat
-        # the backend job in `ci.yml`.
+      - name: Create integration environment (newest Home Assistant)
+        # Each pytest-homeassistant release asks for exactly its own Home Assistant. uv takes
+        # a pre-release only of a package whose requirement names one, so both are named. The
+        # lower bound turns a release that does not install here into a failure; without it
+        # the run would quietly test an older one.
+        env:
+          PRE_RELEASE: ${{ matrix.channel == 'beta' && 'b0' || '' }}
         run: |
+          newest=">=$(jq -r .homeassistant hacs.json)${PRE_RELEASE}"
           uv venv --python 3.14 .venv-integration
-          uv pip install --python .venv-integration/bin/python pytest-homeassistant-custom-component
-      - name: Install the component wheels this core asks for
-        # The harness does not install component requirements. `frontend` needs its
-        # wheel, and an unpinned `habluetooth` resolves past the API the harness's
-        # fixtures use, so both are read from the resolved core's own manifests.
+          uv pip install --python .venv-integration/bin/python \
+            "pytest-homeassistant[bluetooth]${newest}" "homeassistant${newest}"
+      - name: Install the frontend wheel this core asks for
+        # The test package does not install component requirements, and `frontend` needs
+        # its wheel, so it is read from the resolved core's own manifest.
         run: |
-          .venv-integration/bin/python -c "
+          wheel=$(.venv-integration/bin/python -c "
           import json, pathlib
-          from homeassistant import components
-          for domain, package in (('frontend', 'home-assistant-frontend'), ('bluetooth', 'habluetooth')):
-              manifest = pathlib.Path(components.__path__[0], domain, 'manifest.json')
-              requirements = json.loads(manifest.read_text(encoding='utf-8'))['requirements']
-              print(next(r for r in requirements if r.startswith(package + '==')))
-          " | tee component-wheels.txt
-          uv pip install --python .venv-integration/bin/python -r component-wheels.txt
-      - name: Report what "latest" resolved to
-        id: resolved
+          from homeassistant.components import frontend
+          manifest = json.loads(pathlib.Path(frontend.__file__).with_name('manifest.json').read_text(encoding='utf-8'))
+          print(next(r for r in manifest['requirements'] if r.startswith('home-assistant-frontend==')))
+          ")
+          uv pip install --python .venv-integration/bin/python "${wheel}"
+      - name: Report what this ran against
+        env:
+          CHANNEL: ${{ matrix.channel }}
         run: |
           version=$(.venv-integration/bin/python -c "from homeassistant.const import __version__; print(__version__)")
-          harness=$(.venv-integration/bin/python -c "from importlib.metadata import version; print(version('pytest-homeassistant-custom-component'))")
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-          {
-            echo "### Integration suite against current Home Assistant"
-            echo
-            echo "- Home Assistant \`${version}\` (phacc \`${harness}\`)"
-            echo "- Newer than the pin in \`requirements-integration.txt\`? Then the pin can move up, to the floor in \`hacs.json\` at most."
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Integration tests (newest Home Assistant)
+          # The log as well as the summary, because the log is what gets grepped.
+          echo "Home Assistant ${version} (channel ${CHANNEL})"
+          echo "Integration suite against Home Assistant \`${version}\` (channel \`${CHANNEL}\`)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Integration tests
         run: >
           .venv-integration/bin/python -m pytest -q
           tests/integration
@@ -80,11 +81,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: integration-latest-artifacts
+          name: integration-latest-${{ matrix.channel }}
           path: integration-latest-junit.xml
 
   notify:
-    # One issue: opened on the first failing month, commented on while it stays
+    # One issue: opened on the first failing week, commented on while it stays
     # broken, closed when a run passes.
     needs: [integration-latest]
     if: always()
@@ -98,28 +99,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           FAILED: ${{ needs.integration-latest.result != 'success' }}
-          HA_VERSION: ${{ needs.integration-latest.outputs.ha-version }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          version="${HA_VERSION:-unknown}"
           existing=$(gh issue list --label ci:ha-latest --state open --limit 1 --json number --jq '.[0].number // empty')
 
           if [ "${FAILED}" = "true" ]; then
             # printf: an indented multi-line string would render as a code block.
             body=$(printf '%s\n\n%s\n' \
-              "The scheduled integration run against current Home Assistant (\`${version}\`) failed: ${RUN_URL}" \
-              "This is drift against a newer Home Assistant, not a regression in whatever pull request is open today. The backend job in \`ci.yml\` is unaffected.")
+              "The scheduled integration run against current Home Assistant failed: ${RUN_URL}" \
+              "The run page says which channel — a \`beta\` failure is a warning about the next release, a \`stable\` one is affecting users now. It is drift against a newer Home Assistant, not a regression in whatever pull request is open today. A test that fails with \"Detected that custom integration 'haventory'\" found an API that Home Assistant is about to remove.")
             if [ -n "${existing}" ]; then
               gh issue comment "${existing}" --body "${body}"
             else
               gh issue create \
-                --title "Integration suite fails against Home Assistant ${version}" \
+                --title "Integration suite fails against current Home Assistant" \
                 --label ci:ha-latest \
                 --body "${body}"
             fi
           elif [ -n "${existing}" ]; then
             gh issue comment "${existing}" \
-              --body "The scheduled integration run passes again, against Home Assistant \`${version}\`: ${RUN_URL}"
+              --body "The scheduled integration run passes again on both channels: ${RUN_URL}"
             gh issue close "${existing}" --reason completed
           fi

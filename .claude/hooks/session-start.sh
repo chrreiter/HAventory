@@ -101,7 +101,8 @@ else
   if uv python install 3.14 >/dev/null 2>&1 \
      && uv venv --python 3.14 "$INT_VENV" >/dev/null 2>&1 \
      && uv pip install --python "$INT_VENV/bin/python" \
-          -r requirements-integration.txt >/dev/null 2>&1; then
+          -r requirements-integration.txt >/dev/null 2>&1 \
+     && cp requirements-integration.txt "$INT_VENV/"; then
     log "test env ready; run scripts/test.sh"
   else
     # Only reachable when this run just tried to build the env, so this removes a

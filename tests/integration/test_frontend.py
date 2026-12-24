@@ -28,7 +28,7 @@ from homeassistant.components.lovelace.resources import ResourceStorageCollectio
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 CARD_PATH = "/haventory_static/haventory-card.js"
 CURRENT = f"{CARD_PATH}?v={quote(INTEGRATION_VERSION, safe='')}"

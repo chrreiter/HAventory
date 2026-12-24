@@ -10,7 +10,7 @@ from typing import Any
 
 from custom_components.haventory import media
 from custom_components.haventory.const import EVENT_ITEM_CHANGED
-from pytest_homeassistant_custom_component.common import async_capture_events
+from pytest_homeassistant.common import async_capture_events
 
 
 async def _ok(ws, type_: str, **payload: Any) -> dict[str, Any]:

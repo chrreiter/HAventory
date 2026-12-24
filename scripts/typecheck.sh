@@ -3,8 +3,8 @@
 #
 # mypy runs from the locked dev environment, and `python_executable` in
 # pyproject.toml points its import resolution at .venv-integration, which holds
-# the Home Assistant release requirements-integration.txt pins. This builds or
-# refreshes that environment first (a no-op once it is current), then runs mypy.
+# the Home Assistant release requirements-integration.txt pins. This builds
+# that environment first when the file changed, then runs mypy.
 # Extra args are forwarded to mypy.
 source "$(dirname "$0")/common.sh"
 

@@ -1,11 +1,25 @@
-"""The check every test runs after it: the repository indexes agree with what they index."""
+"""The checks every test runs after it: the repository indexes agree with what they index, and Home
+Assistant had nothing to say about an API HAventory uses.
+"""
 
 import functools
 
 import pytest
+
+from ha_usage_reports import USAGE_REPORTS
+
+# isort: split
 from custom_components.haventory.repository import Repository
 
 from repository_invariants import collect_index_issues
+
+
+@pytest.fixture(autouse=True)
+def _home_assistant_reports_no_outdated_use():
+    """Fail the test in which Home Assistant first reports HAventory; it reports a line once."""
+
+    yield
+    assert USAGE_REPORTS.take() == []
 
 
 @pytest.fixture(autouse=True)

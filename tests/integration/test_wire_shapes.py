@@ -24,7 +24,7 @@ from custom_components.haventory.models import full_item_row
 from custom_components.haventory.query import ITEM_FILTER_KEYS, SORT_FIELDS, SORT_ORDERS, Sort
 from custom_components.haventory.repository import Repository
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 WIRE_SHAPES = FIXTURES / "wire_shapes.json"

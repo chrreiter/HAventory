@@ -1,15 +1,16 @@
 name: card-smoke
 
-# The card driven in a real browser against a real Home Assistant, once a month,
-# on `stable` (what users have), `beta` (what they get in a few weeks) and `floor`
-# (the minimum `hacs.json` declares, which the test harness may not cover yet).
+# The card driven in a real browser against a real Home Assistant, once a week, on
+# `stable` (what users have), `beta` (what they get next) and `floor` (the minimum
+# `hacs.json` declares).
 #
 # Scheduled only, like `ha-latest.yml`: it can never become a gate a pull request
 # waits on.
 on:
   schedule:
-    # An hour after `ha-latest.yml` so the two do not contend for runners.
-    - cron: "0 6 8 * *"
+    # The day of `ha-latest.yml`, for the reason it gives, and an hour later so the two
+    # do not contend for runners.
+    - cron: "0 6 * * 5"
   workflow_dispatch:
 
 permissions:

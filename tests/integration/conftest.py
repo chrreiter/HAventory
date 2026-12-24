@@ -25,7 +25,7 @@ from homeassistant.core import SupportsResponse
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.storage import Store
 from homeassistant.util.file import WriteError
-from pytest_homeassistant_custom_component.common import CLIENT_ID, MockConfigEntry
+from pytest_homeassistant.common import CLIENT_ID, MockConfigEntry
 
 from record_helpers import stored_payload
 
@@ -36,13 +36,6 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceResponse
 
     SetupEntry = Callable[..., Awaitable[MockConfigEntry]]
-
-
-@pytest.fixture(autouse=True)
-def _auto_enable_custom_integrations(enable_custom_integrations):
-    """Let Home Assistant load ``custom_components/haventory`` in every test here."""
-
-    yield
 
 
 @pytest.fixture

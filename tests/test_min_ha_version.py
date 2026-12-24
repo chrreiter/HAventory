@@ -1,9 +1,7 @@
 """The minimum Home Assistant version agrees everywhere.
 
 ``hacs.json`` is the source of truth; the copies are listed explicitly, since a version grep matches
-unrelated pins. ``requirements-integration.txt`` is the one number that may sit lower: the tests
-need a phacc build, which follows a Home Assistant release by weeks. The README is held to a
-single version by shape.
+unrelated pins. The README is held to a single version by shape.
 """
 
 from __future__ import annotations
@@ -32,6 +30,8 @@ DECLARATION_SITES: tuple[tuple[str, str, int], ...] = (
     ),
     ("pyproject.toml", rf"HA ({VERSION}) =>", 1),
     (".github/workflows/ci.yml", rf"declared HA ({VERSION}) runtime", 1),
+    # Tests on a newer release would pass on an API the minimum does not have.
+    ("requirements-integration.txt", rf"^homeassistant==({VERSION})$", 1),
 )
 
 
@@ -59,15 +59,6 @@ def declared_floor() -> str:
 def as_tuple(version: str) -> tuple[int, ...]:
     """A version in the shape that compares."""
     return tuple(int(part) for part in version.split("."))
-
-
-def test_the_test_pin_does_not_pass_the_floor() -> None:
-    """Tests on a newer release than the floor would pass on an API the floor does not have."""
-    text = (REPO_ROOT / "requirements-integration.txt").read_text(encoding="utf-8")
-    pins = re.findall(rf"^homeassistant==({VERSION})$", text, flags=re.MULTILINE)
-
-    assert len(pins) == 1
-    assert as_tuple(pins[0]) <= as_tuple(declared_floor())
 
 
 def test_floor_is_a_release_that_has_the_marketplace() -> None:

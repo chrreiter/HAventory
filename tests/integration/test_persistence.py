@@ -13,7 +13,7 @@ from custom_components.haventory.storage import (
     STORE_COLLECTIONS,
 )
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 
 async def test_store_write_and_reload_roundtrip(

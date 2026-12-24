@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from custom_components.haventory.const import EVENT_ITEM_CHANGED
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import async_capture_events
+from pytest_homeassistant.common import async_capture_events
 
 
 async def test_item_create_service_delivers_items_and_counts(
