@@ -56,6 +56,7 @@ Run it before every commit. Both halves must be green.
 scripts/test.sh                # every backend test, on a real Home Assistant core
 uv run ruff check .
 uv run ruff format --check .
+uv run pre-commit run --all-files   # adds spelling, YAML, whitespace and the workflow files
 scripts/typecheck.sh           # mypy against that same Home Assistant
 
 # Frontend (in cards/haventory-card)

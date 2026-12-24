@@ -10,6 +10,9 @@ ruff_run check .
 info 'Backend: ruff format --check...'
 ruff_run format --check .
 
+info 'Hooks: workflows, spelling, YAML, whitespace...'
+SKIP=ruff-check,ruff-format,card-prettier,card-eslint,card-typecheck "$UV" run pre-commit run --all-files
+
 "$REPO_ROOT/scripts/typecheck.sh"
 
 "$REPO_ROOT/scripts/test.sh" \

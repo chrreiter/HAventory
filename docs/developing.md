@@ -17,7 +17,7 @@ scripts/setup.sh
 # ...or by hand:
 uv sync                                   # .venv from pyproject.toml + uv.lock
 (cd cards/haventory-card && npm ci)       # card deps from the committed lockfile
-uv run pre-commit install                 # optional: ruff and codespell on commit
+uv run pre-commit install                 # optional: ruff, codespell and the card's checks on commit
 ```
 
 There are two Python environments. `.venv` holds the tools (ruff, mypy, pre-commit), locked by
@@ -152,7 +152,8 @@ get the `.br` copy beside each `.js`, so editing a deployed `.js` by hand change
   request. GitHub stops scheduled runs after 60 days without activity in the repository; the
   *Actions* tab turns them on again.
 - **Actions from third parties are pinned to a commit**, because a tag can be moved.
-- **Dependabot** moves ruff and its pre-commit hook together. It leaves Home Assistant and the
+- **Dependabot** opens one pull request a month per toolchain. ruff has one pin, in
+  `pyproject.toml`, which the pre-commit hook runs too. It leaves Home Assistant and the
   frontend pinned with it alone; those are raised by hand.
 - **`main` is protected** by `.github/rulesets/main.json`. Its check names must match the job
   names in the workflows.
