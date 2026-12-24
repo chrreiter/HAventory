@@ -1,5 +1,6 @@
 import './hv-editor-location';
-import { componentCss, mountComponent, q } from '../test.utils';
+import { choose, componentCss, mountComponent, q } from '../test.utils';
+import type { HVChoice } from './hv-choice';
 import type { HVEditorLocation } from './hv-editor-location';
 import type { Location, LocationTreeNode } from '../store/types';
 
@@ -128,9 +129,7 @@ describe('hv-editor-location: placing an item in an area', () => {
     inTree('tree-create')?.click();
     await opened.updateComplete;
     expect(inTree('tree-place-here')?.hasAttribute('disabled')).toBe(true);
-    const select = inTree('tree-create-area') as unknown as HTMLSelectElement;
-    select.value = 'area-cellar';
-    select.dispatchEvent(new Event('change'));
+    await choose(opened.shadowRoot?.querySelector('hv-choice') as HVChoice, 'area-cellar');
     await opened.updateComplete;
     inTree('tree-place-here')?.click();
     await el.updateComplete;

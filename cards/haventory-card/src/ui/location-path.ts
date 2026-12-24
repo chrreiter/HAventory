@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { icon } from './icons';
 import { areaNameById, effectiveAreaIdForLocation } from './area';
 import type { AreaRef, Item, Location } from '../store/types';
+import type { ChoiceOption } from '../components/hv-choice';
 
 /** The backend stores `display_path` slash-separated; every surface shows it with "›". */
 export const PATH_SEPARATOR = ' › ';
@@ -138,4 +139,18 @@ export function renderAreaChip(areaName: string | null): TemplateResult | null {
     >${icon('home', 12)}<span class="hv-sr-only">${t('hv.area.srPrefix')}</span
     ><span class="hv-chip-text">${areaName}</span></span
   >`;
+}
+
+/** The areas as a `hv-choice` offers them, under `none`; `picked` is listed even if Home Assistant dropped it. */
+export function areaOptions(
+  areas: readonly AreaRef[],
+  none: string,
+  picked: string | null = null,
+): ChoiceOption[] {
+  const ids = areas.map((area) => area.id);
+  if (picked !== null && !ids.includes(picked)) ids.push(picked);
+  return [
+    { value: '', label: none },
+    ...ids.map((id) => ({ value: id, label: renderAreaChip(areaNameById(areas, id)) })),
+  ];
 }

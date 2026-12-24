@@ -6,7 +6,6 @@ import { emitter } from '../events';
 import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { editorFields } from '../ui/editor-fields';
-import { selectChevron } from '../ui/select';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { DEFAULT_CUSTOM_DAYS } from '../ui/relative-time';
 import { dayOffsets, renderDayOffsets } from '../ui/day-offsets';
@@ -25,6 +24,7 @@ import {
 import type { CheckoutRow, FieldError, InspectionRow, ItemFormModel, ReminderRow } from '../ui/item-form';
 import type { ReminderUnit } from '../store/types';
 import './hv-checkout-popover';
+import './hv-choice';
 
 /**
  * The editor's dates: a section for each check-out, inspection and reminder, and below them the buttons that
@@ -285,24 +285,17 @@ export class HVEditorDates extends LitElement {
               this._patchReminder(row.key, { count: raw === '' ? null : Number(raw) });
             }}
           />
-          <span class="hv-select">
-            <select
-              class="hv-input repeat-unit"
-              aria-label=${t('hv.editor.repeatUnit')}
-              data-testid="editor-reminder-unit"
-              ?disabled=${!row.date}
-              .value=${row.unit}
-              @change=${(e: Event) =>
-                this._patchReminder(row.key, { unit: (e.target as HTMLSelectElement).value as ReminderUnit })}
-            >
-              ${REMINDER_UNITS.map(
-                (unit) => html`<option value=${unit} ?selected=${unit === row.unit}>
-                  ${t(`hv.editor.unit.${unit}`)}
-                </option>`,
-              )}
-            </select>
-            ${selectChevron()}
-          </span>
+          <hv-choice
+            inline
+            testid="editor-reminder-unit"
+            label=${t('hv.editor.repeatUnit')}
+            .value=${row.unit}
+            .options=${REMINDER_UNITS.map((unit) => ({ value: unit, label: t(`hv.editor.unit.${unit}`) }))}
+            ?disabled=${!row.date}
+            ?mobile=${this.mobile}
+            @pick=${(e: HvEvent<'hv-choice', 'pick'>) =>
+              this._patchReminder(row.key, { unit: e.detail.value as ReminderUnit })}
+          ></hv-choice>
         </div>
         ${error}
         ${this._renderNote('reminder', row, (note) => this._patchReminder(row.key, { note }), !row.date)}

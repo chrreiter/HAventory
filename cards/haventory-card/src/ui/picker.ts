@@ -27,9 +27,16 @@ export const pickerChrome = css`
     color: var(--hv-text-tertiary);
   }
 
-  /* The chevron, in the grey a select's is drawn in. */
   button.hv-field > .value + .hv-icon {
     color: var(--hv-text-secondary);
+  }
+  button.hv-field:disabled {
+    background: var(--hv-input-bg);
+    border-color: var(--hv-divider);
+    cursor: not-allowed;
+  }
+  button.hv-field:disabled > * {
+    color: var(--hv-text-tertiary);
   }
 
   /* The box a picker opens, in flow so a scroll cannot move it off its field. */
@@ -38,9 +45,14 @@ export const pickerChrome = css`
     border: 1px solid var(--hv-divider);
     border-radius: var(--hv-radius-input);
     background: var(--hv-surface);
-    max-height: 220px;
+    max-height: var(--hv-holder-height, 220px);
     overflow: auto;
     padding: 4px 0;
+  }
+  /* A list opened inside another box scrolls with that box. */
+  .hv-holder > * {
+    --hv-holder-height: none;
+    --hv-pinned-height: 0px;
   }
 `;
 

@@ -32,9 +32,9 @@ const controls = new Set();
 for (const file of globSync(`${root}cards/haventory-card/src/**/*.ts`)) {
   if (file.includes(".test.")) continue;
   const source = readFileSync(file, "utf8");
-  for (const { 1: id, index } of source.matchAll(/data-testid="([^"$]+)"/g)) {
+  for (const { 1: id, index } of source.matchAll(/\b(?:data-)?testid="([^"$]+)"/g)) {
     const tag = [...source.slice(0, index).matchAll(/<([a-z][\w-]*)/g)].at(-1)?.[1];
-    if (["button", "input", "select", "textarea", "a", "label"].includes(tag)) controls.add(id);
+    if (["button", "input", "select", "textarea", "a", "label", "hv-choice"].includes(tag)) controls.add(id);
   }
 }
 // Menu entries, table buttons and badges have names made while drawing; the runs saw them on screen.

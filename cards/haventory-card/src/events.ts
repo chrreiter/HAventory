@@ -140,6 +140,7 @@ export interface HvEventMap {
     cancel: None;
   };
   'hv-chip-input': { change: { values: string[] } };
+  'hv-choice': { pick: { value: string } };
   'hv-column-picker': {
     change: { columns: ColumnKey[] };
     cancel: None;

@@ -1,5 +1,6 @@
 import { setLanguage } from '../i18n';
-import { all, makeItem, mountHost, q, settle } from '../test.utils';
+import { all, choiceLabels, makeItem, mountHost, q, settle } from '../test.utils';
+import type { HVChoice } from './hv-choice';
 import { HVOrganizeStatuses } from './hv-organize-statuses';
 import type { Item, StatusDefinition } from '../store/types';
 
@@ -218,10 +219,7 @@ describe('hv-organize-statuses: the tab', () => {
     const guard = q(sr, '[data-testid="status-guard"]');
     expect(guard?.textContent).toContain('1 item');
     expect(hass.__messages.some((m) => m.type === 'haventory/status/delete')).toBe(false);
-    const reassign = q(sr, '[data-testid="status-reassign"]') as HTMLSelectElement;
-    expect(
-      reassign.parentElement?.querySelector(':scope > .chevron > svg[data-icon="chevronDown"]'),
-    ).toBeTruthy();
+    expect(q(sr, '[testid="status-reassign"]')).toBeTruthy();
 
     (q(sr, '[data-testid="status-guard-confirm"]') as HTMLButtonElement).click();
     await settle(el);
@@ -244,7 +242,7 @@ describe('hv-organize-statuses: the tab', () => {
     expect(guard).toBeTruthy();
     expect(guard?.textContent).toContain('No item carries this status');
     // Nothing to reassign, so the select the in-use branch needs is absent...
-    expect(guard?.querySelector('[data-testid="status-reassign"]')).toBe(null);
+    expect(guard?.querySelector('[testid="status-reassign"]')).toBe(null);
     // ...and the action says what it does rather than promising a reassign.
     expect(q(sr, '[data-testid="status-guard-confirm"]')?.textContent?.trim()).toBe('Delete');
     // No modal branch anywhere in the component: both go through the disclosure.
@@ -487,7 +485,7 @@ describe('hv-organize-statuses: the tab', () => {
 
     const guard = q(sr, '[data-testid="status-guard"]');
     expect(guard?.classList.contains('status-guard')).toBe(true);
-    expect(guard?.querySelector('.guard-target select')).not.toBe(null);
+    expect(guard?.querySelector('.guard-target hv-choice')).not.toBe(null);
   });
 });
 
@@ -613,8 +611,8 @@ describe('hv-organize-statuses: in German', () => {
     (row?.querySelector('[data-testid="status-remove"]') as HTMLButtonElement).click();
     await settle(el);
 
-    const select = q(sr, '[data-testid="status-reassign"]') as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent?.trim())).toEqual(['OK', 'Reparatur nötig']);
+    const select = q(sr, '[testid="status-reassign"]') as HVChoice;
+    expect(choiceLabels(select)).toEqual(['OK', 'Reparatur nötig']);
   });
 
   // A rename is the household saying what it wants these called, and it holds

@@ -212,6 +212,11 @@ export class Ui {
   }
   click = (id, options) => this.at(id, options).first().click();
   fill = (id, value, options) => this.at(id, options).first().fill(String(value));
+  /** Open a field's list and pick from it, by `data: { value }` or `text`. */
+  async choose(id, option, options) {
+    await this.click(id, options);
+    await this.click(`${id}-option`, option);
+  }
   /** The text field inside a component with a test id. */
   field = (id) => this.at(id).locator("input").first();
   shown = (id, options) => this.at(id, options).first().isVisible();

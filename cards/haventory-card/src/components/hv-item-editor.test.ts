@@ -14,9 +14,12 @@ import {
   q,
   settle,
   stubClipboard,
+  choiceLabels,
+  choose,
 } from '../test.utils';
 import type { ClipboardStub } from '../test.utils';
 import { addDays } from '../ui/relative-time';
+import type { HVChoice } from './hv-choice';
 import type { HVItemEditor } from './hv-item-editor';
 import type { HVEditorAttachments } from './hv-editor-attachments';
 import type { HVEditorCategory } from './hv-editor-category';
@@ -68,7 +71,7 @@ const FIELD_CHILDREN = [
 
 /** A field by test id, in the editor's shadow root or one level down. */
 function field<T extends HTMLElement = HTMLElement>(el: HVItemEditor, testid: string): T | null {
-  const selector = `[data-testid="${testid}"]`;
+  const selector = `[data-testid="${testid}"], [testid="${testid}"]`;
   const own = q<T>(el, selector);
   if (own) return own;
   for (const tag of FIELD_CHILDREN) {
@@ -273,13 +276,12 @@ describe('hv-item-editor: saving', () => {
     const el = await mount(makeItem({ id: 'item-1', name: 'A', status: 'ok' }));
     const saves = onSave(el);
 
-    const select = q(el, '[data-testid="editor-status"]') as HTMLSelectElement;
-    expect([...select.options].map((o) => o.value)).toEqual(['ok', 'missing', 'needs_repair']);
-    expect([...select.options].map((o) => o.text)).toEqual(['OK', 'Missing', 'Needs repair']);
+    const select = q(el, '[testid="editor-status"]') as HVChoice;
+    expect(select.options.map((o) => o.value)).toEqual(['ok', 'missing', 'needs_repair']);
+    expect(choiceLabels(select)).toEqual(['OK', 'Missing', 'Needs repair']);
     expect(select.value).toBe('ok');
 
-    select.value = 'needs_repair';
-    select.dispatchEvent(new Event('change'));
+    await choose(select, 'needs_repair');
     await el.updateComplete;
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
 
@@ -291,10 +293,9 @@ describe('hv-item-editor: saving', () => {
     const saves = onSave(el);
 
     await type(el, 'editor-name', 'Ladder');
-    const select = q(el, '[data-testid="editor-status"]') as HTMLSelectElement;
+    const select = q(el, '[testid="editor-status"]') as HVChoice;
     expect(select.value).toBe('ok');
-    select.value = 'missing';
-    select.dispatchEvent(new Event('change'));
+    await choose(select, 'missing');
     await el.updateComplete;
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
 
@@ -595,19 +596,6 @@ describe('hv-item-editor: category picker', () => {
   });
 });
 
-describe('hv-item-editor: select chevron', () => {
-  /** The wrapper a select sits in, if it is the one that draws the chevron. */
-  const chevronOf = (select: Element) =>
-    select.closest('.hv-select')?.querySelector(':scope > .chevron > svg[data-icon="chevronDown"]');
-
-  it('draws its own chevron on the status and the custom field type', async () => {
-    const el = await mount(makeItem({ id: '1', name: 'A', custom_fields: { serial: '44210' } }));
-
-    expect(chevronOf(q(el, '[data-testid="editor-status"]') as Element)).toBeTruthy();
-    expect(chevronOf(q(el, '[data-testid="editor-cf-type"]') as Element)).toBeTruthy();
-  });
-});
-
 describe('hv-item-editor: typed custom fields', () => {
   it('lists the fields of an item with the right editor per type', async () => {
     const el = await mount(
@@ -616,7 +604,7 @@ describe('hv-item-editor: typed custom fields', () => {
     const rows = all(el, '[data-testid="editor-cf-row"]');
     expect(rows).toHaveLength(3);
 
-    const types = all(el, '[data-testid="editor-cf-type"]').map((s) => (s as HTMLSelectElement).value);
+    const types = all(el, '[testid="editor-cf-type"]').map((s) => (s as HVChoice).value);
     expect(types).toEqual(['string', 'number', 'boolean']);
     // The boolean row is a switch, not a text box.
     expect(rows[2]?.querySelector('[data-testid="editor-cf-value"]')?.getAttribute('role')).toBe('switch');
@@ -626,10 +614,12 @@ describe('hv-item-editor: typed custom fields', () => {
     const el = await mount(makeItem({ id: '1', name: 'A', custom_fields: { serial: '44210' } }));
     const row = q(el, '[data-testid="editor-cf-row"]') as HTMLElement;
 
-    // The type select sits in its chevron wrapper, which has no test id of its own.
-    expect(
-      [...row.children].map((c) => (c.querySelector('[data-testid]') ?? c).getAttribute('data-testid')),
-    ).toEqual(['editor-cf-key', 'editor-cf-type', 'editor-cf-value', 'editor-cf-remove']);
+    expect([...row.children].map((c) => c.getAttribute('data-testid') ?? c.getAttribute('testid'))).toEqual([
+      'editor-cf-key',
+      'editor-cf-type',
+      'editor-cf-value',
+      'editor-cf-remove',
+    ]);
   });
 
   // The editor keeps its actions in reach itself, since every host can scroll them below the fold.
