@@ -94,6 +94,29 @@ export class HVOrganizeStatuses extends LitElement {
         flex: 0 1 auto;
         min-width: 0;
       }
+      .status-main {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      /* A phone row has no width for the label and its count side by side. */
+      :host([mobile]) .status-main {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+      }
+      :host([mobile]) .status-main .count-link {
+        position: relative;
+        min-height: 24px;
+        padding-inline: 2px;
+      }
+      /* Takes taps in the row's padding too, without making the row taller. */
+      :host([mobile]) .status-main .count-link::after {
+        content: '';
+        position: absolute;
+        inset: 0 0 calc(-1 * var(--hv-organize-row-pad));
+      }
       .status-name {
         display: flex;
         align-items: center;
@@ -407,10 +430,12 @@ export class HVOrganizeStatuses extends LitElement {
                   ${icon('chevronDown', 18)}
                 </button>
               </span>
-              ${renderStatusChip(d.slug, defs, { testid: 'status-chip' })}
-              <button class="count-link" data-testid="status-count" @click=${() => this._showStatus(d.slug)}>
-                ${counted(count, 'item')}
-              </button>
+              <span class="status-main">
+                ${renderStatusChip(d.slug, defs, { testid: 'status-chip' })}
+                <button class="count-link" data-testid="status-count" @click=${() => this._showStatus(d.slug)}>
+                  ${counted(count, 'item')}
+                </button>
+              </span>
               <span class="row-actions">
                 ${
                   isDefault

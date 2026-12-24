@@ -156,6 +156,17 @@ describe('hv-organize-statuses: the tab', () => {
     expect(css).not.toMatch(/\.move \{[^}]*column/);
   });
 
+  // Side by side, a German count leaves "Reparatur nötig" half its width.
+  it('puts the count under the label on a phone', async () => {
+    const { sr } = await mount();
+
+    const count = q(sr, '[data-testid="status-count"]');
+    expect(count?.parentElement).toBe(q(sr, '[data-testid="status-chip"]')?.parentElement);
+    expect(count?.parentElement?.className).toBe('status-main');
+    const css = HVOrganizeStatuses.styles.map((s) => s.cssText).join(' ');
+    expect(css).toMatch(/:host\(\[mobile\]\) \.status-main \{[^}]*flex-direction: column/);
+  });
+
   it('cannot move the first row up or the last row down', async () => {
     const { sr } = await mount();
 
