@@ -24,7 +24,7 @@ Documentation = "https://github.com/chrreiter/HAventory/tree/main/docs"
 # real Home Assistant they need. This group is the lint, type-check and hook
 # tooling, and the aiohttp the dev scripts talk to a running instance with.
 dev = [
-  "ruff==0.16.10",
+  "ruff==0.17.8",
   "mypy",
   "pre-commit",
   "aiohttp>=3.14.3",

@@ -1,14 +1,5 @@
 version: 2
 
-multi-ecosystem-groups:
-  # The ruff pin in the `dev` group and the pre-commit hook rev are two copies
-  # that tests/test_toolchain_pins.py holds equal, so the `uv` and `pre-commit`
-  # updaters must move them in one pull request. Majors arrive individually.
-  python-dev:
-    schedule:
-      interval: "monthly"
-    update-types: ["minor", "patch"]
-
 updates:
   # GitHub Actions: one PR for all bumps.
   - package-ecosystem: "github-actions"
@@ -47,10 +38,14 @@ updates:
   # Python dev toolchain via uv (pyproject.toml + uv.lock).
   - package-ecosystem: "uv"
     directory: "/"
-    multi-ecosystem-group: "python-dev"
-    patterns: ["*"]
+    schedule:
+      interval: "monthly"
     cooldown:
       default-days: 3
+    groups:
+      python-dev:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     ignore:
       # `requirements-integration.txt` pins HA to the minimum `hacs.json` declares,
       # and the frontend to that release's own manifest, so the two move by hand and
@@ -71,10 +66,13 @@ updates:
   # the only copy of that version, since CI runs the hook.
   - package-ecosystem: "pre-commit"
     directory: "/"
-    multi-ecosystem-group: "python-dev"
-    patterns: ["*"]
+    schedule:
+      interval: "monthly"
     cooldown:
       default-days: 3
+    groups:
+      hooks:
+        patterns: ["*"]
 
   # Integration test harness (pip): `requirements-integration.txt` at the root.
   - package-ecosystem: "pip"

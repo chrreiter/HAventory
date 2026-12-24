@@ -1,24 +1,34 @@
 repos:
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.10
+  # From the locked dev environment, so the pin in pyproject.toml is ruff's only one.
+  - repo: local
     hooks:
       - id: ruff-check
-        args: ["--fix"]
+        name: ruff check
+        entry: uv run ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
       - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12
     hooks:
       - id: actionlint
   - repo: https://github.com/codespell-project/codespell
-    rev: v2.3.0
+    rev: v2.4.3
     hooks:
       - id: codespell
         args:
           # "batery" and "categorie" are typos the tests feed in on purpose.
           # "afterall" is vitest's `afterAll`; "socio-economic" is the Contributor
           # Covenant's spelling, quoted verbatim; "statics" is a card class's
-          # `static` members; "crate" is one of the mark's three boxes.
-          - --ignore-words-list=hass,batery,afterall,socio-economic,statics,crate,categorie
+          # `static` members; "crate" is one of the mark's three boxes; "addIn" is a test's
+          # helper.
+          - --ignore-words-list=hass,batery,afterall,socio-economic,statics,crate,categorie,addin
         exclude: |
           (?x)^(
             custom_components/haventory/www/|
@@ -54,7 +64,7 @@ repos:
         pass_filenames: false
         files: ^cards/haventory-card/
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.6.0
+    rev: v6.0.0
     hooks:
       - id: check-yaml
         # `dev/ha_config_for_dev.yaml` uses Home Assistant's `!include` tag, which a generic loader rejects.

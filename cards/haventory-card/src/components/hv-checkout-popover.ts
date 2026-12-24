@@ -14,7 +14,7 @@ import { checkoutLine } from '../ui/row-chrome';
 import { checkoutsOf, isPending, quantityLeft } from '../store/item-functions';
 import type { Item } from '../store/types';
 
-/** Offset the popover pre-selects when it opens. */
+/** Offset the popover preselects when it opens. */
 const DEFAULT_OFFSET = 7;
 
 /**

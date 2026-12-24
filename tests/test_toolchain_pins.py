@@ -1,4 +1,4 @@
-"""The Python floor, the Node floor and the ruff pin agree everywhere.
+"""The Python floor and the Node floor agree everywhere, and the ruff pin has no copy.
 
 Each is declared once (``requires-python``, ``engines.node``, the ``ruff==`` dev pin). Registered
 copies are checked by count and value, then every committed file is swept for unregistered copies.
@@ -23,7 +23,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 CARD_PACKAGE_JSON = REPO_ROOT / "cards" / "haventory-card" / "package.json"
-PRE_COMMIT_CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
 CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 
@@ -290,28 +289,7 @@ def test_prose_node_versions_agree_with_engines() -> None:
                 )
 
 
-# --- Tool pins written twice ---
-# ruff is pinned exactly because formatter output changes between releases; the pre-commit rev is a
-# second copy, bumped together by dependabot.
-
-
-def dev_dependency_pin(name: str) -> str:
-    """The version the ``dev`` dependency group pins a tool to."""
-    group = read_toml(PYPROJECT)["dependency-groups"]["dev"]
-    return next(entry for entry in group if entry.startswith(f"{name}==")).removeprefix(f"{name}==")
-
-
-def pre_commit_rev(repo_url: str) -> str:
-    """The revision ``.pre-commit-config.yaml`` checks a hook repository out at."""
-    config = yaml.safe_load(PRE_COMMIT_CONFIG.read_text(encoding="utf-8"))
-    rev = next(repo["rev"] for repo in config["repos"] if repo["repo"] == repo_url)
-    return str(rev).removeprefix("v")
-
-
-def test_pre_commit_runs_the_pinned_ruff() -> None:
-    """A pre-commit hook on another ruff reformats what CI then rejects."""
-    hook = pre_commit_rev("https://github.com/astral-sh/ruff-pre-commit")
-    assert hook == dev_dependency_pin("ruff")
+# --- The ruff pin ---
 
 
 def test_the_documented_commands_name_no_ruff_version() -> None:

@@ -10,7 +10,6 @@
 #   --container NAME         (required) target docker container name
 #   --examples-config        deploy examples/configuration.yaml (default: dev config)
 #   --no-clean               don't purge __pycache__ before copying
-#   --no-start-ha            don't start HA inside the container (supervisor-managed)
 #   --no-init-entry          don't initialise the HAventory config entry via WS
 #   --tail-logs              tail recent HA logs filtered by 'haventory'
 #   --sleep N                seconds to wait after restart (default: 8)
@@ -19,7 +18,6 @@ source "$(dirname "$0")/common.sh"
 CONTAINER=""
 USE_DEV_CONFIG=1
 CLEAN=1
-START_HA=1
 INIT_ENTRY=1
 TAIL_LOGS=0
 SLEEP_AFTER=8
@@ -29,7 +27,6 @@ while [ $# -gt 0 ]; do
     --container) CONTAINER="$2"; shift 2 ;;
     --examples-config) USE_DEV_CONFIG=0; shift ;;
     --no-clean) CLEAN=0; shift ;;
-    --no-start-ha) START_HA=0; shift ;;
     --no-init-entry) INIT_ENTRY=0; shift ;;
     --tail-logs) TAIL_LOGS=1; shift ;;
     --sleep) SLEEP_AFTER="$2"; shift 2 ;;
@@ -48,10 +45,7 @@ if ! docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER"; then
   exit 1
 fi
 
-remote_cfg="$(docker exec "$CONTAINER" sh -lc \
-  'if [ -d /config ]; then echo /config; elif [ -d /workspaces/home-assistant_core/config ]; then echo /workspaces/home-assistant_core/config; else echo /config; fi' \
-  2>/dev/null | tr -d '\r')"
-remote_cfg="${remote_cfg:-/config}"
+remote_cfg=/config
 target_root="$remote_cfg/custom_components"
 
 info "Ensuring $target_root exists..."
@@ -91,17 +85,7 @@ info "Restarting container '$CONTAINER'..."
 docker restart "$CONTAINER" >/dev/null
 ok 'Restarted'
 
-if [ "$START_HA" -eq 1 ]; then
-  has_dev_py="$(docker exec "$CONTAINER" sh -lc '[ -x /home/vscode/.local/ha-venv/bin/python ] && echo yes || echo no' 2>/dev/null | tr -d '\r')"
-  if [ "$has_dev_py" = "yes" ]; then
-    info 'Starting Home Assistant inside container (dev venv)...'
-    docker exec "$CONTAINER" sh -lc \
-      '. /home/vscode/.local/ha-venv/bin/activate && cd /workspaces/home-assistant_core && nohup python -m homeassistant --config config >config/ha.out 2>&1 &' >/dev/null
-  else
-    info 'Skipping manual HA start (managed by container supervisor).'
-  fi
-  [ "$SLEEP_AFTER" -gt 0 ] && sleep "$SLEEP_AFTER"
-fi
+[ "$SLEEP_AFTER" -gt 0 ] && sleep "$SLEEP_AFTER"
 
 if [ "$INIT_ENTRY" -eq 1 ]; then
   if [ -z "${HA_TOKEN:-}" ] || [ -z "${HA_BASE_URL:-}" ]; then

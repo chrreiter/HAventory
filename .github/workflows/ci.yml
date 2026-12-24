@@ -56,6 +56,11 @@ jobs:
       - name: Format (ruff format --check)
         # Backstop for authors without the pre-commit hooks installed.
         run: uv run ruff format --check .
+      - name: Hooks (spelling, YAML, whitespace)
+        # Those skipped have a step of their own, here or in another job.
+        run: uv run pre-commit run --all-files --color always
+        env:
+          SKIP: ruff-check,ruff-format,actionlint,card-prettier,card-eslint,card-typecheck
       - name: Types (mypy against the real Home Assistant)
         # `python_executable` in pyproject.toml resolves mypy's imports from
         # .venv-integration, the Home Assistant release pinned above.
