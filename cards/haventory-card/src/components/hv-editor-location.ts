@@ -17,6 +17,7 @@ import type { ContainerPick } from '../ui/item-form';
 import type { AreaItemCount, AreaRef, CreateLocation, Item, Location, LocationTreeNode } from '../store/types';
 import './hv-item-search';
 import type { ItemSearch } from './hv-item-search';
+import type { HVLocationTree } from './hv-location-tree';
 
 /** The location tree's holder, named so `aria-controls` can point at it while closed. */
 const LOCATION_TREE_ID = 'editor-location-tree-holder';
@@ -83,6 +84,7 @@ export class HVEditorLocation extends LitElement {
   private readonly _emit = emitter<'hv-editor-location'>(this);
 
   @query(`button[aria-controls="${LOCATION_TREE_ID}"]`) private _trigger!: HTMLElement | null;
+  @query('hv-location-tree') private _tree!: HVLocationTree | null;
 
   /** Whether the tree is showing, for the editor deciding what Escape takes back. */
   get open(): boolean {
@@ -136,7 +138,7 @@ export class HVEditorLocation extends LitElement {
     return tree;
   }
 
-  /** Make a location from the picker and file the item in it in one move. */
+  /** Make a location from the picker and file the item in it. The tree stays open for a location inside it. */
   private async _createLocation(name: string, parentId: string | null, areaId: string | null) {
     const create = this.createLocation;
     if (!create) return;
@@ -149,7 +151,7 @@ export class HVEditorLocation extends LitElement {
     if (!created) return;
     this._createdLocations = [...this._createdLocations, created];
     this._emit('change', { locationId: created.id, areaId: null, container: null });
-    this._location.close();
+    this._tree?.focusRow(created.id);
   }
 
   /** An item cannot go inside itself, or inside anything it holds. */

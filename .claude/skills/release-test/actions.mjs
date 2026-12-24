@@ -153,15 +153,20 @@ check("file an item: area, new location, inside a box, nowhere", ["page", "colum
     await add.click();
     await ui.fill("tree-create-name", `${N} drawer`);
     await ui.click("tree-create-submit");
-    await ui.gone("editor-location-tree");
-  }, (item) => item.location_path.display_path.endsWith(`${N} drawer`));
+    // The list stays open at the new row, whose + shows without looking for it.
+    const made = ui.at("tree-row", { text: `${N} drawer`, within: tree() });
+    await ui.click("tree-add", { within: made });
+    await ui.fill("tree-create-name", `${N} tray`);
+    await ui.click("tree-create-submit");
+    await ui.see("tree-row", { text: `${N} tray`, within: tree() });
+  }, ({ location_path: { display_path } }) => display_path.includes(`${N} drawer`) && display_path.endsWith(`${N} tray`));
   await place(async () => {
     const add = ui.at("tree-area-add", { within: tree() }).first();
     if (!ui.touch) await ui.at("tree-area-head", { within: tree() }).first().hover();
     await add.click();
     await ui.fill("tree-create-name", `${N} rack`);
     await ui.page.keyboard.press("Enter");
-    await ui.gone("editor-location-tree");
+    await ui.see("tree-row", { text: `${N} rack`, within: tree() });
   }, (item) => item.location_path.display_path === `${N} rack`);
   await place(async () => {
     await ui.click("tree-create");
@@ -173,8 +178,10 @@ check("file an item: area, new location, inside a box, nowhere", ["page", "colum
     await ui.click("item-search-result", { text: `${N} box` });
   }, (item) => item.container_id === box.id);
   await place(() => ui.click("tree-all", { within: tree() }), (item) => !item.location_id && !item.area_id && !item.container_id);
-  for (const location of await locations()) {
-    if (location.name.startsWith(N)) await api.send("haventory/location/delete", { location_id: location.id });
+  const made = (await locations()).filter((location) => location.name.startsWith(N));
+  // The inner one first: a location that holds another is not deleted.
+  for (const location of made.sort((a, b) => b.path.id_path.length - a.path.id_path.length)) {
+    await api.send("haventory/location/delete", { location_id: location.id });
   }
 });
 
@@ -887,7 +894,8 @@ check("deleting every loaded row brings the next ones", ["page", "phone"], async
 });
 
 // --- Organize ----------------------------------------------------------------------
-check("organize locations", ["page", "phone"], async (ui, N) => {
+// In turn: a location another check adds moves the rows under the pointer.
+check("organize locations", ["page", "phone"], (ui, N) => inTurn(async () => {
   const named = async (name) => (await locations()).find((location) => location.name === name);
   const row = (name) => ui.at("tree-row", { text: name, within: ui.at("organize-tree").first() }).first();
   /** What a wide row's hover buttons do is in an action sheet on a phone. */
@@ -895,7 +903,7 @@ check("organize locations", ["page", "phone"], async (ui, N) => {
     const button = (id) => row(name).locator(`[data-testid="${id}"]`).first();
     if (!ui.touch) {
       await row(name).hover();
-      return button({ edit: "tree-edit", merge: "tree-merge", delete: "tree-delete" }[action]).click();
+      return button({ new: "tree-new-inside", edit: "tree-edit", merge: "tree-merge", delete: "tree-delete" }[action]).click();
     }
     await button("tree-more").click();
     return ui.click(`location-sheet-${action}`);
@@ -909,6 +917,13 @@ check("organize locations", ["page", "phone"], async (ui, N) => {
   await ui.click("location-save");
   await until(() => named(`${N} cellar`), "not made");
   await ui.gone("location-save");
+  await act(`${N} cellar`, "new");
+  await ui.fill("location-name", `${N} crate`);
+  await ui.click("location-save");
+  const crate = await until(() => named(`${N} crate`), "nothing made inside the row");
+  must(crate.parent_id === (await named(`${N} cellar`)).id, "not inside the row it was asked for");
+  // In view without opening the row it is under.
+  await row(`${N} crate`).waitFor();
   await ui.click("organize-new-location");
   await ui.fill("location-name", `${N} shelf`);
   await ui.click("location-parent");
@@ -966,7 +981,7 @@ check("organize locations", ["page", "phone"], async (ui, N) => {
   await ui.menu("organize");
   await ui.click("tree-count", { within: ui.at("organize-tree").first() });
   await ui.see("filter-chip");
-});
+}));
 
 check("organize categories and tags", ["page", "phone"], (ui, N) => inTurn(async () => {
   const seed = (extra) => api.create(`${N} item${extra}`, { category: `${N} one`, tags: [`${N.toLowerCase()}one`] });

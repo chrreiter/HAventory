@@ -37,7 +37,8 @@ import { SliceWatch } from '../ui/slice-watch';
 import type { RewriteState } from '../ui/organize-tab';
 import { makeBulkOp } from '../store/store';
 import type { Store } from '../store/store';
-import type { AreaRef, Item, LocationTreeNode, StoreState } from '../store/types';
+import type { AreaRef, Item, Location, LocationTreeNode, StoreState } from '../store/types';
+import type { HVLocationTree } from './hv-location-tree';
 
 /** Picker holders, named so `aria-controls` can point at them while closed. */
 const LOC_PARENT_TREE_ID = 'location-parent-tree-holder';
@@ -102,6 +103,8 @@ export class HVOrganizeLocations extends LitElement {
   @state() private _filter = '';
   /** Location being edited, `'new'` for the create row, or null. */
   @state() private _editingLocation: string | 'new' | null = null;
+  /** The row whose + opened the create form, which then stands under it; null for the toolbar's. */
+  @state() private _newUnder: string | null = null;
   @state() private _locName = '';
   @state() private _locArea: string | null = null;
   /** The area the location ends up in if the area field is left alone. */
@@ -119,6 +122,7 @@ export class HVOrganizeLocations extends LitElement {
   @state() private _rewrite: RewriteState | null = null;
 
   @query('#org-loc-area') private _areaSelect?: HTMLSelectElement | null;
+  @query('[data-testid="organize-tree"]') private _tree!: HVLocationTree | null;
 
   private get st(): StoreState | null {
     return this._view.state;
@@ -142,16 +146,17 @@ export class HVOrganizeLocations extends LitElement {
     return null;
   }
 
-  private _startLocationEdit(id: string | 'new') {
+  private _startLocationEdit(id: string | 'new', newUnder: string | null = null) {
     const node = id === 'new' ? null : this._findNode(this.st?.locationTreeCache ?? [], id);
     this._mergingLocation = null;
     this._sheetLocation = null;
     this._editingLocation = id;
+    this._newUnder = newUnder;
     this._locName = node?.name ?? '';
     this._locArea = node?.area_id ?? null;
     this._locAreaUntouched = this._locArea;
     this._locAreaPicked = false;
-    this._locParent = node?.parent_id ?? null;
+    this._locParent = node?.parent_id ?? newUnder;
     this._parentPicker.close();
     this._locError = null;
     this._guard = null;
@@ -179,9 +184,10 @@ export class HVOrganizeLocations extends LitElement {
       return;
     }
     this._locError = null;
+    let created: Location | undefined;
     try {
       if (this._editingLocation === 'new') {
-        await this.store?.reference.createLocation(name, this._locParent, this._locArea);
+        created = await this.store?.reference.createLocation(name, this._locParent, this._locArea);
       } else if (this._editingLocation) {
         const node = this._findNode(this.st?.locationTreeCache ?? [], this._editingLocation);
         await this.store?.reference.updateLocation(this._editingLocation, {
@@ -198,6 +204,10 @@ export class HVOrganizeLocations extends LitElement {
     } catch (err) {
       this._locError = errorText(err, 'hv.organize.locationSaveFailed');
     }
+    if (!created) return;
+    // The form holds the focus until it is gone.
+    await this.updateComplete;
+    this._tree?.focusRow(created.id);
   }
 
   private async _deleteLocation(node: LocationTreeNode) {
@@ -385,7 +395,7 @@ export class HVOrganizeLocations extends LitElement {
     );
 
     return keyed(
-      nodeId,
+      nodeId === 'new' ? `new-under-${this._newUnder}` : nodeId,
       html`<div
         class="expander"
         data-testid="location-editor"
@@ -521,6 +531,13 @@ export class HVOrganizeLocations extends LitElement {
     );
   }
 
+  /** The form for a row: the location's own, or one for a new location inside it. */
+  private _renderEditorUnderRow() {
+    const id = this._editingLocation;
+    const row = id === 'new' ? this._newUnder : id;
+    return id && row ? this._underRow(row, this._renderLocationEditor(id)) : null;
+  }
+
   private _renderLocationSheet(node: LocationTreeNode) {
     const count = node.subtree_item_count ?? 0;
     return renderActionSheet(
@@ -538,6 +555,12 @@ export class HVOrganizeLocations extends LitElement {
           glyph: 'plus',
           label: t('hv.organize.addItemHere'),
           onPick: () => this._addItemAt(node.id),
+        },
+        {
+          testid: 'location-sheet-new',
+          glyph: 'mapMarker',
+          label: t('hv.tree.newLocationIn', { name: node.name }),
+          onPick: () => this._startLocationEdit('new', node.id),
         },
         {
           testid: 'location-sheet-edit',
@@ -670,7 +693,7 @@ export class HVOrganizeLocations extends LitElement {
         onNew: () => this._startLocationEdit('new'),
       })}
       <div class="body">
-        ${this._editingLocation === 'new' ? this._renderLocationEditor('new') : null}
+        ${this._editingLocation === 'new' && !this._newUnder ? this._renderLocationEditor('new') : null}
         ${
           this._rewrite
             ? renderRewrite(this._rewrite, () => {
@@ -688,6 +711,8 @@ export class HVOrganizeLocations extends LitElement {
           .areas=${this.st?.areasCache ?? AREAS_NOT_LOADED}
           .filterText=${this._filter}
           @select=${(e: HvEvent<'hv-location-tree', 'select'>) => this._showLocation(e.detail.locationId)}
+          @add-location=${(e: HvEvent<'hv-location-tree', 'add-location'>) =>
+            this._startLocationEdit('new', e.detail.locationId)}
           @edit-location=${(e: HvEvent<'hv-location-tree', 'edit-location'>) =>
             this._startLocationEdit(e.detail.locationId)}
           @merge-location=${(e: HvEvent<'hv-location-tree', 'merge-location'>) =>
@@ -704,11 +729,7 @@ export class HVOrganizeLocations extends LitElement {
         >
           ${sheeted ? this._underRow(sheeted.id, this._renderLocationSheet(sheeted)) : null}
           ${merging ? this._underRow(merging.id, this._renderLocationMerge(merging)) : null}
-          ${
-            this._editingLocation && this._editingLocation !== 'new'
-              ? this._underRow(this._editingLocation, this._renderLocationEditor(this._editingLocation))
-              : null
-          }
+          ${this._renderEditorUnderRow()}
           ${
             this._guard
               ? this._underRow(

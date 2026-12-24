@@ -243,6 +243,7 @@ export interface HvEventMap {
     'select-area': { areaId: string };
     'select-orphans': None;
     'more-location': LocationRowDetail;
+    'add-location': LocationRowDetail;
     'edit-location': LocationRowDetail;
     'merge-location': LocationRowDetail;
     'delete-location': LocationRowDetail;

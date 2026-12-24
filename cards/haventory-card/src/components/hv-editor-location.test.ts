@@ -33,17 +33,17 @@ async function mount(props: Partial<HVEditorLocation> = {}) {
 const trigger = (el: HVEditorLocation) => q(el, '[data-testid="editor-location"]') as HTMLButtonElement;
 const treeEl = (el: HVEditorLocation) => el.shadowRoot?.querySelector('hv-location-tree') as HTMLElement;
 
-/** Type a name into the empty picker's create row and submit it. */
-async function submitCreate(el: HVEditorLocation, name: string) {
+/** Open a create field in the open picker, the one at its foot unless told, and submit a name in it. */
+async function submitCreate(el: HVEditorLocation, name: string, opener = '[data-testid="tree-create"]') {
   const opened = treeEl(el) as HTMLElement & { updateComplete: Promise<unknown> };
-  (opened.shadowRoot?.querySelector('[data-testid="tree-create"]') as HTMLButtonElement).click();
+  (opened.shadowRoot?.querySelector(opener) as HTMLButtonElement).click();
   await opened.updateComplete;
   const input = opened.shadowRoot?.querySelector('[data-testid="tree-create-name"]') as HTMLInputElement;
   input.value = name;
   input.dispatchEvent(new Event('input'));
   await opened.updateComplete;
   (opened.shadowRoot?.querySelector('[data-testid="tree-create-submit"]') as HTMLButtonElement).click();
-  for (let i = 0; i < 4; i += 1) await el.updateComplete;
+  for (let i = 0; i < 6; i += 1) await el.updateComplete;
 }
 
 describe('hv-editor-location: placing an item in an area', () => {
@@ -311,45 +311,64 @@ describe('hv-editor-location: creating a location inside another', () => {
     },
   };
 
-  it('creates it where the picker put it, files the item in it and lists it under its parent', async () => {
+  const box: Location = {
+    id: 'loc-box',
+    name: 'Box',
+    parent_id: 'loc-shelf',
+    area_id: null,
+    path: {
+      id_path: ['garage', 'loc-shelf', 'loc-box'],
+      name_path: ['Garage', 'Shelf', 'Box'],
+      display_path: 'Garage › Shelf › Box',
+      sort_key: 'garage/shelf/box',
+    },
+  };
+
+  const addIn = (id: string) => `[data-testid="tree-add"][data-target="loc:${id}"]`;
+
+  it('files the item in what it creates and leaves the list open there for the next level', async () => {
     const calls: [string, string | null, string | null][] = [];
     const { el, changes } = await mount({
       createLocation: async (name, parentId, areaId) => {
         calls.push([name, parentId, areaId]);
-        return shelf;
+        return name === 'Shelf' ? shelf : box;
       },
     });
     trigger(el).click();
     await el.updateComplete;
-    const opened = treeEl(el) as HTMLElement & { updateComplete: Promise<unknown> };
-    await opened.updateComplete;
-    (
-      opened.shadowRoot?.querySelector(
-        '[data-testid="tree-add"][data-target="loc:garage"]',
-      ) as HTMLButtonElement
-    ).click();
-    await opened.updateComplete;
-    const input = opened.shadowRoot?.querySelector('[data-testid="tree-create-name"]') as HTMLInputElement;
-    input.value = 'Shelf';
-    input.dispatchEvent(new Event('input'));
-    await opened.updateComplete;
-    (opened.shadowRoot?.querySelector('[data-testid="tree-create-submit"]') as HTMLButtonElement).click();
-    for (let i = 0; i < 4; i += 1) await el.updateComplete;
+    await submitCreate(el, 'Shelf', addIn('garage'));
 
-    expect(calls).toEqual([['Shelf', 'garage', null]]);
-    expect(changes).toEqual([{ locationId: 'loc-shelf', areaId: null, container: null }]);
-    expect(trigger(el).querySelector('.value')?.textContent).toBe('Garage › Shelf');
+    // The host's tree has not caught up; the shelf is still a child of the garage, not a second root.
+    const row = treeEl(el).shadowRoot?.querySelector('[data-testid="tree-row"][data-id="loc-shelf"]');
+    expect(row?.getAttribute('aria-level')).toBe('2');
+    expect(row?.getAttribute('aria-selected')).toBe('true');
+    expect(treeEl(el).shadowRoot?.activeElement).toBe(row);
 
-    // The host tree has not caught up; reopened, the shelf is a child of the
-    // garage rather than a second root.
+    await submitCreate(el, 'Box', addIn('loc-shelf'));
+
+    expect(calls).toEqual([
+      ['Shelf', 'garage', null],
+      ['Box', 'loc-shelf', null],
+    ]);
+    expect(changes.map((c) => c.locationId)).toEqual(['loc-shelf', 'loc-box']);
+    expect(trigger(el).querySelector('.value')?.textContent).toBe('Garage › Shelf › Box');
+  });
+
+  it('leaves the focus alone when the user went on while the location was being made', async () => {
+    let answer: (l: Location) => void = () => {};
+    const { el } = await mount({ createLocation: () => new Promise((resolve) => (answer = resolve)) });
     trigger(el).click();
     await el.updateComplete;
-    const reopened = treeEl(el) as HTMLElement & { updateComplete: Promise<unknown> };
-    await reopened.updateComplete;
-    (reopened.shadowRoot?.querySelector('[data-testid="tree-twisty"]') as HTMLButtonElement).click();
-    await reopened.updateComplete;
-    const row = reopened.shadowRoot?.querySelector('[data-testid="tree-row"][data-id="loc-shelf"]');
-    expect(row?.getAttribute('aria-level')).toBe('2');
+    await submitCreate(el, 'Shelf', addIn('garage'));
+    const elsewhere = document.body.appendChild(document.createElement('input'));
+    elsewhere.focus();
+
+    answer(shelf);
+    for (let i = 0; i < 6; i += 1) await el.updateComplete;
+
+    expect(treeEl(el).shadowRoot?.querySelector('[data-id="loc-shelf"]')).toBeTruthy();
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
   });
 });
 
@@ -399,9 +418,9 @@ describe('hv-editor-location: creating the first location from the picker', () =
     expect(names).toEqual(['Shed']);
     expect(leaked, "the tree's create request stops here").toEqual([]);
     expect(changes).toEqual([{ locationId: 'loc-new', areaId: null, container: null }]);
-    // Picked, and the picker closed behind it — the same shape as picking an
-    // existing location.
-    expect(treeEl(el)).toBeNull();
+    // Left as it was, the empty state would offer to create the same name a second time.
+    expect(treeEl(el).shadowRoot?.querySelector('[data-testid="tree-empty"]')).toBe(null);
+    expect(treeEl(el).shadowRoot?.querySelector('[aria-selected="true"]')?.textContent).toContain('Shed');
   });
 
   // `hv-list` re-runs the template only on its own property changes, so a created location must reach the field
@@ -415,17 +434,6 @@ describe('hv-editor-location: creating the first location from the picker', () =
     expect(trigger(el).textContent).toContain('Shed');
   });
 
-  it('lists what it created when the picker is reopened', async () => {
-    const { el } = await mount({ ...empty, createLocation: async () => created });
-    await openTree(el);
-    await submitCreate(el, 'Shed');
-    const reopened = await openTree(el);
-
-    // Still the empty state would offer to create the same name a second time.
-    expect(reopened.shadowRoot?.querySelector('[data-testid="tree-empty"]')).toBe(null);
-    expect(reopened.shadowRoot?.textContent).toContain('Shed');
-  });
-
   it('does not double the row once the host list carries it too', async () => {
     const { el } = await mount({ ...empty, createLocation: async () => created });
     await openTree(el);
@@ -434,9 +442,8 @@ describe('hv-editor-location: creating the first location from the picker', () =
     el.locations = [created];
     el.locationTree = [{ ...created, direct_item_count: 0, subtree_item_count: 0, children: [] }];
     await el.updateComplete;
-    const reopened = await openTree(el);
 
-    const rows = [...(reopened.shadowRoot?.querySelectorAll('[data-testid="tree-row"]') ?? [])];
+    const rows = [...(treeEl(el).shadowRoot?.querySelectorAll('[data-testid="tree-row"]') ?? [])];
     expect(rows.filter((r) => r.textContent?.includes('Shed'))).toHaveLength(1);
   });
 
