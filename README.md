@@ -116,10 +116,11 @@ removing: [`docs/installing.md`](docs/installing.md).
 ## First steps
 
 1. **Open HAventory from the sidebar.** Setup adds the entry unless you turned it off.
-2. **Build a few locations.** In the location tree, choose **New location…**. To tie a tree
-   to a Home Assistant area, open ⋮ → **Organize…** → Locations and pick the area. A
-   location missing while you add an item can be made from the item's **Location** field:
-   the **+** beside an area or a location creates one inside it and files the item there.
+2. **Build a few locations.** In the location tree, choose **New location…**. ⋮ →
+   **Organize…** → Locations makes one inside another, from the row's **+** or, on a phone,
+   its ⋮, and ties a tree to a Home Assistant area. A location missing while you add an item
+   can be made from the item's **Location** field: the **+** beside an area or a location
+   creates one inside it and files the item there, and the list stays open for the next level.
    An item does not need a location: pick an area in the same field, or **Place item here**
    under **New location…** for an area nothing is in yet, and the item stands directly in that
    area. It is in a location or in an area, never both, and **No location** lists only the
@@ -134,7 +135,10 @@ removing: [`docs/installing.md`](docs/installing.md).
 
 6. **Get told when something needs you** (optional). The
    [notifications blueprint](docs/automations.md#notifications-without-yaml) sends low-stock
-   messages and a daily summary of what is overdue or due, with nothing to write.
+   messages and a daily summary of what is overdue or due, with nothing to write. It does not
+   come with the installation, so import it once and create an automation from it:
+
+   [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrreiter%2FHAventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhaventory%2Fnotifications.yaml)
 
 For automations of your own, [`docs/automations.md`](docs/automations.md) has every sensor,
 event and action, with copy-paste examples.

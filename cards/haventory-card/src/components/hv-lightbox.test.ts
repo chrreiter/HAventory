@@ -231,6 +231,13 @@ describe('hv-lightbox: chrome over any photo', () => {
     expect(1.05 / (backing + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('keeps Close and the counter out from under the system bars', () => {
+    expect(lightboxCss()).toMatch(/\.lightbox \.close \{[^}]*top: calc\(8px \+ var\(--hv-safe-top\)\)/);
+    expect(lightboxCss()).toMatch(
+      /\.lightbox \.counter \{[^}]*bottom: calc\(12px \+ var\(--hv-safe-bottom\)\)/,
+    );
+  });
+
   it('backs every control with that one scrim', () => {
     const css = lightboxCss();
     for (const selector of ['\\.lightbox \\.close', '\\.lightbox \\.nav', '\\.lightbox \\.counter']) {

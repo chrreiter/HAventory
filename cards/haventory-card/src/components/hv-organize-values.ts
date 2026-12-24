@@ -44,7 +44,7 @@ const VALUE_FILTER_FROM = 6;
 /**
  * The Categories or Tags tab, per `kind`. Neither has rename or merge endpoints, so rename, merge and remove
  * are batch rewrites with progress; a new value is a draft until an item carries it. Talks to the store; sends
- * `browse` when a count is picked.
+ * `browse` when a count is picked and `add-item` for a draft's first item.
  */
 @customElement('hv-organize-values')
 export class HVOrganizeValues extends LitElement {
@@ -57,6 +57,15 @@ export class HVOrganizeValues extends LitElement {
     browseRow,
     pickerChrome,
     css`
+      /* On a phone the link goes under the note. */
+      .draft {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 10px;
+      }
       .draft-note {
         font: 400 var(--hv-font-meta) var(--hv-font);
         color: var(--hv-text-tertiary);
@@ -501,8 +510,19 @@ export class HVOrganizeValues extends LitElement {
                   ${this._valueChip(v.value)}
                   ${
                     this._isDraft(v.value)
-                      ? html`<span class="draft-note" data-testid="value-draft">
-                        ${t('hv.organize.draftBadge')}
+                      ? html`<span class="draft">
+                        <span class="draft-note" data-testid="value-draft">${t('hv.organize.draftBadge')}</span>
+                        <button
+                          class="count-link"
+                          data-testid="value-add-item"
+                          @click=${() =>
+                            this._emit(
+                              'add-item',
+                              this.kind === 'tag' ? { tags: [v.value] } : { category: v.value },
+                            )}
+                        >
+                          ${t('hv.organize.addFirstItem')}
+                        </button>
                       </span>`
                       : html`<button
                         class="count-link"

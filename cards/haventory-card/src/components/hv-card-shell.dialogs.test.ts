@@ -67,7 +67,9 @@ describe('hv-card-shell: full view', () => {
 
     // Organize narrows the list before it asks; the view files the new item by that.
     store.setFilters({ locationIds: ['garage'] });
-    organize.dispatchEvent(new CustomEvent('add-item', { bubbles: true, composed: true }));
+    organize.dispatchEvent(
+      new CustomEvent('add-item', { detail: { category: 'Camping' }, bubbles: true, composed: true }),
+    );
     await settle(el);
     await settle(el);
 
@@ -77,6 +79,7 @@ describe('hv-card-shell: full view', () => {
       value: string | null;
     };
     expect(field.value).toBe('garage');
+    expect(editor.shadowRoot?.querySelector('hv-editor-category')?.value).toBe('Camping');
   });
 
   // The expanded sidebar's Categories and Tags headings each ask for their own

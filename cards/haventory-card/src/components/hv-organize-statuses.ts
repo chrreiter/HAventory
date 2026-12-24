@@ -58,42 +58,32 @@ export class HVOrganizeStatuses extends LitElement {
     chip,
     organizeTab,
     css`
+      /* Two lines to a phone row, so it needs the space the other tabs leave out. */
+      :host([mobile]) {
+        --hv-organize-row-pad: 8px;
+      }
       /* Arrow buttons rather than a drag handle, so reordering works from the
          keyboard; side by side so the row is no taller than on other tabs. */
       .move {
         display: flex;
-        flex-direction: row;
         flex: none;
-        gap: 3px;
+        gap: 4px;
       }
-      /* Above WCAG 2.2's 24px pointer target. */
-      .move button {
-        display: inline-grid;
-        place-items: center;
-        width: 28px;
-        height: 28px;
-        border: none;
-        background: none;
-        color: var(--hv-text-tertiary);
-        cursor: pointer;
-        padding: 0;
-        line-height: 0;
-      }
-      /* A phone stacks them: a 44px pair side by side does not fit the row. */
-      :host([mobile]) .move {
-        flex-direction: column;
-        gap: 1px;
-      }
+      /* Two 44px buttons do not fit a phone row: they are drawn at 32px, and the overlay adds the height. */
       :host([mobile]) .move button {
-        width: var(--hv-tap-min, 44px);
-        height: var(--hv-tap-min, 44px);
+        position: relative;
+        width: 32px;
+        height: 32px;
       }
-      .move button:hover:not([disabled]) {
-        color: var(--hv-text);
+      :host([mobile]) .move button::after {
+        content: '';
+        position: absolute;
+        inset: -7px -3px;
       }
-      .move button[disabled] {
-        opacity: 0.3;
-        cursor: default;
+      /* Lines the buttons up with the toolbar and leaves the width to the label. */
+      :host([mobile]) .status-row {
+        gap: 6px;
+        padding-inline: 2px 0;
       }
       /* The stored slug, muted; a title attribute carries one that elides. */
       .status-slug {
@@ -108,6 +98,29 @@ export class HVOrganizeStatuses extends LitElement {
       .status-row .hv-status-chip {
         flex: 0 1 auto;
         min-width: 0;
+      }
+      .status-main {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      /* A phone row has no width for the label and its count side by side. */
+      :host([mobile]) .status-main {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+      }
+      :host([mobile]) .status-main .count-link {
+        position: relative;
+        min-height: 24px;
+        padding-inline: 2px;
+      }
+      /* Takes taps in the row's padding too, without making the row taller. */
+      :host([mobile]) .status-main .count-link::after {
+        content: '';
+        position: absolute;
+        inset: 0 0 calc(-1 * var(--hv-organize-row-pad));
       }
       .status-name {
         display: flex;
@@ -398,6 +411,7 @@ export class HVOrganizeStatuses extends LitElement {
             <div class="value-row status-row" data-testid="status-row" data-value=${d.slug}>
               <span class="move">
                 <button
+                  class="hv-icon-button sm outline"
                   data-testid="status-up"
                   aria-label=${t('hv.organize.statusMoveUp', { label: shown })}
                   title=${t('hv.term.moveUp')}
@@ -407,6 +421,7 @@ export class HVOrganizeStatuses extends LitElement {
                   ${icon('chevronUp', 18)}
                 </button>
                 <button
+                  class="hv-icon-button sm outline"
                   data-testid="status-down"
                   aria-label=${t('hv.organize.statusMoveDown', { label: shown })}
                   title=${t('hv.term.moveDown')}
@@ -416,10 +431,12 @@ export class HVOrganizeStatuses extends LitElement {
                   ${icon('chevronDown', 18)}
                 </button>
               </span>
-              ${renderStatusChip(d.slug, defs, { testid: 'status-chip' })}
-              <button class="count-link" data-testid="status-count" @click=${() => this._showStatus(d.slug)}>
-                ${counted(count, 'item')}
-              </button>
+              <span class="status-main">
+                ${renderStatusChip(d.slug, defs, { testid: 'status-chip' })}
+                <button class="count-link" data-testid="status-count" @click=${() => this._showStatus(d.slug)}>
+                  ${counted(count, 'item')}
+                </button>
+              </span>
               <span class="row-actions">
                 ${
                   isDefault

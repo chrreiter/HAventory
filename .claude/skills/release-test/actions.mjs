@@ -103,6 +103,45 @@ check("change what is out, and an inspection, in the form", ["page", "column"], 
   must(item.checkouts[0].quantity === 3 && item.checkouts[0].note === "Kim" && item.inspections[0].date === "2027-05-05", item);
 });
 
+check("make a category in the form", [...WIDE, ...TOUCH], async (ui, N) => {
+  await ui.add();
+  await ui.fill("editor-name", `${N} tent`);
+  await ui.click("editor-category-toggle");
+  await ui.click("editor-category-hint");
+  await ui.fill("editor-category", `${N} Camping`);
+  await ui.click("editor-category-new");
+  await ui.save();
+  const item = await until(() => only(`${N} tent`), "not stored");
+  must(item.category === `${N} Camping`, item.category);
+  // The next item is offered it, and in another spelling it is not new.
+  await ui.add();
+  await ui.fill("editor-category", `${N} camping`);
+  await ui.at("editor-category-option").first().waitFor();
+  must(!(await ui.shown("editor-category-new")), "an existing category was offered as new");
+  await ui.click("editor-cancel");
+  await ui.click("confirm-accept");
+});
+
+check("walk a long category list with the arrow keys", ["page", "column"], async (ui) => {
+  await ui.add();
+  const field = ui.at("editor-category").first();
+  await field.focus();
+  await ui.see("editor-category-option");
+  const seen = new Set();
+  // Other checks add categories meanwhile, so follow the cursor and do not count rows.
+  for (let k = 0; k < 12; k++) {
+    await field.press("ArrowDown");
+    const { id, inView } = await field.evaluate((el) => {
+      const row = el.getRootNode().getElementById(el.getAttribute("aria-activedescendant"));
+      const [own, list] = [row.getBoundingClientRect(), row.parentElement.getBoundingClientRect()];
+      return { id: row.id, inView: own.top >= list.top - 1 && own.bottom <= list.bottom + 1 };
+    });
+    must(inView, `${id} is out of view`);
+    seen.add(id);
+  }
+  must(seen.size > 6, `only ${seen.size} categories, which need no scrolling`);
+});
+
 check("take every field out again", [...WIDE, ...TOUCH], async (ui, N) => {
   const friend = await api.create(`${N} friend`);
   const { id } = await api.create(`${N} saw`, {
@@ -153,15 +192,20 @@ check("file an item: area, new location, inside a box, nowhere", ["page", "colum
     await add.click();
     await ui.fill("tree-create-name", `${N} drawer`);
     await ui.click("tree-create-submit");
-    await ui.gone("editor-location-tree");
-  }, (item) => item.location_path.display_path.endsWith(`${N} drawer`));
+    // The list stays open at the new row, whose + shows without looking for it.
+    const made = ui.at("tree-row", { text: `${N} drawer`, within: tree() });
+    await ui.click("tree-add", { within: made });
+    await ui.fill("tree-create-name", `${N} tray`);
+    await ui.click("tree-create-submit");
+    await ui.see("tree-row", { text: `${N} tray`, within: tree() });
+  }, ({ location_path: { display_path } }) => display_path.includes(`${N} drawer`) && display_path.endsWith(`${N} tray`));
   await place(async () => {
     const add = ui.at("tree-area-add", { within: tree() }).first();
     if (!ui.touch) await ui.at("tree-area-head", { within: tree() }).first().hover();
     await add.click();
     await ui.fill("tree-create-name", `${N} rack`);
     await ui.page.keyboard.press("Enter");
-    await ui.gone("editor-location-tree");
+    await ui.see("tree-row", { text: `${N} rack`, within: tree() });
   }, (item) => item.location_path.display_path === `${N} rack`);
   await place(async () => {
     await ui.click("tree-create");
@@ -173,8 +217,10 @@ check("file an item: area, new location, inside a box, nowhere", ["page", "colum
     await ui.click("item-search-result", { text: `${N} box` });
   }, (item) => item.container_id === box.id);
   await place(() => ui.click("tree-all", { within: tree() }), (item) => !item.location_id && !item.area_id && !item.container_id);
-  for (const location of await locations()) {
-    if (location.name.startsWith(N)) await api.send("haventory/location/delete", { location_id: location.id });
+  const made = (await locations()).filter((location) => location.name.startsWith(N));
+  // The inner one first: a location that holds another is not deleted.
+  for (const location of made.sort((a, b) => b.path.id_path.length - a.path.id_path.length)) {
+    await api.send("haventory/location/delete", { location_id: location.id });
   }
 });
 
@@ -887,7 +933,8 @@ check("deleting every loaded row brings the next ones", ["page", "phone"], async
 });
 
 // --- Organize ----------------------------------------------------------------------
-check("organize locations", ["page", "phone"], async (ui, N) => {
+// In turn: a location another check adds moves the rows under the pointer.
+check("organize locations", ["page", "phone"], (ui, N) => inTurn(async () => {
   const named = async (name) => (await locations()).find((location) => location.name === name);
   const row = (name) => ui.at("tree-row", { text: name, within: ui.at("organize-tree").first() }).first();
   /** What a wide row's hover buttons do is in an action sheet on a phone. */
@@ -895,7 +942,7 @@ check("organize locations", ["page", "phone"], async (ui, N) => {
     const button = (id) => row(name).locator(`[data-testid="${id}"]`).first();
     if (!ui.touch) {
       await row(name).hover();
-      return button({ edit: "tree-edit", merge: "tree-merge", delete: "tree-delete" }[action]).click();
+      return button({ new: "tree-new-inside", edit: "tree-edit", merge: "tree-merge", delete: "tree-delete" }[action]).click();
     }
     await button("tree-more").click();
     return ui.click(`location-sheet-${action}`);
@@ -909,6 +956,13 @@ check("organize locations", ["page", "phone"], async (ui, N) => {
   await ui.click("location-save");
   await until(() => named(`${N} cellar`), "not made");
   await ui.gone("location-save");
+  await act(`${N} cellar`, "new");
+  await ui.fill("location-name", `${N} crate`);
+  await ui.click("location-save");
+  const crate = await until(() => named(`${N} crate`), "nothing made inside the row");
+  must(crate.parent_id === (await named(`${N} cellar`)).id, "not inside the row it was asked for");
+  // In view without opening the row it is under.
+  await row(`${N} crate`).waitFor();
   await ui.click("organize-new-location");
   await ui.fill("location-name", `${N} shelf`);
   await ui.click("location-parent");
@@ -966,7 +1020,27 @@ check("organize locations", ["page", "phone"], async (ui, N) => {
   await ui.menu("organize");
   await ui.click("tree-count", { within: ui.at("organize-tree").first() });
   await ui.see("filter-chip");
-});
+}));
+
+check("the first item of a new category and tag", [...WIDE, ...TOUCH], (ui, N) => inTurn(async () => {
+  for (const [tab, value] of [["Categories", `${N} Camping`], ["Tags", `${N.toLowerCase()}summer`]]) {
+    await ui.menu("organize");
+    await ui.click("organize-tab", { text: tab });
+    await ui.click("organize-new-value");
+    await ui.fill("new-value-name", value);
+    await ui.click("new-value-create");
+    await ui.click("value-add-item", { within: ui.at("value-row", { data: { value } }).first() });
+    await ui.gone("organize-dialog");
+    await ui.see("editor-name");
+    // By keyboard: the form has the focus, not the button Organize was opened from.
+    await ui.page.keyboard.type(`${N} ${tab}`);
+    await ui.save();
+    const item = await until(() => only(`${N} ${tab}`), "not stored");
+    must((tab === "Tags" ? item.tags.join() : item.category) === value, [item.category, item.tags]);
+    // A card opens its full view for this.
+    if (!ui.onPage) await ui.click("expand-toggle", { within: ui.at("card-full-view").first() });
+  }
+}));
 
 check("organize categories and tags", ["page", "phone"], (ui, N) => inTurn(async () => {
   const seed = (extra) => api.create(`${N} item${extra}`, { category: `${N} one`, tags: [`${N.toLowerCase()}one`] });
@@ -1088,7 +1162,11 @@ check("export, then import it back", ["page", "phone", "card"], (ui, N) => inTur
   const item = await api.create(`${N} radio`, { quantity: 3, tags: ["keep"] });
   const download = async (entry) => {
     const [file] = await Promise.all([ui.page.waitForEvent("download"), ui.menu(entry)]);
-    return JSON.parse(readFileSync(await file.path(), "utf8"));
+    const saved = readFileSync(await file.path(), "utf8");
+    // The Android app saves no file here: it fetches the address itself, after the click.
+    const fetched = await ui.page.evaluate((url) => fetch(url).then((answer) => answer.text()), file.url());
+    must(fetched === saved, "the export's address went stale");
+    return JSON.parse(saved);
   };
   const everything = await download("export-all");
   must(everything.items.length >= 50, everything.items.length);

@@ -88,6 +88,17 @@ describe('hv-location-tree: hierarchy', () => {
     const shelfRow = rows(el).find((r) => r.dataset.id === 'shelf-a')!;
     expect(shelfRow.querySelector('.twisty.placeholder')).toBeTruthy();
   });
+
+  it('shows a row it was asked for as soon as a refresh brings it', async () => {
+    const el = await mount({ nodes: [node('attic', 'Attic', null, [0, 0])] });
+    el.focusRow('trunk');
+    await el.updateComplete;
+    expect(el.shadowRoot?.activeElement).toBe(null);
+
+    el.nodes = [node('attic', 'Attic', null, [0, 0], [node('trunk', 'Trunk', 'attic', [0, 0])])];
+    await el.updateComplete;
+    expect(el.shadowRoot?.activeElement?.getAttribute('data-id')).toBe('trunk');
+  });
 });
 
 // The row shape comes from the shared fragment the sidebar facets also use.
@@ -1095,11 +1106,12 @@ describe('hv-location-tree: the managed row carries its actions', () => {
     await el.updateComplete;
   };
 
-  it('puts the active row and its three actions in the tab order, and nothing else', async () => {
+  it('puts the active row and its four actions in the tab order, and nothing else', async () => {
     const el = await mount({ manage: true, showCounts: true });
 
     expect(stops(el)).toEqual([
       'tree-row@garage',
+      'tree-new-inside@garage',
       'tree-merge@garage',
       'tree-edit@garage',
       'tree-delete@garage',
@@ -1115,6 +1127,7 @@ describe('hv-location-tree: the managed row carries its actions', () => {
 
     expect(stops(el)).toEqual([
       'tree-row@kitchen',
+      'tree-new-inside@kitchen',
       'tree-merge@kitchen',
       'tree-edit@kitchen',
       'tree-delete@kitchen',

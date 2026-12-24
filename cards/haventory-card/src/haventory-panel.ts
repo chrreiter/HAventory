@@ -33,9 +33,11 @@ export class HAventoryPanel extends StoreHostElement {
     css`
       :host {
         display: block;
-        /* Nothing above has a height, so size to the viewport: dvh for retracting toolbars, vh as fallback. */
-        height: 100vh;
-        height: 100dvh;
+        /* Nothing above has a height, so size to the viewport: dvh for retracting toolbars, vh as fallback.
+           Home Assistant pads the wrapper by these insets, so they come off the height. */
+        --hv-page-insets: calc(var(--safe-area-inset-top, 0px) + var(--safe-area-inset-bottom, 0px));
+        height: calc(100vh - var(--hv-page-insets));
+        height: calc(100dvh - var(--hv-page-insets));
         font-family: var(--paper-font-body1_-_font-family, var(--ha-card-font-family, Arial, sans-serif));
         font-size: var(--mdc-typography-body2-font-size, 14px);
         line-height: var(--mdc-typography-body2-line-height, 20px);
@@ -124,7 +126,7 @@ export class HAventoryPanel extends StoreHostElement {
 
   protected override runtimeReady(rt: Runtime): void {
     this.surfaces = new rt.HostSurfaces(this, () => this.store, {
-      onAddItem: () => this.shadowRoot?.querySelector('hv-full-view')?.addItem(),
+      onAddItem: (seed) => this.shadowRoot?.querySelector('hv-full-view')?.addItem(seed),
     });
   }
 

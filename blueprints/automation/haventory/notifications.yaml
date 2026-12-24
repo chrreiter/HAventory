@@ -2,8 +2,9 @@ blueprint:
   name: HAventory notifications
   description: >-
     Sends a message when something runs low, a summary each day of what is overdue and due,
-    and, if you like, a message whenever something is checked out or comes back. Pick what
-    you want to hear about and how it reaches you.
+    and, if you like, a message for each inspection and reminder on its day, and whenever
+    something is checked out or comes back. Pick what you want to hear about and how it
+    reaches you.
   domain: automation
   source_url: https://github.com/chrreiter/HAventory/blob/main/blueprints/automation/haventory/notifications.yaml
   author: chrreiter
@@ -25,8 +26,25 @@ blueprint:
           default: true
           selector:
             boolean:
+        inspections:
+          name: Each inspection
+          description: >-
+            A message of its own for every inspection, with its note, on the day it is due.
+            The daily summary names it too.
+          default: false
+          selector:
+            boolean:
+        reminders:
+          name: Each reminder
+          description: >-
+            A message of its own for every reminder, with its note, on the day it is due.
+            The daily summary names it too.
+          default: false
+          selector:
+            boolean:
         digest_time:
-          name: Time of the daily summary
+          name: Time of day
+          description: When the daily summary and the messages for inspections and reminders come.
           default: "08:00:00"
           selector:
             time:
@@ -82,6 +100,20 @@ blueprint:
           default: "{name} is running low: {quantity} left, threshold {threshold}"
           selector:
             text:
+        text_inspection:
+          name: Inspection
+          description: >-
+            `{text}` is filled in: the item, what is due and its note, in Home Assistant's own
+            language, and the location, as in Boiler inspection: call Tom (Cellar).
+          default: "Due today: {text}"
+          selector:
+            text:
+        text_reminder:
+          name: Reminder
+          description: "`{text}` is filled in, as above."
+          default: "Due today: {text}"
+          selector:
+            text:
         text_checked_out:
           name: Checked out
           description: >-
@@ -92,7 +124,7 @@ blueprint:
             text:
         text_checked_in:
           name: Checked in
-          description: "`{name}` is filled in, and what is still out follows, as above."
+          description: "`{name}` is filled in, and what is still out follows, as for Checked out."
           default: "{name} is back"
           selector:
             text:
@@ -153,12 +185,28 @@ triggers:
     id: digest
     enabled: !input digest
     at: !input digest_time
+  # An all-day event starts at midnight, so the time of day is the offset. Its uid is
+  # `<item id>:<kind>`, with more parts after it.
+  - trigger: calendar
+    id: inspection
+    enabled: !input inspections
+    entity_id: !input calendar
+    event: start
+    offset: !input digest_time
+  - trigger: calendar
+    id: reminder
+    enabled: !input reminders
+    entity_id: !input calendar
+    event: start
+    offset: !input digest_time
 
 variables:
   days_ahead: !input days_ahead
   include_overdue: !input include_overdue
   calendar: !input calendar
   text_low_stock: !input text_low_stock
+  text_inspection: !input text_inspection
+  text_reminder: !input text_reminder
   text_checked_out: !input text_checked_out
   text_checked_in: !input text_checked_in
   text_overdue: !input text_overdue
@@ -167,6 +215,13 @@ variables:
   title: HAventory
   # Declared here so the calendar's answer, read inside the `if`, is seen after it.
   agenda: {}
+
+conditions:
+  - alias: Of the calendar's events, only the kind asked for
+    condition: template
+    value_template: >-
+      {{ trigger.id not in ('inspection', 'reminder')
+         or trigger.calendar_event.uid.split(':')[1] == trigger.id }}
 
 actions:
   - alias: Read the calendar for the daily summary
@@ -194,6 +249,10 @@ actions:
           {%- set text = text_checked_out if trigger.id == 'checked_out' else text_checked_in -%}
           {{- text | replace('{name}', data.name) -}}
           {%- if 0 < data.checked_out_quantity < data.quantity %} ({{ data.checked_out_quantity }}/{{ data.quantity }}){% endif -%}
+        {%- elif trigger.id in ('inspection', 'reminder') -%}
+          {%- set event = trigger.calendar_event -%}
+          {%- set text = text_inspection if trigger.id == 'inspection' else text_reminder -%}
+          {{- text | replace('{text}', event.summary ~ (' (' ~ event.description ~ ')' if event.description | default('', true) else '')) -}}
         {%- else -%}
           {%- set today = now().date() | string -%}
           {%- set ns = namespace(overdue=[], today=[], upcoming=[], seen=[]) -%}

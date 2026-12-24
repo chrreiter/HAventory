@@ -91,6 +91,7 @@ export const organizeTab = css`
   .row-actions {
     margin-left: auto;
     display: flex;
+    align-items: center;
     gap: 2px;
     flex: none;
   }

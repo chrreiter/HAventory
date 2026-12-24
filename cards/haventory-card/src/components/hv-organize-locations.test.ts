@@ -218,6 +218,47 @@ describe('hv-organize-locations: locations', () => {
     expect(store.state.value.locationsFlatCache?.some((l) => l.name === 'Attic')).toBe(true);
   });
 
+  it('makes a location inside the row it was asked for, on a wide screen and on a phone', async () => {
+    for (const mobile of [false, true]) {
+      const ctx = await mountTree({ locations, mobile });
+      const { el, store, sr, tree } = ctx;
+      if (mobile) {
+        await clickTree(ctx, rowControl('tree-more', 'garage'));
+        (q(sr, '[data-testid="location-sheet-new"]') as HTMLButtonElement).click();
+        await settle(el);
+        expect(q(sr, '[data-testid="location-sheet"]')).toBe(null);
+      } else {
+        await clickTree(ctx, rowControl('tree-new-inside', 'garage'));
+      }
+      expect(q(sr, '[data-testid="location-parent"]')?.textContent).toContain('Garage');
+
+      const name = q(sr, '[data-testid="location-name"]') as HTMLInputElement;
+      name.value = 'Shelf B';
+      name.dispatchEvent(new Event('input'));
+      (q(sr, '[data-testid="location-save"]') as HTMLButtonElement).click();
+      await settle(el);
+      await settle(el);
+
+      const made = store.state.value.locationsFlatCache?.find((l) => l.name === 'Shelf B');
+      expect(made?.parent_id).toBe('garage');
+      // The garage was collapsed; the new row is in view, ready for the next level.
+      const row = tree.shadowRoot?.querySelector(`[data-testid="tree-row"][data-id="${made?.id}"]`);
+      expect(row, `mobile: ${mobile}`).toBeTruthy();
+      expect(tree.shadowRoot?.activeElement).toBe(row);
+      el.remove();
+    }
+  });
+
+  it('starts at the top level again from the toolbar after a row was used', async () => {
+    const ctx = await mountTree({ locations });
+    await clickTree(ctx, rowControl('tree-new-inside', 'garage'));
+    (q(ctx.sr, '[data-testid="organize-new-location"]') as HTMLButtonElement).click();
+    await settle(ctx.el);
+
+    expect(ctx.sr.querySelectorAll('[data-testid="location-editor"]')).toHaveLength(1);
+    expect(q(ctx.sr, '[data-testid="location-parent"]')?.textContent).toContain('Top level');
+  });
+
   // The empty area option says what it does: nested locations inherit from the tree root, top-level ones have
   // nothing above.
   describe('area default option', () => {
@@ -807,6 +848,7 @@ describe('hv-organize-locations: disclosures come into view', () => {
     for (const [mobile, control, testid] of [
       [true, 'tree-more', 'location-sheet'],
       [false, 'tree-edit', 'location-editor'],
+      [false, 'tree-new-inside', 'location-editor'],
       [false, 'tree-merge', 'location-merge'],
       [false, 'tree-delete', 'location-guard'],
     ] as const) {

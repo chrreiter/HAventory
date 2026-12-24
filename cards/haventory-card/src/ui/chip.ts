@@ -42,6 +42,10 @@ export const chip = css`
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .hv-area-chip > .hv-icon,
+  .hv-status-chip > .hv-icon {
+    flex: none;
+  }
 
   /* A chip that is itself a control, as in the filter panel. */
   .hv-chip.lg {

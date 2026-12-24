@@ -104,8 +104,9 @@ export const tokens = css`
     --hv-radius-sheet: 20px;
     /* Roughly HA's own more-info dialog. */
     --hv-sheet-max-width: 640px;
-    /* Bottom-edge clearance for the home indicator or nav bar. HA's variable first, since its Android app
-       reports the bar there while env() says 0. */
+    /* Clearance for the status bar, and for the home indicator or nav bar. HA's variables first, since its
+       Android app reports the bars there while env() says 0. */
+    --hv-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
     --hv-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 
     /* Elevation */

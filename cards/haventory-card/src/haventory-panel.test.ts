@@ -1,6 +1,6 @@
 import './haventory-panel';
 import { loadRuntime } from './runtime-loader';
-import { makeItem, makeMockHass, mountComponent, q, settle, stubViewport } from './test.utils';
+import { componentCss, makeItem, makeMockHass, mountComponent, q, settle, stubViewport } from './test.utils';
 import { COLUMN_PREFS_STORAGE_KEY, DEFAULT_COLUMNS } from './store/columns';
 import type { HAventoryPanel } from './haventory-panel';
 
@@ -51,6 +51,15 @@ afterEach(() => {
 
 // `haventory-panel`, the card's sibling host for HA's custom-panel loader, with the full view embedded.
 describe('haventory-panel: the surface', () => {
+  // Home Assistant pads its wrapper by the insets; at full height the bulk bar lands under the navigation bar.
+  it('takes the system bars off its height', () => {
+    const css = componentCss('haventory-panel');
+    expect(css).toMatch(
+      /--hv-page-insets: calc\(var\(--safe-area-inset-top, 0px\) \+ var\(--safe-area-inset-bottom, 0px\)\)/,
+    );
+    expect(css).toContain('height: calc(100dvh - var(--hv-page-insets))');
+  });
+
   it('renders the extended view embedded and already open', async () => {
     const { view } = await mountPanel();
     expect(view()).toBeTruthy();
@@ -219,6 +228,30 @@ describe('haventory-panel: host-owned surfaces', () => {
     }
   });
 
+  // The Android app is told about the click and then fetches the address itself.
+  it('keeps an export readable after the click, and releases it later', async () => {
+    const { el } = await mountPanel();
+    const revoked: string[] = [];
+    vi.stubGlobal('URL', {
+      createObjectURL: () => 'blob:export',
+      revokeObjectURL: (url: string) => revoked.push(url),
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      el.surfaces.download('haventory-export.json', '{}');
+      vi.advanceTimersByTime(10_000);
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(revoked).toEqual([]);
+      vi.runAllTimers();
+      expect(revoked).toEqual(['blob:export']);
+    } finally {
+      vi.useRealTimers();
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('says so when an export fails', async () => {
     const { el, view } = await mountPanel();
     const store = (el as unknown as { store: { exportDocument: () => Promise<unknown> } }).store;
@@ -370,10 +403,13 @@ describe('haventory-panel: the shared dialog surfaces', () => {
     await settle(el);
     expect(view().shadowRoot?.querySelector('[data-testid="full-editor"]')).toBe(null);
 
-    dialog(sr, 'host-organize').dispatchEvent(new CustomEvent('add-item', { bubbles: true, composed: true }));
+    dialog(sr, 'host-organize').dispatchEvent(
+      new CustomEvent('add-item', { detail: { tags: ['summer'] }, bubbles: true, composed: true }),
+    );
     await settle(el);
 
-    expect(view().shadowRoot?.querySelector('[data-testid="full-editor"]')).toBeTruthy();
+    const editor = view().shadowRoot?.querySelector('[data-testid="full-editor"]');
+    expect(editor?.shadowRoot?.querySelector('hv-chip-input')?.values).toEqual(['summer']);
   });
 
   it('defaults the organize dialog to Locations when no tab is named', async () => {

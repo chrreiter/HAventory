@@ -6,9 +6,11 @@ import shutil
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import yaml
+from custom_components.haventory.const import BLUEPRINT_IMPORT_URL
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -124,6 +126,45 @@ async def test_the_daily_summary_names_what_is_overdue_due_and_coming_up(
     ]
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        ({"inspections": True}, ["Due today: Boiler inspection: call Tom (Cellar)"]),
+        (
+            {"reminders": True, "text_reminder": "To do: {text}"},
+            ["To do: Filter reminder: buy a new one"],
+        ),
+    ],
+)
+async def test_each_inspection_and_reminder_is_told_on_its_day_with_its_note(
+    hass: HomeAssistant, freezer, automate, call_service, case
+) -> None:
+    inputs, expected = case
+    freezer.move_to("2026-12-22T05:00:00+00:00")
+    sent = await automate(digest=False, **inputs)
+    cellar = (await call_service("location_create", name="Cellar"))["location"]
+    await call_service(
+        "item_create",
+        name="Boiler",
+        location_id=cellar["id"],
+        inspections=[{"date": "2026-12-23", "note": "call Tom"}],
+    )
+    await call_service(
+        "item_create", name="Filter", reminders=[{"date": "2026-12-23", "note": "buy a new one"}]
+    )
+    await call_service("item_create", name="Ladder", checkouts=[{"due_date": "2026-12-23"}])
+
+    await _at_eight(hass, freezer)
+    assert sent == []
+    freezer.move_to("2026-12-23T06:59:00+00:00")
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert sent == []
+    await _at_eight(hass, freezer)
+
+    assert _messages(sent) == expected
+
+
 async def test_what_is_switched_off_is_never_sent(
     hass: HomeAssistant, freezer, automate, call_service
 ) -> None:
@@ -144,3 +185,6 @@ def test_the_import_link_names_the_blueprint_where_it_is() -> None:
     url = f"https://github.com/chrreiter/HAventory/blob/main/{RELATIVE}"
     head = yaml.safe_load(text.split("\ntriggers:", 1)[0])
     assert head["blueprint"]["source_url"] == url
+    assert parse_qs(urlsplit(BLUEPRINT_IMPORT_URL).query) == {"blueprint_url": [url]}
+    for page in ("README.md", "docs/automations.md"):
+        assert BLUEPRINT_IMPORT_URL in (REPO_ROOT / page).read_text(encoding="utf-8"), page

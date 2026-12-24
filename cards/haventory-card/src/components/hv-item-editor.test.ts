@@ -1035,7 +1035,8 @@ describe('hv-item-editor: creating the first location from the picker', () => {
     await settle(el);
 
     expect(names).toEqual(['Shed']);
-    expect(field(el, 'editor-location-tree')).toBe(null);
+    // The list is still open; saving does not wait for it to be closed.
+    expect(field(el, 'editor-location-tree')).toBeTruthy();
     (q(el, '[data-testid="editor-save"]') as HTMLButtonElement).click();
     expect(saves[0]?.create?.location_id).toBe('loc-new');
   });

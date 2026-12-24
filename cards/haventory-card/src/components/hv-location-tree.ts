@@ -11,6 +11,7 @@ import { icon, ICON_SIZE } from '../ui/icons';
 import type { IconName } from '../ui/icons';
 import { areaTally, groupRootsByArea, itemAreaIds, locationMatches } from '../store/location-tree';
 import { areaOptions, renderAreaChip } from '../ui/location-path';
+import { deepActiveElement, focusStranded } from '../ui/dialog-focus';
 import { rovingTarget, syncRovingTabindex } from '../ui/roving-list';
 import { counted } from '../ui/plural';
 import type { AreaGroup } from '../store/location-tree';
@@ -45,11 +46,12 @@ const placeholderTwisty = () =>
 /** The desktop manage actions: testid, event, accessible name, title, glyph. */
 const MANAGE_ACTIONS: [
   string,
-  'merge-location' | 'edit-location' | 'delete-location',
+  'add-location' | 'merge-location' | 'edit-location' | 'delete-location',
   TranslationKey,
   TranslationKey,
   IconName,
 ][] = [
+  ['tree-new-inside', 'add-location', 'hv.tree.newLocationIn', 'hv.tree.newLocationIn', 'plus'],
   ['tree-merge', 'merge-location', 'hv.tree.merge', 'hv.tree.mergeTitle', 'callMerge'],
   ['tree-edit', 'edit-location', 'hv.row.editNamed', 'hv.tree.editTitle', 'pencil'],
   ['tree-delete', 'delete-location', 'hv.tree.delete', 'hv.tree.deleteTitle', 'del'],
@@ -262,7 +264,7 @@ export class HVLocationTree extends LitElement {
   @property({ type: String }) keepAreaId: string | null = null;
   /** Band every HA area, empty ones included, as the parent picker needs; a filter suspends it. */
   @property({ type: Boolean }) showEmptyAreas = false;
-  /** Reveal the rename/merge/delete affordances on hover. Only the organize dialog sets this. */
+  /** Reveal the new/merge/edit/delete actions on hover. Only the organize dialog sets this. */
   @property({ type: Boolean }) manage = false;
   /** Phone layout for `manage`: one always-visible ⋮ per row instead of hover icons. */
   @property({ type: Boolean }) mobile = false;
@@ -286,14 +288,22 @@ export class HVLocationTree extends LitElement {
   /** Which node holds the tree's one roving tab stop (`_nodeKey`); null until `updated` resolves it. */
   @state() private _activeKey: string | null = null;
 
+  /** What `focusRow` asked for, kept until a refresh brings the row. */
+  private _rowToFocus: string | null = null;
+
   @query('.create-row input') private _createInput!: HTMLInputElement | null;
 
   private readonly _emit = emitter<'hv-location-tree'>(this);
+
+  protected override willUpdate() {
+    this.revealPathTo(this._rowToFocus);
+  }
 
   protected override updated(changed: Map<string, unknown>) {
     if (changed.has('_creating') && this._creating) {
       this._createInput?.focus();
     }
+    this._focusAwaitedRow();
     this._syncRovingTabindex();
   }
 
@@ -360,6 +370,20 @@ export class HVLocationTree extends LitElement {
       areas.delete(groupKey);
       this._collapsedAreas = areas;
     }
+  }
+
+  /** Open the way to `id` and focus its row, which scrolls it into view, unless a control has the focus by then. */
+  focusRow(id: string) {
+    this._rowToFocus = id;
+    this.requestUpdate();
+  }
+
+  private _focusAwaitedRow() {
+    const row = this._rowToFocus && this._walk().find((el) => el.dataset.id === this._rowToFocus);
+    if (!row) return;
+    this._rowToFocus = null;
+    // WebKit gives a pressed button's focus to the dialog panel around it.
+    if (focusStranded() || deepActiveElement()?.tabIndex === -1) this._activate(row);
   }
 
   private _groupKeyOf(root: LocationTreeNode): string {
@@ -499,7 +523,7 @@ export class HVLocationTree extends LitElement {
                     data-testid=${testid}
                     data-id=${node.id}
                     aria-label=${t(label, { name: node.name })}
-                    title=${t(title)}
+                    title=${t(title, { name: node.name })}
                     @click=${(e: Event) => {
                       e.stopPropagation();
                       this._emit(event, { locationId: node.id, node });

@@ -1,8 +1,7 @@
 import { setLanguage } from '../i18n';
-import './hv-organize-statuses';
 import { all, choiceLabels, makeItem, mountHost, q, settle } from '../test.utils';
 import type { HVChoice } from './hv-choice';
-import type { HVOrganizeStatuses } from './hv-organize-statuses';
+import { HVOrganizeStatuses } from './hv-organize-statuses';
 import type { Item, StatusDefinition } from '../store/types';
 
 async function mount(opts: { items?: Item[]; statuses?: StatusDefinition[] } = {}) {
@@ -145,6 +144,28 @@ describe('hv-organize-statuses: the tab', () => {
     expect(hass.__messages.find((m) => m.type === 'haventory/status/reorder')).toMatchObject({
       slugs: ['ok', 'needs_repair', 'missing'],
     });
+  });
+
+  // Stacked, two arrows would set the row's height.
+  it('keeps the outlined arrows side by side on a phone', async () => {
+    const { sr } = await mount();
+
+    for (const id of ['status-up', 'status-down'])
+      expect(q(sr, `[data-testid="${id}"]`)?.className).toBe('hv-icon-button sm outline');
+    const css = HVOrganizeStatuses.styles.map((s) => s.cssText).join(' ');
+    expect(css).toMatch(/:host\(\[mobile\]\) \.move button \{[^}]*height: 32px/);
+    expect(css).not.toMatch(/\.move \{[^}]*column/);
+  });
+
+  // Side by side, a German count leaves "Reparatur nötig" half its width.
+  it('puts the count under the label on a phone', async () => {
+    const { sr } = await mount();
+
+    const count = q(sr, '[data-testid="status-count"]');
+    expect(count?.parentElement).toBe(q(sr, '[data-testid="status-chip"]')?.parentElement);
+    expect(count?.parentElement?.className).toBe('status-main');
+    const css = HVOrganizeStatuses.styles.map((s) => s.cssText).join(' ');
+    expect(css).toMatch(/:host\(\[mobile\]\) \.status-main \{[^}]*flex-direction: column/);
   });
 
   it('cannot move the first row up or the last row down', async () => {

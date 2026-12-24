@@ -23,7 +23,7 @@
       }
     },
     "create_entry": {
-      "default": "Successfully configured HAventory. Reload this browser page once so the card and its sidebar icon appear, or open the new HAventory sidebar entry, which loads both."
+      "default": "Successfully configured HAventory. Reload this browser page once so the card and its sidebar icon appear, or open the new HAventory sidebar entry, which loads both.\n\nWant to be told when something runs low or is due? [Import the notifications blueprint]({blueprint_url}), then create an automation from it."
     }
   },
   "options": {
