@@ -57,6 +57,10 @@ export class HVOrganizeStatuses extends LitElement {
     chip,
     organizeTab,
     css`
+      /* Two lines to a phone row, so it needs the space the other tabs leave out. */
+      :host([mobile]) {
+        --hv-organize-row-pad: 8px;
+      }
       /* Arrow buttons rather than a drag handle, so reordering works from the
          keyboard; side by side so the row is no taller than on other tabs. */
       .move {
