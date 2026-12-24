@@ -17,6 +17,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    BLUEPRINT_IMPORT_URL,
     CONF_CARD_TITLE,
     CONF_QUICK_FILTERS,
     CONF_SIDEBAR_PANEL_ENABLED,
@@ -184,4 +185,5 @@ class HAventoryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             title=title,
             data={},
             options={CONF_CARD_TITLE: title, CONF_SIDEBAR_PANEL_ENABLED: sidebar},
+            description_placeholders={"blueprint_url": BLUEPRINT_IMPORT_URL},
         )

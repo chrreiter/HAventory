@@ -13,6 +13,8 @@ inventory:
 - **Low stock**: a message when an item reaches its low-stock threshold.
 - **Daily summary**: once a day, the check-outs, inspections and reminders that are overdue,
   due today or coming up. A day with nothing to report sends nothing.
+- **Each inspection** and **each reminder**: a message of its own on the day it is due, with
+  its note and location, if you switch it on. It comes at the same time of day as the summary.
 - **Check-outs and returns**: a message each time, if you switch it on.
 
 [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrreiter%2FHAventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhaventory%2Fnotifications.yaml)

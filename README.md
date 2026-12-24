@@ -135,7 +135,10 @@ removing: [`docs/installing.md`](docs/installing.md).
 
 6. **Get told when something needs you** (optional). The
    [notifications blueprint](docs/automations.md#notifications-without-yaml) sends low-stock
-   messages and a daily summary of what is overdue or due, with nothing to write.
+   messages and a daily summary of what is overdue or due, with nothing to write. It does not
+   come with the installation, so import it once and create an automation from it:
+
+   [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrreiter%2FHAventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhaventory%2Fnotifications.yaml)
 
 For automations of your own, [`docs/automations.md`](docs/automations.md) has every sensor,
 event and action, with copy-paste examples.
