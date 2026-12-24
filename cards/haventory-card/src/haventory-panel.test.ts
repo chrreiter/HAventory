@@ -1,6 +1,6 @@
 import './haventory-panel';
 import { loadRuntime } from './runtime-loader';
-import { makeItem, makeMockHass, mountComponent, q, settle, stubViewport } from './test.utils';
+import { componentCss, makeItem, makeMockHass, mountComponent, q, settle, stubViewport } from './test.utils';
 import { COLUMN_PREFS_STORAGE_KEY, DEFAULT_COLUMNS } from './store/columns';
 import type { HAventoryPanel } from './haventory-panel';
 
@@ -51,6 +51,15 @@ afterEach(() => {
 
 // `haventory-panel`, the card's sibling host for HA's custom-panel loader, with the full view embedded.
 describe('haventory-panel: the surface', () => {
+  // Home Assistant pads its wrapper by the insets; at full height the bulk bar lands under the navigation bar.
+  it('takes the system bars off its height', () => {
+    const css = componentCss('haventory-panel');
+    expect(css).toMatch(
+      /--hv-page-insets: calc\(var\(--safe-area-inset-top, 0px\) \+ var\(--safe-area-inset-bottom, 0px\)\)/,
+    );
+    expect(css).toContain('height: calc(100dvh - var(--hv-page-insets))');
+  });
+
   it('renders the extended view embedded and already open', async () => {
     const { view } = await mountPanel();
     expect(view()).toBeTruthy();
