@@ -5,7 +5,7 @@ from homeassistant.const import Platform
 DOMAIN: str = "haventory"
 
 # release-please rewrites the literal on the annotation; it must match manifest.json.
-INTEGRATION_VERSION: str = "0.15.0"  # x-release-please-version
+INTEGRATION_VERSION: str = "0.15.1"  # x-release-please-version
 
 # --- Config-entry options ---
 # The card heading; a dashboard's own `title:` wins.

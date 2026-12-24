@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.15.1](https://github.com/chrreiter/HAventory/compare/v0.15.0...v0.15.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **card:** keep check-in rows in place, and the list of field types at its field ([#1124](https://github.com/chrreiter/HAventory/issues/1124)) ([4eafbfe](https://github.com/chrreiter/HAventory/commit/4eafbfe4a991f233a69761df25ba3ce79fd6bfc3))
+* **card:** keep the card's full-screen pages clear of the phone's system bars ([#1114](https://github.com/chrreiter/HAventory/issues/1114)) ([bebb8bf](https://github.com/chrreiter/HAventory/commit/bebb8bfeea20670500713b26fa9fbfa018165655))
+* **card:** keep two quick changes to one item from blocking each other ([#1117](https://github.com/chrreiter/HAventory/issues/1117)) ([b0c9674](https://github.com/chrreiter/HAventory/commit/b0c9674fa4747e55392728c9bc809ce07caa487b))
+* **card:** let the Android app save an export ([#1109](https://github.com/chrreiter/HAventory/issues/1109)) ([070a68a](https://github.com/chrreiter/HAventory/commit/070a68abc56116ccd6e6931776906e97bb126254)), refs [#1107](https://github.com/chrreiter/HAventory/issues/1107)
+* **card:** make a category in the item form, and its first item from Organize ([#1113](https://github.com/chrreiter/HAventory/issues/1113)) ([797227e](https://github.com/chrreiter/HAventory/commit/797227e3496ccfc74b3985ebaa450f3cef740d1e))
+* **card:** make a location inside a new one without searching for it ([#1110](https://github.com/chrreiter/HAventory/issues/1110)) ([d5c1325](https://github.com/chrreiter/HAventory/commit/d5c132581fb7d83c39d48e67f3256c3deba1f3d5)), refs [#1108](https://github.com/chrreiter/HAventory/issues/1108)
+* **card:** open every select as the card's own list ([#1115](https://github.com/chrreiter/HAventory/issues/1115)) ([36e8b46](https://github.com/chrreiter/HAventory/commit/36e8b46f3150625016eb0bd8bea9678136619817))
+* **card:** tighten the lists under Organize on a phone ([#1112](https://github.com/chrreiter/HAventory/issues/1112)) ([616de4a](https://github.com/chrreiter/HAventory/commit/616de4a746549d9be47a51e24263df515da73ff8))
+* link the notifications blueprint at setup, and tell each inspection and reminder ([#1111](https://github.com/chrreiter/HAventory/issues/1111)) ([2b627d6](https://github.com/chrreiter/HAventory/commit/2b627d605fef0757eb645b20e42efa5e5a06651b))
+
+
+### Documentation
+
+* get the issue forms and the README ready for new users ([#1122](https://github.com/chrreiter/HAventory/issues/1122)) ([3de31e0](https://github.com/chrreiter/HAventory/commit/3de31e0157e5742ce107770cacbd2d520cbf55c7))
+* open the README with the inventory at three screen sizes ([#1125](https://github.com/chrreiter/HAventory/issues/1125)) ([22146cc](https://github.com/chrreiter/HAventory/commit/22146cc6706d899844e919d8587ca1d29a9ae508))
+
 ## [0.15.0](https://github.com/chrreiter/HAventory/compare/v0.14.1...v0.15.0) (2026-12-23)
 
 
