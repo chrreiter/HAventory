@@ -49,6 +49,7 @@ export class HVOrganizeDialog extends LitElement {
         max-height: none;
         border-radius: 0;
         box-shadow: none;
+        padding-block: var(--hv-safe-top) var(--hv-safe-bottom);
       }
       :host([mobile]) .head {
         border-bottom: 1px solid var(--hv-row-divider);

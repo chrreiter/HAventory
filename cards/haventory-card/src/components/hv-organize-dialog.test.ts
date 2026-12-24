@@ -1,6 +1,6 @@
 import { setLanguage } from '../i18n';
 import './hv-organize-dialog';
-import { all, makeItem, mountHost, q, settle } from '../test.utils';
+import { all, componentCss, makeItem, mountHost, q, settle } from '../test.utils';
 import { HVOrganizeDialog } from './hv-organize-dialog';
 import type { OrganizeTab } from './hv-organize-dialog';
 import type { AreaRef, Item, Location } from '../store/types';
@@ -47,6 +47,13 @@ async function mount(
     { renders: 2 },
   );
 }
+
+// It fills the screen, so nothing else keeps it out from under the phone's status and navigation bars.
+it('leaves room for the system bars on a phone', () => {
+  expect(componentCss('hv-organize-dialog')).toMatch(
+    /:host\(\[mobile\]\) \.panel \{[^}]*padding-block: var\(--hv-safe-top\) var\(--hv-safe-bottom\)/,
+  );
+});
 
 describe('hv-organize-dialog: shell', () => {
   it('renders nothing when closed', async () => {

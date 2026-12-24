@@ -57,6 +57,8 @@ export class HVFullAppBar extends LitElement {
         min-width: 0;
         gap: 12px;
         padding: 10px 16px;
+        /* The bar's colour runs on behind the phone's status bar. */
+        border-top: var(--hv-bar-inset, 0px) solid transparent;
         background: var(--hv-primary);
         --hv-bar-ink: var(--hv-text-on-primary);
         color: var(--hv-bar-ink);

@@ -54,7 +54,7 @@ export class HVLightbox extends LitElement {
       }
       .lightbox .close {
         position: absolute;
-        top: 8px;
+        top: calc(8px + var(--hv-safe-top));
         right: 8px;
         min-width: 44px;
         min-height: 44px;
@@ -86,7 +86,7 @@ export class HVLightbox extends LitElement {
       }
       .lightbox .counter {
         position: absolute;
-        bottom: 12px;
+        bottom: calc(12px + var(--hv-safe-bottom));
         left: 50%;
         transform: translateX(-50%);
         padding: 4px 12px;
