@@ -1007,6 +1007,26 @@ check("organize locations", ["page", "phone"], async (ui, N) => {
   await ui.see("filter-chip");
 });
 
+check("the first item of a new category and tag", [...WIDE, ...TOUCH], (ui, N) => inTurn(async () => {
+  for (const [tab, value] of [["Categories", `${N} Camping`], ["Tags", `${N.toLowerCase()}summer`]]) {
+    await ui.menu("organize");
+    await ui.click("organize-tab", { text: tab });
+    await ui.click("organize-new-value");
+    await ui.fill("new-value-name", value);
+    await ui.click("new-value-create");
+    await ui.click("value-add-item", { within: ui.at("value-row", { data: { value } }).first() });
+    await ui.gone("organize-dialog");
+    await ui.see("editor-name");
+    // By keyboard: the form has the focus, not the button Organize was opened from.
+    await ui.page.keyboard.type(`${N} ${tab}`);
+    await ui.save();
+    const item = await until(() => only(`${N} ${tab}`), "not stored");
+    must((tab === "Tags" ? item.tags.join() : item.category) === value, [item.category, item.tags]);
+    // A card opens its full view for this.
+    if (!ui.onPage) await ui.click("expand-toggle", { within: ui.at("card-full-view").first() });
+  }
+}));
+
 check("organize categories and tags", ["page", "phone"], (ui, N) => inTurn(async () => {
   const seed = (extra) => api.create(`${N} item${extra}`, { category: `${N} one`, tags: [`${N.toLowerCase()}one`] });
   await seed(1);

@@ -13,6 +13,7 @@ import type { ConfirmDiscard } from './ui/discard';
 import { HostState } from './ui/host-state';
 import { ViewportNarrow } from './ui/responsive';
 import type { OrganizeTab } from './components/hv-organize-dialog';
+import type { NewItemSeed } from './ui/item-form';
 import type { OverflowMenuEntry } from './components/hv-overflow-menu';
 import type { ConfirmChoice } from './components/hv-confirm';
 import './components/hv-column-picker';
@@ -56,8 +57,8 @@ interface SurfaceHooks {
   onItemDeleted?: (itemId: string) => void;
   /** The organize dialog handed back a filtered view to go look at. */
   onBrowse?: () => void;
-  /** Organize narrowed the list to a location and asked for a new item filed there. */
-  onAddItem?: () => void;
+  /** Organize asked for a new item: in the location it narrowed the list to, or with a category or tag. */
+  onAddItem?: (seed: NewItemSeed) => void;
 }
 
 /**
@@ -279,7 +280,7 @@ export class HostSurfaces {
         .store=${this.getStore()}
         @cancel=${() => this.ui.set({ organizeOpen: false })}
         @browse=${() => this.hooks.onBrowse?.()}
-        @add-item=${() => this.hooks.onAddItem?.()}
+        @add-item=${(e: HvEvent<'hv-organize-dialog', 'add-item'>) => this.hooks.onAddItem?.(e.detail ?? {})}
       ></hv-organize-dialog>
 
       <hv-import-sheet

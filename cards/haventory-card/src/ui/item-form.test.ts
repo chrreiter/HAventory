@@ -738,7 +738,7 @@ describe('containers and related items in the form', () => {
   });
 
   it('creates an item inside a box, naming no location or area', () => {
-    const model = formFromItem(null, null, null, containerPick(box));
+    const model = formFromItem(null, { container: containerPick(box) });
     const payload = toCreatePayload({ ...model, name: 'Multimeter' });
     expect(payload.container_id).toBe('box');
     expect(payload.location_id).toBe(null);
@@ -768,8 +768,17 @@ describe('containers and related items in the form', () => {
     expect(isDirty({ ...formFromItem(meter), related: ['b', 'a'] }, meter)).toBe(false);
     expect(isDirty({ ...formFromItem(meter), related: ['a'] }, meter)).toBe(true);
     expect(isDirty({ ...formFromItem(meter), container: containerPick(box) }, meter)).toBe(true);
-    expect(
-      isDirty(formFromItem(null, null, null, containerPick(box)), null, null, null, containerPick(box)),
-    ).toBe(false);
+  });
+
+  it('counts nothing a create form was opened with as an edit, and saves all of it', () => {
+    const seed = { container: containerPick(box), category: 'Camping', tags: ['summer'] };
+    const model = formFromItem(null, seed);
+    expect(isDirty(model, null, seed)).toBe(false);
+    expect(isDirty({ ...model, category: '' }, null, seed)).toBe(true);
+    expect(toCreatePayload({ ...model, name: 'Tent' })).toMatchObject({
+      container_id: 'box',
+      category: 'Camping',
+      tags: ['summer'],
+    });
   });
 });

@@ -764,6 +764,7 @@ export const de: CompleteDictionary = {
   'hv.organize.noValuesMatch': 'Keine passenden {values}',
   'hv.organize.noValuesYet': 'Noch keine {values} in Gebrauch',
   'hv.organize.addItemHere': 'Hier hinzufügen',
+  'hv.organize.addFirstItem': 'Ersten Gegenstand hinzufügen',
   'hv.organize.showItems': '{items} anzeigen',
   'hv.organize.renameEllipsis': 'Umbenennen …',
   'hv.organize.editEllipsis': 'Bearbeiten …',

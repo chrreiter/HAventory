@@ -9,6 +9,7 @@ import { showingCount } from '../ui/plural';
 import { ResponsiveController } from '../ui/responsive';
 import { activeFilterCount, defaultFilters } from '../store/store';
 import { emptyKindFor, emptyPlaceFor } from '../ui/empty-state';
+import type { NewItemSeed } from '../ui/item-form';
 import { DEFAULT_CARD_TITLE } from '../ui/card-title';
 import type { QuickFilterKey } from '../ui/quick-filters';
 import { bannerStack } from '../ui/banners';
@@ -232,7 +233,7 @@ export class HVCardShell extends LitElement {
     // The filter Organize hands back belongs on the full-screen surface.
     onBrowse: () => this._openFullView(),
     // The new item goes on the same surface, so it lands in the list it was filed for.
-    onAddItem: () => void this._addItemInFullView(),
+    onAddItem: (seed) => void this._addItemInFullView(seed),
   });
 
   private readonly _filters = new FilterSurface(
@@ -312,13 +313,13 @@ export class HVCardShell extends LitElement {
   };
 
   /** Open the full view, then its create form; opening it first would clear a form already open. */
-  private async _addItemInFullView() {
+  private async _addItemInFullView(seed: NewItemSeed) {
     this._openFullView();
     await this.updateComplete;
     const view = this.shadowRoot?.querySelector('hv-full-view');
     if (!view) return;
     await view.updateComplete;
-    view.addItem();
+    view.addItem(seed);
   }
 
   // ---------- Inline editing ----------
@@ -388,7 +389,7 @@ export class HVCardShell extends LitElement {
   /** A new item, filed in the one location or area the list is narrowed to, as "Add item here" files it. */
   private _addItem = () => {
     const place = emptyPlaceFor(this.st);
-    this._workspace.startEdit('new', place.locationId, place.areaId);
+    this._workspace.startEdit('new', { locationId: place.locationId, areaId: place.areaId });
   };
 
   override render() {

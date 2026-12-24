@@ -815,6 +815,7 @@ export const en = {
   'hv.organize.noValuesMatch': 'No {values} match',
   'hv.organize.noValuesYet': 'No {values} in use yet',
   'hv.organize.addItemHere': 'Add item here',
+  'hv.organize.addFirstItem': 'Add first item',
   'hv.organize.showItems': 'Show {items}',
   'hv.organize.renameEllipsis': 'Rename…',
   'hv.organize.editEllipsis': 'Edit…',

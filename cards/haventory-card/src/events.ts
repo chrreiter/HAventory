@@ -16,7 +16,7 @@ import type { SidebarSection } from './components/hv-full-sidebar';
 import type { OrganizeTab } from './components/hv-organize-dialog';
 import type { EmptyOffer } from './ui/empty-state';
 import type { ColumnKey } from './store/columns';
-import type { ItemFormModel } from './ui/item-form';
+import type { ItemFormModel, NewItemSeed } from './ui/item-form';
 import type {
   ImportPolicy,
   Item,
@@ -248,10 +248,10 @@ export interface HvEventMap {
     'delete-location': LocationRowDetail;
     'create-location': { name: string; parentId: string | null; areaId: string | null };
   };
-  'hv-organize-dialog': { cancel: None; browse: None; 'add-item': None };
+  'hv-organize-dialog': { cancel: None; browse: None; 'add-item': NewItemSeed | null };
   'hv-organize-locations': { browse: None; 'add-item': None };
   'hv-organize-statuses': { browse: None };
-  'hv-organize-values': { browse: None };
+  'hv-organize-values': { browse: None; 'add-item': NewItemSeed };
   'hv-overflow-menu': { select: { id: string } };
 }
 

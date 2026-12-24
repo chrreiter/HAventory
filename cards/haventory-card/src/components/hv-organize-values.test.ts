@@ -66,6 +66,24 @@ describe('hv-organize-values: tags and categories', () => {
     expect(all(sr, '[data-testid="value-row"]').map((r) => r.dataset.value)).toContain('power tools');
   });
 
+  it('offers a first item for a new value only, and asks for it with the value', async () => {
+    for (const [kind, name, seed] of [
+      ['category', 'Spare parts', { category: 'Spare parts' }],
+      ['tag', 'Summer', { tags: ['summer'] }],
+    ] as const) {
+      const { el, sr } = await mount({ items, kind });
+      const asked: unknown[] = [];
+      el.addEventListener('add-item', (e) => asked.push((e as CustomEvent).detail));
+      expect(q(sr, '[data-testid="value-add-item"]')).toBe(null);
+
+      await create(el, sr, name);
+      const offers = all(sr, '[data-testid="value-add-item"]');
+      expect(offers).toHaveLength(1);
+      offers[0]?.click();
+      expect(asked).toEqual([seed]);
+    }
+  });
+
   it('refuses a name that is already in use', async () => {
     const { el, sr } = await mount({ items, kind: 'category' });
     await create(el, sr, 'tools');

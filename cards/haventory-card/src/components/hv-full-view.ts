@@ -11,6 +11,7 @@ import { counted, showingCount } from '../ui/plural';
 import { nextZBase } from '../utils/zindex';
 import { activeFilterCount, defaultFilters, soleLocationId } from '../store/store';
 import { emptyKindFor, emptyPlaceFor, renderEmptyState } from '../ui/empty-state';
+import type { NewItemSeed } from '../ui/item-form';
 import { deepActiveElement, deepFocusables } from '../ui/dialog-focus';
 import {
   PATH_SEPARATOR,
@@ -429,23 +430,19 @@ export class HVFullView extends LitElement {
   }
 
   /**
-   * Open the create form filed where the list is narrowed to. Public so a host can answer Organize's "Add item
-   * here".
+   * Open the create form filed where the list is narrowed to, with `seed` filled in. Public so a host can answer
+   * Organize's `add-item`.
    */
-  addItem(): void {
-    const place = emptyPlaceFor(this.st);
-    this._leaveEditor('new', place.locationId, place.areaId);
+  addItem(seed: NewItemSeed = {}): void {
+    const { locationId, areaId } = emptyPlaceFor(this.st);
+    this._leaveEditor('new', { locationId, areaId, ...seed });
   }
 
   /** Leave the open form for another row, the create form, or by closing the surface. */
-  private _leaveEditor(
-    to: string | 'new' | 'close',
-    newLocationId: string | null = null,
-    newAreaId: string | null = null,
-  ) {
+  private _leaveEditor(to: string | 'new' | 'close', seed: NewItemSeed = {}) {
     this._workspace.leave(() => {
       if (to === 'close') this._close();
-      else this._workspace.setEditing(to, newLocationId, newAreaId);
+      else this._workspace.setEditing(to, seed);
     });
   }
 

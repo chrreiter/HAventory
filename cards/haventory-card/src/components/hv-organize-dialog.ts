@@ -4,6 +4,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { cache } from 'lit/directives/cache.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { emitter } from '../events';
+import type { HvDetail, HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { Modal, modalChrome } from '../ui/modal';
 import { icon, ICON_SIZE } from '../ui/icons';
@@ -98,8 +99,15 @@ export class HVOrganizeDialog extends LitElement {
   /** Counts openings; tabs other than statuses are keyed on it so each opening rebuilds them. */
   private _openings = 0;
 
+  /** The new item a tab asked for, passed on once closed: the dialog hands focus back first, then the form takes it. */
+  private _asked: HvDetail<'hv-organize-dialog', 'add-item'> | undefined;
+
   protected override updated() {
     this._opening = false;
+    if (this.open || this._asked === undefined) return;
+    const asked = this._asked;
+    this._asked = undefined;
+    this._emit('add-item', asked);
   }
 
   protected override willUpdate(changed: Map<string, unknown>) {
@@ -121,10 +129,10 @@ export class HVOrganizeDialog extends LitElement {
     this._browse();
   };
 
-  /** The locations tab asks for a new item in the location it just narrowed the list to. */
-  private _onTabAddItem = (e: Event) => {
+  /** A tab asks for a new item: in the location it just narrowed the list to, or with its new category or tag. */
+  private _onTabAddItem = (e: HvEvent<'hv-organize-dialog', 'add-item'>) => {
     e.stopPropagation();
-    this._emit('add-item');
+    this._asked = e.detail;
     this._close();
   };
 
@@ -211,6 +219,7 @@ export class HVOrganizeDialog extends LitElement {
                         .kind=${this.tab === 'tags' ? 'tag' : 'category'}
                         .opening=${this._isOpening}
                         @browse=${this._onTabBrowse}
+                        @add-item=${this._onTabAddItem}
                       ></hv-organize-values>`,
                 )}`,
           )}
