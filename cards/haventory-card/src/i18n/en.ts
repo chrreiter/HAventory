@@ -207,6 +207,7 @@ export const en = {
   // Of a quantity of five, two are out.
   'hv.term.partlyOut': '{out} of {quantity} out',
   'hv.term.quantityOut': '{count} out',
+  'hv.term.quantityBack': '{count} back',
   'hv.term.overdue': 'Overdue',
   'hv.term.inspectionDue': 'Inspection due',
   'hv.term.reminderDue': 'Reminder due',
@@ -266,6 +267,7 @@ export const en = {
   'hv.sheet.documentAdded': 'added {when}',
   'hv.sheet.openPhoto': 'Open {photo}',
   'hv.sheet.updatedValue': '{when} · v{version}',
+  'hv.sheet.checkedIn': 'Checked in',
   'hv.sheet.markDone': 'Mark done',
   'hv.sheet.markDoneTitle': 'Mark this reminder done and move it to its next occurrence',
   'hv.sheet.markDoneRemovesTitle': 'Mark this done and remove its date',

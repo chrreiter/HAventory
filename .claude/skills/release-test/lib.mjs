@@ -212,9 +212,15 @@ export class Ui {
   }
   click = (id, options) => this.at(id, options).first().click();
   fill = (id, value, options) => this.at(id, options).first().fill(String(value));
-  /** Open a field's list and pick from it, by `data: { value }` or `text`. */
+  /** Open a field's list and pick from it, by `data: { value }` or `text`. The list belongs right below its field. */
   async choose(id, option, options) {
     await this.click(id, options);
+    const field = this.at(id, options).first();
+    const gap = await field.evaluate((el) => {
+      const list = el.getRootNode().getElementById(el.getAttribute("aria-controls"));
+      return list.getBoundingClientRect().top - el.getBoundingClientRect().bottom;
+    });
+    must(gap >= 0 && gap < 16, `the list of ${id} opens ${Math.round(gap)}px below its field`);
     await this.click(`${id}-option`, option);
   }
   /** The text field inside a component with a test id. */
