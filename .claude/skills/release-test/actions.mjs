@@ -1088,7 +1088,11 @@ check("export, then import it back", ["page", "phone", "card"], (ui, N) => inTur
   const item = await api.create(`${N} radio`, { quantity: 3, tags: ["keep"] });
   const download = async (entry) => {
     const [file] = await Promise.all([ui.page.waitForEvent("download"), ui.menu(entry)]);
-    return JSON.parse(readFileSync(await file.path(), "utf8"));
+    const saved = readFileSync(await file.path(), "utf8");
+    // The Android app saves no file here: it fetches the address itself, after the click.
+    const fetched = await ui.page.evaluate((url) => fetch(url).then((answer) => answer.text()), file.url());
+    must(fetched === saved, "the export's address went stale");
+    return JSON.parse(saved);
   };
   const everything = await download("export-all");
   must(everything.items.length >= 50, everything.items.length);
