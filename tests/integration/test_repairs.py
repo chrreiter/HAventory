@@ -27,7 +27,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from record_helpers import stored_payload
 
@@ -110,7 +110,7 @@ async def test_a_corrupt_row_offers_a_fix_that_backs_up_reloads_and_clears(
 
     flow_manager = repairs_flow_manager(hass)
     assert flow_manager is not None
-    result = await flow_manager.async_init(DOMAIN, data={"issue_id": ISSUE_CORRUPT_STORE})
+    result = await flow_manager.async_init(DOMAIN, context={"issue_id": ISSUE_CORRUPT_STORE})
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "confirm"
 
@@ -150,7 +150,7 @@ async def test_a_failed_copy_aborts_the_fix_and_loads_nothing_lossily(
         hass_storage.pop(STORAGE_KEY)
     flow_manager = repairs_flow_manager(hass)
     assert flow_manager is not None
-    result = await flow_manager.async_init(DOMAIN, data={"issue_id": ISSUE_CORRUPT_STORE})
+    result = await flow_manager.async_init(DOMAIN, context={"issue_id": ISSUE_CORRUPT_STORE})
     result = await flow_manager.async_configure(result["flow_id"], {})
 
     assert result["type"] is FlowResultType.ABORT
@@ -208,7 +208,7 @@ async def test_the_repair_survives_a_restart_with_no_mutation_in_between(
 
     flow_manager = repairs_flow_manager(hass)
     assert flow_manager is not None
-    result = await flow_manager.async_init(DOMAIN, data={"issue_id": ISSUE_CORRUPT_STORE})
+    result = await flow_manager.async_init(DOMAIN, context={"issue_id": ISSUE_CORRUPT_STORE})
     result = await flow_manager.async_configure(result["flow_id"], {})
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -288,7 +288,7 @@ async def test_a_row_with_no_name_reaches_the_repairs_card_and_its_fix(
 
     flow_manager = repairs_flow_manager(hass)
     assert flow_manager is not None
-    result = await flow_manager.async_init(DOMAIN, data={"issue_id": ISSUE_CORRUPT_STORE})
+    result = await flow_manager.async_init(DOMAIN, context={"issue_id": ISSUE_CORRUPT_STORE})
     result = await flow_manager.async_configure(result["flow_id"], {})
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -353,7 +353,7 @@ async def test_an_item_whose_location_is_gone_is_named_and_the_fix_unplaces_it(
 
     flow_manager = repairs_flow_manager(hass)
     assert flow_manager is not None
-    result = await flow_manager.async_init(DOMAIN, data={"issue_id": ISSUE_CORRUPT_STORE})
+    result = await flow_manager.async_init(DOMAIN, context={"issue_id": ISSUE_CORRUPT_STORE})
     result = await flow_manager.async_configure(result["flow_id"], {})
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -443,7 +443,7 @@ async def test_a_location_whose_parent_is_gone_is_named_and_the_fix_makes_it_a_r
 
     flow_manager = repairs_flow_manager(hass)
     assert flow_manager is not None
-    result = await flow_manager.async_init(DOMAIN, data={"issue_id": ISSUE_CORRUPT_STORE})
+    result = await flow_manager.async_init(DOMAIN, context={"issue_id": ISSUE_CORRUPT_STORE})
     result = await flow_manager.async_configure(result["flow_id"], {})
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY

@@ -38,12 +38,14 @@ the test or don't write it.
 releases need, and security: the floor must not be a release with an unpatched high or critical
 advisory. Lower severities do not move it.
 
-**The tests may run a little below the floor.** Their Home Assistant comes with
-[`pytest-homeassistant-custom-component`](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component),
-which follows a release some time later. `requirements-integration.txt` pins the newest one it
-covers, up to the floor. Until the two meet, CI type-checks against the floor and the monthly
-`card-smoke` workflow runs HAventory on it. Start that one by hand when a pull request changes
-how the integration talks to Home Assistant.
+**The tests run on the floor**, which `requirements-integration.txt` pins; raising it moves both.
+Newer releases are covered by two weekly workflows: `ha-latest` runs the integration tests and
+`card-smoke` the card in a browser, each on the current release and on the beta. Start them by
+hand when a pull request changes how HAventory talks to Home Assistant.
+
+**A test fails when Home Assistant reports an outdated API.** For a custom integration it only
+logs "Detected that custom integration 'haventory' …" with the release that removes the API, so
+the tests turn that line into a failure. Move to the new API; the report names it.
 
 ## The gate
 

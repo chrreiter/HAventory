@@ -37,12 +37,14 @@ ensure_integration_venv() {
     err 'Install uv: https://docs.astral.sh/uv/getting-started/installation/'
     return 1
   fi
+  # Built anew when the file changes: pip keeps a package the file no longer names, and two
+  # test harnesses in one environment break each other.
+  local wanted="$REPO_ROOT/requirements-integration.txt" built="$INT_VENV/requirements-integration.txt"
+  if [ -x "$INT_VENV_PYTHON" ] && cmp -s "$wanted" "$built"; then return; fi
   info "Provisioning Python ${py_version} (uv downloads it if missing)..."
   "$UV" python install "$py_version"
-  if [ ! -x "$INT_VENV_PYTHON" ]; then
-    info "Creating integration venv at $INT_VENV..."
-    "$UV" venv --python "$py_version" "$INT_VENV"
-  fi
-  info 'Installing the test environment (Home Assistant and its test harness) from requirements-integration.txt...'
-  "$UV" pip install --python "$INT_VENV_PYTHON" -r "$REPO_ROOT/requirements-integration.txt"
+  info "Building the test environment (Home Assistant and its test package) in $INT_VENV..."
+  "$UV" venv --clear --python "$py_version" "$INT_VENV"
+  "$UV" pip install --python "$INT_VENV_PYTHON" -r "$wanted"
+  cp "$wanted" "$built"
 }

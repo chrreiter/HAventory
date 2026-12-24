@@ -60,14 +60,6 @@ jobs:
         # `python_executable` in pyproject.toml resolves mypy's imports from
         # .venv-integration, the Home Assistant release pinned above.
         run: uv run mypy
-      - name: Types (mypy against the minimum Home Assistant)
-        # The test harness follows a Home Assistant release by weeks, so the tests may run
-        # below the minimum `hacs.json` declares; this check never does.
-        run: |
-          uv venv --python ${{ matrix.python-version }} "$RUNNER_TEMP/ha-minimum"
-          uv pip install --python "$RUNNER_TEMP/ha-minimum/bin/python" \
-            "homeassistant==$(jq -r .homeassistant hacs.json)"
-          uv run mypy --python-executable "$RUNNER_TEMP/ha-minimum/bin/python"
       - name: Test (pytest w/ coverage)
         run: >
           .venv-integration/bin/python -m pytest -q tests

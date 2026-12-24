@@ -29,7 +29,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, STATE_UNAVAILABLE, 
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     MockModule,
     MockPlatform,
@@ -114,9 +114,8 @@ async def todo_lists(hass: HomeAssistant) -> tuple[_TestTodoList, _TestTodoList]
 
     entities = (_TestTodoList("Shopping"), _TestTodoList("Household"))
 
-    async def _setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    async def _setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         await hass.config_entries.async_forward_entry_setups(entry, [Platform.TODO])
-        return True
 
     async def _setup_platform(
         hass: HomeAssistant,

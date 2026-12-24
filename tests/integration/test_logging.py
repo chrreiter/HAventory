@@ -15,6 +15,9 @@ from custom_components.haventory.repository import Repository
 from custom_components.haventory.subscriptions import broadcast_counts
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.frame import report_usage
+
+from ha_usage_reports import USAGE_REPORTS
 
 WS_LOGGER = "custom_components.haventory.ws"
 SERVICES_LOGGER = "custom_components.haventory.services"
@@ -133,6 +136,17 @@ async def test_a_refusal_is_one_line_naming_its_op_at_the_right_level(  # noqa: 
     assert lines[0].levelno == level
     assert (lines[0].exc_info is not None) is traceback
     assert says in lines[0].getMessage()
+
+
+async def test_a_report_about_an_outdated_api_is_seen(setup_entry) -> None:
+    """The check in ``tests/conftest.py`` reads Home Assistant's wording, which can change."""
+
+    await setup_entry()
+    report_usage("uses an old API", breaks_in_ha_version="2099.1", integration_domain=DOMAIN)
+
+    reports = USAGE_REPORTS.take()
+    assert len(reports) == 1
+    assert "uses an old API" in reports[0]
 
 
 async def test_a_service_mutation_logs_a_greppable_persist_line(

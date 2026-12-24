@@ -28,14 +28,15 @@ needs network access.
 ## Testing
 
 [The gate](../CONTRIBUTING.md#the-gate) has the commands. The backend tests run on a real Home
-Assistant core, through
-[`pytest-homeassistant-custom-component`](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component).
+Assistant core, through Home Assistant's own
+[`pytest-homeassistant`](https://github.com/home-assistant/core/tree/dev/packages/pytest-homeassistant).
 
 - `tests/integration/` drives the integration through a real `hass`, one file per subject. The
   fixtures in its `conftest.py` are factories (`setup_entry`, `ws_connect`, `call_service`,
   `fail_next_save`, `add_areas`), so a test prepares storage first and then asks for the step.
 - `tests/` holds what needs no `hass`. File names are unique across both folders, or pytest
-  refuses to run. `tests/conftest.py` checks the indexes of every repository a test built.
+  refuses to run. `tests/conftest.py` checks the indexes of every repository a test built, and
+  that Home Assistant reported no outdated use of its API.
 - Card tests are described in
   [`frontend_architecture.md`](frontend_architecture.md#testing).
 
@@ -145,12 +146,14 @@ get the `.br` copy beside each `.js`, so editing a deployed `.js` by hand change
 
 - **`ci.yml`** runs the gate, actionlint, hassfest and the HACS checks on every pull request, and
   monthly because the last two follow upstream.
-- **`ha-latest`** runs the integration tests on the newest Home Assistant, and **`card-smoke`**
-  runs the browser smoke on `stable`, `beta` and the declared minimum. Both run monthly and open
-  or close one issue instead of blocking a pull request.
+- **`ha-latest`** runs the integration tests on Home Assistant's `stable` and `beta`, and
+  **`card-smoke`** runs the browser smoke on both and on the declared minimum. Both run weekly, so
+  that one run falls into each beta week, and open or close one issue instead of blocking a pull
+  request. GitHub stops scheduled runs after 60 days without activity in the repository; the
+  *Actions* tab turns them on again.
 - **Actions from third parties are pinned to a commit**, because a tag can be moved.
-- **Dependabot** moves ruff and its pre-commit hook together. It leaves Home Assistant and the two
-  libraries pinned with it alone; those are raised by hand.
+- **Dependabot** moves ruff and its pre-commit hook together. It leaves Home Assistant and the
+  frontend pinned with it alone; those are raised by hand.
 - **`main` is protected** by `.github/rulesets/main.json`. Its check names must match the job
   names in the workflows.
 - **The social preview** is `docs/assets/social-preview.png`, rendered from the `.html` beside it.
