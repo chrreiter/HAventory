@@ -33,7 +33,7 @@ check("add an item with every field", [...WIDE, ...TOUCH], async (ui, N) => {
   await ui.field("editor-tags").fill("one, two ;three");
   await ui.page.keyboard.press("Enter");
   await ui.click("chip-remove", { within: ui.at("editor-tags").first() });
-  await ui.at("editor-status").first().selectOption("needs_repair");
+  await ui.choose("editor-status", { data: { value: "needs_repair" } });
   await ui.click("editor-location");
   await ui.click("tree-area-twisty", { within: ui.at("editor-location-tree").first() });
   await ui.click("tree-area-twisty", { within: ui.at("editor-location-tree").first() });
@@ -43,7 +43,7 @@ check("add an item with every field", [...WIDE, ...TOUCH], async (ui, N) => {
     await ui.click("editor-cf-add");
     const row = ui.at("editor-cf-row").last();
     await ui.at("editor-cf-key", { within: row }).fill(key);
-    await ui.at("editor-cf-type", { within: row }).selectOption(type);
+    await ui.choose("editor-cf-type", { data: { value: type } }, { within: row });
     if (value === null) await ui.at("editor-cf-value", { within: row }).click();
     else await ui.at("editor-cf-value", { within: row }).fill(value);
   }
@@ -63,7 +63,7 @@ check("add an item with every field", [...WIDE, ...TOUCH], async (ui, N) => {
   await ui.click("editor-add-reminder");
   await ui.fill("editor-reminder-date", "2027-01-31");
   await ui.fill("editor-reminder-count", 2);
-  await ui.at("editor-reminder-unit").selectOption("weeks");
+  await ui.choose("editor-reminder-unit", { data: { value: "weeks" } });
   await ui.fill("editor-reminder-note", "oil it");
   await ui.click("editor-related-open");
   await ui.fill("item-search-input", `${N} friend`, { within: ui.at("editor-related-search").first() });
@@ -165,7 +165,7 @@ check("file an item: area, new location, inside a box, nowhere", ["page", "colum
   }, (item) => item.location_path.display_path === `${N} rack`);
   await place(async () => {
     await ui.click("tree-create");
-    await ui.at("tree-create-area").selectOption({ label: "Bedroom" });
+    await ui.choose("tree-create-area", { text: "Bedroom" });
     await ui.click("tree-place-here");
   }, (item) => item.area_id !== null && item.area_id !== garage && item.location_id === null);
   await place(async () => {
@@ -905,7 +905,7 @@ check("organize locations", ["page", "phone"], async (ui, N) => {
   await ui.click("location-cancel");
   await ui.click("organize-new-location");
   await ui.fill("location-name", `${N} cellar`);
-  await ui.at("location-area").selectOption({ label: "Garage" });
+  await ui.choose("location-area", { text: "Garage" });
   await ui.click("location-save");
   await until(() => named(`${N} cellar`), "not made");
   await ui.gone("location-save");
@@ -1074,7 +1074,7 @@ check("organize statuses", ["page", "phone"], (ui, N) => inTurn(async () => {
   await ui.click("status-guard-cancel");
   await row(slug).hover();
   await row(slug).locator('[data-testid="status-remove"]').click();
-  await ui.at("status-reassign").first().selectOption("missing");
+  await ui.choose("status-reassign", { data: { value: "missing" } });
   await ui.click("status-guard-confirm");
   await until(async () => (await api.get(item.id)).status === "missing", () => api.get(item.id));
   must(!(await mine()), "the status stayed");

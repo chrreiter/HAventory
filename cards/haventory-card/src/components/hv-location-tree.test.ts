@@ -1,8 +1,9 @@
 import './hv-location-tree';
+import type { HVChoice } from './hv-choice';
 import type { HVLocationTree } from './hv-location-tree';
 import type { LocationTreeNode } from '../store/types';
 import { setLanguage } from '../i18n';
-import { defined, mountComponent, q } from '../test.utils';
+import { choiceLabels, choose, defined, mountComponent, q } from '../test.utils';
 
 function node(
   id: string,
@@ -857,10 +858,9 @@ describe('hv-location-tree: creating a location where it belongs', () => {
 
     (q(el, '[data-testid="tree-create"]') as HTMLButtonElement).click();
     await el.updateComplete;
-    const area = q(el, '[data-testid="tree-create-area"]') as HTMLSelectElement;
-    expect([...area.options].map((o) => o.textContent)).toEqual(['No area', 'Keller links', 'Attic']);
-    area.value = 'area-attic';
-    area.dispatchEvent(new Event('change'));
+    const area = q(el, '[testid="tree-create-area"]') as HVChoice;
+    expect(choiceLabels(area)).toEqual(['No area', 'Keller links', 'Attic']);
+    await choose(area, 'area-attic');
     await el.updateComplete;
     await typeAndSubmit(el, 'Truhe');
 

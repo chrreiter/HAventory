@@ -1,7 +1,18 @@
 /** The Locations tab on its own. How the dialog hosts it is `hv-organize-dialog.test.ts`. */
 import './hv-organize-locations';
-import { componentCss, defined, makeItem, mountHost, q, settle, stubClipboard } from '../test.utils';
+import {
+  choiceLabels,
+  choose,
+  componentCss,
+  defined,
+  makeItem,
+  mountHost,
+  q,
+  settle,
+  stubClipboard,
+} from '../test.utils';
 import type { ClipboardStub } from '../test.utils';
+import type { HVChoice } from './hv-choice';
 import type { HVOrganizeLocations } from './hv-organize-locations';
 import type { AreaRef, Item, Location } from '../store/types';
 
@@ -137,10 +148,10 @@ describe('hv-organize-locations: locations', () => {
 
     it('names the removed area in the Area field rather than "No area"', async () => {
       const { sr } = await editLocation('cellar', { locations: orphaned });
-      const select = q(sr, '[data-testid="location-area"]') as HTMLSelectElement;
+      const select = q(sr, '[testid="location-area"]') as HVChoice;
 
       expect(select.value).toBe('area-gone');
-      expect(select.options[select.selectedIndex]?.textContent?.trim()).toBe('Removed area (area-gone)');
+      expect(choiceLabels(select).at(-1)).toBe('Removed area (area-gone)');
     });
 
     it('saves a rename without re-sending the area, which the backend would refuse', async () => {
@@ -159,9 +170,8 @@ describe('hv-organize-locations: locations', () => {
     it('still sends an area the person picks', async () => {
       const { el, sr, store } = await editLocation('cellar', { locations: orphaned });
       const calls = recordUpdates(store);
-      const select = q(sr, '[data-testid="location-area"]') as HTMLSelectElement;
-      select.value = 'area-kitchen';
-      select.dispatchEvent(new Event('change'));
+      const select = q(sr, '[testid="location-area"]') as HVChoice;
+      await choose(select, 'area-kitchen');
       await settle(el);
 
       (q(sr, '[data-testid="location-save"]') as HTMLButtonElement).click();
@@ -211,8 +221,7 @@ describe('hv-organize-locations: locations', () => {
   // The empty area option says what it does: nested locations inherit from the tree root, top-level ones have
   // nothing above.
   describe('area default option', () => {
-    const areaDefault = (sr: ShadowRoot) =>
-      (q(sr, '[data-testid="location-area"]') as HTMLSelectElement).options[0]?.textContent?.trim();
+    const areaDefault = (sr: ShadowRoot) => (q(sr, '[testid="location-area"]') as HVChoice).options[0]?.label;
 
     it('reads as "No area" for a new location, which starts at the top level', async () => {
       const { sr } = await newLocation({ locations });
@@ -242,23 +251,10 @@ describe('hv-organize-locations: locations', () => {
       editLocation(id, { locations, areas: opts.areas, under: id === 'shelf-a' ? 'garage' : undefined });
 
     async function pickArea(el: HVOrganizeLocations, sr: ShadowRoot, areaId: string) {
-      const select = q(sr, '[data-testid="location-area"]') as HTMLSelectElement;
-      select.value = areaId;
-      select.dispatchEvent(new Event('change'));
+      const select = q(sr, '[testid="location-area"]') as HVChoice;
+      await choose(select, areaId);
       await settle(el);
     }
-
-    // The Parent location picker below it draws the card's chevron, so the
-    // select beside it draws the same one instead of the browser's arrow.
-    it('draws the card chevron on the area select', async () => {
-      const { sr } = await editInGarage('shelf-a');
-      const select = q(sr, '[data-testid="location-area"]') as HTMLSelectElement;
-
-      expect(select.parentElement?.classList.contains('hv-select')).toBe(true);
-      expect(
-        select.parentElement?.querySelector(':scope > .chevron > svg[data-icon="chevronDown"]'),
-      ).toBeTruthy();
-    });
 
     it('says an area picked on a nested location lands on the tree root', async () => {
       const { el, sr } = await editInGarage('shelf-a');
@@ -303,7 +299,7 @@ describe('hv-organize-locations: locations', () => {
 
     it('hides the area field altogether when Home Assistant defines no areas', async () => {
       const { sr } = await editInGarage('garage', { areas: [] });
-      expect(q(sr, '[data-testid="location-area"]')).toBe(null);
+      expect(q(sr, '[testid="location-area"]')).toBe(null);
       expect(q(sr, '[data-testid="location-area-preview"]')).toBe(null);
       // With nothing beside it, the name field takes the row rather than half of it.
       expect(q(sr, '[data-testid="location-name"]')?.parentElement?.classList.contains('wide')).toBe(true);
@@ -443,7 +439,7 @@ describe('hv-organize-locations: locations', () => {
 
       // Both halves of the move, on both controls that state them.
       expect(q(sr, '[data-testid="location-parent"]')?.textContent).toContain('Top level · Kitchen');
-      expect((q(sr, '[data-testid="location-area"]') as HTMLSelectElement).value).toBe('area-kitchen');
+      expect((q(sr, '[testid="location-area"]') as HVChoice).value).toBe('area-kitchen');
       expect(q(sr, '[data-testid="location-area-preview"]')?.textContent).toContain('Kitchen');
 
       (q(sr, '[data-testid="location-save"]') as HTMLButtonElement).click();
@@ -481,7 +477,7 @@ describe('hv-organize-locations: locations', () => {
     it('states the area it leaves and the one it takes, and sends no area', async () => {
       const { el, sr, calls } = await moveBoxInto('[data-testid="tree-row"][data-id="garage"]');
 
-      expect((q(sr, '[data-testid="location-area"]') as HTMLSelectElement).value).toBe('');
+      expect((q(sr, '[testid="location-area"]') as HVChoice).value).toBe('');
       const note = q(sr, '[data-testid="location-area-preview"]')?.textContent ?? '';
       expect(note).toContain('Leaves Kitchen');
       expect(note).toContain('Garage');
@@ -492,9 +488,8 @@ describe('hv-organize-locations: locations', () => {
 
     it('still sends an area picked during the move, for the whole tree', async () => {
       const { el, sr, calls } = await moveBoxInto('[data-testid="tree-row"][data-id="garage"]');
-      const select = q(sr, '[data-testid="location-area"]') as HTMLSelectElement;
-      select.value = 'area-kitchen';
-      select.dispatchEvent(new Event('change'));
+      const select = q(sr, '[testid="location-area"]') as HVChoice;
+      await choose(select, 'area-kitchen');
       await settle(el);
       expect(q(sr, '[data-testid="location-area-preview"]')?.textContent).toContain('whole Garage tree');
 
@@ -510,7 +505,7 @@ describe('hv-organize-locations: locations', () => {
       (picker.shadowRoot?.querySelector('[data-testid="tree-all"]') as HTMLElement).click();
       await settle(el);
 
-      expect((q(sr, '[data-testid="location-area"]') as HTMLSelectElement).value).toBe('area-kitchen');
+      expect((q(sr, '[testid="location-area"]') as HVChoice).value).toBe('area-kitchen');
       await save(el, sr);
       expect(calls[0]?.changes).toEqual({ name: 'Box' });
     });

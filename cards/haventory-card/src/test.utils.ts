@@ -1,7 +1,9 @@
+import { render } from 'lit';
 import type { CSSResult } from 'lit';
 import { vi } from 'vitest';
 
 import { checkoutsOf, inspectionsOf, quantityLeft, remindersOf, withCheckouts } from './store/item-functions';
+import type { HVChoice } from './components/hv-choice';
 import { Store, type StoreOptions } from './store/store';
 import type { ConfirmDiscard } from './ui/discard';
 import { toIsoDate } from './ui/relative-time';
@@ -1580,4 +1582,25 @@ export function withFakeTimers(body: () => Promise<void>): () => Promise<void> {
 /** How many times the mock hass has been asked for one WebSocket command. */
 export function callCount(hass: Pick<MockHass, '__calls'>, type: string): number {
   return hass.__calls.filter((c) => c === type).length;
+}
+
+/** What an `hv-choice` offers, as the words on its rows. */
+export const choiceLabels = (field: HVChoice): string[] =>
+  field.options.map((option) => {
+    const box = document.createElement('div');
+    render(option.label, box);
+    return [...box.querySelectorAll('.hv-sr-only')].reduce(
+      (text, hidden) => text.replace(hidden.textContent ?? '', ''),
+      box.textContent?.trim() ?? '',
+    );
+  });
+
+/** Open an `hv-choice` and press the row for `value`. */
+export async function choose(field: HVChoice, value: string): Promise<void> {
+  const press = (testid: string) =>
+    field.shadowRoot?.querySelector<HTMLButtonElement>(`[data-testid="${testid}"]`)?.click();
+  press(field.testid);
+  await field.updateComplete;
+  press(`${field.testid}-option"][data-value="${value}`);
+  await field.updateComplete;
 }

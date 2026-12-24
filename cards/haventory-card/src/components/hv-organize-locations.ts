@@ -1,13 +1,12 @@
 import { t } from '../i18n';
 import type { TranslationKey } from '../i18n';
 import { LitElement, css, html } from 'lit';
-import { customElement, property, query, state } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
 import { emitter } from '../events';
 import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
-import { selectChevron } from '../ui/select';
 import { pickerChrome } from '../ui/picker';
 import { chip } from '../ui/chip';
 import { searchBox } from '../ui/filter-chrome';
@@ -17,7 +16,7 @@ import { onEnter } from '../ui/keyboard';
 import { counted } from '../ui/plural';
 import { AREAS_NOT_LOADED, areaChangePreview, areaNameById } from '../ui/area';
 import type { AreaChangePreview } from '../ui/area';
-import { renderAreaChip } from '../ui/location-path';
+import { areaOptions, renderAreaChip } from '../ui/location-path';
 import { countLocations } from '../store/location-tree';
 import { CopyFlash, idRow } from '../ui/clipboard';
 import {
@@ -38,6 +37,7 @@ import type { RewriteState } from '../ui/organize-tab';
 import { makeBulkOp } from '../store/store';
 import type { Store } from '../store/store';
 import type { AreaRef, Item, LocationTreeNode, StoreState } from '../store/types';
+import './hv-choice';
 
 /** Picker holders, named so `aria-controls` can point at them while closed. */
 const LOC_PARENT_TREE_ID = 'location-parent-tree-holder';
@@ -118,20 +118,11 @@ export class HVOrganizeLocations extends LitElement {
   @state() private _sheetLocation: string | null = null;
   @state() private _rewrite: RewriteState | null = null;
 
-  @query('#org-loc-area') private _areaSelect?: HTMLSelectElement | null;
-
   private get st(): StoreState | null {
     return this._view.state;
   }
 
   private _reveal = (el?: Element) => reveal(el, this.opening());
-
-  protected override updated() {
-    // A touched native select stops following its options' `selected`, so an
-    // area chosen in the parent tree is written to the live element.
-    const areaSelect = this._areaSelect;
-    if (areaSelect) areaSelect.value = this._locArea ?? '';
-  }
 
   private _findNode(nodes: LocationTreeNode[], id: string): LocationTreeNode | null {
     for (const node of nodes) {
@@ -410,34 +401,18 @@ export class HVOrganizeLocations extends LitElement {
           ${
             areas.length
               ? html`<div class="cell">
-                  <label class="hv-label" for="org-loc-area">${t('hv.organize.locationArea')}</label>
-                  <span class="hv-select">
-                    <select
-                      id="org-loc-area"
-                      class="hv-input"
-                      data-testid="location-area"
-                      @change=${(e: Event) => {
-                        this._locArea = (e.target as HTMLSelectElement).value || null;
-                        this._locAreaPicked = true;
-                      }}
-                    >
-                      <option value="" ?selected=${!this._locArea}>${areaDefaultLabel}</option>
-                      ${areas.map(
-                        (a) =>
-                          html`<option value=${a.id} ?selected=${this._locArea === a.id}>${a.name}</option>`,
-                      )}
-                      ${
-                        // An area Home Assistant no longer has is still this location's;
-                        // without its own option the select would read the first one.
-                        this._locArea && !areas.some((a) => a.id === this._locArea)
-                          ? html`<option value=${this._locArea} selected>
-                              ${areaNameById(areas, this._locArea)}
-                            </option>`
-                          : null
-                      }
-                    </select>
-                    ${selectChevron()}
-                  </span>
+                  <span class="hv-label">${t('hv.organize.locationArea')}</span>
+                  <hv-choice
+                    testid="location-area"
+                    label=${t('hv.organize.locationArea')}
+                    .value=${this._locArea ?? ''}
+                    .options=${areaOptions(areas, areaDefaultLabel, this._locArea)}
+                    ?mobile=${this.mobile}
+                    @pick=${(e: HvEvent<'hv-choice', 'pick'>) => {
+                      this._locArea = e.detail.value || null;
+                      this._locAreaPicked = true;
+                    }}
+                  ></hv-choice>
                   ${this._renderAreaPreview(preview)}
                 </div>`
               : null

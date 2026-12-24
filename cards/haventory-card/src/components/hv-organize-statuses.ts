@@ -5,8 +5,8 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
 import { emitter } from '../events';
+import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
-import { selectChevron } from '../ui/select';
 import { chip } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { counted } from '../ui/plural';
@@ -38,6 +38,7 @@ import { SliceWatch } from '../ui/slice-watch';
 import type { Store } from '../store/store';
 import type { StatusColorValue, StatusDefinition, StoreState } from '../store/types';
 import { onEnter } from '../ui/keyboard';
+import './hv-choice';
 
 /**
  * The colour input's initial value (native inputs have no empty state), off the ten tones so an accidental
@@ -220,10 +221,6 @@ export class HVOrganizeStatuses extends LitElement {
       }
       .guard-target > span {
         flex: none;
-      }
-      .guard-target .hv-select {
-        flex: 1 1 auto;
-        min-width: 140px;
       }
       /* A step softer than .failure: nothing was refused yet. */
       .hint {
@@ -618,22 +615,23 @@ export class HVOrganizeStatuses extends LitElement {
         >
         ${
           inUse
-            ? html`<label class="guard-target">
+            ? html`<div class="guard-target">
               <span>${t('hv.organize.moveThoseItemsTo')}</span>
-              <span class="hv-select">
-                <select
-                  class="hv-input"
-                  data-testid="status-reassign"
-                  .value=${this._reassignTarget}
-                  @change=${(e: Event) => {
-                    this._reassignTarget = (e.target as HTMLSelectElement).value;
-                  }}
-                >
-                  ${targets.map((d) => html`<option value=${d.slug}>${displayLabel(d)}</option>`)}
-                </select>
-                ${selectChevron()}
-              </span>
-            </label>`
+              <hv-choice
+                inline
+                testid="status-reassign"
+                label=${t('hv.organize.moveThoseItemsTo')}
+                .value=${this._reassignTarget}
+                .options=${targets.map((d) => ({
+                  value: d.slug,
+                  label: renderStatusChip(d.slug, this._statusDefs),
+                }))}
+                ?mobile=${this.mobile}
+                @pick=${(e: HvEvent<'hv-choice', 'pick'>) => {
+                  this._reassignTarget = e.detail.value;
+                }}
+              ></hv-choice>
+            </div>`
             : null
         }
         ${renderFooter({

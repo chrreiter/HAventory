@@ -7,17 +7,18 @@ import type { TemplateResult } from 'lit';
 import { tokens, base } from '../ui/tokens';
 import { chip } from '../ui/chip';
 import { browseRow, renderTally } from '../ui/browse-row';
-import { selectChevron } from '../ui/select';
 import { icon, ICON_SIZE } from '../ui/icons';
 import type { IconName } from '../ui/icons';
 import { areaTally, groupRootsByArea, itemAreaIds, locationMatches } from '../store/location-tree';
-import { renderAreaChip } from '../ui/location-path';
+import { areaOptions, renderAreaChip } from '../ui/location-path';
 import { rovingTarget, syncRovingTabindex } from '../ui/roving-list';
 import { counted } from '../ui/plural';
 import type { AreaGroup } from '../store/location-tree';
 import type { AreaItemCount, AreaRef, LocationTreeNode } from '../store/types';
 import { emitter } from '../events';
+import type { HvEvent } from '../events';
 import { onEnter, onEscape } from '../ui/keyboard';
+import './hv-choice';
 
 /** The tail of ungrouped roots, keyed like a group so it collapses like one. */
 const NO_AREA_KEY = 'no-area';
@@ -709,19 +710,16 @@ export class HVLocationTree extends LitElement {
   /** The top-level field's area, so an empty area can get its first location. */
   private _renderAreaChoice(target: CreateTarget) {
     if (!this.areas.length) return null;
-    return html`<span class="hv-select"><select
-      class="hv-input"
-      data-testid="tree-create-area"
-      aria-label=${t('hv.filter.area')}
-      @change=${(e: Event) => {
-        this._creating = { ...target, areaId: (e.target as HTMLSelectElement).value || null };
+    return html`<hv-choice
+      testid="tree-create-area"
+      label=${t('hv.filter.area')}
+      .value=${target.areaId ?? ''}
+      .options=${areaOptions(this.areas, t('hv.term.noArea'))}
+      ?mobile=${this.mobile}
+      @pick=${(e: HvEvent<'hv-choice', 'pick'>) => {
+        this._creating = { ...target, areaId: e.detail.value || null };
       }}
-    >
-      <option value="" ?selected=${target.areaId === null}>${t('hv.term.noArea')}</option>
-      ${this.areas.map(
-        (a) => html`<option value=${a.id} ?selected=${target.areaId === a.id}>${a.name}</option>`,
-      )}
-    </select>${selectChevron()}</span>`;
+    ></hv-choice>`;
   }
 
   /** The name field for the open create, indented to where its location will appear. */

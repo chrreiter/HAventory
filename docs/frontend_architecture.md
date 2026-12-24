@@ -97,7 +97,7 @@ Dialogs, from HostSurfaces
 ├── hv-column-picker, hv-diagnostics-panel, hv-confirm
 
 Used in several places
-└── hv-location-tree, hv-item-search, hv-bottom-sheet, hv-overflow-menu,
+└── hv-location-tree, hv-item-search, hv-choice, hv-bottom-sheet, hv-overflow-menu,
     hv-checkout-popover, hv-lightbox, hv-banner
 ```
 
@@ -170,7 +170,7 @@ recipe for a new language.
 | `icons.ts`, `brand-icon.ts` | Inlined icons; the HAventory mark, whose name the backend's `PANEL_ICON` matches |
 | `chip.ts`, `browse-row.ts`, `row-chrome.ts` | Chips; rows in pickers and trees; item rows |
 | `modal.ts`, `dialog-focus.ts`, `keyboard.ts` | Dialog frame, focus trap, Escape |
-| `picker.ts`, `location-picker.ts`, `select.ts` | A trigger with a box under it; the same around the location tree; the native select's arrow |
+| `picker.ts`, `location-picker.ts`, `select.ts` | A trigger with a box under it; the same around the location tree; the arrow of the category combobox |
 | `responsive.ts`, `roving-list.ts`, `row-window.ts` | Width checks, arrow-key lists, rendering only the visible rows and scrolling to one |
 | `item-form.ts`, `editor-fields.ts`, `editor-error.ts`, `discard.ts`, `leave-guard.ts` | The form's model, styles, failed saves, and the question before typing is lost, on the page or by leaving it |
 | `after-press.ts` | What waits for a mouse press to end: a field's `blur`, and the second click on a Save that closed its form |

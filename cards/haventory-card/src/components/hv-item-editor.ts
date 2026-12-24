@@ -6,7 +6,6 @@ import { emitter } from '../events';
 import type { HvEvent } from '../events';
 import { tokens, base } from '../ui/tokens';
 import { editorFields } from '../ui/editor-fields';
-import { selectChevron } from '../ui/select';
 import { chip } from '../ui/chip';
 import { icon, ICON_SIZE } from '../ui/icons';
 import { isOverdue, relativeTime } from '../ui/relative-time';
@@ -26,7 +25,7 @@ import {
   validateForm,
 } from '../ui/item-form';
 import type { CustomFieldRow, CustomFieldType, FieldError, ItemFormModel } from '../ui/item-form';
-import { statusLabel, statusList } from '../ui/status';
+import { renderStatusChip, statusList } from '../ui/status';
 import type { MediaBindings } from '../ui/media';
 import type {
   AreaItemCount,
@@ -39,6 +38,7 @@ import type {
   StatusDefinition,
 } from '../store/types';
 import './hv-chip-input';
+import './hv-choice';
 import './hv-editor-attachments';
 import type { HVEditorAttachments } from './hv-editor-attachments';
 import './hv-editor-dates';
@@ -77,6 +77,8 @@ export class HVItemEditor extends LitElement {
         /* The one size of this form's small print: hints, sizes, errors, the
            upload queue. */
         --hv-editor-note: 12px;
+        /* What .actions-cell covers of the scroller, and a gap. */
+        --hv-pinned-height: 80px;
         background: var(--hv-row-hover);
         border-left: 3px solid var(--hv-primary);
       }
@@ -248,8 +250,8 @@ export class HVItemEditor extends LitElement {
         .cf-row .cf-key {
           grid-area: key;
         }
-        .cf-row .cf-type {
-          grid-area: type;
+        .cf-row hv-choice {
+          --hv-choice-area: type;
         }
         .cf-row .cf-value {
           grid-area: value;
@@ -587,25 +589,18 @@ export class HVItemEditor extends LitElement {
 
   private _renderStatusField() {
     return html`<div class="cell">
-      <label class="hv-label" for="editor-status">${t('hv.field.status')}</label>
-      <span class="hv-select">
-        <select
-          id="editor-status"
-          class="hv-input"
-          data-testid="editor-status"
-          @change=${(e: Event) => this._patch({ status: (e.target as HTMLSelectElement).value })}
-        >
-          <!-- An <option> cannot hold an SVG, so the picker carries labels
-               alone; the colour and glyph appear wherever the status is shown. -->
-          ${statusList(this.statuses).map(
-            ({ slug: s }) =>
-              html`<option value=${s} ?selected=${this._model.status === s}>
-                ${statusLabel(s, this.statuses)}
-              </option>`,
-          )}
-        </select>
-        ${selectChevron()}
-      </span>
+      <span class="hv-label">${t('hv.field.status')}</span>
+      <hv-choice
+        testid="editor-status"
+        label=${t('hv.field.status')}
+        .value=${this._model.status}
+        .options=${statusList(this.statuses).map(({ slug }) => ({
+          value: slug,
+          label: renderStatusChip(slug, this.statuses),
+        }))}
+        ?mobile=${this.mobile}
+        @pick=${(e: HvEvent<'hv-choice', 'pick'>) => this._patch({ status: e.detail.value })}
+      ></hv-choice>
     </div>`;
   }
 
@@ -638,20 +633,16 @@ export class HVItemEditor extends LitElement {
               .value=${row.key}
               @input=${(e: Event) => this._patchRow(row.id, { key: (e.target as HTMLInputElement).value })}
             />
-            <span class="hv-select cf-type">
-              <select
-                class="hv-input"
-                data-testid="editor-cf-type"
-                aria-label=${t('hv.editor.fieldType')}
-                @change=${(e: Event) =>
-                  this._patchRow(row.id, { type: (e.target as HTMLSelectElement).value as CustomFieldType })}
-              >
-                ${customFieldTypes().map(
-                  (t) => html`<option value=${t.value} ?selected=${row.type === t.value}>${t.label}</option>`,
-                )}
-              </select>
-              ${selectChevron()}
-            </span>
+            <hv-choice
+              inline
+              testid="editor-cf-type"
+              label=${t('hv.editor.fieldType')}
+              .value=${row.type}
+              .options=${customFieldTypes()}
+              ?mobile=${this.mobile}
+              @pick=${(e: HvEvent<'hv-choice', 'pick'>) =>
+                this._patchRow(row.id, { type: e.detail.value as CustomFieldType })}
+            ></hv-choice>
             ${
               row.type === 'boolean'
                 ? html`<button

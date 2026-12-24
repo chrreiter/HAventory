@@ -141,8 +141,9 @@ export const tokens = css`
  * | text link    | .hv-text-button          | default 36, .large 48, .inline, .compact |
  * | icon button  | .hv-icon-button          | .sm 28 (fixed), default 36, .lg 44       |
  * | field        | .hv-input, .hv-field     | default 36, 48 on a phone                |
- * | select       | .hv-select > .hv-input   | as a field, with `selectChevron()`       |
  * | picker       | button.hv-field          | as a field, with `pickerChrome`          |
+ * | select       | <hv-choice>              | as a field; never a native `<select>`    |
+ * | combobox     | .hv-select > .hv-input   | as a field, with `selectChevron()`       |
  *
  * Each size is a floor that grows to `--hv-tap-min` (44px on a phone).
  * `--hv-tap-min` and `--hv-input-font` stay out of `tokens`, whose per-host
@@ -406,7 +407,7 @@ export const base = css`
     color: var(--hv-text);
   }
 
-  /* Field: an input or select (.hv-input), or a box holding one (.hv-field). */
+  /* Field: an input (.hv-input), or a box holding one (.hv-field). */
   .hv-input,
   .hv-field {
     box-sizing: border-box;
@@ -448,7 +449,7 @@ export const base = css`
     color: inherit;
   }
 
-  /* Select: wraps a .hv-input so the chevron can be drawn over it. The wrapper is the grid or flex item. */
+  /* Combobox: wraps a .hv-input so the chevron can be drawn over it. The wrapper is the grid or flex item. */
   .hv-select {
     position: relative;
     display: block;
@@ -470,9 +471,6 @@ export const base = css`
     display: inline-flex;
     color: var(--hv-text-secondary);
     pointer-events: none;
-  }
-  .hv-select > select:disabled + .chevron {
-    color: var(--hv-text-tertiary);
   }
 
   /* A facet's count, dimmed by opacity so it keeps the ink around it, a status tone included. */
