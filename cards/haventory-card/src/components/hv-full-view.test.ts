@@ -168,6 +168,14 @@ describe('hv-full-view: shell', () => {
 
 // Embedded in an HA panel: a page with no close, sharing tab order and Escape with the frontend.
 describe('hv-full-view: embedded', () => {
+  // Home Assistant pads the page around a panel, so a second inset would be a gap.
+  it('clears the system bars as an overlay only', () => {
+    const css = componentCss('hv-full-view');
+    expect(css).toMatch(/ \.shell \{[^}]*--hv-bar-inset: var\(--hv-safe-top\)/);
+    expect(css).toMatch(/:host\(\[embedded\]\) \.shell \{[^}]*--hv-bar-inset: 0px/);
+    expect(componentCss('hv-full-app-bar')).toMatch(/\.appbar \{[^}]*border-top: var\(--hv-bar-inset, 0px\)/);
+  });
+
   it('renders neither backdrop nor focus sentinels', async () => {
     const { sr } = await mount({ embedded: true });
     expect(q(sr, '.backdrop')).toBe(null);

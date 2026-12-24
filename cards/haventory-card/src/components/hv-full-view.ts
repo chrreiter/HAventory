@@ -89,6 +89,7 @@ export class HVFullView extends LitElement {
         overscroll-behavior: contain;
         box-shadow: var(--hv-shadow-overlay);
         padding-bottom: var(--hv-safe-bottom);
+        --hv-bar-inset: var(--hv-safe-top);
         box-sizing: border-box;
       }
       /* Embedded, the host sizes this surface as a page rather than an overlay. */
@@ -101,8 +102,9 @@ export class HVFullView extends LitElement {
         inset: auto;
         height: 100%;
         box-shadow: none;
-        /* The panel's page is laid out by HA, which keeps its own bottom clear. */
+        /* The panel's page is laid out by HA, which keeps its own top and bottom clear. */
         padding-bottom: 0;
+        --hv-bar-inset: 0px;
       }
       .honesty {
         padding: 10px var(--hv-gutter-page);

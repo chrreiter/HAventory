@@ -48,6 +48,13 @@ async function mount(
   );
 }
 
+// It fills the screen, so nothing else keeps it out from under the phone's status and navigation bars.
+it('leaves room for the system bars on a phone', () => {
+  expect(componentCss('hv-organize-dialog')).toMatch(
+    /:host\(\[mobile\]\) \.panel \{[^}]*padding-block: var\(--hv-safe-top\) var\(--hv-safe-bottom\)/,
+  );
+});
+
 describe('hv-organize-dialog: shell', () => {
   it('renders nothing when closed', async () => {
     const { el, sr } = await mount();
