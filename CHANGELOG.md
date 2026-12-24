@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.2](https://github.com/chrreiter/HAventory/compare/v0.15.1...v0.15.2) (2026-12-24)
+
+
+### Documentation
+
+* **brand:** show the app on the social preview ([#1126](https://github.com/chrreiter/HAventory/issues/1126)) ([02640b2](https://github.com/chrreiter/HAventory/commit/02640b29051756541391465087fb09419b7fd2d6))
+
 ## [0.15.1](https://github.com/chrreiter/HAventory/compare/v0.15.0...v0.15.1) (2026-12-24)
 
 
