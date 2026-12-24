@@ -441,6 +441,29 @@ check("checking out more than there is, and back to a day long past", ONE_OF_EAC
 });
 
 // --- files ---------------------------------------------------------------------------------
+check("two quick taps on one item over a slow connection", ["phone", "column"], async (ui, N) => {
+  const { id } = await api.create(`${N} chairs`, { quantity: 6 });
+  for (const note of ["Alex", "Kim", "Sam"]) {
+    await api.send("haventory/item/check_out", { item_id: id, quantity: 2, checkout_note: note });
+  }
+  await ui.openSheet(`${N} chairs`);
+  await ui.page.evaluate(() => {
+    const { connection } = document.querySelector("home-assistant").hass;
+    const send = connection.sendMessagePromise.bind(connection);
+    connection.sendMessagePromise = async (message) => {
+      await new Promise((done) => setTimeout(done, 700));
+      return send(message);
+    };
+  });
+  await ui.click("sheet-check-in-one");
+  await ui.click("sheet-check-in-one");
+  const left = async () => (await api.get(id)).checkouts.map((checkout) => checkout.note);
+  await until(async () => (await left()).length === 1, left);
+  await ui.click("sheet-check-in-one");
+  await until(async () => (await left()).length === 0, left);
+  must(!(await ui.page.locator("hv-banner:visible").count()), "a banner blames somebody else");
+});
+
 check("files that are no photos, broken, empty or too large", ONE_OF_EACH, async (ui, N) => {
   const { id } = await api.create(`${N} camera`);
   await ui.edit(`${N} camera`);

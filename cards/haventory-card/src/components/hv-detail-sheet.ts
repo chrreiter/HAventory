@@ -19,7 +19,7 @@ import {
   checkoutNotes,
   dueState,
 } from '../ui/row-chrome';
-import { checkoutsOf, inspectionsOf, isFullyOut, remindersOf } from '../store/item-functions';
+import { checkoutsOf, inspectionsOf, isFullyOut, isPending, remindersOf } from '../store/item-functions';
 import {
   areaMarkName,
   itemPathParts,
@@ -573,7 +573,7 @@ export class HVDetailSheet extends LitElement {
             class="hv-text-button inline"
             data-testid="sheet-check-in-one"
             title=${checkoutLine(checkout)}
-            ?disabled=${this.busy}
+            ?disabled=${this.busy || isPending(checkout)}
             @click=${() => this._emit('check-in', { checkoutId: checkout.id })}
           >
             ${t('hv.action.checkIn')}
@@ -598,7 +598,7 @@ export class HVDetailSheet extends LitElement {
         class="hv-text-button inline"
         data-testid="sheet-mark-done"
         title=${t(repeats ? 'hv.sheet.markDoneTitle' : 'hv.sheet.markDoneRemovesTitle')}
-        ?disabled=${this.busy || taken}
+        ?disabled=${this.busy || taken || isPending(entry)}
         @click=${() => this._markDone(kind, entry.id)}
       >
         ${t('hv.sheet.markDone')}

@@ -136,7 +136,7 @@ export async function connect(accessToken = token) {
 // --- a page ------------------------------------------------------------------
 // Home Assistant's own noise, most of it from the blocked service worker.
 const NOT_OURS =
-  /serviceWorker|service-worker|ResizeObserver loop|favicon|brands\.home-assistant|_my_redirect|preload|operation is insecure|localStorage. property|corrupt or truncated|NETWORK_CHANGED|addEventListener|Failure writing unhandled promise|downloadable font/i;
+  /serviceWorker|service-worker|ResizeObserver loop|favicon|brands\.home-assistant|_my_redirect|preload|operation is insecure|localStorage. property|corrupt or truncated|NETWORK_CHANGED|addEventListener|Failure writing unhandled promise|downloadable font|raw\.githubusercontent\.com\/home-assistant\/frontend/i;
 
 export async function launch() {
   const { default: playwright } = await import("../run-haventory/node_modules/playwright/index.js");

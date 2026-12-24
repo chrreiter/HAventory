@@ -1593,6 +1593,12 @@ describe('hv-detail-sheet: several entries', () => {
     (second?.querySelector('[data-testid="sheet-check-in-one"]') as HTMLButtonElement).click();
     expect(seen).toEqual([{ itemId: 'i1', checkoutId: 'b' }]);
 
+    // One the server has not answered for has no id to name yet.
+    el.item = { ...el.item!, checkouts: [out('a', 1), out('pending', 2)] };
+    await el.updateComplete;
+    const back = [...el.shadowRoot!.querySelectorAll('[data-testid="sheet-check-in-one"]')];
+    expect(back.map((button) => (button as HTMLButtonElement).disabled)).toEqual([false, true]);
+
     // Nothing is left: the main button takes all back.
     expect(main(el, 'sheet-check-out')).toBe(null);
     expect(main(el, 'sheet-check-in')?.textContent?.trim()).toBe('Check in all');

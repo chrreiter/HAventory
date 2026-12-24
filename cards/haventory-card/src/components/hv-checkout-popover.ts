@@ -11,7 +11,7 @@ import { OverlayLayer } from '../ui/modal';
 import { emitter } from '../events';
 import { NOTE_MAX_LENGTH, hasFullYear } from '../ui/item-form';
 import { checkoutLine } from '../ui/row-chrome';
-import { checkoutsOf, quantityLeft } from '../store/item-functions';
+import { checkoutsOf, isPending, quantityLeft } from '../store/item-functions';
 import type { Item } from '../store/types';
 
 /** Offset the popover pre-selects when it opens. */
@@ -348,6 +348,7 @@ export class HVCheckoutPopover extends LitElement {
                 class="hv-pill outline"
                 data-testid="checkin-one"
                 aria-describedby=${`checkin-${checkout.id}`}
+                ?disabled=${isPending(checkout)}
                 @click=${() => this._checkIn(checkout.id)}
               >
                 ${t('hv.action.checkIn')}

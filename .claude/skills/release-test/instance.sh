@@ -35,6 +35,16 @@ wait_up() { # <path that answers once it is ready>
   exit 1
 }
 
+# It answers before it is up, and arms no automation until then.
+wait_running() {
+  for _ in $(seq 120); do
+    if curl -sf -H "Authorization: Bearer $HA_TOKEN" "$URL/api/config" | grep -q '"state": *"RUNNING"'; then return; fi
+    sleep 1
+  done
+  echo "Home Assistant is still starting; see: docker logs $NAME" >&2
+  exit 1
+}
+
 use_env() {
   set -a
   # shellcheck source=/dev/null
@@ -55,6 +65,7 @@ up)
   (umask 077 && printf 'HA_BASE_URL=%s\nHA_TOKEN=%s\nHA_CONTAINER=%s\nHAVENTORY_IGNORE_ENV_FILE=1\n' \
     "$URL" "$token" "$NAME" >"$ENV_FILE")
   use_env
+  wait_running
   cd "$ROOT"
   uv run python scripts/ws_init_haventory.py
   uv run --with pillow python .claude/skills/run-haventory/demo_inventory.py
@@ -67,6 +78,8 @@ deploy)
   copy_in
   docker restart "$NAME" >/dev/null
   wait_up haventory_static/haventory-card.js
+  use_env
+  wait_running
   ;;
 node)
   use_env
