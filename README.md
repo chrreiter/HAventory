@@ -7,7 +7,7 @@
 **Know what you own, where it is, and when it needs you, without leaving Home Assistant.**
 
 Where is the good drill? How much coffee is left? Who borrowed the ladder? When is the fire
-extinguisher due for its check? HAventory is a household inventory built into Home
+extinguisher due for its check? HAventory is a home inventory built into Home
 Assistant: a sidebar page, a dashboard card, and sensors, a calendar and actions your
 automations can use.
 
@@ -117,15 +117,10 @@ removing: [`docs/installing.md`](docs/installing.md).
 
 1. **Open HAventory from the sidebar.** Setup adds the entry unless you turned it off.
 2. **Build a few locations.** In the location tree, choose **New location…**. ⋮ →
-   **Organize…** → Locations makes one inside another, from the row's **+** or, on a phone,
-   its ⋮, and ties a tree to a Home Assistant area. A location missing while you add an item
-   can be made from the item's **Location** field: the **+** beside an area or a location
-   creates one inside it and files the item there, and the list stays open for the next level.
-   An item does not need a location: pick an area in the same field, or **Place item here**
-   under **New location…** for an area nothing is in yet, and the item stands directly in that
-   area. It is in a location or in an area, never both, and **No location** lists only the
-   items placed in neither. A Home Assistant area you later delete reads **Removed area** until
-   you move its items out with a bulk **Move to…**.
+   **Organize…** → Locations makes one inside another and ties a tree to a Home Assistant
+   area. You can also skip this step: a missing location can be made while you add an item,
+   and an item can stand directly in an area
+   ([locations and areas](docs/installing.md#locations-and-areas)).
 3. **Add items** with **Add item**. Add a quantity and a low-stock threshold for things you
    use up, a due date when you lend something out.
 4. **Put a card on a dashboard** (optional): **Add card**, then search *HAventory*. On the

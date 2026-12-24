@@ -15,6 +15,11 @@
   color: "d876e3"
   description: "Further information is requested"
 
+# --- Triage ---
+- name: "needs info"
+  color: "fef2c0"
+  description: "Waiting for an answer from the person who reported it"
+
 # --- Area ---
 - name: "area:backend"
   color: "1d76db"
