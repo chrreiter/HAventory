@@ -233,30 +233,20 @@ export class HVItemEditor extends LitElement {
         gap: 8px;
         align-items: center;
       }
-      /* No named area: it auto-places into the row below whatever came before. */
+      /* Below the list of types, which hv-choice puts at order 1. */
       .cf-row .field-error {
         grid-column: 1 / -1;
+        order: 2;
       }
-      /* Too tight: the value drops under its key. The type column fits "Number" beside the chevron at phone
-         size. */
+      /* Too tight: the value drops below, under the open list of types. The type column fits "Number" beside
+         the chevron at phone size. */
       @container (max-width: 520px) {
         .cf-row {
           grid-template-columns: minmax(0, 1fr) 112px var(--hv-tap-min, 34px);
-          grid-template-areas:
-            'key type remove'
-            'value value remove';
-        }
-        .cf-row .cf-key {
-          grid-area: key;
-        }
-        .cf-row hv-choice {
-          --hv-choice-area: type;
         }
         .cf-row .cf-value {
-          grid-area: value;
-        }
-        .cf-row .cf-remove {
-          grid-area: remove;
+          grid-column: 1 / -1;
+          order: 2;
         }
       }
       .cf-remove {

@@ -1606,6 +1606,36 @@ describe('hv-detail-sheet: several entries', () => {
     expect(seen.at(-1)).toEqual({ itemId: 'i1' });
   });
 
+  it('keeps the row of what came back, so the next tap hits the one it aimed at', async () => {
+    const rows = [out('a', 1, 'Tom'), out('b', 1, 'Kim'), out('c', 1, 'Sam')];
+    const el = await mount({ id: 'i1', quantity: 3, checkouts: rows });
+    const seen = () =>
+      all(el, '[data-testid="sheet-fact"]')
+        .filter((f) => ['due', 'returned'].includes(f.dataset.key ?? ''))
+        .map((f) => `${f.dataset.id} ${f.dataset.key}`);
+    const now = async (checkouts: typeof rows) => {
+      el.item = { ...el.item!, checkouts };
+      await el.updateComplete;
+      return seen();
+    };
+
+    main(el, 'sheet-check-in-one')?.click();
+    expect(await now(rows.slice(1))).toEqual(['a returned', 'b due', 'c due']);
+    expect(facts(el, 'returned')[0]?.textContent).toMatch(/1 back\s+Checked in\s+Tom/);
+    main(el, 'sheet-check-in-one')?.click();
+    expect(await now(rows.slice(2))).toEqual(['a returned', 'b returned', 'c due']);
+
+    // A refused check-in puts the check-out back, and somebody else's goes as it always did.
+    expect(await now(rows.slice(1))).toEqual(['a returned', 'b due', 'c due']);
+    expect(await now([rows[1]!, out('d', 1)])).toEqual(['a returned', 'b due', 'd due']);
+
+    el.open = false;
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    expect(seen()).toEqual(['b due', 'd due']);
+  });
+
   it('keeps check-out and the stepper while some are in, up to the cap', async () => {
     const el = await mount({ quantity: 2, checkouts: [out('a', 1)] });
     expect(main(el, 'sheet-check-out')?.disabled).toBe(false);

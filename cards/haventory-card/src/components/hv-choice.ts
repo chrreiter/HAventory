@@ -42,7 +42,6 @@ export class HVChoice extends LitElement {
         display: contents;
       }
       :host([inline]) button.hv-field {
-        grid-area: var(--hv-choice-area, auto);
         flex: 1 1 140px;
       }
       :host([inline]) .hv-holder {

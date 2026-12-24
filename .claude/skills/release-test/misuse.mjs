@@ -455,10 +455,14 @@ check("two quick taps on one item over a slow connection", ["phone", "column"], 
       return send(message);
     };
   });
+  // The second tap goes where its button was before the first: nothing may move under the finger.
+  const second = ui.at("sheet-check-in-one").nth(1);
+  await second.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await second.boundingBox();
   await ui.click("sheet-check-in-one");
-  await ui.click("sheet-check-in-one");
+  await ui.page.touchscreen.tap(x + width / 2, y + height / 2);
   const left = async () => (await api.get(id)).checkouts.map((checkout) => checkout.note);
-  await until(async () => (await left()).length === 1, left);
+  await until(async () => (await left()).join() === "Sam", left);
   await ui.click("sheet-check-in-one");
   await until(async () => (await left()).length === 0, left);
   must(!(await ui.page.locator("hv-banner:visible").count()), "a banner blames somebody else");

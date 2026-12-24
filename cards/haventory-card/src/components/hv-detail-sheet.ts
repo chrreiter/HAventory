@@ -64,6 +64,19 @@ import type { HVItemEditor } from './hv-item-editor';
 /** The note under the stepper; both buttons name it as their description. */
 const QTY_HINT_ID = 'sheet-qty-hint';
 
+/** What a check-in leaves in place, so the next tap hits the row it aimed at. */
+interface Returned {
+  /** The check-outs as they were listed. */
+  rows: readonly Checkout[];
+  /** The ones that came back, by id, and how tall their rows were. */
+  heights: ReadonlyMap<string, number>;
+  /** The height of the part above the facts, whose chip and hint get shorter. */
+  top: number;
+}
+
+const heightOf = (el: Element | null) => el?.getBoundingClientRect().height ?? 0;
+const keepHeight = (px = 0) => (px ? `box-sizing: border-box; min-height: ${px}px` : nothing);
+
 /** What Cancel and Delete in an item's form do, which is up to the surface around it. */
 export interface EditorActions {
   cancel: (e: Event) => void;
@@ -124,6 +137,11 @@ export class HVDetailSheet extends LitElement {
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      /* The stepper's box takes up the room a check-in leaves. */
+      .top {
+        display: flex;
+        flex-direction: column;
+      }
       .title {
         padding: 2px var(--hv-gutter) 10px;
       }
@@ -145,12 +163,14 @@ export class HVDetailSheet extends LitElement {
         max-width: 100%;
       }
       .hero {
+        flex: 1 0 auto;
         margin: 0 14px 14px;
         background: var(--hv-surface-raised);
         border-radius: var(--hv-radius-dialog);
         padding: 16px;
         display: flex;
         align-items: center;
+        align-content: center;
         justify-content: center;
         flex-wrap: wrap;
         gap: 10px 14px;
@@ -431,6 +451,8 @@ export class HVDetailSheet extends LitElement {
   @state() private _mode: 'read' | 'edit' = 'read';
   /** The check-out date step, shown inline in the sheet rather than as a popup. */
   @state() private _checkoutOpen = false;
+  /** Until the sheet closes, opens its form or moves to another item. */
+  @state() private _returned: Returned | null = null;
   /** Which picture the lightbox was opened on, or null when it is closed. */
   @state() private _lightbox: number | null = null;
 
@@ -458,6 +480,7 @@ export class HVDetailSheet extends LitElement {
     if (moved || (changed.has('open') && this.open)) {
       this._mode = 'read';
       this._checkoutOpen = false;
+      this._returned = null;
       this._lightbox = null;
       this._copyFlash.reset();
     }
@@ -506,6 +529,7 @@ export class HVDetailSheet extends LitElement {
   }
 
   private _edit = () => {
+    this._returned = null;
     this._mode = 'edit';
   };
 
@@ -554,7 +578,7 @@ export class HVDetailSheet extends LitElement {
    * One check-out: its due date, or a plain "no due date". `own` names how many it covers and gives it its own
    * way back in, which the sheet's one button covers while it is the whole item.
    */
-  private _renderCheckoutFact(checkout: Checkout, own: boolean) {
+  private _renderCheckoutFact(item: Item, checkout: Checkout, own: boolean) {
     const { due_date: due, note } = checkout;
     return html`<div class="fact ${note ? 'has-note' : ''}" data-testid="sheet-fact" data-key="due" data-id=${checkout.id}>
       <span>${own ? t('hv.term.quantityOut', { count: checkout.quantity }) : t('hv.field.dueShort')}</span>
@@ -574,7 +598,7 @@ export class HVDetailSheet extends LitElement {
             data-testid="sheet-check-in-one"
             title=${checkoutLine(checkout)}
             ?disabled=${this.busy || isPending(checkout)}
-            @click=${() => this._emit('check-in', { checkoutId: checkout.id })}
+            @click=${(e: Event) => this._checkIn(item, checkout.id, e.currentTarget as HTMLElement)}
           >
             ${t('hv.action.checkIn')}
           </button>`
@@ -582,6 +606,49 @@ export class HVDetailSheet extends LitElement {
       }
       ${this._renderNote(note)}
     </div>`;
+  }
+
+  /** A check-out that came back while the sheet was open, in the place it had. */
+  private _renderReturnedFact({ id, quantity, note }: Checkout) {
+    return html`<div
+      class="fact ${note ? 'has-note' : ''}"
+      style=${keepHeight(this._returned?.heights.get(id))}
+      data-testid="sheet-fact"
+      data-key="returned"
+      data-id=${id}
+    >
+      <span>${t('hv.term.quantityBack', { count: quantity })}</span>
+      <span class="value yes">${icon('check', 15)} ${t('hv.sheet.checkedIn')}</span>
+      ${this._renderNote(note)}
+    </div>`;
+  }
+
+  /** The item's check-outs, with those that came back still among them. */
+  private _checkoutRows(item: Item): readonly Checkout[] {
+    const out = checkoutsOf(item);
+    if (!this._returned) return out;
+    const { rows, heights } = this._returned;
+    const kept = rows.flatMap((row) => out.find(({ id }) => id === row.id) ?? (heights.has(row.id) ? row : []));
+    return [...kept, ...out.filter((checkout) => !kept.includes(checkout))];
+  }
+
+  private _checkIn(item: Item, checkoutId: string, button: HTMLElement) {
+    this._returned = {
+      rows: this._checkoutRows(item),
+      heights: new Map(this._returned?.heights).set(checkoutId, heightOf(button.closest('.fact'))),
+      top: heightOf(this.renderRoot.querySelector('.top')),
+    };
+    this._emit('check-in', { checkoutId });
+  }
+
+  private _renderCheckoutFacts(item: Item) {
+    const out = checkoutsOf(item);
+    const own = out.length > 1 || !isFullyOut(item);
+    return this._checkoutRows(item).map((checkout) =>
+      out.includes(checkout)
+        ? this._renderCheckoutFact(item, checkout, own)
+        : this._renderReturnedFact(checkout),
+    );
   }
 
   /** One reminder or inspection, with "Mark done": a series moves on, anything else is finished with. */
@@ -851,8 +918,6 @@ export class HVDetailSheet extends LitElement {
   }
 
   private _renderFacts(item: Item, parts: ItemPathParts) {
-    const checkouts = checkoutsOf(item);
-    const fullyOut = isFullyOut(item);
     // A service or an import can store a blank string; the form never does.
     const customEntries = Object.entries(item.custom_fields ?? {}).filter(
       ([, value]) => typeof value !== 'string' || value.trim() !== '',
@@ -860,7 +925,7 @@ export class HVDetailSheet extends LitElement {
     return html`<div class="facts">
       ${this._renderLocationFact(parts)}
       ${this._renderContainerFact(item)}
-      ${checkouts.map((checkout) => this._renderCheckoutFact(checkout, checkouts.length > 1 || !fullyOut))}
+      ${this._renderCheckoutFacts(item)}
       ${inspectionsOf(item).map((inspection) => this._renderDatedFact('inspection', inspection))}
       ${remindersOf(item).map((reminder) => this._renderDatedFact('reminder', reminder))}
       ${
@@ -957,7 +1022,10 @@ export class HVDetailSheet extends LitElement {
   private _renderRead(item: Item) {
     const parts = itemPathParts(item, this.areas);
     return html`
-      ${this._renderHead(parts)} ${this._renderTitle(item)} ${this._renderQuantity(item)}
+      ${this._renderHead(parts)}
+      <div class="top" style=${keepHeight(this._returned?.top)}>
+        ${this._renderTitle(item)} ${this._renderQuantity(item)}
+      </div>
       ${this._renderGallery(item)} ${this._renderDocuments(item)}
       ${
         item.description
