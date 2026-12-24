@@ -168,7 +168,8 @@ check("take every field out again", [...WIDE, ...TOUCH], async (ui, N) => {
   must(!item.inspections.length && !item.reminders.length && !item.related_ids.length, item);
 });
 
-check("file an item: area, new location, inside a box, nowhere", ["page", "column"], async (ui, N) => {
+// In turn: two pages that make locations in one tree move each other's rows under the pointer.
+check("file an item: area, new location, inside a box, nowhere", ["page", "column"], (ui, N) => inTurn(async () => {
   const box = await api.create(`${N} box`);
   const { id } = await api.create(`${N} screws`);
   const tree = () => ui.at("editor-location-tree").first();
@@ -222,7 +223,7 @@ check("file an item: area, new location, inside a box, nowhere", ["page", "colum
   for (const location of made.sort((a, b) => b.path.id_path.length - a.path.id_path.length)) {
     await api.send("haventory/location/delete", { location_id: location.id });
   }
-});
+}));
 
 check("leaving a form: Escape, Cancel and ✕, with and without typing", [...WIDE, ...TOUCH], async (ui, N) => {
   const ways = [
@@ -308,6 +309,8 @@ check("photos and documents", ["page", "column"], async (ui, N) => {
     await ui.click("lightbox-close");
     must(/How to use it/.test(await ui.text("sheet-document-title")), "the sheet lacks the document");
     must((await ui.at("sheet-document-open").first().getAttribute("href")).includes("authSig"), "no signed link");
+    // Coverage looks at what is on screen a moment after the last press, and nothing else shows it this link.
+    await sleep(400);
     await ui.click("sheet-edit-details");
   }
   await ui.click("editor-document-remove");
