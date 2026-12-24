@@ -158,7 +158,8 @@ get the `.br` copy beside each `.js`, so editing a deployed `.js` by hand change
 - **`main` is protected** by `.github/rulesets/main.json`. Its check names must match the job
   names in the workflows.
 - **The social preview** is `docs/assets/social-preview.png`, rendered from the `.html` beside it.
-  GitHub has no API for it; upload it under *Settings → General*.
+  It shows two of the README screenshots, so render it again when those are retaken. GitHub has no
+  API for it; upload it under *Settings → General*.
 
 ## Helper scripts
 
