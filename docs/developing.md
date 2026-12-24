@@ -50,11 +50,11 @@ writes `cards/haventory-card/coverage/`.
 write saves the whole store, so a create gets slower as the store grows: about 2.5 ms when empty,
 9.5 ms at 1 000 items, 17 ms at 2 000 and 43 ms at 5 000. A batch or an import saves once.
 
-### Live-update browser smoke (opt-in)
+### Browser smoke (opt-in)
 
 `cards/haventory-card/e2e/live-updates.smoke.mjs` opens the real card in Chromium, changes an item
-over a second connection and checks that the card shows it without listing again. A mock cannot
-prove that. The card must be on a dashboard.
+over a second connection and checks that the card shows it without listing again. Then it opens the
+sidebar page and adds an item there. A mock cannot prove either. The card must be on a dashboard.
 
 ```bash
 export RUN_ONLINE=1
