@@ -1,6 +1,6 @@
-// Take the README's three screenshots from an instance filled by demo_inventory.py.
+// Take the README's screenshots from an instance filled by demo_inventory.py.
 //
-// Usage (from the skill dir): node readme_shots.mjs [--only full-view,item-editor,phone]
+// Usage (from the skill dir): node readme_shots.mjs [--only screens,full-view,item-editor,phone]
 //
 // Writes docs/assets/screenshots/<name>.png. Needs the card on a panel-mode view, which card_views.mjs finds.
 // Never point it at a real household: the pictures are published.
@@ -34,6 +34,44 @@ async function open(url, ready, options) {
 }
 
 const byId = (id) => `[data-testid="${id}"]`;
+
+if (wanted("screens")) {
+  // One height for all three; the background is clear and the label grey, to suit a light and a dark page.
+  const screens = [
+    ["Phone", "list-row", { ...devices["Pixel 7"], viewport: { width: 412, height: 839 }, deviceScaleFactor: 2 }],
+    ["Tablet", "table-row", { viewport: { width: 834, height: 1194 }, deviceScaleFactor: 2, hasTouch: true }],
+    ["Monitor", "table-row", { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 }],
+  ];
+  // The list starts with the item written last, to the second, and an open one keeps its order.
+  const setup = await open("/haventory", `haventory-panel ${byId("list-row")}`, screens[0][2]);
+  await setup.evaluate(async (names) => {
+    const { hass } = document.querySelector("home-assistant");
+    const { items } = await hass.callWS({ type: "haventory/item/list", limit: 100 });
+    for (const name of names) {
+      const { id, quantity } = items.find((item) => item.name === name);
+      await hass.callWS({ type: "haventory/item/set_quantity", item_id: id, quantity });
+      await new Promise((done) => setTimeout(done, 1100));
+    }
+  }, ["Board game, Azul", "Ladder", "Espresso machine", "Folding chairs"]);
+  await setup.context().close();
+
+  const figures = [];
+  for (const [label, row, options] of screens) {
+    const page = await open("/haventory", `haventory-panel ${byId(row)}`, options);
+    const png = (await page.screenshot()).toString("base64");
+    figures.push(`<figure><img src="data:image/png;base64,${png}"><figcaption>${label}</figcaption></figure>`);
+    await page.context().close();
+  }
+  const sheet = await browser.newPage({ viewport: { width: 1280, height: 600 }, deviceScaleFactor: 2 });
+  await sheet.setContent(`<style>
+      body { margin: 0; }
+      main { display: inline-flex; gap: 16px; padding: 1px; }
+      figure { margin: 0; }
+      img { display: block; height: 420px; border-radius: 10px; box-shadow: 0 0 0 1px #8b949e59; }
+      figcaption { padding: 10px 0 4px; font: 500 15px Roboto, sans-serif; color: #768390; }
+    </style><main>${figures.join("")}</main>`);
+  await sheet.locator("main").screenshot({ path: path.join(outDir, "screens.png"), omitBackground: true });
+}
 
 if (wanted("full-view")) {
   const page = await open("/haventory", `haventory-panel ${byId("table-row")}`, {

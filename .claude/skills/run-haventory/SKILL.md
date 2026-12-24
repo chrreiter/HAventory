@@ -147,7 +147,8 @@ entry exists. Removing the entry keeps the inventory but **drops the options**, 
 ### Retake the README screenshots
 
 `demo_inventory.py` fills an **empty** HAventory with an invented household and refuses any other.
-Use a throwaway container with the card on a panel view, never one with real items.
+Use a throwaway container with the card on a panel view, never one with real items. The pictures show
+the user's name, the dashboards' titles and a badge for open repairs, so tidy those first.
 
 ```bash
 .venv-integration/bin/python .claude/skills/run-haventory/demo_inventory.py   # needs Pillow
