@@ -103,6 +103,25 @@ check("change what is out, and an inspection, in the form", ["page", "column"], 
   must(item.checkouts[0].quantity === 3 && item.checkouts[0].note === "Kim" && item.inspections[0].date === "2027-05-05", item);
 });
 
+check("make a category in the form", [...WIDE, ...TOUCH], async (ui, N) => {
+  await ui.add();
+  await ui.fill("editor-name", `${N} tent`);
+  await ui.click("editor-category-toggle");
+  await ui.click("editor-category-hint");
+  await ui.fill("editor-category", `${N} Camping`);
+  await ui.click("editor-category-new");
+  await ui.save();
+  const item = await until(() => only(`${N} tent`), "not stored");
+  must(item.category === `${N} Camping`, item.category);
+  // The next item is offered it, and in another spelling it is not new.
+  await ui.add();
+  await ui.fill("editor-category", `${N} camping`);
+  await ui.at("editor-category-option").first().waitFor();
+  must(!(await ui.shown("editor-category-new")), "an existing category was offered as new");
+  await ui.click("editor-cancel");
+  await ui.click("confirm-accept");
+});
+
 check("take every field out again", [...WIDE, ...TOUCH], async (ui, N) => {
   const friend = await api.create(`${N} friend`);
   const { id } = await api.create(`${N} saw`, {

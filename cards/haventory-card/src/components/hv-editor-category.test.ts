@@ -23,6 +23,8 @@ const input = (el: HVEditorCategory) => q(el, '[data-testid="editor-category"]')
 const options = (el: HVEditorCategory) =>
   all(el, '[data-testid="editor-category-option"]').map((o) => o.dataset.value);
 
+const newRow = (el: HVEditorCategory) => q<HTMLButtonElement>(el, '[data-testid="editor-category-new"]');
+
 async function type(el: HVEditorCategory, value: string) {
   input(el).value = value;
   input(el).dispatchEvent(new Event('input'));
@@ -201,19 +203,50 @@ describe('hv-editor-category', () => {
     expectListShut(el);
   });
 
-  it('says so when what you typed is a brand new category', async () => {
-    const { el } = await mount();
-    await type(el, 'Camping');
-    expect(options(el)).toEqual([]);
-    expect(q(el, '[data-testid="editor-category-empty"]')?.textContent).toContain('Camping');
+  it('offers a typed name no category has as a new one, also beside partial matches', async () => {
+    const { el, changes } = await mount();
+    await focusCategory(el);
+    expect(newRow(el)).toBe(null);
+    expect(q(el, '[data-testid="editor-category-hint"]')).toBeTruthy();
+
+    await type(el, ' Tool ');
+    expect(options(el)).toEqual(['Tools']);
+    expect(newRow(el)?.textContent).toContain(t('hv.editor.newCategory', { name: 'Tool' }));
+
+    newRow(el)?.click();
+    await el.updateComplete;
+    expect(changes.at(-1)).toBe('Tool');
+    expectListShut(el);
   });
 
-  it('drops the arrow when there is nothing to list yet', async () => {
+  it('does not offer an existing category as new in another spelling', async () => {
+    const { el } = await mount();
+    await type(el, 'tools');
+    expect(options(el)).toEqual(['Tools']);
+    expect(newRow(el)).toBe(null);
+  });
+
+  it('reaches the new category with the arrows, after the matches', async () => {
+    const { el, changes } = await mount();
+    await type(el, 'Tool');
+    await key(el, 'ArrowDown');
+    await key(el, 'ArrowDown');
+    expect(input(el).getAttribute('aria-activedescendant')).toBe(newRow(el)?.id);
+    await key(el, 'Enter');
+    expect(changes.at(-1)).toBe('Tool');
+    expectListShut(el);
+  });
+
+  it('says how to add the first category, and drops the arrow while there is none', async () => {
     const { el } = await mount({ suggestions: [] });
     expect(q(el, '[data-testid="editor-category-toggle"]')).toBe(null);
     expect(q(el, '.chevron')).toBe(null);
-    await focusCategory(el);
-    expectListShut(el);
+    await key(el, 'ArrowDown');
+    expect(q(el, '[data-testid="editor-category-hint"]')).toBeTruthy();
+    expect(input(el).getAttribute('aria-activedescendant')).toBe('');
+
+    await type(el, 'Camping');
+    expect(newRow(el)?.dataset.value).toBe('Camping');
   });
 
   // The toggle sits in the shared `.hv-select` chevron, matching the other selects.

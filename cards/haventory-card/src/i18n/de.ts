@@ -246,8 +246,8 @@ export const de: CompleteDictionary = {
   'hv.editor.field.tagsNote': '· immer kleingeschrieben',
   'hv.editor.categoryPlaceholder': 'Keine Kategorie',
   'hv.editor.showAllCategories': 'Alle Kategorien anzeigen',
-  'hv.editor.categoryEmpty':
-    'Keine vorhandene Kategorie passt zu „{typed}“ – beim Speichern wird sie neu angelegt.',
+  'hv.editor.newCategory': '„{name}“ hinzufügen',
+  'hv.editor.newCategoryHint': 'Neue eingeben',
   'hv.editor.locationCreateFailed': 'Der Ort konnte nicht angelegt werden.',
   'hv.editor.checkOutCaption': 'Ausleihe',
   'hv.editor.notePlaceholder.checkout': 'z. B. an Tom verliehen',

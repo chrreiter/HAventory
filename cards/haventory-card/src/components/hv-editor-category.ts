@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { includesText, sameText } from '../utils/text';
 import { LitElement, css, html } from 'lit';
+import type { TemplateResult } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
@@ -9,6 +10,7 @@ import { selectChevron } from '../ui/select';
 import { pickerChrome } from '../ui/picker';
 import { browseRow, renderCheckLead } from '../ui/browse-row';
 import { AfterPress } from '../ui/after-press';
+import { icon } from '../ui/icons';
 
 /** The holder `aria-controls` names, so it can point at it while closed. */
 const CATEGORY_LIST_ID = 'editor-category-list';
@@ -16,8 +18,8 @@ const CATEGORY_LIST_ID = 'editor-category-list';
 const CATEGORY_LABEL_ID = 'editor-category-label';
 
 /**
- * The category field of the editor and the bulk bar: free text with a listbox of existing categories. Owns open
- * state and the cursor; the value comes back as `.value` after `change`.
+ * The category field of the editor and the bulk bar: free text with a listbox of existing categories and, at its
+ * foot, the new one being typed. Owns open state and the cursor; the value comes back as `.value` after `change`.
  *
  * The label lives here because `<label for>` cannot cross shadow roots.
  */
@@ -54,6 +56,28 @@ export class HVEditorCategory extends LitElement {
       /* The keyboard's cursor in the list; focus stays in the box. */
       .hv-browse-row.active {
         box-shadow: inset 0 0 0 1px var(--hv-primary);
+      }
+      /* Stays in view under a long list; opaque, since rows scroll behind it. */
+      .new-category {
+        position: sticky;
+        bottom: 0;
+        background: var(--hv-surface);
+      }
+      .new-category.divided {
+        border-top: 1px solid var(--hv-row-divider);
+      }
+      /* No gap below it for those rows to show through. */
+      .hv-holder {
+        padding-bottom: 0;
+      }
+      /* Its text wraps: the field is one narrow column of the wide form. */
+      .new-category .hv-browse-row-label {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .new-category .hint {
+        color: var(--hv-text-secondary);
+        cursor: text;
       }
     `,
   ];
@@ -105,8 +129,13 @@ export class HVEditorCategory extends LitElement {
     return this.suggestions.filter((c) => includesText(c, query));
   }
 
+  /** The typed name when no category has it yet, else ''. */
+  private get _newName(): string {
+    const typed = this.value.trim();
+    return this.suggestions.some((c) => sameText(c, typed)) ? '' : typed;
+  }
+
   private _openList(showAll: boolean) {
-    if (!this.suggestions.length) return;
     this._showAll = showAll;
     this._open = true;
     this._index = -1;
@@ -118,14 +147,15 @@ export class HVEditorCategory extends LitElement {
   }
 
   private _onKeydown(e: KeyboardEvent) {
-    const options = this._options;
+    const newName = this._newName;
+    const options = newName ? [...this._options, newName] : this._options;
     switch (e.key) {
       case 'ArrowDown':
       case 'ArrowUp': {
         e.preventDefault();
         if (!this._open) {
           this._openList(false);
-          this._index = 0;
+          this._index = options.length ? 0 : -1;
           return;
         }
         if (!options.length) return;
@@ -155,6 +185,52 @@ export class HVEditorCategory extends LitElement {
         this.close();
         break;
     }
+  }
+
+  private _renderOption(
+    value: string,
+    index: number,
+    row: { lead: TemplateResult; label: string; selected: boolean; testid: string },
+  ) {
+    return html`<button
+      class="hv-browse-row ${index === this._index ? 'active' : ''} ${row.selected ? 'selected' : ''}"
+      id=${`editor-category-option-${index}`}
+      role="option"
+      aria-selected=${String(row.selected)}
+      data-testid=${row.testid}
+      data-value=${value}
+      @mousedown=${(e: Event) => e.preventDefault()}
+      @click=${() => this._choose(value)}
+    >
+      ${row.lead}
+      <span class="hv-browse-row-label">${row.label}</span>
+    </button>`;
+  }
+
+  /** The list's foot: the typed name as a new category, or the hint that typing one makes it. */
+  private _renderNew(index: number) {
+    const name = this._newName;
+    const lead = html`<span class="hv-browse-row-lead">${icon('plus', 15)}</span>`;
+    return html`<div class="new-category ${index ? 'divided' : ''}" role="presentation">
+      ${
+        name
+          ? this._renderOption(name, index, {
+              lead,
+              label: t('hv.editor.newCategory', { name }),
+              selected: false,
+              testid: 'editor-category-new',
+            })
+          : html`<label
+              class="hv-browse-row hint"
+              for="editor-category"
+              data-testid="editor-category-hint"
+              @mousedown=${(e: Event) => e.preventDefault()}
+            >
+              ${lead}
+              <span class="hv-browse-row-label">${t('hv.editor.newCategoryHint')}</span>
+            </label>`
+      }
+    </div>`;
   }
 
   override render() {
@@ -215,27 +291,14 @@ export class HVEditorCategory extends LitElement {
       >
         ${
           this._open
-            ? html`${
-                options.length
-                  ? options.map(
-                      (c, i) => html`<button
-                    class="hv-browse-row ${i === this._index ? 'active' : ''} ${sameText(c, typed) ? 'selected' : ''}"
-                    id=${`editor-category-option-${i}`}
-                    role="option"
-                    aria-selected=${String(sameText(c, typed))}
-                    data-testid="editor-category-option"
-                    data-value=${c}
-                    @mousedown=${(e: Event) => e.preventDefault()}
-                    @click=${() => this._choose(c)}
-                  >
-                    ${renderCheckLead(sameText(c, typed))}
-                    <span class="hv-browse-row-label">${c}</span>
-                  </button>`,
-                    )
-                  : html`<div class="hv-browse-row-empty" data-testid="editor-category-empty">
-                  ${t('hv.editor.categoryEmpty', { typed })}
-                </div>`
-              }`
+            ? html`${options.map((c, i) =>
+                this._renderOption(c, i, {
+                  lead: renderCheckLead(sameText(c, typed)),
+                  label: c,
+                  selected: sameText(c, typed),
+                  testid: 'editor-category-option',
+                }),
+              )}${this._renderNew(options.length)}`
             : null
         }
       </div>
