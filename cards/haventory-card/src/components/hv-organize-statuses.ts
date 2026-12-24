@@ -61,38 +61,24 @@ export class HVOrganizeStatuses extends LitElement {
          keyboard; side by side so the row is no taller than on other tabs. */
       .move {
         display: flex;
-        flex-direction: row;
         flex: none;
-        gap: 3px;
+        gap: 4px;
       }
-      /* Above WCAG 2.2's 24px pointer target. */
-      .move button {
-        display: inline-grid;
-        place-items: center;
-        width: 28px;
-        height: 28px;
-        border: none;
-        background: none;
-        color: var(--hv-text-tertiary);
-        cursor: pointer;
-        padding: 0;
-        line-height: 0;
-      }
-      /* A phone stacks them: a 44px pair side by side does not fit the row. */
-      :host([mobile]) .move {
-        flex-direction: column;
-        gap: 1px;
-      }
+      /* Two 44px buttons do not fit a phone row: they are drawn at 32px, and the overlay adds the height. */
       :host([mobile]) .move button {
-        width: var(--hv-tap-min, 44px);
-        height: var(--hv-tap-min, 44px);
+        position: relative;
+        width: 32px;
+        height: 32px;
       }
-      .move button:hover:not([disabled]) {
-        color: var(--hv-text);
+      :host([mobile]) .move button::after {
+        content: '';
+        position: absolute;
+        inset: -7px -3px;
       }
-      .move button[disabled] {
-        opacity: 0.3;
-        cursor: default;
+      /* Lines the buttons up with the toolbar and leaves the width to the label. */
+      :host([mobile]) .status-row {
+        gap: 6px;
+        padding-inline: 2px 0;
       }
       /* The stored slug, muted; a title attribute carries one that elides. */
       .status-slug {
@@ -401,6 +387,7 @@ export class HVOrganizeStatuses extends LitElement {
             <div class="value-row status-row" data-testid="status-row" data-value=${d.slug}>
               <span class="move">
                 <button
+                  class="hv-icon-button sm outline"
                   data-testid="status-up"
                   aria-label=${t('hv.organize.statusMoveUp', { label: shown })}
                   title=${t('hv.term.moveUp')}
@@ -410,6 +397,7 @@ export class HVOrganizeStatuses extends LitElement {
                   ${icon('chevronUp', 18)}
                 </button>
                 <button
+                  class="hv-icon-button sm outline"
                   data-testid="status-down"
                   aria-label=${t('hv.organize.statusMoveDown', { label: shown })}
                   title=${t('hv.term.moveDown')}
