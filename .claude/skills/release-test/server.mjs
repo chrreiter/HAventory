@@ -396,6 +396,29 @@ check("the notifications blueprint: import, use, get told", async (N) => {
   }
 });
 
+check("the notifications blueprint: each inspection and reminder, with its note", async (N) => {
+  const yaml = readFileSync(new URL("../../../blueprints/automation/haventory/notifications.yaml", import.meta.url), "utf8");
+  const path = `${N}/notifications.yaml`;
+  // Home Assistant's clock and day, not this machine's.
+  const template = "{{ now().date() }} {{ (now() + timedelta(seconds=20)).strftime('%H:%M:%S') }}";
+  const [date, digest_time] = (await rest("POST", "/api/template", { body: { template } })).body.split(" ");
+  await api.create(`${N} boiler`, { inspections: [{ date, note: "call Tom" }] });
+  await api.create(`${N} filter`, { reminders: [{ date, note: "buy one" }] });
+  await api.send("blueprint/save", { domain: "automation", path, yaml });
+  try {
+    const input = { low_stock: false, digest: false, inspections: true, reminders: true, digest_time };
+    await rest("POST", `/api/config/automation/config/${N}`, { body: { alias: N, use_blueprint: { path, input } } });
+    const told = async () => (await api.send("persistent_notification/get")).filter(({ message }) => message.includes(N));
+    await until(async () => (await told()).length === 2, told, 40000);
+    const messages = (await told()).map(({ message }) => message).sort().join("|");
+    must(messages === `Due today: ${N} boiler inspection: call Tom|Due today: ${N} filter reminder: buy one`, messages);
+    for (const { notification_id } of await told()) await api.action("persistent_notification.dismiss", { notification_id });
+  } finally {
+    await rest("DELETE", `/api/config/automation/config/${N}`);
+    await api.send("blueprint/delete", { domain: "automation", path });
+  }
+});
+
 check("diagnostics carry no names of things", async (N) => {
   await api.create(`${N} secret thing`);
   const [entry] = await api.send("config_entries/get", { domain: "haventory" });
