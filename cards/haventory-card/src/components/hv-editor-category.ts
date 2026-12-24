@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { includesText, sameText } from '../utils/text';
 import { LitElement, css, html } from 'lit';
-import type { TemplateResult } from 'lit';
+import type { PropertyValues, TemplateResult } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { emitter } from '../events';
 import { tokens, base } from '../ui/tokens';
@@ -57,18 +57,22 @@ export class HVEditorCategory extends LitElement {
       .hv-browse-row.active {
         box-shadow: inset 0 0 0 1px var(--hv-primary);
       }
-      /* Stays in view under a long list; opaque, since rows scroll behind it. */
+      /* Only the categories scroll; the new one stays in view below them. */
+      .hv-holder:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        padding: 0;
+      }
+      .options {
+        overflow: auto;
+        padding: 4px 0;
+      }
       .new-category {
-        position: sticky;
-        bottom: 0;
-        background: var(--hv-surface);
+        flex: none;
       }
-      .new-category.divided {
+      .options + .new-category {
         border-top: 1px solid var(--hv-row-divider);
-      }
-      /* No gap below it for those rows to show through. */
-      .hv-holder {
-        padding-bottom: 0;
       }
       /* Its text wraps: the field is one narrow column of the wide form. */
       .new-category .hv-browse-row-label {
@@ -115,6 +119,12 @@ export class HVEditorCategory extends LitElement {
     this._open = false;
     this._showAll = false;
     this._index = -1;
+  }
+
+  /** Focus stays in the box, so the browser does not scroll to the cursor's row by itself. */
+  protected override updated(changed: PropertyValues): void {
+    if (!changed.has('_index') || this._index < 0) return;
+    this.renderRoot.querySelector('.hv-browse-row.active')?.scrollIntoView?.({ block: 'nearest' });
   }
 
   override disconnectedCallback(): void {
@@ -211,7 +221,7 @@ export class HVEditorCategory extends LitElement {
   private _renderNew(index: number) {
     const name = this._newName;
     const lead = html`<span class="hv-browse-row-lead">${icon('plus', 15)}</span>`;
-    return html`<div class="new-category ${index ? 'divided' : ''}" role="presentation">
+    return html`<div class="new-category" role="presentation">
       ${
         name
           ? this._renderOption(name, index, {
@@ -291,14 +301,20 @@ export class HVEditorCategory extends LitElement {
       >
         ${
           this._open
-            ? html`${options.map((c, i) =>
-                this._renderOption(c, i, {
-                  lead: renderCheckLead(sameText(c, typed)),
-                  label: c,
-                  selected: sameText(c, typed),
-                  testid: 'editor-category-option',
-                }),
-              )}${this._renderNew(options.length)}`
+            ? html`${
+                options.length
+                  ? html`<div class="options" role="presentation">
+                    ${options.map((c, i) =>
+                      this._renderOption(c, i, {
+                        lead: renderCheckLead(sameText(c, typed)),
+                        label: c,
+                        selected: sameText(c, typed),
+                        testid: 'editor-category-option',
+                      }),
+                    )}
+                  </div>`
+                  : null
+              }${this._renderNew(options.length)}`
             : null
         }
       </div>

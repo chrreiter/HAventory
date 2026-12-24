@@ -122,6 +122,26 @@ check("make a category in the form", [...WIDE, ...TOUCH], async (ui, N) => {
   await ui.click("confirm-accept");
 });
 
+check("walk a long category list with the arrow keys", ["page", "column"], async (ui) => {
+  await ui.add();
+  const field = ui.at("editor-category").first();
+  await field.focus();
+  await ui.see("editor-category-option");
+  const seen = new Set();
+  // Other checks add categories meanwhile, so follow the cursor and do not count rows.
+  for (let k = 0; k < 12; k++) {
+    await field.press("ArrowDown");
+    const { id, inView } = await field.evaluate((el) => {
+      const row = el.getRootNode().getElementById(el.getAttribute("aria-activedescendant"));
+      const [own, list] = [row.getBoundingClientRect(), row.parentElement.getBoundingClientRect()];
+      return { id: row.id, inView: own.top >= list.top - 1 && own.bottom <= list.bottom + 1 };
+    });
+    must(inView, `${id} is out of view`);
+    seen.add(id);
+  }
+  must(seen.size > 6, `only ${seen.size} categories, which need no scrolling`);
+});
+
 check("take every field out again", [...WIDE, ...TOUCH], async (ui, N) => {
   const friend = await api.create(`${N} friend`);
   const { id } = await api.create(`${N} saw`, {

@@ -237,6 +237,25 @@ describe('hv-editor-category', () => {
     expectListShut(el);
   });
 
+  // jsdom has no layout or `scrollIntoView`, so the call is what is pinned.
+  it('scrolls the row the arrows reach into view', async () => {
+    const proto = Element.prototype as { scrollIntoView?: unknown };
+    const scrolled: (string | undefined)[] = [];
+    proto.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.dataset.value);
+    };
+    try {
+      const { el } = await mount();
+      await focusCategory(el);
+      expect(scrolled).toEqual([]);
+      await key(el, 'ArrowDown');
+      await key(el, 'ArrowDown');
+      expect(scrolled).toEqual(['Hardware', 'Tools']);
+    } finally {
+      delete proto.scrollIntoView;
+    }
+  });
+
   it('says how to add the first category, and drops the arrow while there is none', async () => {
     const { el } = await mount({ suggestions: [] });
     expect(q(el, '[data-testid="editor-category-toggle"]')).toBe(null);
