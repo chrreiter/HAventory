@@ -29,6 +29,10 @@ export class HVOrganizeDialog extends LitElement {
         /* Shared row padding, inherited into the tabs and the location tree. */
         --hv-organize-row-pad: 8px;
       }
+      /* A phone's 44px buttons already space the rows. */
+      :host([mobile]) {
+        --hv-organize-row-pad: 0px;
+      }
       .wrap {
         padding: 24px;
       }

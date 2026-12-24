@@ -1,6 +1,6 @@
 import { setLanguage } from '../i18n';
 import './hv-organize-dialog';
-import { all, makeItem, mountHost, q, settle } from '../test.utils';
+import { all, componentCss, makeItem, mountHost, q, settle } from '../test.utils';
 import { HVOrganizeDialog } from './hv-organize-dialog';
 import type { OrganizeTab } from './hv-organize-dialog';
 import type { AreaRef, Item, Location } from '../store/types';
@@ -251,4 +251,11 @@ describe('hv-organize-dialog: the language in force', () => {
     const tabs = all<HTMLElement>(el, '[data-testid="organize-tab"]').map((b) => (b.textContent ?? '').trim());
     expect(tabs).toEqual(['Orte', 'Kategorien', 'Labels', 'Status']);
   });
+});
+
+// The 44px buttons space the rows; only the two-line status rows pad them.
+it('adds no padding to the rows on a phone, except to the statuses', () => {
+  const phonePad = /:host\(\[mobile\]\) \{ --hv-organize-row-pad: (\w+);/;
+  expect(componentCss('hv-organize-dialog').match(phonePad)?.[1]).toBe('0px');
+  expect(componentCss('hv-organize-statuses').match(phonePad)?.[1]).toBe('8px');
 });
