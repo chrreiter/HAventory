@@ -9,6 +9,7 @@ from typing import Any
 import probatio as vol
 import pytest
 from custom_components.haventory.const import (
+    BLUEPRINT_IMPORT_URL,
     CONF_CARD_TITLE,
     CONF_QUICK_FILTERS,
     CONF_SIDEBAR_PANEL_ENABLED,
@@ -142,6 +143,8 @@ async def test_setup_creates_the_entry_from_the_submitted_form(
     assert entry.title == title
     assert entry.data == {}
     assert dict(entry.options) == options
+    # The finish text links the blueprint, which no install brings along.
+    assert result["description_placeholders"] == {"blueprint_url": BLUEPRINT_IMPORT_URL}
 
 
 @pytest.mark.parametrize(

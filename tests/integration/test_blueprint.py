@@ -6,9 +6,11 @@ import shutil
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import yaml
+from custom_components.haventory.const import BLUEPRINT_IMPORT_URL
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -144,3 +146,6 @@ def test_the_import_link_names_the_blueprint_where_it_is() -> None:
     url = f"https://github.com/chrreiter/HAventory/blob/main/{RELATIVE}"
     head = yaml.safe_load(text.split("\ntriggers:", 1)[0])
     assert head["blueprint"]["source_url"] == url
+    assert parse_qs(urlsplit(BLUEPRINT_IMPORT_URL).query) == {"blueprint_url": [url]}
+    for page in ("README.md", "docs/automations.md"):
+        assert BLUEPRINT_IMPORT_URL in (REPO_ROOT / page).read_text(encoding="utf-8"), page

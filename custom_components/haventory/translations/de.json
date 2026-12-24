@@ -23,7 +23,7 @@
       }
     },
     "create_entry": {
-      "default": "HAventory wurde erfolgreich eingerichtet. Lade diese Browserseite einmal neu, damit die Karte und ihr Symbol in der Seitenleiste erscheinen, oder öffne den neuen HAventory-Eintrag in der Seitenleiste, der beides lädt."
+      "default": "HAventory wurde erfolgreich eingerichtet. Lade diese Browserseite einmal neu, damit die Karte und ihr Symbol in der Seitenleiste erscheinen, oder öffne den neuen HAventory-Eintrag in der Seitenleiste, der beides lädt.\n\nMöchtest du Bescheid bekommen, wenn etwas zur Neige geht oder fällig ist? [Importiere den Blueprint für Benachrichtigungen]({blueprint_url}) und erstelle daraus eine Automation."
     }
   },
   "options": {

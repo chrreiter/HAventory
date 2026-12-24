@@ -28,6 +28,13 @@ QUICK_FILTER_KEYS: tuple[str, ...] = (
 # choice to the dashboard; `[]` is an explicit "no pills".
 DEFAULT_QUICK_FILTERS: tuple[str, ...] = QUICK_FILTER_KEYS
 
+# Opens the import dialog for the notifications blueprint in the user's own Home Assistant.
+BLUEPRINT_IMPORT_URL: str = (
+    "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
+    "https%3A%2F%2Fgithub.com%2Fchrreiter%2FHAventory%2Fblob%2Fmain"
+    "%2Fblueprints%2Fautomation%2Fhaventory%2Fnotifications.yaml"
+)
+
 # The sidebar panel, on by default so a fresh install is discoverable.
 CONF_SIDEBAR_PANEL_ENABLED: str = "sidebar_panel_enabled"
 DEFAULT_SIDEBAR_PANEL_ENABLED: bool = True
