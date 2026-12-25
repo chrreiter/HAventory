@@ -149,8 +149,9 @@ get the `.br` copy beside each `.js`, so editing a deployed `.js` by hand change
 - **`ha-latest`** runs the integration tests on Home Assistant's `stable` and `beta`, and
   **`card-smoke`** runs the browser smoke on both and on the declared minimum. Both run weekly, so
   that one run falls into each beta week, and open or close one issue instead of blocking a pull
-  request. GitHub stops scheduled runs after 60 days without activity in the repository; the
-  *Actions* tab turns them on again.
+  request. `card-smoke` also checks that the phone apps' source still saves an export by its name.
+  GitHub stops scheduled runs after 60 days without activity in the repository; the *Actions* tab
+  turns them on again.
 - **Actions from third parties are pinned to a commit**, because a tag can be moved.
 - **Dependabot** opens one pull request a month per toolchain. ruff has one pin, in
   `pyproject.toml`, which the pre-commit hook runs too. It leaves Home Assistant and the
@@ -172,6 +173,7 @@ get the `.br` copy beside each `.js`, so editing a deployed `.js` by hand change
 | `ci_provision_ha.py` | onboards a fresh Home Assistant; `card-smoke` uses it |
 | `probe_attachments.py`, `probe_fixtures.py` | check photos and files on a live instance, reading the bytes on its disk; the header has the setup |
 | `render_brand_assets.py`, `brand_wordmark.py` | draw the images in `brand/` |
+| `check_companion_apps.sh` | reads the source of the Android and iOS apps: do they still save an export under its name? |
 | `check_version_consistency.py`, `check_release_zip.py` | the release checks |
 
 The `run-haventory` skill has the drivers for the WebSocket API and for the card in a real

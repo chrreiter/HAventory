@@ -82,6 +82,8 @@ These look like findings and are not:
 
 - Look at the pictures in `out/visual`. The visual pass only checks that each surface opened.
 - WebKit here is not an iPhone: the keyboard, the safe areas and momentum scrolling need a real one.
+- The phone apps save a download themselves. A stub stands in for the Android app, and `./instance.sh apps` reads
+  both apps' source. On a real phone, look at the name **Export backup** saves under.
 - Installing through HACS, and updating from the last release with a real household.
 
 ## Report

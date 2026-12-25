@@ -2,7 +2,8 @@ name: card-smoke
 
 # The card driven in a real browser against a real Home Assistant, once a week, on
 # `stable` (what users have), `beta` (what they get next) and `floor` (the minimum
-# `hacs.json` declares).
+# `hacs.json` declares). A second job reads the source of the phone apps, which no
+# browser stands in for.
 #
 # Scheduled only, like `ha-latest.yml`: it can never become a gate a pull request
 # waits on.
@@ -102,9 +103,16 @@ jobs:
         if: failure()
         run: docker logs ha-smoke
 
+  companion-apps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The phone apps still save an export under its name
+        run: scripts/check_companion_apps.sh
+
   notify:
     # Its own label: a label shared with `ha-latest.yml` would have each close the other's report.
-    needs: [smoke]
+    needs: [smoke, companion-apps]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -115,7 +123,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          FAILED: ${{ needs.smoke.result != 'success' }}
+          FAILED: ${{ needs.smoke.result != 'success' || needs.companion-apps.result != 'success' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -125,7 +133,7 @@ jobs:
             # printf: an indented multi-line string would render as a code block.
             body=$(printf '%s\n\n%s\n' \
               "The scheduled card smoke failed: ${RUN_URL}" \
-              "The run page says which channel — a \`beta\` failure is a warning about the next release, a \`stable\` or \`floor\` one is affecting users now. The step summary of each leg names the Home Assistant version it drove.")
+              "The run page says which channel — a \`beta\` failure is a warning about the next release, a \`stable\` or \`floor\` one is affecting users now. The step summary of each leg names the Home Assistant version it drove. A failed \`companion-apps\` means a phone app changed how it saves a download.")
             if [ -n "${existing}" ]; then
               gh issue comment "${existing}" --body "${body}"
             else

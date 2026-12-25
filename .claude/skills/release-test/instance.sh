@@ -7,6 +7,7 @@
 #   instance.sh browser <script> [args] run a script in the Playwright image; BROWSER=chromium|firefox|webkit
 #                                       one engine at a time
 #   instance.sh python <file> [args]    run one of the repository's Python helpers against it
+#   instance.sh apps                    check in the phone apps' source that they still save an export by its name
 #   instance.sh all                     the whole release test on a fresh `up`, one thing at a time; about 25 minutes
 #   instance.sh down                    remove the container, its volume and the token
 set -euo pipefail
@@ -98,6 +99,9 @@ browser)
     "mcr.microsoft.com/playwright:v$(node -p "require('$ROOT/.claude/skills/run-haventory/node_modules/playwright/package.json').version")-noble" \
     node "$@"
   ;;
+apps)
+  exec "$ROOT/scripts/check_companion_apps.sh"
+  ;;
 python)
   use_env
   shift
@@ -119,6 +123,7 @@ all)
     fi
   }
   rm -f "$OUT"/used-*.json
+  step apps
   step node server.mjs
   for BROWSER in chromium firefox webkit; do
     export BROWSER
@@ -152,7 +157,7 @@ down)
   rm -f "$ENV_FILE"
   ;;
 *)
-  sed -n '2,12p' "$0"
+  sed -n '2,13p' "$0"
   exit 2
   ;;
 esac
