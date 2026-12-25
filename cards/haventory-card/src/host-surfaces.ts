@@ -6,11 +6,13 @@ import { activeFilterCount } from './store/store';
 import type { Store } from './store/store';
 import type { ImportPreview, ImportSummary } from './store/types';
 import { t, tn } from './i18n';
+import { saveThroughAndroidApp } from './ha-contract';
 import type { HvEvent } from './events';
 import { serverErrorText } from './store/server-error';
 import { discardPrompt } from './ui/discard';
 import type { ConfirmDiscard } from './ui/discard';
 import { HostState } from './ui/host-state';
+import { toFileStamp } from './ui/relative-time';
 import { ViewportNarrow } from './ui/responsive';
 import type { OrganizeTab } from './components/hv-organize-dialog';
 import type { NewItemSeed } from './ui/item-form';
@@ -325,8 +327,8 @@ export class HostSurfaces {
       const doc = await this.getStore()?.exportDocument(scope);
       if (!doc) return;
       const json = JSON.stringify(doc, null, 2);
-      const stamp = (doc.exported_at ?? '').replace(/[:]/g, '-') || 'backup';
-      this.download(`haventory-export-${stamp}.json`, json);
+      const kind = scope === 'all' ? 'backup' : 'view';
+      this.download(`HAventory-${kind}-${toFileStamp(Date.parse(doc.exported_at))}.json`, json);
     } catch (err: unknown) {
       this.getStore()?.errors.push(err);
     }
@@ -391,6 +393,7 @@ const DOWNLOAD_URL_MS = 60_000;
 
 function triggerDownload(filename: string, text: string): void {
   const blob = new Blob([text], { type: 'application/json' });
+  if (saveThroughAndroidApp(blob, filename)) return;
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -399,6 +402,6 @@ function triggerDownload(filename: string, text: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  // Home Assistant's Android app fetches the address itself, some time after the click.
+  // An Android app without the bridge fetches the address itself, some time after the click.
   setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_MS);
 }

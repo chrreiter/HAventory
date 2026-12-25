@@ -1163,18 +1163,20 @@ check("organize statuses", ["page", "phone"], (ui, N) => inTurn(async () => {
 // A backup carries every status, so it would bring back the ones another check is making and deleting.
 check("export, then import it back", ["page", "phone", "card"], (ui, N) => inTurn(async () => {
   const item = await api.create(`${N} radio`, { quantity: 3, tags: ["keep"] });
-  const download = async (entry) => {
+  const download = async (entry, kind) => {
     const [file] = await Promise.all([ui.page.waitForEvent("download"), ui.menu(entry)]);
+    const name = file.suggestedFilename();
+    must(new RegExp(`^HAventory-${kind}-\\d{4}(-\\d\\d){4}\\.json$`).test(name), name);
     const saved = readFileSync(await file.path(), "utf8");
-    // The Android app saves no file here: it fetches the address itself, after the click.
+    // An Android app without the bridge saves no file here: it fetches the address itself, after the click.
     const fetched = await ui.page.evaluate((url) => fetch(url).then((answer) => answer.text()), file.url());
     must(fetched === saved, "the export's address went stale");
     return JSON.parse(saved);
   };
-  const everything = await download("export-all");
+  const everything = await download("export-all", "backup");
   must(everything.items.length >= 50, everything.items.length);
   await ui.search(`${N} radio`);
-  const document = await download("export-view");
+  const document = await download("export-view", "view");
   must(document.items.length === 1, document.items.length);
   await api.send("haventory/item/delete", { item_id: item.id });
   await ui.menu("import");

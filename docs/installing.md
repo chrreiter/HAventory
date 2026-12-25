@@ -140,10 +140,9 @@ Safari, in the iOS companion app, and in Chrome on Android.
 view's ⋮ menu:
 
 - **Export backup** downloads every item, location and status as
-  `haventory-export-<time>.json`. The Android companion app puts the file in Downloads under
-  a name of its own.
+  `HAventory-backup-<date>-<time>.json`, in your local time.
 - **Export current view** downloads only the items the current filter shows, with the
-  locations they sit in.
+  locations they sit in, as `HAventory-view-<date>-<time>.json`.
 
 An export carries each attachment's details but not the file. Imported onto an install that
 does not have those files, the photos and manuals show as missing.

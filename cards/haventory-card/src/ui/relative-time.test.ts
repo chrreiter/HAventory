@@ -7,6 +7,7 @@ import {
   parseTs,
   quickDayOffsets,
   relativeTime,
+  toFileStamp,
   toIsoDate,
 } from './relative-time';
 
@@ -112,6 +113,12 @@ describe('isDue', () => {
   it('treats undated items as never due', () => {
     expect(isDue(null, NOW)).toBe(false);
     expect(isDue(undefined, NOW)).toBe(false);
+  });
+});
+
+describe('toFileStamp', () => {
+  it('stamps in local time, padded', () => {
+    expect(toFileStamp(new Date(2026, 0, 5, 9, 7).getTime())).toBe('2026-01-05-09-07');
   });
 });
 

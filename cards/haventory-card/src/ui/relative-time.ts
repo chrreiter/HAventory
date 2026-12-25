@@ -96,6 +96,13 @@ export function toIsoDate(ms: number = Date.now()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** `YYYY-MM-DD-HH-MM` in local time, for a file name. */
+export function toFileStamp(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${toIsoDate(ms)}-${pad(d.getHours())}-${pad(d.getMinutes())}`;
+}
+
 /** `YYYY-MM-DD` offset by whole days from `from` — powers the quick-offset chips. */
 export function addDays(days: number, from: number = Date.now()): string {
   return toIsoDate(from + days * DAY);
