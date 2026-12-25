@@ -118,7 +118,7 @@ describe('isDue', () => {
 
 describe('toFileStamp', () => {
   it('stamps in local time, padded', () => {
-    expect(toFileStamp(new Date(2026, 0, 5, 9, 7).getTime())).toBe('2026-01-05-09-07');
+    expect(toFileStamp(new Date(2026, 0, 5, 9, 7, 3).getTime())).toBe('2026-01-05T090703');
   });
 });
 

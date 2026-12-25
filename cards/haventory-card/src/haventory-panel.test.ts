@@ -201,8 +201,8 @@ describe('haventory-panel: host-owned surfaces', () => {
 
   it('downloads an export for the scope the menu asked for', async () => {
     for (const [id, scope, name] of [
-      ['export-all', 'all', /^HAventory-backup-\d{4}(-\d\d){4}\.json$/],
-      ['export-view', 'view', /^HAventory-view-\d{4}(-\d\d){4}\.json$/],
+      ['export-all', 'all', /^HAventory-backup-\d{4}-\d\d-\d\dT\d{6}\.json$/],
+      ['export-view', 'view', /^HAventory-view-\d{4}-\d\d-\d\dT\d{6}\.json$/],
     ] as const) {
       const { el, view } = await mountPanel({ items: [makeItem({ id: '1' })] });
       const downloads: { filename: string; text: string }[] = [];
