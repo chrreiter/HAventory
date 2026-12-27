@@ -177,7 +177,11 @@ def _item_matches_q(item: Item, query_words: Mapping[str, Collection[str]]) -> b
     """
 
     text = item.search_text()
-    return all(word in text or str(item.id) in in_area for word, in_area in query_words.items())
+    # `in_area` is mostly empty, and making the id's text costs as much as searching the item.
+    return all(
+        word in text or (bool(in_area) and str(item.id) in in_area)
+        for word, in_area in query_words.items()
+    )
 
 
 def item_is_low_stock(item: Item) -> bool:
