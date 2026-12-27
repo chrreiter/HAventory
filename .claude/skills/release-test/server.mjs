@@ -231,6 +231,8 @@ check("every action", async (N) => {
   const place = (await api.send("haventory/location/list")).find((location) => location.name === `${N} fridge`);
   await act("item_move", { item_id: id, location_id: place.id });
   must((await now()).location_id === place.id, await now());
+  const { response: found } = await api.action("haventory.item_find", { query: `${N} MILK` }, { return_response: true });
+  must(found.total === 1 && found.items[0].item_id === id && found.items[0].location_path === `${N} fridge`, found);
   await act("location_update", { location_id: place.id, name: `${N} freezer` });
   await act("item_delete", { item_id: id });
   await act("location_delete", { location_id: place.id });

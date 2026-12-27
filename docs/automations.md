@@ -1,7 +1,7 @@
 # Automating HAventory
 
 What HAventory gives the rest of Home Assistant: **eight sensors and a calendar on one
-device**, **two events** on the bus, **`haventory.*` actions** to change the inventory,
+device**, **two events** on the bus, **`haventory.*` actions** to change and search the inventory,
 **reminders**, and a **to-do list** it can keep in step with what has run low. Nothing
 polls: every change reaches the sensors, the calendar and every open card at once.
 
@@ -176,6 +176,7 @@ the same way an edit in the card does.
 
 | Action | Required fields | What it does |
 |---|---|---|
+| `haventory.item_find` | `query` | Answers with the items a search finds. See [Finding items](#finding-items). |
 | `haventory.item_create` | `name` | Creates an item. Every other field is optional, `container_id` and `related_ids` included; photos and manuals are added in the card. |
 | `haventory.item_update` | `item_id` | Changes only the fields you pass. `null` empties an optional field. `related_add` and `related_remove` link and unlink items. |
 | `haventory.item_delete` | `item_id` | Deletes an item and its photos and manuals. An item that holds others is refused unless `contents` is `release` (what it held takes its place) or `delete` (deleted with it). |
@@ -269,10 +270,38 @@ script:
           checkout_id: "{{ checkout_id }}"
 ```
 
-Every action answers with the item or location as it stands after the change, so a script
-can pick it up with `response_variable` and use it in the next step, as the
-[reminder example](#reminders) below does. The response shapes are in
+Every action that changes something answers with the item or location as it stands
+afterwards, so a script can pick it up with `response_variable` and use it in the next step,
+as the [reminder example](#reminders) below does. The response shapes are in
 [`data_shapes.md`](data_shapes.md#service-responses).
+
+### Finding items
+
+`haventory.item_find` takes the words the card's search takes and says where the matching items
+are and how many there are. It changes nothing. It answers with at most `limit` items, 5 unless
+you say otherwise. Items with the words in their name come first, and `total` says how many
+matched in all.
+
+```yaml
+script:
+  where_is_the_drill:
+    sequence:
+      - action: haventory.item_find
+        data:
+          query: drill
+        response_variable: found
+      - action: notify.notify
+        data:
+          message: >-
+            {% for item in found['items'] %}
+            {{ item.name }}: {{ item.location_path or item.area or 'no location' }}
+            {% else %}
+            Nothing found
+            {% endfor %}
+```
+
+Write `found['items']`, not `found.items`, which means something else in a template. Each
+field is in [`data_shapes.md`](data_shapes.md#service-responses).
 
 ## Reminders
 

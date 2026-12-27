@@ -703,8 +703,8 @@ When they fire is the contract's "Home Assistant bus events".
 
 ### Service responses
 
-Every `haventory.*` service declares `SupportsResponse.OPTIONAL` and answers with the
-WebSocket shapes; there is no service-only shape:
+Every `haventory.*` service that writes declares `SupportsResponse.OPTIONAL` and answers with
+the WebSocket shapes:
 
 ```yaml
 - action: haventory.item_create
@@ -717,7 +717,7 @@ WebSocket shapes; there is no service-only shape:
     expected_version: "{{ created.item.version }}"
 ```
 
-- The eight `item_*` services and `reminder_bump` return `{"item": <Item>}`; the three
+- The eight `item_*` services that write and `reminder_bump` return `{"item": <Item>}`; the three
   `location_*` ones return `{"location": <Location>}`.
 - A service takes the field names the WebSocket command doing the same thing takes, so
   `item_move` names `location_id`, `area_id` and `container_id`, and `location_update`
@@ -736,6 +736,32 @@ WebSocket shapes; there is no service-only shape:
 - The response is produced **after** the durable write, so an answer means the mutation is
   persisted.
 - `OPTIONAL`, not `ONLY`: a caller that omits `response_variable` is unaffected.
+
+`item_find` is the one service that reads, so it declares `SupportsResponse.ONLY`, and it has a
+shape of its own: only what a sentence about an item needs, since a language model may read it.
+
+```json
+{
+  "total": 1,
+  "items": [
+    {
+      "item_id": "uuid",
+      "name": "Cordless drill",
+      "quantity": 2,
+      "checked_out_quantity": 1,
+      "location_path": "Garage / Shelf B",
+      "container_path": "Toolbox",
+      "area": "Garage"
+    }
+  ]
+}
+```
+
+- `query` is the `q` of an item filter, and must not be blank. `limit` is 1 to 50, 5 by default.
+- `total` counts every match, `items` holds at most `limit`: those with the whole `query` in
+  their name first, then the rest, each by name.
+- `location_path` is one line of text, as in the bus events. `container_path` names the items it
+  sits in, outermost first. `area` is the effective area's name. Each is `null` when there is none.
 
 ### Refusal translations
 

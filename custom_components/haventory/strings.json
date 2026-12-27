@@ -103,6 +103,20 @@
     }
   },
   "services": {
+    "item_find": {
+      "name": "Find items",
+      "description": "Find items by the words the card's search takes, and answer with where they are and how many there are. Changes nothing.",
+      "fields": {
+        "query": {
+          "name": "Search text",
+          "description": "Words to look for in the name, description, category, tags, location, area and notes. An item has to match all of them."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "The most items to answer with. The total says how many matched."
+        }
+      }
+    },
     "item_create": {
       "name": "Create item",
       "description": "Create a new inventory item.",

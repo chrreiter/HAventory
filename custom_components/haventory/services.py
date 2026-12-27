@@ -1,8 +1,8 @@
 """The ``haventory.*`` services.
 
-Each service is a schema plus the name of the ``ops.py`` op it runs, shared with the WebSocket
-command. Concrete types let the Actions form refuse a wrong type early. Responses carry ``{"item":
-…}`` / ``{"location": …}``.
+Each write is a schema plus the name of the ``ops.py`` op it runs, shared with the WebSocket
+command, and answers ``{"item": …}`` / ``{"location": …}``. ``item_find`` is the one read. Concrete
+types let the Actions form refuse a wrong type early.
 """
 
 from __future__ import annotations
@@ -19,6 +19,11 @@ from . import ops
 from .const import DOMAIN
 from .exceptions import DOMAIN_ERRORS, log_refusal
 from .logs import context_logger
+from .models import Item
+from .query import Sort
+from .runtime import loaded_runtime
+from .serialization import area_names, effective_area_id_for_item
+from .text import normalize_text_for_sort
 
 LOGGER = context_logger(__name__)
 
@@ -195,6 +200,14 @@ SCHEMA_LOCATION_UPDATE = vol.Schema(
 
 SCHEMA_LOCATION_DELETE = vol.Schema({vol.Required("location_id"): str})
 
+# A blank query would match the whole inventory.
+SCHEMA_ITEM_FIND = vol.Schema(
+    {
+        vol.Required("query"): vol.All(str, vol.Strip, vol.Length(min=1)),
+        vol.Optional("limit", default=5): vol.All(_WHOLE, vol.Range(min=1, max=50)),
+    }
+)
+
 
 #: What each service's refusal names in its log line. `item_name` and
 #: `location_name` read the call's `name`, a reserved `LogRecord` key.
@@ -223,7 +236,8 @@ def _context(name: str, data: dict[str, Any]) -> dict[str, Any]:
     return {field: data[key] for field, key in fields if key in data}
 
 
-# Registration order. `reminder_bump` is separate because it computes where the series goes next.
+# The writes, in registration order. `reminder_bump` is separate because it computes where the
+# series goes next.
 SERVICES: dict[str, vol.Schema] = {
     "item_create": SCHEMA_ITEM_CREATE,
     "item_update": SCHEMA_ITEM_UPDATE,
@@ -263,10 +277,52 @@ def _handler(
     return _handle
 
 
+def _found_item(item: Item, *, area: str | None) -> dict[str, Any]:
+    """What a sentence about an item needs, and no more: a language model may be reading."""
+
+    return {
+        "item_id": str(item.id),
+        "name": item.name,
+        "quantity": item.quantity,
+        "checked_out_quantity": item.quantity_out,
+        "location_path": item.location_path.display_path or None,
+        "container_path": " / ".join(ref.name for ref in item.container_path) or None,
+        "area": area,
+    }
+
+
+def _find_items(hass: HomeAssistant, *, query: str, limit: int) -> dict[str, Any]:
+    """The items a search for ``query`` finds, those with it in their name first."""
+
+    by_name: Sort = {"field": "name", "order": "asc"}
+    found = loaded_runtime(hass).repository.list_items(flt={"q": query}, sort=by_name)["items"]
+    wanted = normalize_text_for_sort(query)
+    found.sort(key=lambda item: wanted not in item.name_sort_key())
+    areas = area_names(hass)
+    return {
+        "total": len(found),
+        "items": [
+            _found_item(item, area=areas.get(effective_area_id_for_item(hass, item) or ""))
+            for item in found[:limit]
+        ],
+    }
+
+
 def setup(hass: HomeAssistant) -> None:
     """Register the ``haventory.*`` services; ``async_setup`` calls it once per run."""
 
-    # OPTIONAL, not ONLY: each is a mutation first, so a caller that omits
+    async def _find(call: ServiceCall) -> dict[str, Any]:
+        try:
+            return _find_items(hass, **call.data)
+        except DOMAIN_ERRORS as exc:
+            log_refusal(LOGGER, exc, {"op": "item_find"})
+            raise
+
+    hass.services.async_register(
+        DOMAIN, "item_find", _find, SCHEMA_ITEM_FIND, supports_response=SupportsResponse.ONLY
+    )
+
+    # OPTIONAL, not ONLY: each of these is a mutation first, so a caller that omits
     # `response_variable` must keep working.
     for name, schema in SERVICES.items():
         hass.services.async_register(
