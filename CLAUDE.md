@@ -51,8 +51,8 @@ Link to these instead of repeating them.
 ## Issues and releases
 
 Work is tracked in GitHub issues; milestones say which release an issue is for. The
-Marketplace listing ([#196](https://github.com/chrreiter/HAventory/issues/196)) comes first. Once
-it is confirmed, the first public release follows: `1.0.0`
+Marketplace listing ([hacs/default#17380](https://github.com/hacs/default/pull/17380)) comes
+first. Once it is confirmed, the first public release follows: `1.0.0`
 ([#278](https://github.com/chrreiter/HAventory/issues/278)). The owner cuts both.
 
 **Features are frozen until then.** A user-facing change fixes something the household ran into,
