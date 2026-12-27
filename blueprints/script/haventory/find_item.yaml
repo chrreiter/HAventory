@@ -1,0 +1,34 @@
+blueprint:
+  name: HAventory search for a language model
+  description: >-
+    Lets an assistant that uses a language model look things up in your inventory. Nothing is
+    shared until you turn on "Expose to Assist" for the script you create from this. With a
+    model in the cloud, what the assistant finds then leaves your home: names, quantities and
+    places. With a local model, everything stays at home.
+  domain: script
+  source_url: https://github.com/chrreiter/HAventory/blob/main/blueprints/script/haventory/find_item.yaml
+  author: chrreiter
+
+mode: parallel
+
+fields:
+  query:
+    name: Search words
+    description: >-
+      One or two words from the item's name, in the singular and in the language of the
+      inventory. If nothing is found, try another word for the same thing.
+    required: true
+    example: drill
+    selector:
+      text:
+
+sequence:
+  - alias: Look the item up
+    action: haventory.item_find
+    data:
+      query: "{{ query }}"
+      limit: 10
+    response_variable: found
+  - alias: Hand the answer to the assistant
+    stop: Found
+    response_variable: found

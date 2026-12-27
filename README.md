@@ -138,7 +138,8 @@ removing: [`docs/installing.md`](docs/installing.md).
    [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrreiter%2FHAventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhaventory%2Fnotifications.yaml)
 
 7. **Ask where something is** (optional). With the [Assist blueprint](docs/automations.md#assist),
-   "Where is the drill?" gets an answer in English or German, without a language model or a cloud.
+   "Where is the drill?" gets an answer in English or German, without a language model or a cloud. A second blueprint lets a
+   language model of your choice look items up.
 
 For automations of your own, [`docs/automations.md`](docs/automations.md) has every sensor,
 event and action, with copy-paste examples.
