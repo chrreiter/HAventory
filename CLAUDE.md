@@ -50,10 +50,10 @@ Link to these instead of repeating them.
 
 ## Issues and releases
 
-Work is tracked in GitHub issues; milestones say which release an issue is for. The first public
-release is `1.0.0` ([#278](https://github.com/chrreiter/HAventory/issues/278)), followed by the
-Marketplace listing ([#196](https://github.com/chrreiter/HAventory/issues/196)). The owner cuts
-both.
+Work is tracked in GitHub issues; milestones say which release an issue is for. The
+Marketplace listing ([#196](https://github.com/chrreiter/HAventory/issues/196)) comes first. Once
+it is confirmed, the first public release follows: `1.0.0`
+([#278](https://github.com/chrreiter/HAventory/issues/278)). The owner cuts both.
 
 **Features are frozen until then.** A user-facing change fixes something the household ran into,
 uses the bug template and lands as `fix:`.
