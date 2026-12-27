@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.2](https://github.com/chrreiter/HAventory/compare/v0.15.1...v0.15.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **card:** give an export a readable name, in the Android app too ([#1128](https://github.com/chrreiter/HAventory/issues/1128)) ([7df49b6](https://github.com/chrreiter/HAventory/commit/7df49b66f1a4a0c2a2abac1baa85b3b3b1197879))
+
+
+### Documentation
+
+* **brand:** show the app on the social preview ([#1126](https://github.com/chrreiter/HAventory/issues/1126)) ([02640b2](https://github.com/chrreiter/HAventory/commit/02640b29051756541391465087fb09419b7fd2d6))
+* drop the HACS leftovers and the restart after a first install ([#1130](https://github.com/chrreiter/HAventory/issues/1130)) ([8ecb070](https://github.com/chrreiter/HAventory/commit/8ecb0704a1d72fe0a39fb96c13931d24e1ae2496))
+
 ## [0.15.1](https://github.com/chrreiter/HAventory/compare/v0.15.0...v0.15.1) (2026-12-24)
 
 
