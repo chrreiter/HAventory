@@ -11,7 +11,9 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 import yaml
 from custom_components.haventory.const import BLUEPRINT_IMPORT_URL
-from homeassistant.core import Event, HomeAssistant
+from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
+from homeassistant.core import Context, Event, HomeAssistant
+from homeassistant.helpers import llm
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import (
@@ -252,3 +254,46 @@ async def test_assist_names_a_few_items_and_counts_the_rest(ask, call_service) -
     assert await ask("Wo sind die Cable", "de") == (
         "Cable 0, kein Ort. Cable 1, kein Ort. Cable 2, kein Ort. Und 2 weitere."
     )
+
+
+FIND_ITEM = "blueprints/script/haventory/find_item.yaml"
+
+
+async def test_a_language_model_can_search_only_once_the_script_is_exposed(
+    hass: HomeAssistant, setup_entry, call_service
+) -> None:
+    target = Path(hass.config.path(FIND_ITEM))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(REPO_ROOT / FIND_ITEM, target)
+    await setup_entry()
+    for component in ("homeassistant", "llm"):
+        assert await async_setup_component(hass, component, {})
+    use = {"path": "haventory/find_item.yaml"}
+    assert await async_setup_component(
+        hass, "script", {"script": {"find": {"alias": "Find an item", "use_blueprint": use}}}
+    )
+    await call_service("item_create", name="Cordless drill", description="a secret")
+    context = llm.LLMContext(
+        platform="test",
+        context=Context(),
+        language="en",
+        assistant="conversation",
+        device_id=None,
+    )
+
+    async def assist() -> tuple[llm.APIInstance, list[llm.Tool]]:
+        api = await llm.async_get_api(hass, llm.LLM_API_ASSIST, context)
+        return api, [tool for tool in api.tools if tool.name.startswith("script__")]
+
+    assert (await assist())[1] == []
+
+    async_expose_entity(hass, "conversation", "script.find", True)
+    api, [tool] = await assist()
+    [query] = tool.parameters.schema
+    assert (query, "singular" in query.description) == ("query", True)
+    answer = await api.async_call_tool(
+        llm.ToolInput(tool_name=tool.name, tool_args={"query": "drill"})
+    )
+    found = answer.data["result"]
+    assert [item["name"] for item in found["items"]] == ["Cordless drill"]
+    assert "a secret" not in str(found)

@@ -410,3 +410,27 @@ change the sentences there.
 - **These sentences come before Home Assistant's own.** *Where is the kitchen light?* asks
   HAventory too, which finds nothing. *Where is Anna?* has no *the* or *my* in it, so it still
   reaches Home Assistant.
+
+### With a language model
+
+If your assistant uses a language model, local or in the cloud, it can look items up by
+itself. It copes with other words and longer questions.
+
+[![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrreiter%2FHAventory%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fhaventory%2Ffind_item.yaml)
+
+1. Press the button and choose **Import blueprint**, then **Create script**. Save it with a
+   name and a description that say what it does, such as *Find a household item* and *Finds
+   where a household item is stored and how many there are*. The model decides by them when to
+   use it.
+2. Open the script's **Settings → Voice assistants** and turn on **Assist**.
+3. In the settings of your model's conversation agent, make sure **Device control** is on
+   under its AI tools.
+
+**Nothing reaches a model before step 2.** After it, with a model in the cloud, the names,
+quantities and places of the items it finds leave your home. With a local model they do not.
+Notes, descriptions and custom fields are searched but never passed on.
+
+**HAventory brings no language-model tool of its own.** Home Assistant lets an integration
+offer one through a file called `llm.py`. HAventory does not support that for now, for two
+reasons: it keeps everything local unless you decide otherwise, and that interface still
+changes quickly. The script does the same job, and you can see it and switch it off.

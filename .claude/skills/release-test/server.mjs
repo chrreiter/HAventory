@@ -441,6 +441,22 @@ check("the Assist blueprint: ask where something is", async (N) => {
   }
 });
 
+check("the language-model blueprint: the script answers with what it found", async (N) => {
+  const yaml = readFileSync(new URL("../../../blueprints/script/haventory/find_item.yaml", import.meta.url), "utf8");
+  const path = `${N}/find_item.yaml`;
+  const { id } = await api.create(`${N} compass`);
+  await api.send("blueprint/save", { domain: "script", path, yaml });
+  try {
+    await rest("POST", `/api/config/script/config/${N}`, { body: { alias: N, use_blueprint: { path } } });
+    await until(async () => (await state(`script.${N}`)) === "off", "the script did not load");
+    const { response } = await api.action(`script.${N}`, { query: `${N} compass` }, { return_response: true });
+    must(response.total === 1 && response.items[0].item_id === id, response);
+  } finally {
+    await rest("DELETE", `/api/config/script/config/${N}`);
+    await api.send("blueprint/delete", { domain: "script", path });
+  }
+});
+
 check("diagnostics carry no names of things", async (N) => {
   await api.create(`${N} secret thing`);
   const [entry] = await api.send("config_entries/get", { domain: "haventory" });
