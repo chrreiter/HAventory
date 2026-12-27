@@ -36,8 +36,7 @@ Link to these instead of repeating them.
 - **Deleting or renaming a file in `custom_components/haventory/`** adds its old path to
   `RETIRED_PATHS`.
 - **`brand/` and `www/` are generated.** Never edit them.
-- **The notifications blueprint** in `blueprints/automation/haventory/` stays where it is: users
-  import it from `main` by URL.
+- **The blueprints** in `blueprints/` stay where they are: users import them from `main` by URL.
 - **Reuse the card's shared definitions.** Before writing CSS, markup or a helper, look at the role
   table above `base` in `cards/haventory-card/src/ui/tokens.ts` and at "Shared UI layer" in the
   architecture document. A component's own CSS only places things. If nothing fits, add a named

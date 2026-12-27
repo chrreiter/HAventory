@@ -1,0 +1,80 @@
+blueprint:
+  name: HAventory for Assist
+  description: >-
+    Ask Assist "where is the drill?" or "how many batteries do we have?" and hear the answer,
+    in English or German. It needs no language model: Home Assistant recognizes the sentence
+    and HAventory looks the item up, both on your own system.
+  domain: automation
+  source_url: https://github.com/chrreiter/HAventory/blob/main/blueprints/automation/haventory/ask_assist.yaml
+  author: chrreiter
+  input:
+    sentences_en:
+      name: English sentences
+      description: >-
+        `{item}` stands for what is looked for, `(a|b)` for either word. Home Assistant checks
+        these before its own sentences, so keep them apart from what you ask about your devices.
+      default:
+        - "(where is|where's|where are) (the|my|our) {item}"
+        - "how many {item} do (I|we) have"
+      selector:
+        text:
+          multiple: true
+    sentences_de:
+      name: German sentences
+      description: The same in German, answered in German.
+      default:
+        - "wo (ist|sind|liegt|liegen) (der|die|das|mein|meine|unser|unsere) {item}"  # codespell:ignore
+        - "wie viele {item} (habe ich|haben wir)"
+      selector:
+        text:
+          multiple: true
+    limit:
+      name: Items to name
+      description: How many items an answer names at most. It says how many more there are.
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box
+
+mode: parallel
+
+triggers:
+  - trigger: conversation
+    id: en
+    command: !input sentences_en
+  - trigger: conversation
+    id: de
+    command: !input sentences_de
+
+variables:
+  words: >-
+    {{ {
+      'en': {'quantity': 'quantity', 'out': 'checked out', 'nowhere': 'no location',
+             'more': 'And %s more.', 'nothing': 'I found nothing for %s in the inventory.'},
+      'de': {'quantity': 'Anzahl', 'out': 'ausgeliehen', 'nowhere': 'kein Ort',
+             'more': 'Und %s weitere.', 'nothing': 'Zu %s habe ich im Inventar nichts gefunden.'}
+    }[trigger.id] }}
+
+actions:
+  - alias: Look the item up
+    action: haventory.item_find
+    data:
+      query: "{{ trigger.slots.item }}"
+      limit: !input limit
+    response_variable: found
+  - alias: Answer, as in "Batteries, quantity 12, Kitchen, Drawer."
+    set_conversation_response: >-
+      {%- for item in found['items'] -%}
+        {%- set place = [item.location_path or item.area, item.container_path] | select | join(', ') -%}
+        {{ item.name }},
+        {%- if item.quantity != 1 %} {{ words.quantity }} {{ item.quantity }},{% endif %}
+        {%- if item.checked_out_quantity %} {{ item.checked_out_quantity }} {{ words.out }},{% endif %}
+        {{- ' ' ~ (place | replace(' / ', ', ') or words.nowhere) ~ '. ' }}
+      {%- else -%}
+        {{ words.nothing % trigger.slots.item }}
+      {%- endfor -%}
+      {%- if found.total > found['items'] | length -%}
+        {{ words.more % (found.total - found['items'] | length) }}
+      {%- endif -%}

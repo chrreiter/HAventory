@@ -8,6 +8,7 @@ import json
 import logging
 from importlib.metadata import version
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 from urllib.parse import quote
 
@@ -23,7 +24,7 @@ from custom_components.haventory.const import (
     PANEL_ICON,
     PANEL_URL_PATH,
 )
-from homeassistant.components import frontend
+from homeassistant.components import conversation, frontend
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -53,15 +54,15 @@ needs_bundle = pytest.mark.skipif(
 )
 
 
-def test_the_frontend_wheel_matches_what_this_ha_release_asks_for() -> None:
-    """`requirements-integration.txt` pins the wheel HA's frontend manifest chooses; this harness
-    installs none itself.
+@pytest.mark.parametrize("component", [conversation, frontend])
+def test_the_component_wheels_match_what_this_ha_release_asks_for(component: ModuleType) -> None:
+    """`requirements-integration.txt` pins the wheels HA's manifests choose; this harness installs
+    none itself.
     """
-    required = json.loads(
-        (Path(frontend.__file__).with_name("manifest.json")).read_text(encoding="utf-8")
-    )["requirements"]
+    manifest = Path(str(component.__file__)).with_name("manifest.json")
+    required = json.loads(manifest.read_text(encoding="utf-8"))["requirements"]
 
-    assert [f"home-assistant-frontend=={version('home-assistant-frontend')}"] == required
+    assert [f"{name}=={version(name)}" for name in (r.split("==")[0] for r in required)] == required
 
 
 @needs_bundle

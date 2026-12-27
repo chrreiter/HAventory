@@ -421,6 +421,26 @@ check("the notifications blueprint: each inspection and reminder, with its note"
   }
 });
 
+check("the Assist blueprint: ask where something is", async (N) => {
+  const yaml = readFileSync(new URL("../../../blueprints/automation/haventory/ask_assist.yaml", import.meta.url), "utf8");
+  const path = `${N}/ask_assist.yaml`;
+  const place = await api.send("haventory/location/create", { name: `${N} attic` });
+  await api.create(`${N} lantern`, { quantity: 2, location_id: place.id });
+  await api.send("blueprint/save", { domain: "automation", path, yaml });
+  try {
+    await rest("POST", `/api/config/automation/config/${N}`, { body: { alias: N, use_blueprint: { path } } });
+    await until(async () => (await state(`automation.${N}`)) === "on", "the automation did not load");
+    const ask = async (text, language) => (await api.send("conversation/process", { text, language })).response.speech.plain.speech;
+    const english = await ask(`Where is the ${N} lantern?`, "en");
+    must(english === `${N} lantern, quantity 2, ${N} attic.`, english);
+    const german = await ask(`Wo liegt die ${N} lantern?`, "de");
+    must(german === `${N} lantern, Anzahl 2, ${N} attic.`, german);
+  } finally {
+    await rest("DELETE", `/api/config/automation/config/${N}`);
+    await api.send("blueprint/delete", { domain: "automation", path });
+  }
+});
+
 check("diagnostics carry no names of things", async (N) => {
   await api.create(`${N} secret thing`);
   const [entry] = await api.send("config_entries/get", { domain: "haventory" });

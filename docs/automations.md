@@ -2,7 +2,8 @@
 
 What HAventory gives the rest of Home Assistant: **eight sensors and a calendar on one
 device**, **two events** on the bus, **`haventory.*` actions** to change and search the inventory,
-**reminders**, and a **to-do list** it can keep in step with what has run low. Nothing
+**reminders**, a **to-do list** it can keep in step with what has run low, and answers to
+[**Assist**](#assist), if you want them. Nothing
 polls: every change reaches the sensors, the calendar and every open card at once.
 
 ## Notifications without YAML
@@ -384,3 +385,28 @@ lines off again.
 
 A list that is unavailable or refuses a change never blocks the change to the inventory.
 HAventory logs a warning and tries again on the next change.
+
+## Assist
+
+Ask Home Assistant's voice assistant where something is: *"Where is the drill?"*, *"Wie viele
+Batterien haben wir?"* This is optional, and off until you import the blueprint. HAventory
+only looks the item up, with [`haventory.item_find`](#finding-items). Home Assistant does the
+rest.
+
+### Without a language model
+
+The **HAventory for Assist** blueprint answers a few fixed sentences in English and German. It
+needs no language model and no cloud. Home Assistant recognizes the sentence itself, whichever
+assistant you use. If you speak rather than type, your speech goes wherever your assistant's
+speech recognition runs, which can also be local.
+
+[![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fchrreiter%2FHAventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhaventory%2Fask_assist.yaml)
+
+Press the button, choose **Import blueprint**, then **Create automation** and save. You can
+change the sentences there.
+
+- **Say the words the item has.** *Drills* does not find *Cordless drill*, because the search
+  looks for the text as it is.
+- **These sentences come before Home Assistant's own.** *Where is the kitchen light?* asks
+  HAventory too, which finds nothing. *Where is Anna?* has no *the* or *my* in it, so it still
+  reaches Home Assistant.
