@@ -301,19 +301,12 @@ def _relation_predicates(flt: ItemFilter) -> list[Callable[[Item], bool]]:
     return predicates
 
 
-def _filter_predicates(
-    flt: ItemFilter,
-    *,
-    known_statuses: Collection[str],
-    today: date,
-    ids_in_area_named: Callable[[str], Collection[str]],
+def _attribute_predicates(
+    flt: ItemFilter, *, known_statuses: Collection[str]
 ) -> list[Callable[[Item], bool]]:
-    """One test per filter key, built once per query so bad values raise early. ``q`` runs last
-    as the costliest.
-    """
+    """The tests for what an item is: its tags, category, status and flags."""
 
     predicates: list[Callable[[Item], bool]] = []
-
     tags_any = selected_tags(flt, "tags_any")
     if tags_any:
         predicates.append(lambda item: any(tag in item.tags for tag in tags_any))
@@ -338,30 +331,63 @@ def _filter_predicates(
                 item.location_id is None and item.area_id is None and item.container_id is None
             )
         )
-    predicates.extend(_relation_predicates(flt))
+    return predicates
 
-    day = today.isoformat()
-    predicates.extend(
+
+def _date_predicates(flt: ItemFilter, *, day: str) -> list[Callable[[Item], bool]]:
+    """The tests for the ``*_only`` date filters, measured against ``day``."""
+
+    return [
         partial(_date_filter_passes, read=read, day=day, inclusive=inclusive)
         for key, read, inclusive in _DATE_FILTERS
         if flt.get(key)
-    )
+    ]
+
+
+def _location_predicates(flt: ItemFilter) -> list[Callable[[Item], bool]]:
+    """The test for the selected locations, if any."""
 
     location_ids = selected_location_ids(flt)
-    if location_ids:
-        needles = _parse_location_selection(location_ids)
-        include_subtree = bool(flt.get("include_subtree"))
-        predicates.append(lambda item: _item_matches_locations(item, needles, include_subtree))
+    if not location_ids:
+        return []
+    needles = _parse_location_selection(location_ids)
+    include_subtree = bool(flt.get("include_subtree"))
+    return [lambda item: _item_matches_locations(item, needles, include_subtree)]
 
+
+def _timestamp_predicates(flt: ItemFilter) -> list[Callable[[Item], bool]]:
+    """The tests for the created and updated bounds."""
+
+    predicates: list[Callable[[Item], bool]] = []
     # An empty bound is compared rather than parsed: `updated_before: ""` keeps nothing.
-    for key, read_ts, after in _TIMESTAMP_BOUNDS:
+    for key, read, after in _TIMESTAMP_BOUNDS:
         bound = flt.get(key)
         if bound is None:
             continue
         if bound and not is_canonical_utc_timestamp(bound):
             raise ValidationError(f"{key} must be an ISO-8601 UTC timestamp with 'Z'")
-        predicates.append(partial(_beyond_bound, read=read_ts, bound=bound, after=after))
+        predicates.append(partial(_beyond_bound, read=read, bound=bound, after=after))
+    return predicates
 
+
+def _filter_predicates(
+    flt: ItemFilter,
+    *,
+    known_statuses: Collection[str],
+    today: date,
+    ids_in_area_named: Callable[[str], Collection[str]],
+) -> list[Callable[[Item], bool]]:
+    """One test per filter key, built once per query so bad values raise early. ``q`` runs last
+    as the costliest.
+    """
+
+    predicates = [
+        *_attribute_predicates(flt, known_statuses=known_statuses),
+        *_relation_predicates(flt),
+        *_date_predicates(flt, day=today.isoformat()),
+        *_location_predicates(flt),
+        *_timestamp_predicates(flt),
+    ]
     query_words = {word: ids_in_area_named(word) for word in _query_words(flt.get("q") or "")}
     if query_words:
         predicates.append(partial(_item_matches_q, query_words=query_words))
