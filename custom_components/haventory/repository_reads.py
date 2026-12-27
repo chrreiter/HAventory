@@ -30,6 +30,12 @@ from .text import category_key, normalize_text_for_sort
 from .timestamps import today_local_date
 
 
+def _ids_under_any(buckets: Mapping[str, set[str]], keys: Iterable[str]) -> set[str]:
+    """The ids filed under at least one of ``keys``."""
+
+    return set().union(*(buckets.get(key, ()) for key in keys))
+
+
 class RepositoryReads:
     """Every read, over one ``InventoryIndex``. ``Repository`` adds the writes."""
 
@@ -143,13 +149,10 @@ class RepositoryReads:
             buckets.append({str(r) for r in linked.related_ids} if linked is not None else set())
         return buckets
 
-    def _matching_items(self, flt: ItemFilter | None) -> list[Item]:
-        """The items ``flt`` keeps, narrowed by the indexes first. ``q`` is never indexed."""
+    def _index_buckets(self, flt: ItemFilter) -> list[set[str]]:
+        """The id sets the indexes hold for ``flt``; a match is in every one of them."""
 
         index = self._index
-        if not flt:
-            return list(index.items_by_id.values())
-
         buckets: list[set[str]] = []
         # Only `None` means no area filter. The area is applied here and nowhere
         # else, so a value naming no bucket must answer with no items.
@@ -161,14 +164,10 @@ class RepositoryReads:
             if flt.get("include_subtree"):
                 buckets.append(set().union(*(index.subtree_item_ids(k) for k in location_keys)))
             else:
-                buckets.append(
-                    set().union(*(index.items_by_location_id.get(k, ()) for k in location_keys))
-                )
+                buckets.append(_ids_under_any(index.items_by_location_id, location_keys))
         category_keys = selected_categories(flt)
         if category_keys:
-            buckets.append(
-                set().union(*(index.category_to_item_ids.get(k, ()) for k in category_keys))
-            )
+            buckets.append(_ids_under_any(index.category_to_item_ids, category_keys))
         # Only non-default known statuses are bucketed; the scan refuses an unknown one.
         status = flt.get("status")
         if (
@@ -178,20 +177,26 @@ class RepositoryReads:
         ):
             buckets.append(index.status_to_item_ids.get(status, set()))
         # `tags_all` is not indexed: an N-way intersection costs more than the scan.
-        tags = selected_tags(flt, "tags_any") if flt.get("tags_any") else []
+        tags = selected_tags(flt, "tags_any")
         if tags:
-            buckets.append(set().union(*(index.tags_to_item_ids.get(t, ()) for t in tags)))
+            buckets.append(_ids_under_any(index.tags_to_item_ids, tags))
         if flt.get("checked_out") is True:
             buckets.append(index.checked_out_item_ids)
         if flt.get("low_stock_only"):
             buckets.append(index.low_stock_item_ids)
-        buckets.extend(self._relation_buckets(flt))
+        return [*buckets, *self._relation_buckets(flt)]
 
-        source: Iterable[Item] = index.items_by_id.values()
+    def _matching_items(self, flt: ItemFilter | None) -> list[Item]:
+        """The items ``flt`` keeps, narrowed by the indexes first. ``q`` is never indexed."""
+
+        items_by_id = self._index.items_by_id
+        if not flt:
+            return list(items_by_id.values())
+
+        source: Iterable[Item] = items_by_id.values()
+        buckets = sorted(self._index_buckets(flt), key=len)
         if buckets:
-            buckets.sort(key=len)
-            ids = buckets[0].intersection(*buckets[1:])
-            source = [index.items_by_id[i] for i in ids]
+            source = [items_by_id[i] for i in buckets[0].intersection(*buckets[1:])]
         return filter_items(
             source,
             flt,
