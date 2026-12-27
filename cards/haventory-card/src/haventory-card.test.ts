@@ -301,9 +301,9 @@ describe('haventory-card: host surfaces through the real element', () => {
   // The download itself is stubbed; what matters is that the right scope
   // reaches the store and the file is named from the export stamp.
   it('downloads an export for the scope the menu asked for', async () => {
-    for (const [id, scope] of [
-      ['export-all', 'all'],
-      ['export-view', 'view'],
+    for (const [id, scope, name] of [
+      ['export-all', 'all', /^HAventory-backup-\d{4}-\d\d-\d\dT\d{6}\.json$/],
+      ['export-view', 'view', /^HAventory-view-\d{4}-\d\d-\d\dT\d{6}\.json$/],
     ] as const) {
       const { el, sr } = await mountCard({}, { items: [makeItem({ id: '1' })] });
       const shell = shellOf(sr);
@@ -325,7 +325,7 @@ describe('haventory-card: host surfaces through the real element', () => {
 
       expect(scopes, id).toEqual([scope]);
       expect(downloads, id).toHaveLength(1);
-      expect(downloads[0]?.filename, id).toMatch(/^haventory-export-.*\.json$/);
+      expect(downloads[0]?.filename, id).toMatch(name);
       expect(JSON.parse(defined(downloads[0], 'download').text), id).toHaveProperty('haventory_export_version');
       document.body.innerHTML = '';
     }

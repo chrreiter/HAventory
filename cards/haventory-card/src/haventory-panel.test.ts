@@ -200,9 +200,9 @@ describe('haventory-panel: host-owned surfaces', () => {
   });
 
   it('downloads an export for the scope the menu asked for', async () => {
-    for (const [id, scope] of [
-      ['export-all', 'all'],
-      ['export-view', 'view'],
+    for (const [id, scope, name] of [
+      ['export-all', 'all', /^HAventory-backup-\d{4}-\d\d-\d\dT\d{6}\.json$/],
+      ['export-view', 'view', /^HAventory-view-\d{4}-\d\d-\d\dT\d{6}\.json$/],
     ] as const) {
       const { el, view } = await mountPanel({ items: [makeItem({ id: '1' })] });
       const downloads: { filename: string; text: string }[] = [];
@@ -223,12 +223,12 @@ describe('haventory-panel: host-owned surfaces', () => {
 
       expect(scopes, id).toEqual([scope]);
       expect(downloads, id).toHaveLength(1);
-      expect(downloads[0]?.filename, id).toMatch(/^haventory-export-.*\.json$/);
+      expect(downloads[0]?.filename, id).toMatch(name);
       document.body.innerHTML = '';
     }
   });
 
-  // The Android app is told about the click and then fetches the address itself.
+  // An Android app without the bridge is told about the click and then fetches the address itself.
   it('keeps an export readable after the click, and releases it later', async () => {
     const { el } = await mountPanel();
     const revoked: string[] = [];
@@ -249,6 +249,27 @@ describe('haventory-panel: host-owned surfaces', () => {
       vi.useRealTimers();
       click.mockRestore();
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('hands the Android app the file and its name instead of clicking a link', async () => {
+    const { el } = await mountPanel();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      const message = await new Promise<string>((resolve) => {
+        window.externalAppV2 = { postMessage: resolve };
+        el.surfaces.download('HAventory-backup.json', '{"name":"Küche"}');
+      });
+      const { type, payload } = JSON.parse(message);
+      expect(type).toBe('externalBus');
+      expect(payload).toMatchObject({ type: 'handleBlob', filename: 'HAventory-backup.json' });
+      const [head, body] = payload.data.split(',');
+      expect(head).toBe('data:application/json;base64');
+      expect(Buffer.from(body, 'base64').toString('utf8')).toBe('{"name":"Küche"}');
+      expect(click).not.toHaveBeenCalled();
+    } finally {
+      delete window.externalAppV2;
+      click.mockRestore();
     }
   });
 

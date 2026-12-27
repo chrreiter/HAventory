@@ -21,7 +21,9 @@
 //   3. Delete it out-of-band -> the row must disappear live.
 //   4. The sidebar page opens, and an item added there by hand reaches the server. The page and
 //      its form come to Home Assistant another way than a card does (`panel_custom`).
-//   5. No card-related console errors or uncaught page errors throughout.
+//   5. An export is saved under its own name, by the browser and by the Android app, which is handed
+//      the file over a bridge that a stub stands in for here.
+//   6. No card-related console errors or uncaught page errors throughout.
 //
 // This is an OPT-IN online test: it does nothing unless
 // RUN_ONLINE is set. It needs a running HA with the card on a dashboard, HA_BASE_URL +
@@ -262,6 +264,37 @@ try {
     { label: 'the item added on the sidebar page to be stored' },
   );
   console.log('  ok: an item added on the sidebar page was stored');
+
+  // (5) export the backup twice: as a browser download, then handed to the Android app
+  const backupName = /^HAventory-backup-\d{4}-\d\d-\d\dT\d{6}\.json$/;
+  const exportAll = async () => {
+    await control('full-overflow').locator('button').first().click();
+    await control('full-overflow').locator('[data-id="export-all"]').click();
+  };
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), exportAll()]);
+  if (!backupName.test(download.suggestedFilename())) {
+    throw new Error(`the browser saves an export as ${download.suggestedFilename()}`);
+  }
+  // Set only now: Home Assistant signs in through the bridge when it finds one on loading.
+  await page.evaluate(() => {
+    const postMessage = (/** @type {string} */ message) => sessionStorage.setItem('smoke-to-app', message);
+    Object.assign(window, { externalAppV2: { postMessage } });
+  });
+  await exportAll();
+  let message = '';
+  await waitFor(
+    page,
+    async (p) => {
+      message = (await p.evaluate(() => sessionStorage.getItem('smoke-to-app'))) ?? '';
+      return message !== '';
+    },
+    { label: 'the export to be handed to the Android app' },
+  );
+  const { type, payload } = JSON.parse(message);
+  if (type !== 'externalBus' || payload.type !== 'handleBlob' || !backupName.test(payload.filename)) {
+    throw new Error(`the Android app is handed ${type}/${payload.type} named ${payload.filename}`);
+  }
+  console.log('  ok: an export is saved under its own name, in the browser and in the Android app');
 } catch (e) {
   failure = /** @type {Error} */ (e);
 } finally {
@@ -291,5 +324,5 @@ if (problems.length) {
   for (const p of problems) console.error(`  - ${p}`);
   process.exit(1);
 }
-console.log('\nPASS: the card shows live create / rename / delete, and the sidebar page adds an item.');
+console.log('\nPASS: the card shows live create / rename / delete; the sidebar page adds an item and exports.');
 process.exit(0);

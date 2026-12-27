@@ -1163,18 +1163,20 @@ check("organize statuses", ["page", "phone"], (ui, N) => inTurn(async () => {
 // A backup carries every status, so it would bring back the ones another check is making and deleting.
 check("export, then import it back", ["page", "phone", "card"], (ui, N) => inTurn(async () => {
   const item = await api.create(`${N} radio`, { quantity: 3, tags: ["keep"] });
-  const download = async (entry) => {
+  const download = async (entry, kind) => {
     const [file] = await Promise.all([ui.page.waitForEvent("download"), ui.menu(entry)]);
+    const name = file.suggestedFilename();
+    must(new RegExp(`^HAventory-${kind}-\\d{4}-\\d\\d-\\d\\dT\\d{6}\\.json$`).test(name), name);
     const saved = readFileSync(await file.path(), "utf8");
-    // The Android app saves no file here: it fetches the address itself, after the click.
+    // An Android app without the bridge saves no file here: it fetches the address itself, after the click.
     const fetched = await ui.page.evaluate((url) => fetch(url).then((answer) => answer.text()), file.url());
     must(fetched === saved, "the export's address went stale");
     return JSON.parse(saved);
   };
-  const everything = await download("export-all");
+  const everything = await download("export-all", "backup");
   must(everything.items.length >= 50, everything.items.length);
   await ui.search(`${N} radio`);
-  const document = await download("export-view");
+  const document = await download("export-view", "view");
   must(document.items.length === 1, document.items.length);
   await api.send("haventory/item/delete", { item_id: item.id });
   await ui.menu("import");
@@ -1189,6 +1191,20 @@ check("export, then import it back", ["page", "phone", "card"], (ui, N) => inTur
   const back = await until(() => only(`${N} radio`), "not imported");
   must(back.id === item.id && back.quantity === 3 && back.tags.join() === "keep", back);
 }));
+
+check("export in the Android app", ["phone"], async (ui) => {
+  // Set after Home Assistant has loaded, or it would sign in through the app.
+  await ui.page.evaluate(() => {
+    window.externalAppV2 = { postMessage: (message) => (window.__toApp = message) };
+  });
+  await ui.menu("export-all");
+  const message = await until(() => ui.page.evaluate(() => window.__toApp), "the app got no message");
+  const { type, payload } = JSON.parse(message);
+  must(type === "externalBus" && payload.type === "handleBlob", [type, payload.type]);
+  must(/^HAventory-backup-\d{4}-\d\d-\d\dT\d{6}\.json$/.test(payload.filename), payload.filename);
+  const saved = JSON.parse(Buffer.from(payload.data.split(",")[1], "base64").toString("utf8"));
+  must(saved.items.length >= 50, saved.items.length);
+});
 
 check("import: a wrong file, a broken document, giving up", ["page", "column"], async (ui) => {
   await ui.menu("import");

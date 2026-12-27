@@ -9,6 +9,7 @@
  * | `hass.fetchWithAuth` | the only way to POST bytes to core's `/api/file_upload` |
  * | `hass.localize` | one key, HA's sidebar toggle name, for the panel placeholder |
  * | `window.customCards` | how every custom card advertises itself |
+ * | `window.externalAppV2` | the Android app's bridge; without it a download goes the browser's way |
  * | `setConfig` / the `hass` setter | the Lovelace card lifecycle |
  * | the theme variables below | each read with a fallback |
  *
@@ -81,6 +82,7 @@ export interface CustomCardMeta {
 declare global {
   interface Window {
     customCards?: CustomCardMeta[];
+    externalAppV2?: { postMessage(message: string): void };
   }
 }
 
@@ -90,6 +92,22 @@ export function registerCustomCard(meta: CustomCardMeta): void {
   window.customCards = window.customCards || [];
   if (window.customCards.some((c) => c?.type === meta.type)) return;
   window.customCards.push(meta);
+}
+
+/**
+ * Save a file through HA's Android app, or return `false` where there is none. The app ignores a link's
+ * `download` name, but every version with this bridge takes the name in `handleBlob`.
+ */
+export function saveThroughAndroidApp(blob: Blob, filename: string): boolean {
+  const app = window.externalAppV2;
+  if (!app) return false;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const payload = { type: 'handleBlob', data: reader.result, filename };
+    app.postMessage(JSON.stringify({ type: 'externalBus', payload }));
+  };
+  reader.readAsDataURL(blob);
+  return true;
 }
 
 /**
