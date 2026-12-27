@@ -103,6 +103,20 @@
     }
   },
   "services": {
+    "item_find": {
+      "name": "Gegenstände finden",
+      "description": "Findet Gegenstände über dieselben Wörter wie die Suche der Karte und antwortet, wo sie sind und wie viele es gibt. Ändert nichts.",
+      "fields": {
+        "query": {
+          "name": "Suchtext",
+          "description": "Wörter, die in Name, Beschreibung, Kategorie, Tags, Ort, Bereich oder Notizen vorkommen. Ein Gegenstand muss zu allen passen."
+        },
+        "limit": {
+          "name": "Höchstzahl",
+          "description": "Wie viele Gegenstände die Antwort höchstens enthält. Die Gesamtzahl sagt, wie viele gepasst haben."
+        }
+      }
+    },
     "item_create": {
       "name": "Gegenstand anlegen",
       "description": "Legt einen neuen Gegenstand im Inventar an.",

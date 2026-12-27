@@ -49,6 +49,7 @@ async def test_all_services_are_registered(hass: HomeAssistant, setup_entry) -> 
     await setup_entry()
 
     assert hass.services.async_services_for_domain(DOMAIN).keys() == {
+        "item_find",
         "item_create",
         "item_update",
         "item_delete",
@@ -578,3 +579,58 @@ async def test_a_whole_number_may_arrive_as_a_float(setup_entry, call_service) -
 
     with pytest.raises(vol.Invalid):
         await call_service("item_set_quantity", item_id=item["id"], quantity=2.5)
+
+
+async def test_find_says_where_an_item_is(
+    hass: HomeAssistant, setup_entry, call_service, add_areas
+) -> None:
+    """Every kind of place, a partial check-out, and the item named so before the one that only
+    mentions it.
+    """
+
+    await setup_entry()
+    garage = add_areas("Garage")["Garage"]
+    shelf = (await call_service("location_create", name="Shelf B", area_id=garage))["location"]
+    box = (await call_service("item_create", name="Toolbox", location_id=shelf["id"]))["item"]
+    drill = await call_service("item_create", name="Cordless Drill", quantity=2)
+    drill_id = drill["item"]["id"]
+    await call_service("item_move", item_id=drill_id, container_id=box["id"])
+    await call_service("item_check_out", item_id=drill_id, quantity=1)
+    await call_service("item_create", name="Bits", description="for the drill", area_id=garage)
+
+    found = await call_service("item_find", query=" DRILL ")
+
+    nowhere = {"location_path": None, "container_path": None, "area": None}
+    assert found["total"] == len(found["items"])
+    first, second = found["items"]
+    assert first == {
+        "item_id": drill_id,
+        "name": "Cordless Drill",
+        "quantity": 2,
+        "checked_out_quantity": 1,
+        "location_path": "Shelf B",
+        "container_path": "Toolbox",
+        "area": "Garage",
+    }
+    assert {key: second[key] for key in ("name", *nowhere)} == {
+        **nowhere,
+        "name": "Bits",
+        "area": "Garage",
+    }
+    assert await call_service("item_find", query="unicorn") == {"total": 0, "items": []}
+
+
+async def test_find_limits_the_answer_and_counts_every_match(setup_entry, call_service) -> None:
+    await setup_entry()
+    for number in range(7):
+        await call_service("item_create", name=f"Cable {number}")
+
+    found = await call_service("item_find", query="cable")
+    assert (found["total"], [item["name"] for item in found["items"]]) == (
+        7,
+        [f"Cable {number}" for number in range(5)],
+    )
+    assert len((await call_service("item_find", query="cable", limit=2.0))["items"]) == 2  # noqa: PLR2004
+    for refused in ({"query": "  "}, {}, {"query": "cable", "limit": 0}):
+        with pytest.raises(vol.Invalid):
+            await call_service("item_find", **refused)

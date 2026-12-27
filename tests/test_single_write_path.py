@@ -86,6 +86,10 @@ def _services() -> dict[str, set[str]]:
     return {"services._handler": _reached(services._handler, services)}
 
 
+def _reads() -> dict[str, set[str]]:
+    return {"services._find_items": _reached(services._find_items, services)}
+
+
 def test_repo_read_allowlist_names_real_attributes() -> None:
     assert [n for n in REPO_READS if not hasattr(Repository, n)] == []
     assert _repo_writes() >= {"create_item", "update_location", "load_state", "delete_status"}
@@ -97,7 +101,7 @@ def test_ws_handlers_unwrap_to_the_original_functions() -> None:
 
 
 def test_no_surface_bypasses_commit() -> None:
-    found = {k: _forbidden(v) for k, v in {**_ws(), **_services()}.items()}
+    found = {k: _forbidden(v) for k, v in {**_ws(), **_services(), **_reads()}.items()}
     assert {k: sorted(v) for k, v in found.items() if v} == {}
 
 
