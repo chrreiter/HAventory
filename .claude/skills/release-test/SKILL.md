@@ -38,7 +38,7 @@ BROWSER=chromium ./instance.sh browser monkey.mjs 50 1000  # much the same rando
 |---|---|
 | `actions.mjs` | Every action through the real controls, and what the server stored afterwards |
 | `misuse.mjs` | Bad input, double presses, leaving too early, lost connections, two people at once; `restart` keeps a form open while Home Assistant restarts |
-| `server.mjs` | Every command and action, permissions, sensors, calendar, shopping list, blueprint |
+| `server.mjs` | Every command and action, permissions, sensors, calendar, shopping list, blueprints |
 | `monkey.mjs` | Random presses and typing. It renames and deletes things, so it runs last; `down` and `up` before the next run |
 | `coverage.mjs` | Compares what the runs used with the controls, commands and actions in the source |
 | `lib.mjs` | The page helpers, the API client and the check runner |

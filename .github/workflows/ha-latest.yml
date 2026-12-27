@@ -53,17 +53,18 @@ jobs:
           uv venv --python 3.14 .venv-integration
           uv pip install --python .venv-integration/bin/python \
             "pytest-homeassistant[bluetooth]${newest}" "homeassistant${newest}"
-      - name: Install the frontend wheel this core asks for
-        # The test package does not install component requirements, and `frontend` needs
-        # its wheel, so it is read from the resolved core's own manifest.
+      - name: Install the component wheels this core asks for
+        # The test package does not install component requirements, and `frontend` and
+        # `conversation` need theirs, so they are read from the resolved core's own manifests.
         run: |
-          wheel=$(.venv-integration/bin/python -c "
-          import json, pathlib
-          from homeassistant.components import frontend
-          manifest = json.loads(pathlib.Path(frontend.__file__).with_name('manifest.json').read_text(encoding='utf-8'))
-          print(next(r for r in manifest['requirements'] if r.startswith('home-assistant-frontend==')))
-          ")
-          uv pip install --python .venv-integration/bin/python "${wheel}"
+          .venv-integration/bin/python -c "
+          import json, pathlib, homeassistant
+          components = pathlib.Path(homeassistant.__file__).with_name('components')
+          for name in ('frontend', 'conversation'):
+              manifest = json.loads((components / name / 'manifest.json').read_text(encoding='utf-8'))
+              print(*manifest['requirements'], sep='\n')
+          " > component-wheels.txt
+          uv pip install --python .venv-integration/bin/python -r component-wheels.txt
       - name: Report what this ran against
         env:
           CHANNEL: ${{ matrix.channel }}

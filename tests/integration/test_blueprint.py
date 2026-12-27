@@ -1,4 +1,4 @@
-"""The notifications blueprint, set up through Home Assistant's own automation engine."""
+"""The blueprints, set up through Home Assistant's own automation engine."""
 
 from __future__ import annotations
 
@@ -188,3 +188,67 @@ def test_the_import_link_names_the_blueprint_where_it_is() -> None:
     assert parse_qs(urlsplit(BLUEPRINT_IMPORT_URL).query) == {"blueprint_url": [url]}
     for page in ("README.md", "docs/automations.md"):
         assert BLUEPRINT_IMPORT_URL in (REPO_ROOT / page).read_text(encoding="utf-8"), page
+
+
+ASK_ASSIST = "blueprints/automation/haventory/ask_assist.yaml"
+
+
+@pytest.fixture
+async def ask(hass: HomeAssistant, setup_entry):
+    """Load HAventory, Assist and the sentence blueprint; returns what a sentence is answered."""
+
+    target = Path(hass.config.path(ASK_ASSIST))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(REPO_ROOT / ASK_ASSIST, target)
+    await setup_entry()
+    for component in ("homeassistant", "conversation"):
+        assert await async_setup_component(hass, component, {})
+    use = {"path": "haventory/ask_assist.yaml"}
+    assert await async_setup_component(
+        hass, "automation", {"automation": {"alias": "Ask", "use_blueprint": use}}
+    )
+    await hass.async_block_till_done()
+
+    async def _ask(text: str, language: str = "en") -> str:
+        answer = await hass.services.async_call(
+            "conversation",
+            "process",
+            {"text": text, "language": language},
+            blocking=True,
+            return_response=True,
+        )
+        return answer["response"]["speech"]["plain"]["speech"]
+
+    return _ask
+
+
+async def test_assist_says_where_an_item_is(ask, call_service, add_areas) -> None:
+    garage = add_areas("Garage")["Garage"]
+    cellar = (await call_service("location_create", name="Cellar"))["location"]
+    shelf = (await call_service("location_create", name="Shelf B", parent_id=cellar["id"]))[
+        "location"
+    ]
+    box = (await call_service("item_create", name="Toolbox", location_id=shelf["id"]))["item"]
+    await call_service("item_create", name="Cordless drill", container_id=box["id"])
+    chairs = (await call_service("item_create", name="Chairs", quantity=6, area_id=garage))["item"]
+    await call_service("item_check_out", item_id=chairs["id"], quantity=2)
+    await call_service("item_create", name="Bohrmaschine", quantity=2)
+
+    assert await ask("Where is the drill?") == "Cordless drill, Cellar, Shelf B, Toolbox."
+    assert await ask("Where's my drill") == "Cordless drill, Cellar, Shelf B, Toolbox."
+    chairs_answer = "Chairs, quantity 6, 2 checked out, Garage."
+    assert await ask("How many chairs do we have?") == chairs_answer
+    german = await ask("Wo liegt die Bohrmaschine?", "de")
+    assert german == "Bohrmaschine, Anzahl 2, kein Ort."
+    assert await ask("Where are the unicorns?") == "I found nothing for unicorns in the inventory."
+    # Without an article it is Home Assistant's own question about a person.
+    assert "inventory" not in await ask("Where is Anna?")
+
+
+async def test_assist_names_a_few_items_and_counts_the_rest(ask, call_service) -> None:
+    for number in range(5):
+        await call_service("item_create", name=f"Cable {number}")
+
+    assert await ask("Wo sind die Cable", "de") == (
+        "Cable 0, kein Ort. Cable 1, kein Ort. Cable 2, kein Ort. Und 2 weitere."
+    )

@@ -24,3 +24,8 @@ pytest-cov
 # what the HA release above asks for; `tests/integration/test_frontend.py`
 # compares the two and fails when they drift.
 home-assistant-frontend==20261125.5
+
+# The same for `conversation`, which matches the sentences of the Assist blueprint.
+gazetteer-matcher==1.1.0
+hassil==3.13.1
+home-assistant-intents==2026.12.1
