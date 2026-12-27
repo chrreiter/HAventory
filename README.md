@@ -104,7 +104,7 @@ Marketplace → Add from link**, enter `chrreiter/HAventory`, and choose the typ
 and walks you through it.
 <!-- ha-marketplace:exclude-end -->
 
-1. Install **HAventory** from its Marketplace page, then restart Home Assistant.
+1. Install **HAventory** from its Marketplace page.
 2. Add it under **Settings → Devices & services → Add integration → HAventory**:
 
    [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=haventory)
